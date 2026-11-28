@@ -1272,6 +1272,38 @@ describe('navigation menu (§6.6)', () => {
     );
   });
 
+  it('the menu is a plain element, not a popover (issue #92, ADR-0001)', () => {
+    // The Popover API was considered and rejected (issue #92):
+    // the menu stays a plain absolutely-positioned element inside
+    // .wd-deck. No popover attribute anywhere in the shadow tree,
+    // and no popover invoker on the trigger — neither the
+    // popovertarget path nor the commandfor path.
+    const el = createDeck(SAMPLE_DECK);
+    expect(el.shadowRoot?.querySelector('[popover]')).toBeNull();
+    expect(menu(el).getAttribute('popover')).toBeNull();
+    expect(indicator(el).getAttribute('popovertarget')).toBeNull();
+    expect(indicator(el).getAttribute('popovertargetaction')).toBeNull();
+    expect(indicator(el).getAttribute('commandfor')).toBeNull();
+    expect(indicator(el).getAttribute('command')).toBeNull();
+    // Visibility is still the hidden attribute, not :popover-open.
+    expect(menu(el).hidden).toBe(true);
+    indicator(el).click();
+    expect(menu(el).hidden).toBe(false);
+  });
+
+  it('the menu is anchored to the deck, not the viewport (issue #92, ADR-0001)', () => {
+    // A popover in the top layer would resolve absolute
+    // positioning against the viewport, not the deck — so the
+    // deck-relative anchor is what the decision preserves: the
+    // menu is absolutely positioned inside .wd-deck, which is
+    // the positioned containing block.
+    const menuRule = /\.wd-nav-menu \{[^}]*\}/.exec(DEFAULT_CSS)?.[0] ?? '';
+    expect(menuRule).toContain('position: absolute;');
+    expect(menuRule).toContain('left: 50%;');
+    const deckRule = /\.wd-deck \{[^}]*\}/.exec(DEFAULT_CSS)?.[0] ?? '';
+    expect(deckRule).toContain('position: relative;');
+  });
+
   it('the menu keeps the controls visible while it is open', () => {
     // Visible AND focusable: opacity alone would leave the
     // controls opaque but unfocusable while the menu is open —
