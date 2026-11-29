@@ -769,6 +769,18 @@ through it — the way Start and End are reached on screen.
   menu's own scroll is reachable by keyboard.
 - **Idle:** while the menu is open the controls MUST NOT
   auto-hide (§6.5) — the menu is anchored to them.
+- **Popover API (issue #92, decided — see ADR-0001):** the menu MUST
+  NOT use the Popover API (`popover="auto"`). It stays a plain
+  absolutely-positioned element inside `.wd-deck`, anchored to the
+  controls bar as above. The top layer would resolve that
+  positioning against the viewport, not the deck — without CSS
+  anchor positioning (Limited availability; Firefox unsupported) a
+  popover falls back to viewport-centred placement, which violates
+  the positioning rule above; native light-dismiss would also break
+  the tap-dismisses-without-navigating rule (it hides the menu on
+  pointerdown, before the pointerup that must see it still open).
+  Revisit only when anchor positioning is Baseline widely available
+  and the repo can test top-layer behaviour in a real browser.
 
 ## 7. Responsive layout
 
