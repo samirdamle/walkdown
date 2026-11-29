@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSafeLinkUrl, renderBlocks, renderInline } from '../src/markdown.js';
+import { isSafeLinkUrl, plainText, renderBlocks, renderInline } from '../src/markdown.js';
 
 /**
  * Link URL allowlisting lives here (issue #83): `renderInline` turns
@@ -9,18 +9,19 @@ import { isSafeLinkUrl, renderBlocks, renderInline } from '../src/markdown.js';
  * allowlist boundary directly, including the cases the regex alone
  * cannot see (mixed case, leading C0 controls).
  *
- * Two pre-existing parser limits shape the expectations below, and
- * neither is changed here:
- * - The link grammar does not do balanced parens: `[^)\s]+` stops
- *   at the first `)`, so a URL containing parens (e.g. the issue's
- *   own `javascript:alert(1)`) leaves a stray `)` after the
- *   replacement — exactly as a safe Wikipedia-style link with
- *   parens does today. The link itself is dead in every case; the
- *   stray `)` is plain text.
+ * One pre-existing parser limit shapes the expectations below, and
+ * it is not changed here:
  * - The optional `"title"` group in the link regex is dead: `"` is
  *   escaped to `&quot;` before the regex runs, so a titled link
  *   never matches and renders as literal Markdown text. That is
  *   today's behaviour for safe and dangerous titles alike.
+ *   (Issue #107.)
+ *
+ * The other limit the F12 tests pinned — balanced parens in the URL
+ * — is fixed here (issue #106): the destination is scanned with
+ * paren-depth counting, so `[a](https://example.com/a_(b))` is one
+ * link to the full URL, and a dead `javascript:` link with parens
+ * consumes the full URL too, leaving no stray `)`.
  */
 describe('renderInline — link scheme allowlist (issue #83)', () => {
   it.each([
@@ -39,17 +40,14 @@ describe('renderInline — link scheme allowlist (issue #83)', () => {
     expect(html).not.toContain('href');
   });
 
-  it('the issue’s own example is dead: no link, only the text (plus the pre-existing stray paren)', () => {
-    const html = renderInline('[click me](javascript:alert(1))');
-    expect(html).not.toContain('<a');
-    expect(html).not.toContain('href');
-    expect(html).not.toContain('javascript:');
-    expect(html).toContain('click me');
+  it('the issue’s own example is dead: no link, only the text — the full URL is consumed, no stray paren', () => {
+    expect(renderInline('[click me](javascript:alert(1))')).toBe('click me');
   });
 
-  it('a safe link with parens leaves the same stray paren today (pre-existing grammar limit)', () => {
-    const html = renderInline('[pc](https://example.com/a_(b))');
-    expect(html).toBe('<a href="https://example.com/a_(b">pc</a>)');
+  it('a safe link with parens is one live link to the full URL, no stray paren (issue #106)', () => {
+    expect(renderInline('[pc](https://example.com/a_(b))')).toBe(
+      '<a href="https://example.com/a_(b)">pc</a>',
+    );
   });
 
   it('the link text is still escaped when the link is dropped', () => {
@@ -90,6 +88,76 @@ describe('renderInline — link scheme allowlist (issue #83)', () => {
     expect(renderInline('see [the docs](javascript:alert) for more')).toBe(
       'see the docs for more',
     );
+  });
+});
+
+/**
+ * Balanced parens in link URLs (issue #106): the destination runs to
+ * the `)` that closes the outermost pair, so a URL may contain
+ * balanced parentheses. The #83 allowlist still applies to the full
+ * URL — a dead link consumes the whole destination too.
+ */
+describe('renderInline — balanced parens in link URLs (issue #106)', () => {
+  it('a URL with one balanced pair is a single live link to the full URL', () => {
+    expect(renderInline('[a](https://example.com/a_(b))')).toBe(
+      '<a href="https://example.com/a_(b)">a</a>',
+    );
+  });
+
+  it('nested balanced parens are consumed in full', () => {
+    expect(renderInline('[a](https://example.com/a_(b_(c))d)')).toBe(
+      '<a href="https://example.com/a_(b_(c))d">a</a>',
+    );
+  });
+
+  it('several balanced groups in one URL are consumed in full', () => {
+    expect(renderInline('[a](https://example.com/(x)_(y))')).toBe(
+      '<a href="https://example.com/(x)_(y)">a</a>',
+    );
+  });
+
+  it('the first close paren at depth 0 ends the link; the rest stays literal', () => {
+    expect(renderInline('[a](https://example.com/a)b)')).toBe(
+      '<a href="https://example.com/a">a</a>b)',
+    );
+  });
+
+  it('an unmatched open paren means no link — the text stays literal', () => {
+    expect(renderInline('[a](https://example.com/a_(b)')).toBe(
+      '[a](https://example.com/a_(b)',
+    );
+  });
+
+  it('an empty destination is not a link', () => {
+    expect(renderInline('[x]()')).toBe('[x]()');
+  });
+
+  it('a dangerous scheme with nested parens still renders as plain text, fully consumed', () => {
+    expect(renderInline('[x](javascript:foo(bar(1)))')).toBe('x');
+    expect(renderInline('[x](javascript:foo(bar(1)))')).not.toContain('javascript:');
+  });
+
+  it('a paren link inside a paragraph renders the same way', () => {
+    expect(renderInline('see [the page](https://example.com/a_(b)) for more')).toBe(
+      'see <a href="https://example.com/a_(b)">the page</a> for more',
+    );
+  });
+
+  it('a Wikipedia-style URL with underscores and parens is not mangled by the emphasis passes', () => {
+    expect(renderInline('[PC](https://en.wikipedia.org/wiki/PC_(personal_computer))')).toBe(
+      '<a href="https://en.wikipedia.org/wiki/PC_(personal_computer)">PC</a>',
+    );
+  });
+
+  it('emphasis inside the link text still applies — only the URL is protected', () => {
+    expect(renderInline('[a *b* c](https://example.com)')).toBe(
+      '<a href="https://example.com">a <em>b</em> c</a>',
+    );
+  });
+
+  it('plainText strips a paren link to its text with no phantom paren', () => {
+    expect(plainText('[a](https://example.com/a_(b))')).toBe('a');
+    expect(plainText('see [a](https://example.com/a_(b)) here')).toBe('see a here');
   });
 });
 

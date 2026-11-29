@@ -55,6 +55,81 @@ export function isSafeLinkUrl(url: string): boolean {
   return ALLOWED_LINK_SCHEMES.has((scheme[1] ?? '').toLowerCase());
 }
 
+/**
+ * Scan a link destination starting just after `(` at `start`.
+ * Returns the destination and the index just past the link's closing
+ * `)`, or null when there is no well-formed destination here.
+ *
+ * CommonMark balanced parens (issue #106): `(` opens a level and the
+ * `)` that closes level 0 ends the link, so a URL may contain balanced
+ * parentheses. An unmatched `(` before the end of the string means no
+ * link (the text is left literal, §3.3). An empty destination is not
+ * a link either. With `allowSpace` false — the renderInline rule — a
+ * space before the closer also means no link, which is what keeps the
+ * (dead, issue #107) `"title"` group dead: a titled link never
+ * matches and renders as literal text.
+ */
+function scanLinkDestination(
+  text: string,
+  start: number,
+  allowSpace: boolean,
+): { url: string; end: number } | null {
+  let depth = 0;
+  let i = start;
+  while (i < text.length) {
+    const ch = text[i];
+    if (!allowSpace && /\s/.test(ch ?? '')) return null;
+    if (ch === '(') depth++;
+    else if (ch === ')') {
+      if (depth === 0) {
+        return i === start ? null : { url: text.slice(start, i), end: i + 1 };
+      }
+      depth--;
+    }
+    i++;
+  }
+  return null;
+}
+
+/**
+ * Walk `text` left to right, replacing each `[text](destination)`
+ * with `replace(linkText, url)`. The destination is scanned with
+ * balanced parens (issue #106); when no well-formed destination
+ * follows, the `[` is copied through and scanning resumes after it.
+ * The link text is `[^\]]+`, as the old regex had it.
+ */
+function mapLinks(
+  text: string,
+  allowSpace: boolean,
+  replace: (linkText: string, url: string) => string,
+): string {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const open = text.indexOf('[', i);
+    if (open === -1) {
+      out += text.slice(i);
+      break;
+    }
+    const close = text.indexOf(']', open + 1);
+    if (close === -1 || close === open + 1 || text[close + 1] !== '(') {
+      out += text.slice(i, open + 1);
+      i = open + 1;
+      continue;
+    }
+    const dest = scanLinkDestination(text, close + 2, allowSpace);
+    if (dest === null) {
+      out += text.slice(i, open + 1);
+      i = open + 1;
+      continue;
+    }
+    out += text.slice(i, open);
+    out += replace(text.slice(open + 1, close), dest.url);
+    i = dest.end;
+  }
+  return out;
+}
+
 /** Inline Markdown: `code`, **bold**, *italic*, [links](…), ![images](…). */
 export function renderInline(text: string): string {
   // Tokenise code spans first so nothing inside them is parsed.
@@ -65,28 +140,44 @@ export function renderInline(text: string): string {
   });
   out = escapeHtml(out);
   out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, '<img alt="$1" src="$2">');
-  out = out.replace(
-    /\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g,
-    (_m, text: string, url: string) =>
-      // A disallowed scheme renders as plain text (§3.2, issue #83):
-      // the link text stays, the URL is dropped, no `<a>` is emitted.
-      isSafeLinkUrl(url) ? `<a href="${url}">${text}</a>` : text,
+  // Link URLs are tokenised like code spans: the emphasis passes
+  // below would otherwise mangle a URL containing an underscore
+  // pair — the canonical Wikipedia case, `PC_(personal_computer)` —
+  // turning `_(…)_` into `<em>`. The link text stays inline, so
+  // emphasis inside it still applies. (Issue #106: balanced-paren
+  // URLs put more underscores in the href, which is what exposed
+  // this ordering bug.)
+  const linkUrls: string[] = [];
+  out = mapLinks(out, false, (text: string, url: string) =>
+    // A disallowed scheme renders as plain text (§3.2, issue #83):
+    // the link text stays, the URL is dropped, no `<a>` is emitted.
+    // The whole destination is consumed either way (issue #106), so
+    // a dead link leaves no stray `)` behind.
+    isSafeLinkUrl(url)
+      ? `<a href="\u0001${linkUrls.push(url) - 1}\u0001">${text}</a>`
+      : text,
   );
   out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   out = out.replace(/__([^_]+)__/g, '<strong>$1</strong>');
   out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
   out = out.replace(/_([^_]+)_/g, '<em>$1</em>');
+  out = out.replace(/\u0001(\d+)\u0001/g, (_m, i: string) => linkUrls[Number(i)] ?? '');
   out = out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => codeSpans[Number(i)] ?? '');
   return out;
 }
 
 /** Strip Markdown syntax down to plain text (layout estimation). */
 export function plainText(markdown: string): string {
-  return markdown
+  let out = markdown
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/`([^`]+)`/g, '$1')
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1');
+  // Links strip to their text, with the destination scanned the same
+  // balanced-paren way as renderInline (issue #106) — otherwise a
+  // paren link leaves a phantom `)` in the estimated text. Spaces are
+  // allowed in the destination here, as the old `[^)]+` had them.
+  out = mapLinks(out, true, (text) => text);
+  return out
     .replace(/[*_#>|>-]/g, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/\s+/g, ' ')
