@@ -347,7 +347,11 @@ relative, and fragment URLs become live links. Any other scheme
 (`javascript:`, `data:`, `vbscript:`, …) MUST render as plain text
 — the link text stays, the URL is dropped, no `<a>` is emitted
 (issue #83). A third-party deck loaded via `src` MUST NOT be able
-to produce a live `javascript:` link.
+to produce a live `javascript:` link. A link URL MAY contain
+balanced parentheses: the destination runs to the `)` that closes
+the outermost pair, so `[a](https://example.com/a_(b))` is one link
+to the full URL with no stray `)` left over (issue #106). The
+allowlist check applies to the full URL.
 
 ### 3.3 Error tolerance
 
