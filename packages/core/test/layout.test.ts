@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FONT_BODY_MAX_PX,
+  codeSizePx,
   columnCount,
   computeLayout,
   estimateScreenHeight,
@@ -52,23 +53,27 @@ describe('column count (§7.2 reference arrangements)', () => {
 
 describe('type scale (design-policies §2.2 computed values)', () => {
   it('matches the table at 360 / 768 / 1440', () => {
-    // Screen title: 1 panel → 24 / 34.6 / 56; 2–3 → 24 / 32.9 / 53; 4–6 → 24 / 30.4 / 49.3; 7–8 → 24 / 29.4 / 47.6
+    // Screen title: 1 panel → 24 / 34.6 / 56.1; 2–3 → 24 / 32.9 / 53.3; 4–6 → 24 / 30.4 / 49.4; 7–8 → 24 / 29.4 / 47.7
     expect(varPx(layout(360, 800, 1), '--wd-font-title')).toBeCloseTo(24, 1);
     expect(varPx(layout(768, 800, 1), '--wd-font-title')).toBeCloseTo(34.6, 0);
-    expect(varPx(layout(1440, 900, 1), '--wd-font-title')).toBeCloseTo(56, 0);
+    expect(varPx(layout(1440, 900, 1), '--wd-font-title')).toBeCloseTo(56.1, 1);
     expect(varPx(layout(768, 800, 3), '--wd-font-title')).toBeCloseTo(32.9, 0);
-    expect(varPx(layout(1440, 900, 3), '--wd-font-title')).toBeCloseTo(53, 0);
+    expect(varPx(layout(1440, 900, 3), '--wd-font-title')).toBeCloseTo(53.3, 1);
     expect(varPx(layout(768, 800, 6), '--wd-font-title')).toBeCloseTo(30.4, 0);
-    expect(varPx(layout(1440, 900, 6), '--wd-font-title')).toBeCloseTo(49.3, 0);
+    expect(varPx(layout(1440, 900, 6), '--wd-font-title')).toBeCloseTo(49.4, 1);
     expect(varPx(layout(768, 800, 8), '--wd-font-title')).toBeCloseTo(29.4, 0);
-    expect(varPx(layout(1440, 900, 8), '--wd-font-title')).toBeCloseTo(47.6, 0);
+    expect(varPx(layout(1440, 900, 8), '--wd-font-title')).toBeCloseTo(47.7, 1);
 
     // Panel body is content-fit now (§2.2), not a viewport
     // formula — 120 chars per panel: 1 → 46.1 / 67.3 / 80;
-    // 2–3 → 24.6 / 30.1 / 50.8; 4–6 → 15.8 / 22.6 / 31.7;
-    // 7–8 → 14 / 17.4 / 25.4. Sparse screens grow to the 80px
+    // 2–3 → 24.6 / 30.1 / 54.1; 4–6 → 15.8 / 22.6 / 35.7;
+    // 7–8 → 14 / 17.4 / 26.5. Sparse screens grow to the 80px
     // ceiling on wide screens; on a phone the fit is
     // height-bound well below it; only dense screens shrink.
+    // (The 1440px column is the combined state: the 80px
+    // ceiling from #134 with the full-width columns from #133 —
+    // wider columns lift 2–3 panels 50.8 → 54.1 and 4–6 panels
+    // 31.7 → 35.7.)
     expect(layout(360, 800, 1).fontBodyPx).toBeCloseTo(46.1, 0);
     // The hero tagline is 42 chars: it still fits at the 80px
     // ceiling at desktop and phone widths.
@@ -78,18 +83,31 @@ describe('type scale (design-policies §2.2 computed values)', () => {
     expect(layout(1440, 900, 1).fontBodyPx).toBe(80);
     expect(layout(360, 800, 3).fontBodyPx).toBeCloseTo(24.6, 0);
     expect(layout(768, 800, 3).fontBodyPx).toBeCloseTo(30.1, 0);
-    expect(layout(1440, 900, 3).fontBodyPx).toBeCloseTo(50.8, 0);
+    expect(layout(1440, 900, 3).fontBodyPx).toBeCloseTo(54.1, 0);
     expect(layout(360, 800, 6).fontBodyPx).toBeCloseTo(15.8, 0);
     expect(layout(768, 800, 6).fontBodyPx).toBeCloseTo(22.6, 0);
-    expect(layout(1440, 900, 6).fontBodyPx).toBeCloseTo(31.7, 0);
+    expect(layout(1440, 900, 6).fontBodyPx).toBeCloseTo(35.7, 0);
     expect(layout(360, 800, 8).fontBodyPx).toBe(14);
-    expect(layout(1440, 900, 8).fontBodyPx).toBeCloseTo(25.4, 0);
+    expect(layout(1440, 900, 8).fontBodyPx).toBeCloseTo(26.5, 0);
 
-    // Code: 14 / 14.4 / 18. Caption: 14 / 14 / 14 (small text
-    // is a fixed 14px — its min and max coincide).
-    expect(varPx(layout(360, 800, 1), '--wd-font-code')).toBeCloseTo(14, 1);
-    expect(varPx(layout(768, 800, 1), '--wd-font-code')).toBeCloseTo(14.4, 0);
-    expect(varPx(layout(1440, 900, 1), '--wd-font-code')).toBeCloseTo(18, 1);
+    // Code follows the fitted body size at 0.85× (§7.3,
+    // issue #136), floored at 14px — 120 chars per panel:
+    // 1 → 39.2 / 57.2 / 68; 2–3 → 20.9 / 25.6 / 46.0;
+    // 4–6 → 14 / 19.2 / 30.3; 7–8 → 14 / 14.8 / 22.5.
+    // Caption: 14 / 14 / 14 (small text is a fixed 14px —
+    // its min and max coincide).
+    expect(varPx(layout(360, 800, 1), '--wd-font-code')).toBeCloseTo(39.2, 0);
+    expect(varPx(layout(768, 800, 1), '--wd-font-code')).toBeCloseTo(57.2, 0);
+    expect(varPx(layout(1440, 900, 1), '--wd-font-code')).toBeCloseTo(68, 0);
+    expect(varPx(layout(360, 800, 3), '--wd-font-code')).toBeCloseTo(20.9, 0);
+    expect(varPx(layout(768, 800, 3), '--wd-font-code')).toBeCloseTo(25.6, 0);
+    expect(varPx(layout(1440, 900, 3), '--wd-font-code')).toBeCloseTo(46.0, 0);
+    expect(varPx(layout(360, 800, 6), '--wd-font-code')).toBeCloseTo(14, 1);
+    expect(varPx(layout(768, 800, 6), '--wd-font-code')).toBeCloseTo(19.2, 0);
+    expect(varPx(layout(1440, 900, 6), '--wd-font-code')).toBeCloseTo(30.3, 0);
+    expect(varPx(layout(360, 800, 8), '--wd-font-code')).toBeCloseTo(14, 1);
+    expect(varPx(layout(768, 800, 8), '--wd-font-code')).toBeCloseTo(14.8, 0);
+    expect(varPx(layout(1440, 900, 8), '--wd-font-code')).toBeCloseTo(22.5, 0);
     expect(varPx(layout(360, 800, 1), '--wd-font-small')).toBeCloseTo(14, 1);
     expect(varPx(layout(768, 800, 1), '--wd-font-small')).toBeCloseTo(14, 0);
     expect(varPx(layout(1440, 900, 1), '--wd-font-small')).toBeCloseTo(14, 1);
@@ -113,6 +131,81 @@ describe('type scale (design-policies §2.2 computed values)', () => {
     // 14px, scrolling).
     expect(layout(360, 800, 1, 120).fontBodyPx).toBeCloseTo(46.1, 0);
     expect(layout(360, 800, 8, 120).fontBodyPx).toBe(14);
+  });
+});
+
+describe('code follows the fitted body size (§7.3, issue #136)', () => {
+  function layoutAtRoot(width: number, height: number, panels: number, chars = 120, zoom = 0, root = 16) {
+    return computeLayout({
+      containerWidth: width,
+      containerHeight: height,
+      panelCount: panels,
+      contentLengths: Array.from({ length: panels }, () => chars),
+      zoom,
+      rootFontSizePx: root,
+    });
+  }
+
+  it('codeSizePx is 0.85× the body, floored at the scaled code minimum', () => {
+    expect(codeSizePx(80, 1)).toBe(68);
+    expect(codeSizePx(26.8, 1)).toBe(22.8);
+    expect(codeSizePx(14, 1)).toBe(14);
+    // Below the floor the minimum wins, not the ratio.
+    expect(codeSizePx(15.8, 1)).toBe(14);
+    // At a larger root the floor scales with it — and the
+    // ratio still applies above it.
+    expect(codeSizePx(100, 1.25)).toBe(85);
+    expect(codeSizePx(14, 1.25)).toBe(17.5);
+    expect(codeSizePx(17.5, 1.25)).toBe(17.5);
+  });
+
+  it('sparse large → 68px, dense large → 22.8px, floor → 14px', () => {
+    // One short panel fits at the 80px ceiling; code is 68.
+    const sparse = layout(1440, 900, 1, 42);
+    expect(sparse.fontBodyPx).toBe(80);
+    expect(varPx(sparse, '--wd-font-code')).toBe(68);
+    // Four panels of 200 characters: the fit shrinks to
+    // 26.8px and code follows to 22.8px.
+    const dense = layout(1440, 900, 4, 200);
+    expect(dense.fontBodyPx).toBeCloseTo(26.8, 0);
+    expect(varPx(dense, '--wd-font-code')).toBeCloseTo(22.8, 0);
+    // Very long content bottoms out at the 14px floor — and
+    // code bottoms out with it, never below it.
+    const floored = layout(360, 640, 8, 900);
+    expect(floored.fontBodyPx).toBe(14);
+    expect(varPx(floored, '--wd-font-code')).toBe(14);
+  });
+
+  it('code never exceeds the body, at any width, density, zoom, or root', () => {
+    for (const w of [320, 360, 768, 1440, 1920]) {
+      for (const n of [1, 3, 6, 8]) {
+        for (const z of [-4, 0, 4]) {
+          for (const root of [16, 20, 32]) {
+            const l = layoutAtRoot(w, 900, n, 120, z, root);
+            const code = varPx(l, '--wd-font-code');
+            expect(code).toBeLessThanOrEqual(l.fontBodyPx);
+            expect(code).toBeGreaterThanOrEqual(14 * (root / 16));
+            expect(code).toBeCloseTo(Math.max(14 * (root / 16), 0.85 * l.fontBodyPx), 0);
+          }
+        }
+      }
+    }
+  });
+
+  it('root scaling: body 100 → code 85 at a 20px root', () => {
+    const scaled = layoutAtRoot(1440, 900, 1, 42, 0, 20);
+    expect(scaled.fontBodyPx).toBe(100);
+    expect(varPx(scaled, '--wd-font-code')).toBe(85);
+  });
+
+  it('zoom multiplies on top: body 117.1 → code 99.5 at +4, 54.6 → 46.4 at −4', () => {
+    // The 80px ceiling, zoomed: ×1.4641 in, ×0.6830 out.
+    const zoomedIn = layout(1440, 900, 1, 42, 4);
+    expect(zoomedIn.fontBodyPx).toBeCloseTo(117.1, 0);
+    expect(varPx(zoomedIn, '--wd-font-code')).toBeCloseTo(99.5, 0);
+    const zoomedOut = layout(1440, 900, 1, 42, -4);
+    expect(zoomedOut.fontBodyPx).toBeCloseTo(54.6, 0);
+    expect(varPx(zoomedOut, '--wd-font-code')).toBeCloseTo(46.4, 0);
   });
 });
 
@@ -206,7 +299,7 @@ describe('content-fit font sizing (design-policies §2.2)', () => {
     // Four panels of 200 characters: the fit shrinks well
     // below the ceiling, and the screen still does not scroll.
     const dense = layout(1440, 900, 4, 200);
-    expect(dense.fontBodyPx).toBeCloseTo(26.2, 0);
+    expect(dense.fontBodyPx).toBeCloseTo(26.8, 0);
     expect(dense.fontBodyPx).toBeLessThan(80);
   });
 
@@ -217,7 +310,12 @@ describe('content-fit font sizing (design-policies §2.2)', () => {
 
   it('more content never yields a larger size', () => {
     const sizes = [30, 120, 400, 900].map((chars) => layout(1440, 900, 4, chars).fontBodyPx);
-    expect(sizes).toEqual([62.7, 31.7, 18.8, 14]);
+    // The 120-char case now fits at 35.7px (wider columns lift
+    // it from 31.7px under the 1200px cap) and the 400-char case
+    // at 19px (was 18.8px); the 30-char case stays 62.7px — its
+    // fit is height-bound at two rows, so wider columns do not
+    // lift it. The order still never rises.
+    expect(sizes).toEqual([62.7, 35.7, 19, 14]);
     for (let i = 1; i < sizes.length; i++) expect(sizes[i]).toBeLessThanOrEqual(sizes[i - 1]);
   });
 
@@ -305,7 +403,9 @@ describe('CSS variables', () => {
   it('emits only layout tokens — no theme vars (issue #75)', () => {
     const light = layout(1440, 900, 3);
     expect(light.vars['--wd-cols']).toBe('3');
-    expect(light.vars['--wd-content-max-width']).toBe('1200px');
+    // No --wd-content-max-width var any more (issue #133):
+    // the content fills the container width minus padding.
+    expect(light.vars['--wd-content-max-width']).toBeUndefined();
     expect(light.vars['--wd-image-max-height']).toBe('min(45vh, 420px)');
     expect(light.vars['--wd-font-floor']).toBe('14px');
     // Theme vars live in the renderer's #wd-theme stylesheet
@@ -343,6 +443,54 @@ describe('space unit (design-policies §3.1, C12)', () => {
     // the screen instead of a fixed 8px.
     expect(spaceUnitPx(360) / 2).toBe(4);
     expect(spaceUnitPx(1440) / 2).toBe(8);
+  });
+});
+
+describe('projector scale: title max 120px (issue #132) and no width cap (issue #133)', () => {
+  it('the title reaches 71.4px at 1920px and caps at 120px on very wide screens', () => {
+    // Preferred term unchanged (3.2vw + 10): at 1920px it is
+    // 71.44, no longer clamped to 56; the 120px cap binds only
+    // above ~3437px wide.
+    expect(varPx(layout(1920, 900, 1), '--wd-font-title')).toBeCloseTo(71.4, 1);
+    expect(varPx(layout(1920, 900, 8), '--wd-font-title')).toBeCloseTo(60.7, 1);
+    expect(varPx(layout(4000, 900, 1), '--wd-font-title')).toBe(120);
+    expect(varPx(layout(4000, 900, 8), '--wd-font-title')).toBe(102);
+    // Below 1440px nothing changes: the floor and the
+    // preferred term bind, never the old 56px max.
+    expect(varPx(layout(1440, 900, 1), '--wd-font-title')).toBeCloseTo(56.1, 1);
+    expect(varPx(layout(360, 800, 1), '--wd-font-title')).toBe(24);
+  });
+
+  it('root scaling and zoom still apply to the title', () => {
+    // 1920px, 1 panel: 71.44 at the 16px root → 89.3 at the
+    // 20px root (×1.25); zoom +1 multiplies on top (×1.1).
+    const scaled = computeLayout({ containerWidth: 1920, containerHeight: 900, panelCount: 1, contentLengths: [120], rootFontSizePx: 20 });
+    expect(varPx(scaled, '--wd-font-title')).toBeCloseTo(89.3, 1);
+    expect(varPx(layout(1920, 900, 1, 120, 1), '--wd-font-title')).toBeCloseTo(78.6, 1);
+  });
+
+  it('wide columns fit more: the 1920px fit grows when the cap goes', () => {
+    // 3 panels × 900 chars at 1920×900: the old 1200px cap
+    // gave 381px columns and an ~18.8px fit; with the cap gone
+    // the columns are 589px and the same content fits at
+    // 23.4px. Hand-derived from estimateScreenHeight:
+    // charsPerLine = floor(columnWidth / (f × 0.5)), lines =
+    // ceil(900 / charsPerLine), height = 70 + title×1.1 + 36
+    // + lines×f×1.55 + 64; at f = 23.4 the height is 897.5
+    // (fits), at 23.5 it is 900.3 (does not fit).
+    expect(layout(1920, 900, 3, 900).fontBodyPx).toBeCloseTo(23.4, 1);
+    // Columns still cap at 3 — wider, not more numerous.
+    expect(layout(1920, 900, 8).columns).toBe(3);
+    expect(layout(2560, 900, 8).columns).toBe(3);
+  });
+
+  it('a 360px viewport is unchanged by the cap removal', () => {
+    // The cap never bound below 1200px, so the small-viewport
+    // layout is identical to before: same title, same fit.
+    const small = layout(360, 800, 3, 120);
+    expect(varPx(small, '--wd-font-title')).toBe(24);
+    expect(small.fontBodyPx).toBeCloseTo(24.6, 1);
+    expect(layout(360, 800, 8, 120).fontBodyPx).toBe(14);
   });
 });
 

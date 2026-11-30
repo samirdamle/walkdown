@@ -845,7 +845,10 @@ lengths, container size) → CSS variables + column count. It MUST:
    panels, between the 14px floor in §7.3 and the 80px
    ceiling), then measure real overflow of the full content
    after rendering and shrink further if the estimate was
-   optimistic. The fitted size is FIXED for the screen: it
+   optimistic. Code is not fitted separately: it renders at
+   0.85 × the fitted body size (§7.3), and the measurement
+   pass shrinks it in lockstep with the body, so code never
+   exceeds the body. The fitted size is FIXED for the screen: it
    MUST NOT change as steps reveal more panels. The renderer
    MUST NOT grow type past the fit; growing is the fit's job,
    on the next layout pass.
@@ -907,6 +910,18 @@ lengths, container size) → CSS variables + column count. It MUST:
   fit only reaches it on sparse screens on large viewports, and
   a dense screen stays small. A one-word panel may render at
   the 80px ceiling — that is intended.
+- **Code follows the fitted body size (Samir's decision 2026-11-30, issue #136): 0.85 × the fitted body size, floored at 14px.**
+  Code is not a viewport clamp: inline code and code blocks
+  render at 0.85 × the screen's fitted body size — 68px when
+  the body fits at the 80px ceiling, 22.8px when it fits at
+  26.8px, 14px at the floor — and never above the body. The
+  ratio keeps code's effective advance (~0.85 × 0.6em ≈ 0.51em
+  per character) in line with the fit's 0.5em assumption, so
+  the fit stays honest on code-heavy panels. Root scaling and
+  zoom are inherited from the body — never applied a second
+  time. It has no ceiling of its own: it inherits the body's
+  ceiling. If long code lines overflow, the measurement pass
+  (§7.2) shrinks body and code together, in lockstep.
 - **Root font size (settled 2026-11-26, issue #76): the fitted
   type scales with the user's root font size.** The renderer
   reads `getComputedStyle(document.documentElement).fontSize`

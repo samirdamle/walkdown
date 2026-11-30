@@ -32,9 +32,9 @@ export interface ColorSet {
 
 /** Every token in the JSON, as written — the machine-readable mirror. */
 export const TOKEN_META = {
-  "--wd-font-title": { property: "Screen title size", status: "proposal", min: "24px", preferred: "3.2vw + 10px × title factor", max: "56px", units: "px / vw", settledDate: null, settledSource: null },
+  "--wd-font-title": { property: "Screen title size", status: "settled", min: "24px", preferred: "3.2vw + 10px × title factor", max: "120px", units: "px / vw", settledDate: "2026-11-30", settledSource: "Samir's decision 2026-11-30 (title max 56px → 120px; preferred term unchanged)" },
   "--wd-font-body": { property: "Panel body size", status: "settled", min: "14px", preferred: "largest size that fits visible content (content-fit; see design-policies §2.2)", max: "80px", units: "px / vw", settledDate: "2026-11-30", settledSource: "Samir's decision 2026-11-30 (presentation/projector legibility; supersedes the 32px proposal ceiling)" },
-  "--wd-font-code": { property: "Panel code size", status: "proposal", min: "14px", preferred: "1.1vw + 6px", max: "18px", units: "px / vw", settledDate: null, settledSource: null },
+  "--wd-font-code": { property: "Panel code size", status: "proposal", min: "14px", preferred: "×0.85", max: null, units: "factor", settledDate: null, settledSource: null },
   "--wd-font-small": { property: "Caption / small size", status: "proposal", min: "14px", preferred: null, max: "14px", units: "px / vw", settledDate: null, settledSource: null },
   "--wd-font-floor": { property: "Absolute type floor", status: "settled", min: "14px", preferred: null, max: null, units: "px", settledDate: "2026-11-26", settledSource: "Samir's decision 2026-11-26 (supersedes brief §15.6's 12px floor)" },
   "--wd-line-height-body": { property: "Body line-height", status: "proposal", min: "1.5", preferred: "1.55", max: "1.6", units: "unitless", settledDate: null, settledSource: null },
@@ -50,7 +50,6 @@ export const TOKEN_META = {
   "--wd-pad-panel": { property: "Padding inside a panel", status: "proposal", min: "16px", preferred: "2vw + 8px", max: "32px", units: "px / vw", settledDate: null, settledSource: null },
   "--wd-radius-panel": { property: "Panel corner radius", status: "settled", min: "8px", preferred: "1.5vw + 3px", max: "64px", units: "px / vw", settledDate: "2026-11-30", settledSource: "Samir's decision 2026-11-30 (presentation/projector scale; supersedes the 18px settled max)" },
   "--wd-panel-min-width": { property: "Minimum column width", status: "proposal", min: "240px", preferred: "260px", max: null, units: "px", settledDate: null, settledSource: null },
-  "--wd-content-max-width": { property: "Maximum screen content width", status: "settled", min: null, preferred: null, max: "1200px", units: "px", settledDate: "2026-11-25", settledSource: "design-policies §9.2" },
   "--wd-cols-max": { property: "Maximum columns", status: "settled", min: null, preferred: "3", max: "3", units: "count", settledDate: "2026-11-25", settledSource: "design-policies §9.3 (3 for v0.1)" },
   "--wd-hero-max-width": { property: "Hero panel max-width", status: "settled", min: null, preferred: null, max: "720px", units: "px", settledDate: "2026-11-25", settledSource: "design-policies §9.7" },
   "--wd-hero-min-height": { property: "Hero panel min-height", status: "settled", min: "240px", preferred: "45vh", max: "520px", units: "px / vh", settledDate: "2026-11-25", settledSource: "design-policies §9.7" },
@@ -77,7 +76,6 @@ export const TOKEN_META = {
 
 /** Names of the Proposal tokens — Settled tokens are never in this list. */
 export const PROPOSAL_TOKENS: readonly string[] = [
-  "--wd-font-title",
   "--wd-font-code",
   "--wd-font-small",
   "--wd-line-height-body",
@@ -138,22 +136,18 @@ export const ZOOM_MIN_STEPS = -4;
 export const ZOOM_MAX_STEPS = 4;
 // --wd-font-body (settled; max)
 export const FONT_BODY_MAX_PX = 80;
-// PROPOSAL — --wd-font-title (proposal; min)
+// --wd-font-title (settled; min)
 export const FONT_TITLE_MIN_PX = 24;
-// PROPOSAL — --wd-font-title (proposal; preferred vw term)
+// --wd-font-title (settled; preferred vw term)
 export const FONT_TITLE_VW = 3.2;
-// PROPOSAL — --wd-font-title (proposal; preferred px term)
+// --wd-font-title (settled; preferred px term)
 export const FONT_TITLE_PX = 10;
-// PROPOSAL — --wd-font-title (proposal; max)
-export const FONT_TITLE_MAX_PX = 56;
+// --wd-font-title (settled; max)
+export const FONT_TITLE_MAX_PX = 120;
 // PROPOSAL — --wd-font-code (proposal; min)
 export const FONT_CODE_MIN_PX = 14;
-// PROPOSAL — --wd-font-code (proposal; preferred vw term)
-export const FONT_CODE_VW = 1.1;
-// PROPOSAL — --wd-font-code (proposal; preferred px term)
-export const FONT_CODE_PX = 6;
-// PROPOSAL — --wd-font-code (proposal; max)
-export const FONT_CODE_MAX_PX = 18;
+// PROPOSAL — --wd-font-code (proposal; preferred — ratio of the fitted body size)
+export const FONT_CODE_RATIO = 0.85;
 // PROPOSAL — --wd-font-small (proposal; min = max — fixed size)
 export const FONT_SMALL_PX = 14;
 // PROPOSAL — --wd-line-height-body (proposal; preferred)
@@ -218,8 +212,6 @@ export const RADIUS_PX = 3;
 export const RADIUS_MAX_PX = 64;
 // PROPOSAL — --wd-panel-min-width (proposal; preferred — the 240–280px range is settled, the 260px preferred is a proposal)
 export const PANEL_MIN_WIDTH_PX = 260;
-// --wd-content-max-width (settled; max)
-export const CONTENT_MAX_WIDTH_PX = 1200;
 // --wd-cols-max (settled; preferred)
 export const COLS_MAX = 3;
 // --wd-hero-max-width (settled; max)

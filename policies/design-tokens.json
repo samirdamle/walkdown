@@ -32,21 +32,21 @@
     "proposal": "A number this document proposes; Samir may change it in a later review.",
     "settled": "A decision Samir has already made; the structured form MUST reproduce the settled value exactly."
   },
-  "token_count": 41,
+  "token_count": 40,
   "tokens": [
     {
       "enforcement": [
         "css-var-clamp",
         "fixture-screenshot"
       ],
-      "max": "56px",
+      "max": "120px",
       "min": "24px",
       "name": "--wd-font-title",
       "preferred": "3.2vw + 10px \u00d7 title factor",
       "property": "Screen title size",
-      "settled_date": null,
-      "settled_source": null,
-      "status": "proposal",
+      "settled_date": "2026-11-30",
+      "settled_source": "Samir's decision 2026-11-30 (title max 56px \u2192 120px; preferred term unchanged)",
+      "status": "settled",
       "units": [
         "px",
         "vw"
@@ -72,19 +72,18 @@
     },
     {
       "enforcement": [
-        "css-var-clamp"
+        "layout-engine-check"
       ],
-      "max": "18px",
+      "max": null,
       "min": "14px",
       "name": "--wd-font-code",
-      "preferred": "1.1vw + 6px",
+      "preferred": "×0.85",
       "property": "Panel code size",
       "settled_date": null,
       "settled_source": null,
       "status": "proposal",
       "units": [
-        "px",
-        "vw"
+        "factor"
       ]
     },
     {
@@ -335,23 +334,6 @@
       "settled_date": null,
       "settled_source": null,
       "status": "proposal",
-      "units": [
-        "px"
-      ]
-    },
-    {
-      "enforcement": [
-        "layout-engine-check",
-        "fixture-screenshot"
-      ],
-      "max": "1200px",
-      "min": null,
-      "name": "--wd-content-max-width",
-      "preferred": null,
-      "property": "Maximum screen content width",
-      "settled_date": "2026-11-25",
-      "settled_source": "design-policies \u00a79.2",
-      "status": "settled",
       "units": [
         "px"
       ]

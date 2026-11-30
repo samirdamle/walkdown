@@ -30,12 +30,9 @@
  */
 import {
   COLS_MAX,
-  CONTENT_MAX_WIDTH_PX,
   FONT_BODY_MAX_PX,
-  FONT_CODE_MAX_PX,
   FONT_CODE_MIN_PX,
-  FONT_CODE_PX,
-  FONT_CODE_VW,
+  FONT_CODE_RATIO,
   FONT_FLOOR_PX,
   FONT_SMALL_PX,
   FONT_TITLE_MAX_PX,
@@ -260,6 +257,22 @@ export function spaceUnitPx(containerWidth: number): number {
   return round1(clampPx(SPACE_MIN_PX, (SPACE_VW * containerWidth) / 100 + SPACE_PX, SPACE_MAX_PX));
 }
 
+/**
+ * Code size from a fitted body size (§7.3, issue #136): 0.85×
+ * the body, floored at the scaled code minimum (14px at the
+ * default root). The body passed in is already root-scaled and
+ * zoomed, so the ratio inherits both — never apply them a
+ * second time. No ceiling of its own: the ratio inherits the
+ * body's ceiling (68px at body 80px, 1.0 root). The 0.85 keeps
+ * code's effective advance (~0.85 × 0.6em ≈ 0.51em per char)
+ * in line with the fit's 0.5em assumption, so the fit stays
+ * honest on code-heavy panels. The renderer measurement pass
+ * calls this too, so body and code shrink in lockstep there.
+ */
+export function codeSizePx(fontBodyPx: number, scale: number): number {
+  return round1(Math.max(FONT_CODE_MIN_PX * scale, FONT_CODE_RATIO * fontBodyPx));
+}
+
 export function computeLayout(input: LayoutInput): LayoutResult {
   const width = Math.max(1, input.containerWidth);
   const height = Math.max(1, input.containerHeight);
@@ -280,7 +293,9 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   // preferred + ceiling, never the floor); the body is
   // content-fit — the largest size that fits the screen's TOTAL
   // content, floor to ceiling, after reserving the bottom
-  // controls' height plus clearance. Zoom multiplies the
+  // controls' height plus clearance. Code is not a clamp at
+  // all: it follows the fitted body size at 0.85× (issue
+  // #136), computed after the fit below. Zoom multiplies the
   // computed size after the fit (§2.4), then the (scaled) floor
   // applies — zooming out can never take text below the floor.
   const scale = fontScaleFactor(input.rootFontSizePx ?? 16);
@@ -290,7 +305,6 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   const applyZoom = (size: number): number => Math.max(floorPx, size * zoomFactor(zoom));
   const titleBasePx = clampPx(FONT_TITLE_MIN_PX * scale, (FONT_TITLE_VW * vw + FONT_TITLE_PX) * tf * scale, FONT_TITLE_MAX_PX * tf * scale);
   const fontTitlePx = round1(applyZoom(titleBasePx));
-  const fontCodePx = round1(applyZoom(clampPx(FONT_CODE_MIN_PX * scale, (FONT_CODE_VW * vw + FONT_CODE_PX) * scale, FONT_CODE_MAX_PX * scale)));
   // Small text is a fixed 14px at the default root: the floor
   // raise makes its min and max coincide, so the old `0.85vw +
   // 7px` preferred term can never apply — it is gone, not
@@ -309,7 +323,13 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   const screenPadXPx = round1(clampPx(SPACE_SCREEN_X_MIN_PX, SPACE_SCREEN_X_VW * vw + SPACE_SCREEN_X_PX, SPACE_SCREEN_X_MAX_PX));
   const screenPadYPx = round1(clampPx(SPACE_SCREEN_Y_MIN_PX, SPACE_SCREEN_Y_VH * vh + SPACE_SCREEN_Y_PX, SPACE_SCREEN_Y_MAX_PX));
 
-  const contentWidth = Math.min(width - 2 * screenPadXPx, CONTENT_MAX_WIDTH_PX);
+  // No content-width cap (issue #133): the content fills the
+  // container width minus screen padding, so a projected deck
+  // occupies the full width of the display. Columns still cap
+  // at 3 and each column stays above the minimum readable
+  // width (260px), so the layout bounds are the column cap
+  // and the type ceilings, not a width cap.
+  const contentWidth = width - 2 * screenPadXPx;
   const columnWidth = Math.max(1, (contentWidth - (columns - 1) * gapPanelPx) / columns);
 
   // Content-fit body size (§2.2): the fit runs on ALL panels'
@@ -334,6 +354,11 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   });
   const fontBodyPx = floor1(applyZoom(fitBodyPx));
 
+  // Code follows the fitted body size (§7.3, issue #136) — it
+  // is computed here, after the fit, not with the clamps
+  // above: 0.85× the body, floored at the scaled code minimum.
+  const fontCodePx = codeSizePx(fontBodyPx, scale);
+
   const vars: Record<string, string> = {
     '--wd-cols': String(columns),
     '--wd-font-body': px(fontBodyPx),
@@ -351,7 +376,6 @@ export function computeLayout(input: LayoutInput): LayoutResult {
     '--wd-reserve-bottom': px(reserved),
     '--wd-pad-panel': px(padPanelPx),
     '--wd-radius-panel': px(radiusPx),
-    '--wd-content-max-width': px(CONTENT_MAX_WIDTH_PX),
     '--wd-hero-max-width': px(HERO_MAX_WIDTH_PX),
     '--wd-hero-min-height': `clamp(${HERO_MIN_HEIGHT_PX}px, ${HERO_MIN_HEIGHT_VH}vh, ${HERO_MAX_HEIGHT_PX}px)`,
     '--wd-image-max-height': `min(${IMAGE_MAX_HEIGHT_VH}vh, ${IMAGE_MAX_HEIGHT_PX}px)`,

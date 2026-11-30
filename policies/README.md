@@ -82,7 +82,10 @@ to the font tokens before clamping, and applies the zoom
 multiplier (`--wd-zoom-step`, ×1.1 per step, ±4 steps) to the
 computed type size, then re-clamps to the floor
 (`--wd-font-floor`, 14px) and the ceilings. Zoom never pushes
-type below the floor.
+type below the floor. Code is the exception to the clamping:
+it is not clamped at all — it follows the fitted body size
+at 0.85× (issue #136), so it inherits root scaling, zoom, and
+the body's ceiling from the body.
 
 Colour tokens are applied per theme (`light` / `dark`,
 frontmatter `theme`, default `light`). The style cascade is
@@ -97,8 +100,9 @@ Before emitting variables, the layout engine MUST assert:
 
 - Column width is at least `--wd-panel-min-width` (240px);
   otherwise it drops a column.
-- Column count is at most `--wd-cols-max` (3) and content
-  width at most `--wd-content-max-width` (1200px).
+- Column count is at most `--wd-cols-max` (3); content width is
+  uncapped — the content fills the container width minus screen
+  padding.
 - Line length is within `--wd-line-length` (45–75ch) for
   hero / single-column text, and at least
   `--wd-line-length-panel` (30ch) in multi-column panels.

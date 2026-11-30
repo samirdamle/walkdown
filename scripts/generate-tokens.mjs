@@ -275,11 +275,13 @@ function derive(tokens) {
   out.push({ name: 'FONT_TITLE_PX', value: String(titleSum.px), comment: `--wd-font-title (${title.status}; preferred px term)`, proposal: title.status === 'proposal' });
   out.push({ name: 'FONT_TITLE_MAX_PX', value: String(pxValue(title, 'max')), comment: `--wd-font-title (${title.status}; max)`, proposal: title.status === 'proposal' });
   const code = get('--wd-font-code');
-  const codeSum = vwSum(code, 'preferred', 'vw');
   out.push({ name: 'FONT_CODE_MIN_PX', value: String(pxValue(code, 'min')), comment: `--wd-font-code (${code.status}; min)`, proposal: code.status === 'proposal' });
-  out.push({ name: 'FONT_CODE_VW', value: String(codeSum.unitValue), comment: `--wd-font-code (${code.status}; preferred vw term)`, proposal: code.status === 'proposal' });
-  out.push({ name: 'FONT_CODE_PX', value: String(codeSum.px), comment: `--wd-font-code (${code.status}; preferred px term)`, proposal: code.status === 'proposal' });
-  out.push({ name: 'FONT_CODE_MAX_PX', value: String(pxValue(code, 'max')), comment: `--wd-font-code (${code.status}; max)`, proposal: code.status === 'proposal' });
+  // Code is a ratio of the fitted body size, not a clamp
+  // (issue #136): the preferred is a ×N factor, like the zoom
+  // step — parse it the same way, loudly, never silently.
+  const codeRatio = parseFormula(String(code.preferred).trim(), code.name);
+  if (codeRatio.kind !== 'factor') throw new Error(`--wd-font-code: preferred is not ×N`);
+  out.push({ name: 'FONT_CODE_RATIO', value: String(codeRatio.value), comment: `--wd-font-code (${code.status}; preferred — ratio of the fitted body size)`, proposal: code.status === 'proposal' });
   const small = get('--wd-font-small');
   if (pxValue(small, 'min') !== pxValue(small, 'max')) {
     throw new Error(`--wd-font-small: min != max — the code treats small text as a fixed size`);
@@ -312,7 +314,6 @@ function derive(tokens) {
     value: String(pxValue(panelMin, 'preferred')),
     comment: `--wd-panel-min-width (${panelMin.status}; preferred — the 240–280px range is settled, the 260px preferred is a proposal)`, proposal: panelMin.status === 'proposal',
   });
-  px('CONTENT_MAX_WIDTH_PX', '--wd-content-max-width', 'max');
   const cols = get('--wd-cols-max');
   out.push({ name: 'COLS_MAX', value: String(Number(cols.preferred)), comment: `--wd-cols-max (${cols.status}; preferred)` });
   px('HERO_MAX_WIDTH_PX', '--wd-hero-max-width', 'max');

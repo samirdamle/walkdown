@@ -2,12 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   COLORS,
-  CONTENT_MAX_WIDTH_PX,
   FONT_BODY_MAX_PX,
-  FONT_CODE_MAX_PX,
   FONT_CODE_MIN_PX,
-  FONT_CODE_PX,
-  FONT_CODE_VW,
+  FONT_CODE_RATIO,
   FONT_FAMILY_BODY,
   FONT_FAMILY_CODE,
   FONT_FAMILY_TITLE,
@@ -88,7 +85,7 @@ describe('one token source', () => {
     expect(generateTokens(json)).toBe(readFileSync(GENERATED_PATH, 'utf8'));
   });
 
-  it('the JSON and §8 agree: 31 §8 rows + 10 font/colour tokens = 41', () => {
+  it('the JSON and §8 agree: 30 §8 rows + 10 font/colour tokens = 40', () => {
     const json = loadTokens();
     const doc = readFileSync(SECTION_8_PATH, 'utf8');
     const sec8 = doc.split('## 8.')[1].split('## 9.')[0];
@@ -96,7 +93,7 @@ describe('one token source', () => {
     // The old count note said 26 rows / 35 total — the table
     // actually has 27 rows (it gained one without the note
     // being updated). This test locks the true count.
-    expect(rows).toHaveLength(31);
+    expect(rows).toHaveLength(30);
     const section8 = new Map<string, { min: string; max: string; units: string; status: string; pref: string }>();
     for (const row of rows) {
       const cells = row
@@ -108,8 +105,8 @@ describe('one token source', () => {
         .map((c) => c.trim().replace(/`/g, '').replace(/\*\*/g, ''));
       section8.set(cells[0], { min: cells[2], pref: cells[3], max: cells[4], units: cells[5], status: cells[6] });
     }
-    expect(json.token_count).toBe(41);
-    expect(json.tokens).toHaveLength(41);
+    expect(json.token_count).toBe(40);
+    expect(json.tokens).toHaveLength(40);
     const fontColour = [
       '--wd-color-accent',
       '--wd-color-bg',
@@ -180,8 +177,8 @@ describe('one token source', () => {
     expect(ZOOM_MIN_STEPS).toBe(-4);
     expect(ZOOM_MAX_STEPS).toBe(4);
     expect(FONT_BODY_MAX_PX).toBe(80);
-    expect([FONT_TITLE_MIN_PX, FONT_TITLE_VW, FONT_TITLE_PX, FONT_TITLE_MAX_PX]).toEqual([24, 3.2, 10, 56]);
-    expect([FONT_CODE_MIN_PX, FONT_CODE_VW, FONT_CODE_PX, FONT_CODE_MAX_PX]).toEqual([14, 1.1, 6, 18]);
+    expect([FONT_TITLE_MIN_PX, FONT_TITLE_VW, FONT_TITLE_PX, FONT_TITLE_MAX_PX]).toEqual([24, 3.2, 10, 120]);
+    expect([FONT_CODE_MIN_PX, FONT_CODE_RATIO]).toEqual([14, 0.85]);
     expect(FONT_SMALL_PX).toBe(14);
     expect(LINE_HEIGHT_BODY).toBe(1.55);
     expect(LINE_HEIGHT_TITLE).toBe(1.1);
@@ -193,7 +190,6 @@ describe('one token source', () => {
     expect([PAD_PANEL_MIN_PX, PAD_PANEL_VW, PAD_PANEL_PX, PAD_PANEL_MAX_PX]).toEqual([16, 2, 8, 32]);
     expect([RADIUS_MIN_PX, RADIUS_VW, RADIUS_PX, RADIUS_MAX_PX]).toEqual([8, 1.5, 3, 64]);
     expect(PANEL_MIN_WIDTH_PX).toBe(260);
-    expect(CONTENT_MAX_WIDTH_PX).toBe(1200);
     expect(COLS_MAX).toBe(3);
     expect([HERO_MAX_WIDTH_PX, HERO_MIN_HEIGHT_PX, HERO_MIN_HEIGHT_VH, HERO_MAX_HEIGHT_PX]).toEqual([720, 240, 45, 520]);
     expect([IMAGE_MAX_HEIGHT_VH, IMAGE_MAX_HEIGHT_PX]).toEqual([45, 420]);
@@ -204,7 +200,7 @@ describe('one token source', () => {
   });
 
   it('Proposal tokens are marked, Settled tokens are not', () => {
-    expect(PROPOSAL_TOKENS).toHaveLength(21);
+    expect(PROPOSAL_TOKENS).toHaveLength(20);
     expect(PROPOSAL_TOKENS).toContain('--wd-nav-menu-max-height');
     expect(PROPOSAL_TOKENS).toContain('--wd-stack-offset');
     expect(PROPOSAL_TOKENS).toContain('--wd-stack-scale-step');
@@ -213,8 +209,10 @@ describe('one token source', () => {
     expect(PROPOSAL_TOKENS).toContain('--wd-color-thumb');
     expect(PROPOSAL_TOKENS).not.toContain('--wd-font-floor');
     expect(PROPOSAL_TOKENS).not.toContain('--wd-font-body');
+    expect(PROPOSAL_TOKENS).not.toContain('--wd-font-title');
     expect(PROPOSAL_TOKENS).not.toContain('--wd-color-accent');
     expect(TOKEN_META['--wd-font-floor'].status).toBe('settled');
+    expect(TOKEN_META['--wd-font-title'].status).toBe('settled');
     expect(TOKEN_META['--wd-nav-menu-max-height'].status).toBe('proposal');
     expect(TOKEN_META['--wd-stack-offset'].status).toBe('proposal');
     expect(TOKEN_META['--wd-color-thumb'].status).toBe('proposal');
@@ -223,6 +221,7 @@ describe('one token source', () => {
     expect(generated).toContain('// PROPOSAL — --wd-stack-offset');
     expect(generated).toContain('thumb: "#7A7A7A", // 4.1:1 on bg — non-text ≥3:1; PROPOSAL');
     expect(generated).not.toContain('// PROPOSAL — --wd-font-floor');
+    expect(generated).not.toContain('// PROPOSAL — --wd-font-title');
     expect(generated).not.toContain('// PROPOSAL — --wd-color-accent');
   });
 });

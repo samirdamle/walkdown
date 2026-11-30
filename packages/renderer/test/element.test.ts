@@ -696,10 +696,36 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     Object.defineProperty(screen, 'scrollTop', { value: 0, configurable: true });
     el.setContainerSize(1440, 900);
     expect(varOf(el, '--wd-font-body')).toBe('14px');
+    // Code shrinks with the body to the floor (§7.3, #136).
+    expect(varOf(el, '--wd-font-code')).toBe('14px');
     expect(screen.classList.contains('wd-screen--scrolling')).toBe(true);
     expect((el.shadowRoot?.querySelector('.wd-scroll-cue') as HTMLElement).classList.contains('wd-scroll-cue--visible')).toBe(true);
     // The measuring class is removed again after the pass — it
     // must never leak into the rendered screen.
+    expect(screen.classList.contains('wd-screen--measuring')).toBe(false);
+  });
+
+  it('the measurement pass shrinks code in lockstep with the body', () => {
+    const el = createDeck('# Short\n\n- One short bullet.\n');
+    const screen = screenEl(el);
+    // jsdom reports no layout: pretend the screen overflows
+    // while the body is above 26px, then fits — the pass
+    // stops mid-way instead of running to the floor.
+    Object.defineProperty(screen, 'scrollHeight', {
+      get() {
+        const body = parseFloat(varOf(el, '--wd-font-body')) || 80;
+        return body > 26 ? 2000 : 400;
+      },
+      configurable: true,
+    });
+    Object.defineProperty(screen, 'clientHeight', { value: 600, configurable: true });
+    Object.defineProperty(screen, 'scrollTop', { value: 0, configurable: true });
+    el.setContainerSize(1440, 900);
+    // Body shrinks 80 → 26 one pixel at a time; code follows
+    // at 0.85× instead of staying at its fitted 68px — code
+    // must never end up larger than the body it sits in.
+    expect(varOf(el, '--wd-font-body')).toBe('26px');
+    expect(varOf(el, '--wd-font-code')).toBe('22.1px');
     expect(screen.classList.contains('wd-screen--measuring')).toBe(false);
   });
 
@@ -711,6 +737,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     el.setContainerSize(1440, 900);
     // One short panel fits at the 80px ceiling.
     expect(varOf(el, '--wd-font-body')).toBe('80px');
+    expect(varOf(el, '--wd-font-code')).toBe('68px');
   });
 
   it('the fitted size is fixed for the screen: total content sets it from the first step', () => {
@@ -719,32 +746,36 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     // the title (spec §4.1: top-of-screen markers only).
     const el = createDeck(`<!-- reveal: step -->\n\n# Mixed\n\n- Short.\n\n- ${long}\n`);
     // The fit is computed from the TOTAL content (short + long),
-    // once, at the first step — 26.7px, not the 80px ceiling
-    // the first panel alone would allow. (It was 27.2px before
-    // the width-aware reserve fallback: the jsdom reserve is
-    // 91.2px now, not 68px, so the fit has less height.)
+    // once, at the first step — 27.9px, not the 80px ceiling
+    // the first panel alone would allow. (The wider columns
+    // from the removed 1200px cap — 658px here, not 586px —
+    // lift the fit from 26.7px; the boundary lands exactly on
+    // 28.0px and the fit rounds down, so it reads 27.9px.
+    // The width-aware reserve fallback — the jsdom reserve is
+    // 91.2px, not 68px — is already in that number.)
     // Revealing the long panel must not change it.
-    expect(varOf(el, '--wd-font-body')).toBe('26.7px');
+    expect(varOf(el, '--wd-font-body')).toBe('27.9px');
     expect(panelVisible(el, 0)).toBe(true);
     expect(panelVisible(el, 1)).toBe(false);
     el.next();
-    expect(varOf(el, '--wd-font-body')).toBe('26.7px');
+    expect(varOf(el, '--wd-font-body')).toBe('27.9px');
     expect(panelVisible(el, 0)).toBe(true);
     expect(panelVisible(el, 1)).toBe(true);
   });
 
   it('the fit reserves the bottom controls: a screen that fits the full viewport fits smaller with the reserve', () => {
     // ~950 characters in one panel fits the 900px viewport at
-    // 32.4px without the reserve — but the fit shrinks once the
+    // 33.5px without the reserve — but the fit shrinks once the
     // controls' height + clearance is reserved (91.2px in
     // jsdom, where the controls have no layout to measure:
     // the width-aware fallback height, 83.2px at the 1440px
-    // fallback width, + 8px half-space).
+    // fallback width, + 8px half-space). (33.5px, not 32.4px:
+    // the full-width columns lift the no-reserve fit too.)
     const el = createDeck(`# One\n\n- ${'word '.repeat(190)}\n`);
     expect(varOf(el, '--wd-reserve-bottom')).toBe('91.2px');
     const size = parseFloat(varOf(el, '--wd-font-body'));
-    expect(size).toBeCloseTo(29.9, 1);
-    expect(size).toBeLessThan(32.4);
+    expect(size).toBeCloseTo(31, 1);
+    expect(size).toBeLessThan(33.5);
     expect(size).toBeGreaterThan(14);
   });
 

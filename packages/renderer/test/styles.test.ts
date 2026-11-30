@@ -43,6 +43,25 @@ describe('generated token values in the stylesheet', () => {
   });
 });
 
+describe('no content-width cap (issue #133)', () => {
+  it('the stylesheet carries no --wd-content-max-width and no max-width on title, label or grid', () => {
+    // The 1200px bound is gone: the title, the section label
+    // and the panels grid all span the full width (width: 100%
+    // of the screen minus its padding). The hero panel box
+    // keeps its own 720px max, and panel images keep
+    // max-width: 100% — those are deliberate, not the cap.
+    expect(DEFAULT_CSS).not.toContain('--wd-content-max-width');
+    for (const selector of ['.wd-title {', '.wd-section-label {', '.wd-panels {']) {
+      const start = DEFAULT_CSS.indexOf(selector);
+      expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+      const block = DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+      expect(block).not.toContain('max-width');
+    }
+    expect(DEFAULT_CSS).toContain('max-width: var(--wd-hero-max-width);');
+    expect(DEFAULT_CSS).toContain('.wd-panel img {');
+  });
+});
+
 describe('dark-screen chrome (issue #74)', () => {
   it('the label and cue use the dark muted on dark screens, and the cue fades to the dark background', () => {
     // The values are the settled dark theme tokens; the ratios are
