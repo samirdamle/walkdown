@@ -179,7 +179,7 @@ describe('one token source', () => {
     expect(ZOOM_STEP).toBe(1.1);
     expect(ZOOM_MIN_STEPS).toBe(-4);
     expect(ZOOM_MAX_STEPS).toBe(4);
-    expect(FONT_BODY_MAX_PX).toBe(32);
+    expect(FONT_BODY_MAX_PX).toBe(80);
     expect([FONT_TITLE_MIN_PX, FONT_TITLE_VW, FONT_TITLE_PX, FONT_TITLE_MAX_PX]).toEqual([24, 3.2, 10, 56]);
     expect([FONT_CODE_MIN_PX, FONT_CODE_VW, FONT_CODE_PX, FONT_CODE_MAX_PX]).toEqual([14, 1.1, 6, 18]);
     expect(FONT_SMALL_PX).toBe(14);
@@ -204,7 +204,7 @@ describe('one token source', () => {
   });
 
   it('Proposal tokens are marked, Settled tokens are not', () => {
-    expect(PROPOSAL_TOKENS).toHaveLength(22);
+    expect(PROPOSAL_TOKENS).toHaveLength(21);
     expect(PROPOSAL_TOKENS).toContain('--wd-nav-menu-max-height');
     expect(PROPOSAL_TOKENS).toContain('--wd-stack-offset');
     expect(PROPOSAL_TOKENS).toContain('--wd-stack-scale-step');
@@ -212,6 +212,7 @@ describe('one token source', () => {
     expect(PROPOSAL_TOKENS).toContain('--wd-stack-visible-behind');
     expect(PROPOSAL_TOKENS).toContain('--wd-color-thumb');
     expect(PROPOSAL_TOKENS).not.toContain('--wd-font-floor');
+    expect(PROPOSAL_TOKENS).not.toContain('--wd-font-body');
     expect(PROPOSAL_TOKENS).not.toContain('--wd-color-accent');
     expect(TOKEN_META['--wd-font-floor'].status).toBe('settled');
     expect(TOKEN_META['--wd-nav-menu-max-height'].status).toBe('proposal');
