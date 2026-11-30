@@ -125,7 +125,7 @@ export interface LayoutInput {
    * from `getComputedStyle(document.documentElement).fontSize`
    * by the renderer. The fitted type scales by (rootPx / 16),
    * never below 1 (§7.3): a larger root gets a proportionally
-   * larger deck, and the settled 14px floor / 32px ceiling are
+   * larger deck, and the settled 14px floor / 80px ceiling are
    * the sizes at the 16px default root.
    */
   rootFontSizePx?: number;

@@ -176,7 +176,14 @@ export class LayoutController {
     try {
       let size = this._fittedBodyPx;
       let guard = 0;
-      while (size > floorPx && el.scrollHeight > el.clientHeight + 4 && guard < 24) {
+      // The guard bounds the synchronous loop, not the shrink:
+      // it must cover the whole distance from the fitted size
+      // to the floor. That distance grew with the 80px ceiling
+      // (issue #131) and grows further with zoom, so it is
+      // computed from the fitted size — the old constant 24
+      // only covered the 32px ceiling at small roots.
+      const maxSteps = Math.ceil(size - floorPx) + 1;
+      while (size > floorPx && el.scrollHeight > el.clientHeight + 4 && guard < maxSteps) {
         size = Math.max(floorPx, size - 1);
         this._deckEl.style.setProperty('--wd-font-body', `${size}px`);
         guard++;

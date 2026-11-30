@@ -33,7 +33,7 @@ export interface ColorSet {
 /** Every token in the JSON, as written — the machine-readable mirror. */
 export const TOKEN_META = {
   "--wd-font-title": { property: "Screen title size", status: "proposal", min: "24px", preferred: "3.2vw + 10px × title factor", max: "56px", units: "px / vw", settledDate: null, settledSource: null },
-  "--wd-font-body": { property: "Panel body size", status: "proposal", min: "14px", preferred: "largest size that fits visible content (content-fit; see design-policies §2.2)", max: "32px", units: "px / vw", settledDate: null, settledSource: null },
+  "--wd-font-body": { property: "Panel body size", status: "settled", min: "14px", preferred: "largest size that fits visible content (content-fit; see design-policies §2.2)", max: "80px", units: "px / vw", settledDate: "2026-11-30", settledSource: "Samir's decision 2026-11-30 (presentation/projector legibility; supersedes the 32px proposal ceiling)" },
   "--wd-font-code": { property: "Panel code size", status: "proposal", min: "14px", preferred: "1.1vw + 6px", max: "18px", units: "px / vw", settledDate: null, settledSource: null },
   "--wd-font-small": { property: "Caption / small size", status: "proposal", min: "14px", preferred: null, max: "14px", units: "px / vw", settledDate: null, settledSource: null },
   "--wd-font-floor": { property: "Absolute type floor", status: "settled", min: "14px", preferred: null, max: null, units: "px", settledDate: "2026-11-26", settledSource: "Samir's decision 2026-11-26 (supersedes brief §15.6's 12px floor)" },
@@ -78,7 +78,6 @@ export const TOKEN_META = {
 /** Names of the Proposal tokens — Settled tokens are never in this list. */
 export const PROPOSAL_TOKENS: readonly string[] = [
   "--wd-font-title",
-  "--wd-font-body",
   "--wd-font-code",
   "--wd-font-small",
   "--wd-line-height-body",
@@ -137,8 +136,8 @@ export const ZOOM_STEP = 1.1;
 export const ZOOM_MIN_STEPS = -4;
 // --wd-zoom-step (settled; max)
 export const ZOOM_MAX_STEPS = 4;
-// PROPOSAL — --wd-font-body (proposal; max)
-export const FONT_BODY_MAX_PX = 32;
+// --wd-font-body (settled; max)
+export const FONT_BODY_MAX_PX = 80;
 // PROPOSAL — --wd-font-title (proposal; min)
 export const FONT_TITLE_MIN_PX = 24;
 // PROPOSAL — --wd-font-title (proposal; preferred vw term)

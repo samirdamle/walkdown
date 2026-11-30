@@ -842,7 +842,7 @@ lengths, container size) → CSS variables + column count. It MUST:
    *total* content of the screen — all panels, visible or not
    yet revealed — in the container (content-fit — the fit is
    computed once per screen from the total text of all its
-   panels, between the 14px floor in §7.3 and the 32px
+   panels, between the 14px floor in §7.3 and the 80px
    ceiling), then measure real overflow of the full content
    after rendering and shrink further if the estimate was
    optimistic. The fitted size is FIXED for the screen: it
@@ -899,16 +899,22 @@ lengths, container size) → CSS variables + column count. It MUST:
   engine degrades to scroll (§7.4) sooner rather than shrink
   type below the floor. The floor is 14px on every
   container; what grows on larger containers is the *fit* — a
-  sparse screen grows toward the 32px ceiling instead of
+  sparse screen grows toward the 80px ceiling instead of
   sitting at a formula floor.
+- **Body ceiling (settled, Samir's decision 2026-11-30, presentation/projector legibility): 80px maximum.**
+  Body text MUST NOT render above 80px at the 16px default root
+  (the ceiling scales with the root like the floor, below); the
+  fit only reaches it on sparse screens on large viewports, and
+  a dense screen stays small. A one-word panel may render at
+  the 80px ceiling — that is intended.
 - **Root font size (settled 2026-11-26, issue #76): the fitted
   type scales with the user's root font size.** The renderer
   reads `getComputedStyle(document.documentElement).fontSize`
   on every layout pass, and the engine multiplies the fitted
   sizes by `(rootPx / 16)` — floor, ceiling, title, code and
-  small text alike, so the fitted range keeps its 2.29× ratio
+  small text alike, so the fitted range keeps its 5.71× ratio
   at any root. The factor is never below 1: a smaller root
-  still gets the settled 14px / 32px sizes. At the 16px
+  still gets the settled 14px / 80px sizes. At the 16px
   default root the sizes are unchanged. Zoom still multiplies
   on top of the scaled size, bounded by the scaled floor
   below. The demo opts into OS text scaling with

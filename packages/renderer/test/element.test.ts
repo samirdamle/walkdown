@@ -193,8 +193,8 @@ describe('<walkdown-deck> with the sample deck', () => {
     expect(window.getComputedStyle(h2).fontWeight).toBe('bold');
     expect(panel.textContent).toContain('Simple, magical presentation from Markdown');
     // The added h2 line does not shrink the hero fit: the
-    // estimator still lands on the 32px ceiling at desktop.
-    expect(varOf(el, '--wd-font-body')).toBe('32px');
+    // estimator still lands on the 80px ceiling at desktop.
+    expect(varOf(el, '--wd-font-body')).toBe('80px');
   });
 
   it('reveals panels in sequence order on the sequence screen', () => {
@@ -709,8 +709,8 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     Object.defineProperty(screen, 'scrollHeight', { value: 400, configurable: true });
     Object.defineProperty(screen, 'clientHeight', { value: 600, configurable: true });
     el.setContainerSize(1440, 900);
-    // One short panel fits at the 32px ceiling.
-    expect(varOf(el, '--wd-font-body')).toBe('32px');
+    // One short panel fits at the 80px ceiling.
+    expect(varOf(el, '--wd-font-body')).toBe('80px');
   });
 
   it('the fitted size is fixed for the screen: total content sets it from the first step', () => {
@@ -719,7 +719,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     // the title (spec §4.1: top-of-screen markers only).
     const el = createDeck(`<!-- reveal: step -->\n\n# Mixed\n\n- Short.\n\n- ${long}\n`);
     // The fit is computed from the TOTAL content (short + long),
-    // once, at the first step — 26.7px, not the 32px ceiling
+    // once, at the first step — 26.7px, not the 80px ceiling
     // the first panel alone would allow. (It was 27.2px before
     // the width-aware reserve fallback: the jsdom reserve is
     // 91.2px now, not 68px, so the fit has less height.)
@@ -735,7 +735,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
 
   it('the fit reserves the bottom controls: a screen that fits the full viewport fits smaller with the reserve', () => {
     // ~950 characters in one panel fits the 900px viewport at
-    // the 32px ceiling without the reserve — but not once the
+    // 32.4px without the reserve — but the fit shrinks once the
     // controls' height + clearance is reserved (91.2px in
     // jsdom, where the controls have no layout to measure:
     // the width-aware fallback height, 83.2px at the 1440px
@@ -743,7 +743,8 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     const el = createDeck(`# One\n\n- ${'word '.repeat(190)}\n`);
     expect(varOf(el, '--wd-reserve-bottom')).toBe('91.2px');
     const size = parseFloat(varOf(el, '--wd-font-body'));
-    expect(size).toBeLessThan(32);
+    expect(size).toBeCloseTo(29.9, 1);
+    expect(size).toBeLessThan(32.4);
     expect(size).toBeGreaterThan(14);
   });
 
@@ -774,22 +775,22 @@ describe('root font size scaling (§7.3, issue #76)', () => {
     document.documentElement.style.fontSize = '20px';
     const el = createDeck('# Short\n\n- One short bullet.\n');
     // One short panel fits at the ceiling at both roots:
-    // 32px at the 16px default, 40px at the 20px root.
-    expect(varOf(el, '--wd-font-body')).toBe('40px');
+    // 80px at the 16px default, 100px at the 20px root.
+    expect(varOf(el, '--wd-font-body')).toBe('100px');
     expect(varOf(el, '--wd-font-floor')).toBe('17.5px');
     expect(varOf(el, '--wd-font-small')).toBe('17.5px');
   });
 
   it('the default root is unchanged', () => {
     const el = createDeck('# Short\n\n- One short bullet.\n');
-    expect(varOf(el, '--wd-font-body')).toBe('32px');
+    expect(varOf(el, '--wd-font-body')).toBe('80px');
     expect(varOf(el, '--wd-font-floor')).toBe('14px');
   });
 
   it('a smaller root is clamped to the default sizes', () => {
     document.documentElement.style.fontSize = '12px';
     const el = createDeck('# Short\n\n- One short bullet.\n');
-    expect(varOf(el, '--wd-font-body')).toBe('32px');
+    expect(varOf(el, '--wd-font-body')).toBe('80px');
     expect(varOf(el, '--wd-font-floor')).toBe('14px');
   });
 

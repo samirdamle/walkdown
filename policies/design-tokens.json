@@ -57,14 +57,14 @@
         "css-var-clamp",
         "fixture-screenshot"
       ],
-      "max": "32px",
+      "max": "80px",
       "min": "14px",
       "name": "--wd-font-body",
       "preferred": "largest size that fits visible content (content-fit; see design-policies \u00a72.2)",
       "property": "Panel body size",
-      "settled_date": null,
-      "settled_source": null,
-      "status": "proposal",
+      "settled_date": "2026-11-30",
+      "settled_source": "Samir's decision 2026-11-30 (presentation/projector legibility; supersedes the 32px proposal ceiling)",
+      "status": "settled",
       "units": [
         "px",
         "vw"
