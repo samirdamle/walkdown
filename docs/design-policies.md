@@ -95,7 +95,7 @@ container or the panel count changes.
 | Role | Formula (preferred) | Min | Max |
 | ---- | ------------------- | --- | --- |
 | Screen title | `clamp(24px, 3.2vw + 10px, 56px)` × title factor | 24px | 56px |
-| Panel body | content-fit: largest size that fits the screen's total content (§2.2), less the bottom-controls reserve | 14px **[Proposal]** | 32px **[Proposal]** |
+| Panel body | content-fit: largest size that fits the screen's total content (§2.2), less the bottom-controls reserve | 14px **[Settled]** | 80px **[Settled]** |
 | Panel code | `clamp(14px, 1.1vw + 6px, 18px)` | 14px | 18px |
 | Caption / small text | `14px` (fixed — the floor raise makes its min and max coincide, so the old `0.85vw + 7px` preferred term can never apply) | 14px | 14px |
 
@@ -125,7 +125,7 @@ the ceiling by the title factor, never the floor. For the body
 the count factor is subsumed by the content-fit (§2.2): more
 panels means more content to fit, so the fit shrinks the type
 by itself, and the old `1.25vw + 7px` body formula is gone —
-a sparse screen now grows to the 32px ceiling at any width,
+a sparse screen now grows to the 80px ceiling on wide screens,
 and only a dense screen shrinks.
 
 | Panels | Count factor | Title factor |
@@ -163,14 +163,14 @@ looks wrong, the formula is wrong — say so in review.
 | 4–6 | 24 | 30.4 | 49.3 |
 | 7–8 | 24 | 29.4 | 47.6 |
 
-**Panel body** (px) — content-fit **[Proposal]**. The engine
-chooses the largest size, 14px floor to 32px ceiling, whose
+**Panel body** (px) — content-fit **[Settled 2026-11-30]**. The engine
+chooses the largest size, 14px floor to 80px ceiling, whose
 estimated screen height fits the container (line-height 1.55,
 average glyph 0.5em wide, 60ch line-length cap, column count
 from the panel total). The floor and ceiling are the sizes at
 the 16px default root: both scale with the user's root font
 size, factor (rootPx / 16), never below 1 (spec §7.3), so the
-14→32 range keeps its 2.29× ratio at any root. The renderer
+14→80 range keeps its 5.71× ratio at any root. The renderer
 then measures the real overflow and shrinks further if the
 estimate was optimistic.
 The fit runs on the TOTAL content of all panels on the screen
@@ -185,18 +185,19 @@ Examples, 120 characters per panel:
 
 | Panels | 360 px | 768 px | 1440 px |
 | ------ | ------ | ------ | ------- |
-| 1 | 32 | 32 | 32 |
-| 2–3 | 24.6 | 30.1 | 32 |
+| 1 | 46.1 | 67.3 | 80 |
+| 2–3 | 24.6 | 30.1 | 50.8 |
 | 4–6 | 15.8 | 22.6 | 31.7 |
-| 7–8 | 12 | 17.4 | 25.4 |
+| 7–8 | 14 | 17.4 | 25.4 |
 
 And by amount of content, at 1440×900: one panel of 30
-characters → 32px (the ceiling); four panels of 200 characters
+characters → 80px (the ceiling); four panels of 200 characters
 each → 26.2px; eight panels of 900 characters at 360×640 →
 14px, scrolling. Read the 360 px column as the fit doing its
-job: on a phone a sparse screen grows to the ceiling, and only
-a dense screen reaches the floor — a sparse phone screen has
-no reason to sit at 14px when 32px fits.
+job: on a phone the fit is height-bound — one panel of 120
+characters reaches 46.1px, not the ceiling — and only a dense
+screen reaches the floor; a sparse phone screen has no reason
+to sit at 14px when 46.1px fits.
 
 **Panel code** (px): 14 at 360 px, 14.4 at 768 px, 18 at 1440 px.
 **Caption / small text** (px): 14 at every width — the floor
@@ -359,16 +360,19 @@ shrink toward its floor; only then does the layout degrade
 - **Panel padding:** §3.2 — 16px at 360 px, 23px at 768 px,
   32px at 1440 px. Padding grows with the screen so a large
   card does not feel like a small card scaled up.
-- **Corner radius [Settled 2026-11-25]:**
-  `clamp(8px, 0.8vw + 4px, 18px)` — 8px at 360 px, 10px at
-  768 px, 16px at 1440 px. Why this shape: radius grows gently
-  with the screen, so a phone card does not look bubbly and a
-  desktop card does not look square. The ceiling (18px) matters
-  most: without it, a wide card's corners would keep growing
-  until the card looked like a pill. Radius is a function of
-  the container, not of the card's own size — a small card and
-  a large card on the same screen share one radius, which is
-  what makes them read as a set.
+- **Corner radius [Settled 2026-11-30]:**
+  `clamp(8px, 1.5vw + 3px, 64px)` — 8px at 360 px, 15px at
+  768 px, 25px at 1440 px, 32px at 1920 px, 61px at 3840 px.
+  Why this shape: radius tracks the window, so a card on a
+  projector reads as rounded next to 80px body type instead
+  of square — the old 18px ceiling stopped scaling while
+  everything else grew. The ceiling (64px) still matters:
+  without it, a very wide card's corners would keep growing
+  until the card looked like a pill; 64px binds only above
+  ~4067px wide. Radius is a function of the container, not
+  of the card's own size — a small card and a large card on
+  the same screen share one radius, which is what makes them
+  read as a set.
 - **Border and shadow [Proposal].** A panel has a subtle border
   (`1px`, low-contrast against the panel background) and a soft
   shadow (blur `clamp(8px, 1vw + 4px, 16px)`, offset 0, low
@@ -411,9 +415,9 @@ A screen with one panel is a hero **[Settled]** (spec §7.4):
 larger type, centred, more breathing room. The policies:
 
 - The panel's max-width is `min(720px, 100%)` **[Settled 2026-11-25]**.
-  Why 720px: at the 32px body ceiling it holds about 45
-  characters per line — the short end of the line-length range
-  (§2.3) — and at the 56px title ceiling it holds a short title without
+  Why 720px: at the 80px body ceiling it holds about 18
+  characters per line — a hero's short lines stay short — and at
+  the 56px title ceiling it holds a short title without
   wrapping into a tower. Wider than that, a hero stops feeling
   like a title card and starts feeling like a lost paragraph.
 - Minimum height `clamp(240px, 45vh, 520px)` **[Settled 2026-11-25]** —
@@ -727,7 +731,7 @@ needs rewriting, not a row to skip.
 | Token | Property | Min | Preferred | Max | Units | Status | Enforcement |
 | ----- | -------- | --- | --------- | --- | ----- | ------ | ----------- |
 | `--wd-font-title` | Screen title size | 24px | `3.2vw + 10px` × title factor | 56px | px / vw | Proposal | CSS var + clamp; fixture screenshot |
-| `--wd-font-body` | Panel body size | 14px | largest size that fits total screen content (content-fit, §2.2), less bottom-controls reserve | 32px | px / vw | Proposal | CSS var + clamp; fixture screenshot |
+| `--wd-font-body` | Panel body size | 14px | largest size that fits total screen content (content-fit, §2.2), less bottom-controls reserve | 80px | px / vw | **Settled** | CSS var + clamp; fixture screenshot |
 | `--wd-font-code` | Panel code size | 14px | `1.1vw + 6px` | 18px | px / vw | Proposal | CSS var + clamp |
 | `--wd-font-small` | Caption / small size | 14px | — | 14px | px / vw | Proposal | CSS var + clamp |
 | `--wd-font-floor` | Absolute type floor | 14px | — | — | px | **Settled** | Layout-engine check; validator rule |
@@ -742,7 +746,7 @@ needs rewriting, not a row to skip.
 | `--wd-gap-panel` | Gap between panels | 12px | `2vw + 4px` | 28px | px / vw | Proposal | CSS var + clamp |
 | `--wd-gap-title` | Gap, title to panels | 16px | `2.5vw + 6px` | 36px | px / vw | Proposal | CSS var + clamp |
 | `--wd-pad-panel` | Padding inside a panel | 16px | `2vw + 8px` | 32px | px / vw | Proposal | CSS var + clamp |
-| `--wd-radius-panel` | Panel corner radius | 8px | `0.8vw + 4px` | 18px | px / vw | Settled 2026-11-25 | CSS var + clamp |
+| `--wd-radius-panel` | Panel corner radius | 8px | `1.5vw + 3px` | 64px | px / vw | Settled 2026-11-30 | CSS var + clamp |
 | `--wd-panel-min-width` | Minimum column width | 240px | 260px | — | px | Proposal (range Settled) | Layout-engine check |
 | `--wd-content-max-width` | Maximum screen content width | — | — | 1200px | px | Settled 2026-11-25 | Layout-engine check; fixture screenshot |
 | `--wd-cols-max` | Maximum columns | — | 3 | 3 | count | Settled 2026-11-25 | Layout-engine check |
@@ -792,8 +796,8 @@ records the settled value.
    dominate; a shorter one (35vh) would make image panels
    feel cramped.
 5. **Corner radius scaling with the container (§4.1).**
-   *Settled value: the gentle clamp as written*
-   (`8px` to `18px`). The alternative is a fixed 12px radius
+   *Settled value: the viewport-proportional clamp as written*
+   (`8px` to `64px`). The alternative is a fixed 12px radius
    everywhere — simpler, but a phone card and a desktop card
    would share a radius that suits neither quite as well.
 6. **Breakpoints vs pure fluid layout (§6, spec §7.1).**

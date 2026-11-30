@@ -64,20 +64,21 @@ describe('type scale (design-policies §2.2 computed values)', () => {
     expect(varPx(layout(1440, 900, 8), '--wd-font-title')).toBeCloseTo(47.6, 0);
 
     // Panel body is content-fit now (§2.2), not a viewport
-    // formula — 120 chars per panel: 1 → 32 / 32 / 32;
-    // 2–3 → 24.6 / 30.1 / 32; 4–6 → 15.8 / 22.6 / 31.7;
-    // 7–8 → 14 / — / 25.4. Sparse screens grow to the 32px
-    // ceiling at every width; only dense screens shrink.
-    expect(layout(360, 800, 1).fontBodyPx).toBe(32);
-    // The hero tagline is 42 chars: it still fits at the 32px
+    // formula — 120 chars per panel: 1 → 46.1 / 67.3 / 80;
+    // 2–3 → 24.6 / 30.1 / 50.8; 4–6 → 15.8 / 22.6 / 31.7;
+    // 7–8 → 14 / 17.4 / 25.4. Sparse screens grow to the 80px
+    // ceiling on wide screens; on a phone the fit is
+    // height-bound well below it; only dense screens shrink.
+    expect(layout(360, 800, 1).fontBodyPx).toBeCloseTo(46.1, 0);
+    // The hero tagline is 42 chars: it still fits at the 80px
     // ceiling at desktop and phone widths.
-    expect(layout(1440, 900, 1, 42).fontBodyPx).toBe(32);
-    expect(layout(360, 800, 1, 42).fontBodyPx).toBe(32);
-    expect(layout(768, 800, 1).fontBodyPx).toBe(32);
-    expect(layout(1440, 900, 1).fontBodyPx).toBe(32);
+    expect(layout(1440, 900, 1, 42).fontBodyPx).toBe(80);
+    expect(layout(360, 800, 1, 42).fontBodyPx).toBe(80);
+    expect(layout(768, 800, 1).fontBodyPx).toBeCloseTo(67.3, 0);
+    expect(layout(1440, 900, 1).fontBodyPx).toBe(80);
     expect(layout(360, 800, 3).fontBodyPx).toBeCloseTo(24.6, 0);
     expect(layout(768, 800, 3).fontBodyPx).toBeCloseTo(30.1, 0);
-    expect(layout(1440, 900, 3).fontBodyPx).toBe(32);
+    expect(layout(1440, 900, 3).fontBodyPx).toBeCloseTo(50.8, 0);
     expect(layout(360, 800, 6).fontBodyPx).toBeCloseTo(15.8, 0);
     expect(layout(768, 800, 6).fontBodyPx).toBeCloseTo(22.6, 0);
     expect(layout(1440, 900, 6).fontBodyPx).toBeCloseTo(31.7, 0);
@@ -107,10 +108,48 @@ describe('type scale (design-policies §2.2 computed values)', () => {
     expect(titleFactor(8)).toBe(0.85);
     // The body sits at the 14px absolute floor on a dense
     // phone screen: the fit grows a sparse phone screen to
-    // the ceiling (1×120 chars → 32px) and only a dense one
-    // reaches the floor (8×120 chars → 14px, scrolling).
-    expect(layout(360, 800, 1, 120).fontBodyPx).toBe(32);
+    // 46.1px (1×120 chars — height-bound, not ceiling-bound)
+    // and only a dense one reaches the floor (8×120 chars →
+    // 14px, scrolling).
+    expect(layout(360, 800, 1, 120).fontBodyPx).toBeCloseTo(46.1, 0);
     expect(layout(360, 800, 8, 120).fontBodyPx).toBe(14);
+  });
+});
+
+describe('panel radius (design-policies §9.5, issue #135)', () => {
+  it('grows with the viewport: 8.4 / 14.5 / 18.4 / 24.6 / 31.8 / 60.6', () => {
+    // clamp(8px, 1.5vw + 3px, 64px) — the radius tracks the
+    // window, not the content: a small card and a large card
+    // on the same screen share one radius, which is what
+    // makes them read as a set (§9.5). At 1920px the radius
+    // is 31.8px — 0.4x the 80px body ceiling landing in #131 —
+    // where the old 18px cap read as square next to it.
+    expect(varPx(layout(360, 800, 1), '--wd-radius-panel')).toBeCloseTo(8.4, 1);
+    expect(varPx(layout(768, 800, 1), '--wd-radius-panel')).toBeCloseTo(14.5, 0);
+    expect(varPx(layout(1024, 900, 1), '--wd-radius-panel')).toBeCloseTo(18.4, 0);
+    expect(varPx(layout(1440, 900, 1), '--wd-radius-panel')).toBeCloseTo(24.6, 0);
+    expect(varPx(layout(1920, 1080, 1), '--wd-radius-panel')).toBeCloseTo(31.8, 0);
+    expect(varPx(layout(3840, 2160, 1), '--wd-radius-panel')).toBeCloseTo(60.6, 0);
+  });
+
+  it('is the same on every screen at one viewport width', () => {
+    // Radius is a function of the container (§9.5), not of
+    // the content — unlike the fitted body size, it does not
+    // vary with panel count, so the deck reads as a set
+    // while walking it.
+    for (const n of [1, 3, 6, 8]) {
+      expect(varPx(layout(1920, 1080, n), '--wd-radius-panel')).toBeCloseTo(31.8, 0);
+    }
+  });
+
+  it('keeps growing past 1920px and only caps at 64px', () => {
+    expect(varPx(layout(2560, 1440, 1), '--wd-radius-panel')).toBeCloseTo(41.4, 0);
+    // The 64px max binds only above ~4067px wide.
+    expect(varPx(layout(5120, 2880, 1), '--wd-radius-panel')).toBe(64);
+  });
+
+  it('never drops below the 8px floor', () => {
+    expect(varPx(layout(320, 800, 1), '--wd-radius-panel')).toBe(8);
   });
 });
 
@@ -129,23 +168,38 @@ describe('type floor and zoom (§7.3)', () => {
   });
 
   it('zoom multiplies the computed size and is bounded by the floor below', () => {
-    // 1440px, 1 panel, 120 chars: body 32px at zoom 0 → ×1.4641 at +4.
-    expect(layout(1440, 900, 1, 120, 4).fontBodyPx).toBeCloseTo(32 * 1.4641, 0);
-    // 360px, 1 panel: body 32px at zoom 0, 21.8px zoomed fully
+    // 1440px, 1 panel, 120 chars: body 80px at zoom 0 → ×1.4641 at +4.
+    expect(layout(1440, 900, 1, 120, 4).fontBodyPx).toBeCloseTo(80 * 1.4641, 0);
+    // 360px, 1 panel: body 46.1px at zoom 0, 31.4px zoomed fully
     // out; a dense screen already at the floor stays there
     // when zooming out (zooming in from the floor grows again).
-    expect(layout(360, 800, 1, 120, -4).fontBodyPx).toBeCloseTo(21.8, 0);
+    expect(layout(360, 800, 1, 120, -4).fontBodyPx).toBeCloseTo(31.4, 0);
     expect(layout(360, 800, 8, 900, -4).fontBodyPx).toBe(14);
     expect(layout(360, 800, 8, 900, 0).fontBodyPx).toBe(14);
   });
 });
 
 describe('content-fit font sizing (design-policies §2.2)', () => {
-  it('a single short panel gets the 32px ceiling', () => {
+  it('a single short panel gets the 80px ceiling', () => {
     // Samir's example: one bullet, ~30 characters → huge.
     // (At zoom 0 the fit is the body size, so fontBodyPx is the
     // fit here; the pre-zoom fit has no var of its own.)
-    expect(layout(1440, 900, 1, 30).fontBodyPx).toBe(32);
+    expect(layout(1440, 900, 1, 30).fontBodyPx).toBe(80);
+  });
+
+  it('a one-word panel reaches the 80px ceiling (issue #131)', () => {
+    // Samir's accepted case: a sparse screen on a large
+    // viewport may render body text at the 80px ceiling.
+    expect(layout(1440, 900, 1, 5).fontBodyPx).toBe(80);
+  });
+
+  it('a phone viewport is unchanged by the ceiling raise (issue #131)', () => {
+    // These fits were below the old 32px ceiling, so the raise
+    // cannot move them: the fit, not the ceiling, binds.
+    expect(layout(360, 800, 6, 120).fontBodyPx).toBeCloseTo(15.8, 0);
+    expect(layout(360, 800, 8, 120).fontBodyPx).toBe(14);
+    expect(layout(768, 800, 3, 120).fontBodyPx).toBeCloseTo(30.1, 0);
+    expect(layout(768, 800, 6, 120).fontBodyPx).toBeCloseTo(22.6, 0);
   });
 
   it('denser content gets a distinctly smaller size that still fits', () => {
@@ -153,7 +207,7 @@ describe('content-fit font sizing (design-policies §2.2)', () => {
     // below the ceiling, and the screen still does not scroll.
     const dense = layout(1440, 900, 4, 200);
     expect(dense.fontBodyPx).toBeCloseTo(26.2, 0);
-    expect(dense.fontBodyPx).toBeLessThan(32);
+    expect(dense.fontBodyPx).toBeLessThan(80);
   });
 
   it('very long content bottoms out at the 14px floor', () => {
@@ -163,7 +217,7 @@ describe('content-fit font sizing (design-policies §2.2)', () => {
 
   it('more content never yields a larger size', () => {
     const sizes = [30, 120, 400, 900].map((chars) => layout(1440, 900, 4, chars).fontBodyPx);
-    expect(sizes).toEqual([32, 31.7, 18.8, 14]);
+    expect(sizes).toEqual([62.7, 31.7, 18.8, 14]);
     for (let i = 1; i < sizes.length; i++) expect(sizes[i]).toBeLessThanOrEqual(sizes[i - 1]);
   });
 
@@ -179,7 +233,7 @@ describe('content-fit font sizing (design-policies §2.2)', () => {
       gapPanelPx: 28,
     };
     // One short panel fits at the ceiling.
-    expect(fitFontSize({ ...geo, contentLengths: [30] })).toBe(32);
+    expect(fitFontSize({ ...geo, contentLengths: [30] })).toBe(80);
     // A wall of text does not fit even at the floor.
     expect(fitFontSize({ ...geo, contentLengths: [20000] })).toBe(14);
     // The estimate never exceeds the container at the fitted size…
@@ -189,7 +243,7 @@ describe('content-fit font sizing (design-policies §2.2)', () => {
     expect(
       estimateScreenHeight({ ...geo, columns: 3, columnWidth: 381, contentLengths: [200, 200, 200, 200], fontBodyPx: fit + 0.2 }),
     ).toBeGreaterThan(900);
-    expect(FONT_BODY_MAX_PX).toBe(32);
+    expect(FONT_BODY_MAX_PX).toBe(80);
   });
 
   it('the fit reserves the bottom controls (§7.2)', () => {
@@ -204,12 +258,13 @@ describe('content-fit font sizing (design-policies §2.2)', () => {
       gapPanelPx: 28,
     };
     // 950 characters in one panel fits the full 900px viewport
-    // at the 32px ceiling — but not once the controls' height +
-    // clearance (64px) is reserved from the available height.
+    // at 32.4px — but the fit shrinks once the controls'
+    // height + clearance (64px) is reserved from the
+    // available height.
     const noReserve = fitFontSize({ ...geo, contentLengths: [950] });
-    expect(noReserve).toBe(32);
+    expect(noReserve).toBeCloseTo(32.4, 1);
     const reserved = fitFontSize({ ...geo, contentLengths: [950], reservedBottomPx: 64 });
-    expect(reserved).toBeLessThan(32);
+    expect(reserved).toBeLessThan(noReserve);
     expect(reserved).toBeGreaterThan(14);
     // The reserved fit really fits the reduced height.
     expect(estimateScreenHeight({ ...geo, contentLengths: [950], fontBodyPx: reserved })).toBeLessThanOrEqual(900 - 64);
@@ -298,7 +353,7 @@ describe('root font size scaling (§7.3, issue #76)', () => {
     expect(fontScaleFactor(24)).toBe(1.5);
     expect(fontScaleFactor(32)).toBe(2);
     // A smaller root still gets the settled sizes — the deck
-    // never renders below the 14px floor / 32px ceiling.
+    // never renders below the 14px floor / 80px ceiling.
     expect(fontScaleFactor(12)).toBe(1);
     expect(fontScaleFactor(8)).toBe(1);
     // Non-finite or non-positive roots fall back to 16.
@@ -325,19 +380,19 @@ describe('root font size scaling (§7.3, issue #76)', () => {
 
   it('a larger root scales the ceiling case proportionally', () => {
     // One short panel fits at the ceiling at both roots:
-    // 32px at the 16px root, 40px at the 20px root.
+    // 80px at the 16px root, 100px at the 20px root.
     const base = layout(1440, 900, 1, 42);
     const scaled = computeLayout({ containerWidth: 1440, containerHeight: 900, panelCount: 1, contentLengths: [42], rootFontSizePx: 20 });
-    expect(base.fontBodyPx).toBe(32);
-    expect(scaled.fontBodyPx).toBe(40);
-    expect(varPx(scaled, '--wd-font-body')).toBe(40);
+    expect(base.fontBodyPx).toBe(80);
+    expect(scaled.fontBodyPx).toBe(100);
+    expect(varPx(scaled, '--wd-font-body')).toBe(100);
     expect(varPx(scaled, '--wd-font-floor')).toBe(17.5);
     expect(varPx(scaled, '--wd-font-small')).toBe(17.5);
     // Title and code scale by the same 1.25×.
     expect(varPx(scaled, '--wd-font-title')).toBeCloseTo(varPx(base, '--wd-font-title') * 1.25, 1);
     expect(varPx(scaled, '--wd-font-code')).toBeCloseTo(varPx(base, '--wd-font-code') * 1.25, 1);
-    // The fitted range keeps its 2.29× ratio: 40 / 17.5.
-    expect(40 / 17.5).toBeCloseTo(32 / 14, 3);
+    // The fitted range keeps its 5.71× ratio: 100 / 17.5.
+    expect(100 / 17.5).toBeCloseTo(80 / 14, 3);
   });
 
   it('a smaller root is clamped: identical to the default root', () => {
@@ -351,7 +406,7 @@ describe('root font size scaling (§7.3, issue #76)', () => {
     // scaled body is NOT 1.25× the default fit — the bigger
     // title leaves less height for the body. What the scale
     // guarantees is the bounds: the size stays inside the
-    // scaled [17.5, 40] range, and here it lands on the
+    // scaled [17.5, 100] range, and here it lands on the
     // scaled floor (the screen scrolls rather than shrinking
     // below it, §7.3).
     const scaled = computeLayout({ containerWidth: 360, containerHeight: 800, panelCount: 8, contentLengths: Array.from({ length: 8 }, () => 120), rootFontSizePx: 20 });
@@ -368,9 +423,9 @@ describe('root font size scaling (§7.3, issue #76)', () => {
     for (const name of ['--wd-font-body', '--wd-font-title', '--wd-font-code', '--wd-font-small']) {
       expect(varPx(out, name)).toBeGreaterThanOrEqual(17.5);
     }
-    // Zooming in multiplies the scaled fit (40px ceiling → 44px at +1).
+    // Zooming in multiplies the scaled fit (100px ceiling → 110px at +1).
     const zoomed = computeLayout({ containerWidth: 1440, containerHeight: 900, panelCount: 1, contentLengths: [42], zoom: 1, rootFontSizePx: 20 });
-    expect(zoomed.fontBodyPx).toBeCloseTo(44, 0);
+    expect(zoomed.fontBodyPx).toBeCloseTo(110, 0);
   });
 
   it('fitFontSize honours passed bounds', () => {
@@ -378,7 +433,7 @@ describe('root font size scaling (§7.3, issue #76)', () => {
     expect(fitFontSize({ ...input, fontFloorPx: 17.5, fontCeilingPx: 40 })).toBe(40);
     expect(fitFontSize({ ...input, contentLengths: [5000], fontFloorPx: 17.5, fontCeilingPx: 40 })).toBe(17.5);
     // Defaults unchanged.
-    expect(fitFontSize(input)).toBe(32);
+    expect(fitFontSize(input)).toBe(80);
     expect(fitFontSize({ ...input, contentLengths: [5000] })).toBe(14);
   });
 });

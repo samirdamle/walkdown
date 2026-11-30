@@ -15,9 +15,9 @@
  *
  * Body type is content-fit (§2.2): the engine chooses the
  * largest body size whose estimated screen height fits the
- * container, between the floor and the ceiling (14px / 32px at
+ * container, between the floor and the ceiling (14px / 80px at
  * the 16px default root; both scale with the user's root font
- * size, §7.3, so the range keeps its 2.29× ratio), after
+ * size, §7.3, so the range keeps its 5.71× ratio), after
  * reserving the bottom controls' height plus clearance (see
  * `reservedBottomPx`). The estimate is conservative (average
  * glyph ≈ 0.5em, line-height 1.55); the renderer measures for
@@ -95,7 +95,7 @@ export function clampPx(min: number, preferred: number, max: number): number {
  * which the fitted type scales with the user's root font size
  * — `(rootPx / 16)`, never below 1. A larger browser default
  * (or OS text scaling) gets a proportionally larger deck; a
- * smaller root still gets the settled 14px floor / 32px
+ * smaller root still gets the settled 14px floor / 80px
  * ceiling, never smaller. Non-finite or non-positive roots
  * fall back to the 16px default.
  */
@@ -164,9 +164,9 @@ export interface FitFontSizeInput {
   gapPanelPx: number;
   /**
    * Floor / ceiling for the fit (CSS px). Default the settled
-   * 14px floor / 32px ceiling; the renderer passes the
+   * 14px floor / 80px ceiling; the renderer passes the
    * root-scaled bounds (§7.3), so the fitted range keeps its
-   * 2.29× ratio at any root size.
+   * 5.71× ratio at any root size.
    */
   fontFloorPx?: number;
   fontCeilingPx?: number;
@@ -178,9 +178,9 @@ export interface FitFontSizeInput {
  * fits the container — after reserving `reservedBottomPx` at
  * the bottom for the navigation controls plus clearance
  * (§7.2), so the fitted text never runs underneath them. The
- * bounds default to the settled 14px floor / 32px ceiling;
+ * bounds default to the settled 14px floor / 80px ceiling;
  * the renderer passes the root-scaled bounds (§7.3), so the
- * fitted range keeps its 2.29× ratio at any root size. Binary
+ * fitted range keeps its 5.71× ratio at any root size. Binary
  * search over a non-decreasing step function — as the size
  * grows, lines only get longer and taller, so the estimate
  * never shrinks. Returns the floor when even the floor does
@@ -274,7 +274,7 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   // the user's root font size — factor (rootPx / 16), never
   // below 1 — so a larger browser default (or OS text scaling)
   // gets a proportionally larger deck, and the fitted range
-  // keeps its 2.29× ratio (floor and ceiling scale together).
+  // keeps its 5.71× ratio (floor and ceiling scale together).
   // At the 16px default root the sizes are unchanged. The
   // title keeps its viewport clamp (the title factor scales
   // preferred + ceiling, never the floor); the body is
