@@ -175,42 +175,77 @@ function mapLinks(
  * just past the image's closing `)`, or null when there is no
  * well-formed image here.
  *
+ * CommonMark balanced parens (issue #126): `(` opens a level and the
+ * `)` that closes level 0 ends the source, so a URL may contain
+ * balanced parentheses — the same rule `scanLinkDestination` applies
+ * to links since #106. An unmatched `(` before the end of the string
+ * means no image (the text is left literal, §3.3). An empty source
+ * is not an image either. With `allowSpace` false — the renderInline
+ * rule — a space at depth 0 ends the source: what follows may be a
+ * `"title"` (issue #124), parsed in escaped form. A space inside
+ * balanced parens means no image. With `allowSpace` true — the
+ * plainText rule — a space is part of the source, as the old `[^)]+`
+ * had it, so the whole span strips to the alt text.
+ *
  * The title is parsed in escaped form (issue #124): renderInline
  * escapes `"` to `&quot;` before this runs, so the title is
  * `&quot;…&quot;` here — the same shape as #107's `scanTitle` for
  * links. Only double-quoted titles; a space before the closer with
  * no title, an unclosed quote, or anything between the title and
- * `)` means no image (the text is left literal, §3.3). The source
- * stops at the first `)` or whitespace — a paren URL in an image
- * src is a separate follow-up, NOT this issue.
+ * `)` means no image (the text is left literal, §3.3) — including
+ * a space after the title, which is why `![alt](pic.png "Title" )`
+ * is not an image here (it parses as a titled link instead, since
+ * #107 allows whitespace after its title).
  */
 function scanImage(
   text: string,
   start: number,
+  allowSpace: boolean,
 ): { src: string; title: string | null; end: number } | null {
+  let depth = 0;
   let i = start;
-  while (i < text.length && text[i] !== ')' && !/\s/.test(text[i] ?? '')) i++;
-  if (i === start) return null;
-  const src = text.slice(start, i);
-  if (text[i] === ')') return { src, title: null, end: i + 1 };
-  // Whitespace after the source: only a double-quoted title may follow.
-  while (i < text.length && /\s/.test(text[i] ?? '')) i++;
-  if (!text.startsWith('&quot;', i)) return null;
-  const titleStart = i + '&quot;'.length;
-  const titleEnd = text.indexOf('&quot;', titleStart);
-  if (titleEnd === -1) return null;
-  if (text[titleEnd + '&quot;'.length] !== ')') return null;
-  return { src, title: text.slice(titleStart, titleEnd), end: titleEnd + '&quot;'.length + 1 };
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') {
+      if (depth === 0) {
+        return i === start ? null : { src: text.slice(start, i), title: null, end: i + 1 };
+      }
+      depth--;
+    } else if (!allowSpace && /\s/.test(ch ?? '')) {
+      // A space ends the source (renderInline only): a `"title"`
+      // may follow, or there is no image. Inside balanced parens a
+      // space still means no image, as before.
+      if (depth !== 0 || i === start) return null;
+      const src = text.slice(start, i);
+      // Whitespace after the source: only a double-quoted title may
+      // follow — and the `)` must come right after its closing
+      // quote, with no whitespace in between (#124's rule).
+      let j = i;
+      while (j < text.length && /\s/.test(text[j] ?? '')) j++;
+      if (!text.startsWith('&quot;', j)) return null;
+      const titleStart = j + '&quot;'.length;
+      const titleEnd = text.indexOf('&quot;', titleStart);
+      if (titleEnd === -1) return null;
+      if (text[titleEnd + '&quot;'.length] !== ')') return null;
+      return { src, title: text.slice(titleStart, titleEnd), end: titleEnd + '&quot;'.length + 1 };
+    }
+    i++;
+  }
+  return null;
 }
 
 /**
  * Walk `text` left to right, replacing each `![alt](src "title")`
- * with `replace(alt, src, title)`. When no well-formed image
- * follows, the `!` is copied through and scanning resumes after
- * it. The alt is `[^\]]*`, as the old regex had it.
+ * with `replace(alt, src, title)`. The source is scanned with
+ * balanced parens (issue #126); an optional double-quoted `"title"`
+ * after the source is scanned too (issue #124). When no well-formed
+ * image follows, the `!` is copied through and scanning resumes
+ * after it. The alt is `[^\]]*`, as the old regex had it.
  */
 function mapImages(
   text: string,
+  allowSpace: boolean,
   replace: (alt: string, src: string, title: string | null) => string,
 ): string {
   let out = '';
@@ -227,7 +262,7 @@ function mapImages(
       i = bang + 1;
       continue;
     }
-    const image = scanImage(text, close + 2);
+    const image = scanImage(text, close + 2, allowSpace);
     if (image === null) {
       out += text.slice(i, bang + 1);
       i = bang + 1;
@@ -261,6 +296,7 @@ export function renderInline(text: string): string {
   const imageTitles: string[] = [];
   out = mapImages(
     out,
+    false,
     (alt, src, title) =>
       `<img alt="${alt}" src="${src}"${title === null ? '' : ` title="\u0003${imageTitles.push(title) - 1}\u0003"`}>`,
   );
@@ -302,8 +338,12 @@ export function renderInline(text: string): string {
 export function plainText(markdown: string): string {
   let out = markdown
     .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1');
+    .replace(/`([^`]+)`/g, '$1');
+  // Images strip to their alt text, with the source scanned the same
+  // balanced-paren way as renderInline (issue #126) — otherwise a
+  // paren image leaves a phantom `)` in the estimated text. Spaces are
+  // allowed in the source here, as the old `[^)]+` had them.
+  out = mapImages(out, true, (alt) => alt);
   // Links strip to their text, with the destination scanned the same
   // balanced-paren way as renderInline (issue #106) — otherwise a
   // paren link leaves a phantom `)` in the estimated text. Spaces are

@@ -45,8 +45,44 @@ const FENCE = /^```(\w*)\s*$/;
 export const LIST_MARKER = /^(?:[-*+]|\d+[.)])\s+/;
 
 const HEADING = /^(#{1,6})\s+(.*)$/;
-const IMAGE = /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)$/;
 const COMMENT_LINE = /^\s*<!--(.*?)-->\s*$/;
+
+/**
+ * Whether a trimmed line is a lone image (`![alt](src "title")`).
+ * A regex cannot count parens, so this is a scanner, not a regex:
+ * the src is scanned with CommonMark balanced parens (issue #126)
+ * — `(` opens a level and the `)` that closes level 0 ends the
+ * src, so it may contain balanced parentheses to any depth — the
+ * same rule `scanImage` applies in markdown.ts. The title, when
+ * present, is double-quoted and the line ends right after `)`.
+ * A space inside balanced parens, an unmatched `(`, an empty src,
+ * or anything after the title's closer other than `)` means the
+ * line is not an image. The quotes here are literal: this runs on
+ * raw lines, before any escaping.
+ */
+function isImageLine(trimmed: string): boolean {
+  if (!trimmed.startsWith('![')) return false;
+  const close = trimmed.indexOf(']');
+  if (close === -1 || trimmed[close + 1] !== '(') return false;
+  let depth = 0;
+  let i = close + 2;
+  while (i < trimmed.length) {
+    const ch = trimmed[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') {
+      if (depth === 0) return i === trimmed.length - 1 && i > close + 2;
+      depth--;
+    } else if (/\s/.test(ch ?? '')) {
+      if (depth !== 0) return false;
+      // Whitespace at depth 0 ends the src: only a double-quoted
+      // title may follow, and the line must end right after `)`.
+      const rest = trimmed.slice(i).trim();
+      return i > close + 2 && /^"[^"]*"\)$/.test(rest);
+    }
+    i++;
+  }
+  return false;
+}
 
 /** Leading-whitespace width in columns (a tab counts as two) — the same rule markdown.ts's toLines uses. */
 export function indentWidth(line: string): number {
@@ -164,7 +200,7 @@ export function scanBlocks(lines: string[]): ScannedBlock[] {
       i++;
       continue;
     }
-    if (IMAGE.test(trimmed)) {
+    if (isImageLine(trimmed)) {
       blocks.push({ type: 'image', lines: [line], start: i, inLooseFence: inLoose });
       i++;
       continue;
@@ -194,7 +230,7 @@ export function scanBlocks(lines: string[]): ScannedBlock[] {
         HEADING.test(nt) ||
         nt.startsWith('>') ||
         LIST_MARKER.test(nt) ||
-        IMAGE.test(nt) ||
+        isImageLine(nt) ||
         COMMENT_LINE.test(next) ||
         nt === '---' ||
         indentWidth(next) !== indent

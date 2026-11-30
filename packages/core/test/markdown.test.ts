@@ -24,10 +24,10 @@ import { isSafeLinkUrl, plainText, renderBlocks, renderInline } from '../src/mar
  *   titled image renders as an `<img>` with a `title`
  *   attribute, via the `scanImage`/`mapImages` scanner, with
  *   the title tokenised before the emphasis passes. The image
- *   `src` still stops at the first `)` (a paren URL in an image
- *   src is a separate follow-up, NOT this issue), and the src
- *   is not tokenised, so a src with an underscore pair is
- *   mangled by emphasis exactly as before.
+ *   `src` is scanned with balanced parens (issue #126), so a
+ *   paren URL renders in full; the src is still not tokenised,
+ *   so a src with an underscore pair is mangled by emphasis
+ *   exactly as before (a separate follow-up, NOT this issue).
  */
 describe('renderInline — link scheme allowlist (issue #83)', () => {
   it.each([
@@ -249,10 +249,13 @@ describe('renderInline — titled links (issue #107)', () => {
  * an `<img>` with a `title` attribute. Only double-quoted titles;
  * a malformed title means no image at all (§3.3). The title is
  * tokenised before the emphasis passes, so `*…*` inside it is
- * not emphasis-processed. The image `src` still stops at the
- * first `)` and is not tokenised — both are separate follow-ups,
- * NOT this issue — and `plainText` already strips a titled image
- * to its alt text, which is pinned, not changed.
+ * not emphasis-processed. The image `src` is not tokenised — a
+ * src with an underscore pair is mangled by emphasis exactly as
+ * before (a separate follow-up, NOT this issue). Balanced parens
+ * in the src were a separate follow-up then (fixed by #126, which
+ * also updated the paren-URL test below); `plainText` already
+ * strips a titled image to its alt text, which is pinned, not
+ * changed.
  */
 describe('renderInline — titled images (issue #124)', () => {
   it('a titled image renders a live img with the title attribute', () => {
@@ -331,8 +334,8 @@ describe('renderInline — titled images (issue #124)', () => {
     expect(plainText('see ![alt](pic.png "Title") here')).toBe('see alt here');
   });
 
-  it('a paren URL in the src still stops at the first paren — unchanged, separate follow-up', () => {
-    expect(renderInline('![alt](a_(b).png)')).toBe('<img alt="alt" src="a_(b">.png)');
+  it('a paren URL in the src renders in full — the #126 follow-up', () => {
+    expect(renderInline('![alt](a_(b).png)')).toBe('<img alt="alt" src="a_(b).png">');
   });
 
   it('a titled link and a titled image in one document both keep their titles (#107 + #124)', () => {
@@ -340,6 +343,81 @@ describe('renderInline — titled images (issue #124)', () => {
       renderInline('[x](https://example.com "Link") and ![alt](pic.png "Pic")'),
     ).toBe(
       '<a href="https://example.com" title="Link">x</a> and <img alt="alt" src="pic.png" title="Pic">',
+    );
+  });
+});
+
+/**
+ * Balanced parens in image srcs (issue #126): the source runs to
+ * the `)` that closes the outermost pair, so a URL may contain
+ * balanced parentheses — the same rule links got in #106. The
+ * title parsing (#124) composes with it: the title comes after
+ * the full balanced source, not after the first `)`. The #83
+ * allowlist still does not apply to images (per F12), and the
+ * src is still not tokenised, so a src with an underscore pair
+ * is mangled by emphasis exactly as before (a separate
+ * follow-up, NOT this issue).
+ */
+describe('renderInline — balanced parens in image srcs (issue #126)', () => {
+  it('a URL with one balanced pair is a single live img with the full src', () => {
+    expect(renderInline('![alt](https://example.com/a_(b).png)')).toBe(
+      '<img alt="alt" src="https://example.com/a_(b).png">',
+    );
+  });
+
+  it('nested balanced parens are consumed in full', () => {
+    // One underscore only: a second `_` would pair with it and the
+    // emphasis pass would mangle the src — the src is not tokenised,
+    // a separate follow-up, NOT this issue.
+    expect(renderInline('![alt](https://example.com/a_(b(c))d.png)')).toBe(
+      '<img alt="alt" src="https://example.com/a_(b(c))d.png">',
+    );
+  });
+
+  it('several balanced groups in one src are consumed in full', () => {
+    expect(renderInline('![alt](https://example.com/(x)_(y).png)')).toBe(
+      '<img alt="alt" src="https://example.com/(x)_(y).png">',
+    );
+  });
+
+  it('a titled paren image renders the full src AND the title attribute', () => {
+    expect(renderInline('![alt](https://example.com/a_(b).png "Title")')).toBe(
+      '<img alt="alt" src="https://example.com/a_(b).png" title="Title">',
+    );
+  });
+
+  it('a titled paren image inside a paragraph renders the same way', () => {
+    expect(renderInline('see ![alt](a_(b).png "Title") here')).toBe(
+      'see <img alt="alt" src="a_(b).png" title="Title"> here',
+    );
+  });
+
+  it('a paren image alone on a line renders as an image block with the full src', () => {
+    expect(renderBlocks('![Alt](a_(b).png)')).toBe('<p><img alt="Alt" src="a_(b).png"></p>');
+    expect(renderBlocks('![Alt](a_(b).png "Title")')).toBe(
+      '<p><img alt="Alt" src="a_(b).png" title="Title"></p>',
+    );
+  });
+
+  it('an unmatched `(` means no image — the text stays literal', () => {
+    expect(renderInline('![alt](https://example.com/a_(b.png)')).toBe(
+      '![alt](https://example.com/a_(b.png)',
+    );
+  });
+
+  it('a space inside balanced parens means no image', () => {
+    expect(renderInline('![alt](a_(b c).png)')).toBe('![alt](a_(b c).png)');
+  });
+
+  it('plainText strips a paren image to its alt text, with no phantom paren', () => {
+    expect(plainText('![alt](a_(b).png)')).toBe('alt');
+    expect(plainText('![alt](a_(b).png "Title")')).toBe('alt');
+    expect(plainText('see ![alt](a_(b).png) here')).toBe('see alt here');
+  });
+
+  it('a titled dangerous link next to a paren image stays plain text (#83 still holds)', () => {
+    expect(renderInline('[x](javascript:alert "title") and ![alt](a_(b).png)')).toBe(
+      'x and <img alt="alt" src="a_(b).png">',
     );
   });
 });

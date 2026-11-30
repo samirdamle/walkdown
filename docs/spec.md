@@ -360,7 +360,11 @@ still render as plain text.
 An image MAY carry a double-quoted title after its source:
 `![alt](src "title")` MUST render as an `<img>` with `alt`,
 `src`, and `title` attributes (issue #124). A malformed title
-means no image at all — the text stays literal (§3.3).
+means no image at all — the text stays literal (§3.3). An image
+source MAY contain balanced parentheses: the source runs to the
+`)` that closes the outermost pair, so
+`![alt](https://example.com/a_(b).png)` is one image with the
+full source and no stray `)` left over (issue #126).
 
 ### 3.3 Error tolerance
 
