@@ -312,7 +312,6 @@ function derive(tokens) {
     value: String(pxValue(panelMin, 'preferred')),
     comment: `--wd-panel-min-width (${panelMin.status}; preferred — the 240–280px range is settled, the 260px preferred is a proposal)`, proposal: panelMin.status === 'proposal',
   });
-  px('CONTENT_MAX_WIDTH_PX', '--wd-content-max-width', 'max');
   const cols = get('--wd-cols-max');
   out.push({ name: 'COLS_MAX', value: String(Number(cols.preferred)), comment: `--wd-cols-max (${cols.status}; preferred)` });
   px('HERO_MAX_WIDTH_PX', '--wd-hero-max-width', 'max');

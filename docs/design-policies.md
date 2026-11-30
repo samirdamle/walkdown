@@ -94,7 +94,7 @@ container or the panel count changes.
 
 | Role | Formula (preferred) | Min | Max |
 | ---- | ------------------- | --- | --- |
-| Screen title | `clamp(24px, 3.2vw + 10px, 56px)` × title factor | 24px | 56px |
+| Screen title | `clamp(24px, 3.2vw + 10px, 120px)` × title factor | 24px | 120px |
 | Panel body | content-fit: largest size that fits the screen's total content (§2.2), less the bottom-controls reserve | 14px **[Settled]** | 80px **[Settled]** |
 | Panel code | `clamp(14px, 1.1vw + 6px, 18px)` | 14px | 18px |
 | Caption / small text | `14px` (fixed — the floor raise makes its min and max coincide, so the old `0.85vw + 7px` preferred term can never apply) | 14px | 14px |
@@ -158,10 +158,10 @@ looks wrong, the formula is wrong — say so in review.
 
 | Panels | 360 px | 768 px | 1440 px |
 | ------ | ------ | ------ | ------- |
-| 1 | 24 | 34.6 | 56 |
-| 2–3 | 24 | 32.9 | 53 |
-| 4–6 | 24 | 30.4 | 49.3 |
-| 7–8 | 24 | 29.4 | 47.6 |
+| 1 | 24 | 34.6 | 56.1 |
+| 2–3 | 24 | 32.9 | 53.3 |
+| 4–6 | 24 | 30.4 | 49.4 |
+| 7–8 | 24 | 29.4 | 47.7 |
 
 **Panel body** (px) — content-fit **[Settled 2026-11-30]**. The engine
 chooses the largest size, 14px floor to 80px ceiling, whose
@@ -186,13 +186,13 @@ Examples, 120 characters per panel:
 | Panels | 360 px | 768 px | 1440 px |
 | ------ | ------ | ------ | ------- |
 | 1 | 46.1 | 67.3 | 80 |
-| 2–3 | 24.6 | 30.1 | 50.8 |
-| 4–6 | 15.8 | 22.6 | 31.7 |
-| 7–8 | 14 | 17.4 | 25.4 |
+| 2–3 | 24.6 | 30.1 | 54.1 |
+| 4–6 | 15.8 | 22.6 | 35.7 |
+| 7–8 | 14 | 17.4 | 26.5 |
 
 And by amount of content, at 1440×900: one panel of 30
 characters → 80px (the ceiling); four panels of 200 characters
-each → 26.2px; eight panels of 900 characters at 360×640 →
+each → 26.8px; eight panels of 900 characters at 360×640 →
 14px, scrolling. Read the 360 px column as the fit doing its
 job: on a phone the fit is height-bound — one panel of 120
 characters reaches 46.1px, not the ceiling — and only a dense
@@ -336,12 +336,7 @@ shrink toward its floor; only then does the layout degrade
   240px. Short-label panels (a word or two) may use narrower
   columns, down to 160px, because they have no line-length
   problem to solve.
-- **Maximum content width [Settled 2026-11-25]: 1200px.** On a very wide
-  screen the screen's content area is capped at 1200px and
-  centred, with the extra width becoming screen padding. Why:
-  a 1440px-wide row of three panels is already wide; beyond
-  1200px of content, panels become slabs and lines get too
-  long. Elegance is the ceiling doing its job (§1.4).
+- **Maximum content width [Removed 2026-11-30 — supersedes the Settled 2026-11-25 value of 1200px]: none.** The screen's content area fills the container width minus screen padding (§3.2); on a very wide screen the columns and panels grow with it, bounded by the 3-column cap and the type ceilings. Why: Walkdown is for presentation mode — a projected deck should occupy the full width of the display, not a centred column.
 - **Maximum columns [Settled 2026-11-25]: 3 in v0.1.** Eight panels lay
   out as 3 + 3 + 2, never 4 + 4. Why: four columns at the
   minimum width need over 1000px of content width, which
@@ -417,7 +412,7 @@ larger type, centred, more breathing room. The policies:
 - The panel's max-width is `min(720px, 100%)` **[Settled 2026-11-25]**.
   Why 720px: at the 80px body ceiling it holds about 18
   characters per line — a hero's short lines stay short — and at
-  the 56px title ceiling it holds a short title without
+  the 120px title ceiling it holds a short title without
   wrapping into a tower. Wider than that, a hero stops feeling
   like a title card and starts feeling like a lost paragraph.
 - Minimum height `clamp(240px, 45vh, 520px)` **[Settled 2026-11-25]** —
@@ -549,12 +544,13 @@ scroll affordance (§6.2) must say so.
   deck that walks is a success; a 320px-wide deck that clips
   is a failure.
 - **Very large (container width > 1920px) [Proposal].** Nothing
-  grows past its ceiling. Content width is capped at 1200px
-  (§4.1), type is capped at its maxima (§2.1), spacing is
-  capped at its maxima (§3.2). The extra width becomes screen
-  padding, symmetrically. A deck on a very large monitor should
-  look like the same deck, centred, with more air around it —
-  not like a different, louder deck.
+  grows past its ceiling. Content width is uncapped (§4.1) —
+  the columns and panels grow with the container, bounded by
+  the 3-column cap (§4.2) and the type maxima (§2.1); spacing
+  is capped at its maxima (§3.2). A deck on a very large
+  monitor fills the display, with the type and spacing ceilings
+  keeping it from getting louder — not a different deck, just
+  a bigger one.
 
 ### 6.3 The degradation ladder — what gives way first
 
@@ -730,7 +726,7 @@ needs rewriting, not a row to skip.
 
 | Token | Property | Min | Preferred | Max | Units | Status | Enforcement |
 | ----- | -------- | --- | --------- | --- | ----- | ------ | ----------- |
-| `--wd-font-title` | Screen title size | 24px | `3.2vw + 10px` × title factor | 56px | px / vw | Proposal | CSS var + clamp; fixture screenshot |
+| `--wd-font-title` | Screen title size | 24px | `3.2vw + 10px` × title factor | 120px | px / vw | Settled 2026-11-30 | CSS var + clamp; fixture screenshot |
 | `--wd-font-body` | Panel body size | 14px | largest size that fits total screen content (content-fit, §2.2), less bottom-controls reserve | 80px | px / vw | **Settled** | CSS var + clamp; fixture screenshot |
 | `--wd-font-code` | Panel code size | 14px | `1.1vw + 6px` | 18px | px / vw | Proposal | CSS var + clamp |
 | `--wd-font-small` | Caption / small size | 14px | — | 14px | px / vw | Proposal | CSS var + clamp |
@@ -748,7 +744,6 @@ needs rewriting, not a row to skip.
 | `--wd-pad-panel` | Padding inside a panel | 16px | `2vw + 8px` | 32px | px / vw | Proposal | CSS var + clamp |
 | `--wd-radius-panel` | Panel corner radius | 8px | `1.5vw + 3px` | 64px | px / vw | Settled 2026-11-30 | CSS var + clamp |
 | `--wd-panel-min-width` | Minimum column width | 240px | 260px | — | px | Proposal (range Settled) | Layout-engine check |
-| `--wd-content-max-width` | Maximum screen content width | — | — | 1200px | px | Settled 2026-11-25 | Layout-engine check; fixture screenshot |
 | `--wd-cols-max` | Maximum columns | — | 3 | 3 | count | Settled 2026-11-25 | Layout-engine check |
 | `--wd-hero-max-width` | Hero panel max-width | — | — | 720px | px | Settled 2026-11-25 | Layout-engine check |
 | `--wd-hero-min-height` | Hero panel min-height | 240px | `45vh` | 520px | px / vh | Settled 2026-11-25 | CSS var + clamp |
@@ -777,17 +772,16 @@ their values are final.
 Samir settled all ten questions on 2026-11-25 with a one-word
 reply ("Defaults"), accepting every recommended default as
 written. No recommended value was changed. Each item below
-records the settled value.
+records the settled value. One item has since been superseded
+— item 2, maximum content width, removed 2026-11-30 (see the
+item).
 
 1. **Root font size.** The formulas above assume a 16px root
    (`html { font-size: 16px }`), with `rem` used wherever a
    size is relative to the root rather than the container.
    *Settled value: 16px.* If the root were 14px or 18px,
    every `rem`-based value in a theme would shift with it.
-2. **Maximum content width: 1200px (§4.1).** Beyond this, extra
-   width becomes screen padding. *Settled value: 1200px.*
-   A smaller cap (1000px) would feel more editorial; a larger
-   one (1400px) would let wide decks breathe less.
+2. **Maximum content width: none (§4.1).** *Superseded 2026-11-30: the Settled 2026-11-25 value of 1200px is removed.* The content fills the container width minus screen padding; on a very wide screen the columns and panels grow with it.
 3. **Maximum columns: 3 (§4.2).** Eight panels lay out as
    3 + 3 + 2. *Settled value: 3 for v0.1.* Four columns
    would need a content width over 1000px to stay readable,
