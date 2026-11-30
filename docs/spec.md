@@ -364,7 +364,11 @@ means no image at all — the text stays literal (§3.3). An image
 source MAY contain balanced parentheses: the source runs to the
 `)` that closes the outermost pair, so
 `![alt](https://example.com/a_(b).png)` is one image with the
-full source and no stray `)` left over (issue #126).
+full source and no stray `)` left over (issue #126). An image
+source is tokenised before the emphasis passes, so an underscore
+pair in the source is not rewritten into emphasis:
+`![alt](https://example.com/a_b_c.png)` renders with the full
+source intact (issue #128).
 
 ### 3.3 Error tolerance
 

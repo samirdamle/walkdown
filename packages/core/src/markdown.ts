@@ -289,16 +289,19 @@ export function renderInline(text: string): string {
   // inside the title attribute into an `<em>` tag. The title
   // sentinel is `\u0003` — not #107's `\u0002` for link titles —
   // so the two title arrays can never collide when the branches
-  // merge. The alt stays inline, as the old regex had it, and the
-  // src is not tokenised: a src with an underscore pair is mangled
-  // by emphasis exactly as before (a separate follow-up, NOT this
-  // issue).
+  // merge. The alt stays inline, as the old regex had it. The src
+  // is tokenised the same way (issue #128): the emphasis passes
+  // would otherwise mangle a src containing an underscore pair —
+  // `a_b_c.png` — turning `_b_` into `<em>`, exactly as link URLs
+  // were mangled before #106. The src sentinel is `\u0004` — not
+  // `\u0001`/`\u0002`/`\u0003` — so the arrays can never collide.
   const imageTitles: string[] = [];
+  const imageSrcs: string[] = [];
   out = mapImages(
     out,
     false,
     (alt, src, title) =>
-      `<img alt="${alt}" src="${src}"${title === null ? '' : ` title="\u0003${imageTitles.push(title) - 1}\u0003"`}>`,
+      `<img alt="${alt}" src="\u0004${imageSrcs.push(src) - 1}\u0004"${title === null ? '' : ` title="\u0003${imageTitles.push(title) - 1}\u0003"`}>`,
   );
   // Link URLs are tokenised like code spans: the emphasis passes
   // below would otherwise mangle a URL containing an underscore
@@ -330,6 +333,7 @@ export function renderInline(text: string): string {
   out = out.replace(/\u0001(\d+)\u0001/g, (_m, i: string) => linkUrls[Number(i)] ?? '');
   out = out.replace(/\u0002(\d+)\u0002/g, (_m, i: string) => linkTitles[Number(i)] ?? '');
   out = out.replace(/\u0003(\d+)\u0003/g, (_m, i: string) => imageTitles[Number(i)] ?? '');
+  out = out.replace(/\u0004(\d+)\u0004/g, (_m, i: string) => imageSrcs[Number(i)] ?? '');
   out = out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => codeSpans[Number(i)] ?? '');
   return out;
 }
