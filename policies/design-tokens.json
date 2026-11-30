@@ -309,13 +309,13 @@
       "enforcement": [
         "css-var-clamp"
       ],
-      "max": "18px",
+      "max": "64px",
       "min": "8px",
       "name": "--wd-radius-panel",
-      "preferred": "0.8vw + 4px",
+      "preferred": "1.5vw + 3px",
       "property": "Panel corner radius",
-      "settled_date": "2026-11-25",
-      "settled_source": "design-policies \u00a79.5 (gentle clamp as written, not fixed 12px)",
+      "settled_date": "2026-11-30",
+      "settled_source": "Samir's decision 2026-11-30 (presentation/projector scale; supersedes the 18px settled max)",
       "status": "settled",
       "units": [
         "px",

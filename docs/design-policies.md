@@ -359,16 +359,19 @@ shrink toward its floor; only then does the layout degrade
 - **Panel padding:** §3.2 — 16px at 360 px, 23px at 768 px,
   32px at 1440 px. Padding grows with the screen so a large
   card does not feel like a small card scaled up.
-- **Corner radius [Settled 2026-11-25]:**
-  `clamp(8px, 0.8vw + 4px, 18px)` — 8px at 360 px, 10px at
-  768 px, 16px at 1440 px. Why this shape: radius grows gently
-  with the screen, so a phone card does not look bubbly and a
-  desktop card does not look square. The ceiling (18px) matters
-  most: without it, a wide card's corners would keep growing
-  until the card looked like a pill. Radius is a function of
-  the container, not of the card's own size — a small card and
-  a large card on the same screen share one radius, which is
-  what makes them read as a set.
+- **Corner radius [Settled 2026-11-30]:**
+  `clamp(8px, 1.5vw + 3px, 64px)` — 8px at 360 px, 15px at
+  768 px, 25px at 1440 px, 32px at 1920 px, 61px at 3840 px.
+  Why this shape: radius tracks the window, so a card on a
+  projector reads as rounded next to 80px body type instead
+  of square — the old 18px ceiling stopped scaling while
+  everything else grew. The ceiling (64px) still matters:
+  without it, a very wide card's corners would keep growing
+  until the card looked like a pill; 64px binds only above
+  ~4067px wide. Radius is a function of the container, not
+  of the card's own size — a small card and a large card on
+  the same screen share one radius, which is what makes them
+  read as a set.
 - **Border and shadow [Proposal].** A panel has a subtle border
   (`1px`, low-contrast against the panel background) and a soft
   shadow (blur `clamp(8px, 1vw + 4px, 16px)`, offset 0, low
@@ -742,7 +745,7 @@ needs rewriting, not a row to skip.
 | `--wd-gap-panel` | Gap between panels | 12px | `2vw + 4px` | 28px | px / vw | Proposal | CSS var + clamp |
 | `--wd-gap-title` | Gap, title to panels | 16px | `2.5vw + 6px` | 36px | px / vw | Proposal | CSS var + clamp |
 | `--wd-pad-panel` | Padding inside a panel | 16px | `2vw + 8px` | 32px | px / vw | Proposal | CSS var + clamp |
-| `--wd-radius-panel` | Panel corner radius | 8px | `0.8vw + 4px` | 18px | px / vw | Settled 2026-11-25 | CSS var + clamp |
+| `--wd-radius-panel` | Panel corner radius | 8px | `1.5vw + 3px` | 64px | px / vw | Settled 2026-11-30 | CSS var + clamp |
 | `--wd-panel-min-width` | Minimum column width | 240px | 260px | — | px | Proposal (range Settled) | Layout-engine check |
 | `--wd-content-max-width` | Maximum screen content width | — | — | 1200px | px | Settled 2026-11-25 | Layout-engine check; fixture screenshot |
 | `--wd-cols-max` | Maximum columns | — | 3 | 3 | count | Settled 2026-11-25 | Layout-engine check |
@@ -792,8 +795,8 @@ records the settled value.
    dominate; a shorter one (35vh) would make image panels
    feel cramped.
 5. **Corner radius scaling with the container (§4.1).**
-   *Settled value: the gentle clamp as written*
-   (`8px` to `18px`). The alternative is a fixed 12px radius
+   *Settled value: the viewport-proportional clamp as written*
+   (`8px` to `64px`). The alternative is a fixed 12px radius
    everywhere — simpler, but a phone card and a desktop card
    would share a radius that suits neither quite as well.
 6. **Breakpoints vs pure fluid layout (§6, spec §7.1).**

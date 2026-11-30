@@ -831,6 +831,14 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
     expect(cssOf(el)).not.toContain('box-shadow: 0 1px 2px');
   });
 
+  it('the half-radius element is half the panel radius (issue #135)', () => {
+    // Panels read the computed var; the half-radius element
+    // derives from it, so the relationship survives the new
+    // radius function unchanged.
+    expect(DEFAULT_CSS).toContain('border-radius: var(--wd-radius-panel);');
+    expect(DEFAULT_CSS).toContain('border-radius: calc(var(--wd-radius-panel) / 2);');
+  });
+
   it('inline code radius is em-based (C3)', () => {
     expect(DEFAULT_CSS).toContain('border-radius: 0.25em;');
     expect(DEFAULT_CSS).not.toContain('border-radius: 4px;');

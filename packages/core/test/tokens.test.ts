@@ -191,7 +191,7 @@ describe('one token source', () => {
     expect([GAP_PANEL_MIN_PX, GAP_PANEL_VW, GAP_PANEL_PX, GAP_PANEL_MAX_PX]).toEqual([12, 2, 4, 28]);
     expect([GAP_TITLE_MIN_PX, GAP_TITLE_VW, GAP_TITLE_PX, GAP_TITLE_MAX_PX]).toEqual([16, 2.5, 6, 36]);
     expect([PAD_PANEL_MIN_PX, PAD_PANEL_VW, PAD_PANEL_PX, PAD_PANEL_MAX_PX]).toEqual([16, 2, 8, 32]);
-    expect([RADIUS_MIN_PX, RADIUS_VW, RADIUS_PX, RADIUS_MAX_PX]).toEqual([8, 0.8, 4, 18]);
+    expect([RADIUS_MIN_PX, RADIUS_VW, RADIUS_PX, RADIUS_MAX_PX]).toEqual([8, 1.5, 3, 64]);
     expect(PANEL_MIN_WIDTH_PX).toBe(260);
     expect(CONTENT_MAX_WIDTH_PX).toBe(1200);
     expect(COLS_MAX).toBe(3);
