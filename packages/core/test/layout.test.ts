@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FONT_BODY_MAX_PX,
+  codeSizePx,
   columnCount,
   computeLayout,
   estimateScreenHeight,
@@ -89,11 +90,24 @@ describe('type scale (design-policies §2.2 computed values)', () => {
     expect(layout(360, 800, 8).fontBodyPx).toBe(14);
     expect(layout(1440, 900, 8).fontBodyPx).toBeCloseTo(26.5, 0);
 
-    // Code: 14 / 14.4 / 18. Caption: 14 / 14 / 14 (small text
-    // is a fixed 14px — its min and max coincide).
-    expect(varPx(layout(360, 800, 1), '--wd-font-code')).toBeCloseTo(14, 1);
-    expect(varPx(layout(768, 800, 1), '--wd-font-code')).toBeCloseTo(14.4, 0);
-    expect(varPx(layout(1440, 900, 1), '--wd-font-code')).toBeCloseTo(18, 1);
+    // Code follows the fitted body size at 0.85× (§7.3,
+    // issue #136), floored at 14px — 120 chars per panel:
+    // 1 → 39.2 / 57.2 / 68; 2–3 → 20.9 / 25.6 / 46.0;
+    // 4–6 → 14 / 19.2 / 30.3; 7–8 → 14 / 14.8 / 22.5.
+    // Caption: 14 / 14 / 14 (small text is a fixed 14px —
+    // its min and max coincide).
+    expect(varPx(layout(360, 800, 1), '--wd-font-code')).toBeCloseTo(39.2, 0);
+    expect(varPx(layout(768, 800, 1), '--wd-font-code')).toBeCloseTo(57.2, 0);
+    expect(varPx(layout(1440, 900, 1), '--wd-font-code')).toBeCloseTo(68, 0);
+    expect(varPx(layout(360, 800, 3), '--wd-font-code')).toBeCloseTo(20.9, 0);
+    expect(varPx(layout(768, 800, 3), '--wd-font-code')).toBeCloseTo(25.6, 0);
+    expect(varPx(layout(1440, 900, 3), '--wd-font-code')).toBeCloseTo(46.0, 0);
+    expect(varPx(layout(360, 800, 6), '--wd-font-code')).toBeCloseTo(14, 1);
+    expect(varPx(layout(768, 800, 6), '--wd-font-code')).toBeCloseTo(19.2, 0);
+    expect(varPx(layout(1440, 900, 6), '--wd-font-code')).toBeCloseTo(30.3, 0);
+    expect(varPx(layout(360, 800, 8), '--wd-font-code')).toBeCloseTo(14, 1);
+    expect(varPx(layout(768, 800, 8), '--wd-font-code')).toBeCloseTo(14.8, 0);
+    expect(varPx(layout(1440, 900, 8), '--wd-font-code')).toBeCloseTo(22.5, 0);
     expect(varPx(layout(360, 800, 1), '--wd-font-small')).toBeCloseTo(14, 1);
     expect(varPx(layout(768, 800, 1), '--wd-font-small')).toBeCloseTo(14, 0);
     expect(varPx(layout(1440, 900, 1), '--wd-font-small')).toBeCloseTo(14, 1);
@@ -117,6 +131,81 @@ describe('type scale (design-policies §2.2 computed values)', () => {
     // 14px, scrolling).
     expect(layout(360, 800, 1, 120).fontBodyPx).toBeCloseTo(46.1, 0);
     expect(layout(360, 800, 8, 120).fontBodyPx).toBe(14);
+  });
+});
+
+describe('code follows the fitted body size (§7.3, issue #136)', () => {
+  function layoutAtRoot(width: number, height: number, panels: number, chars = 120, zoom = 0, root = 16) {
+    return computeLayout({
+      containerWidth: width,
+      containerHeight: height,
+      panelCount: panels,
+      contentLengths: Array.from({ length: panels }, () => chars),
+      zoom,
+      rootFontSizePx: root,
+    });
+  }
+
+  it('codeSizePx is 0.85× the body, floored at the scaled code minimum', () => {
+    expect(codeSizePx(80, 1)).toBe(68);
+    expect(codeSizePx(26.8, 1)).toBe(22.8);
+    expect(codeSizePx(14, 1)).toBe(14);
+    // Below the floor the minimum wins, not the ratio.
+    expect(codeSizePx(15.8, 1)).toBe(14);
+    // At a larger root the floor scales with it — and the
+    // ratio still applies above it.
+    expect(codeSizePx(100, 1.25)).toBe(85);
+    expect(codeSizePx(14, 1.25)).toBe(17.5);
+    expect(codeSizePx(17.5, 1.25)).toBe(17.5);
+  });
+
+  it('sparse large → 68px, dense large → 22.8px, floor → 14px', () => {
+    // One short panel fits at the 80px ceiling; code is 68.
+    const sparse = layout(1440, 900, 1, 42);
+    expect(sparse.fontBodyPx).toBe(80);
+    expect(varPx(sparse, '--wd-font-code')).toBe(68);
+    // Four panels of 200 characters: the fit shrinks to
+    // 26.8px and code follows to 22.8px.
+    const dense = layout(1440, 900, 4, 200);
+    expect(dense.fontBodyPx).toBeCloseTo(26.8, 0);
+    expect(varPx(dense, '--wd-font-code')).toBeCloseTo(22.8, 0);
+    // Very long content bottoms out at the 14px floor — and
+    // code bottoms out with it, never below it.
+    const floored = layout(360, 640, 8, 900);
+    expect(floored.fontBodyPx).toBe(14);
+    expect(varPx(floored, '--wd-font-code')).toBe(14);
+  });
+
+  it('code never exceeds the body, at any width, density, zoom, or root', () => {
+    for (const w of [320, 360, 768, 1440, 1920]) {
+      for (const n of [1, 3, 6, 8]) {
+        for (const z of [-4, 0, 4]) {
+          for (const root of [16, 20, 32]) {
+            const l = layoutAtRoot(w, 900, n, 120, z, root);
+            const code = varPx(l, '--wd-font-code');
+            expect(code).toBeLessThanOrEqual(l.fontBodyPx);
+            expect(code).toBeGreaterThanOrEqual(14 * (root / 16));
+            expect(code).toBeCloseTo(Math.max(14 * (root / 16), 0.85 * l.fontBodyPx), 0);
+          }
+        }
+      }
+    }
+  });
+
+  it('root scaling: body 100 → code 85 at a 20px root', () => {
+    const scaled = layoutAtRoot(1440, 900, 1, 42, 0, 20);
+    expect(scaled.fontBodyPx).toBe(100);
+    expect(varPx(scaled, '--wd-font-code')).toBe(85);
+  });
+
+  it('zoom multiplies on top: body 117.1 → code 99.5 at +4, 54.6 → 46.4 at −4', () => {
+    // The 80px ceiling, zoomed: ×1.4641 in, ×0.6830 out.
+    const zoomedIn = layout(1440, 900, 1, 42, 4);
+    expect(zoomedIn.fontBodyPx).toBeCloseTo(117.1, 0);
+    expect(varPx(zoomedIn, '--wd-font-code')).toBeCloseTo(99.5, 0);
+    const zoomedOut = layout(1440, 900, 1, 42, -4);
+    expect(zoomedOut.fontBodyPx).toBeCloseTo(54.6, 0);
+    expect(varPx(zoomedOut, '--wd-font-code')).toBeCloseTo(46.4, 0);
   });
 });
 

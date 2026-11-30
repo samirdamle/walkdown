@@ -34,7 +34,7 @@ export interface ColorSet {
 export const TOKEN_META = {
   "--wd-font-title": { property: "Screen title size", status: "settled", min: "24px", preferred: "3.2vw + 10px × title factor", max: "120px", units: "px / vw", settledDate: "2026-11-30", settledSource: "Samir's decision 2026-11-30 (title max 56px → 120px; preferred term unchanged)" },
   "--wd-font-body": { property: "Panel body size", status: "settled", min: "14px", preferred: "largest size that fits visible content (content-fit; see design-policies §2.2)", max: "80px", units: "px / vw", settledDate: "2026-11-30", settledSource: "Samir's decision 2026-11-30 (presentation/projector legibility; supersedes the 32px proposal ceiling)" },
-  "--wd-font-code": { property: "Panel code size", status: "proposal", min: "14px", preferred: "1.1vw + 6px", max: "18px", units: "px / vw", settledDate: null, settledSource: null },
+  "--wd-font-code": { property: "Panel code size", status: "proposal", min: "14px", preferred: "×0.85", max: null, units: "factor", settledDate: null, settledSource: null },
   "--wd-font-small": { property: "Caption / small size", status: "proposal", min: "14px", preferred: null, max: "14px", units: "px / vw", settledDate: null, settledSource: null },
   "--wd-font-floor": { property: "Absolute type floor", status: "settled", min: "14px", preferred: null, max: null, units: "px", settledDate: "2026-11-26", settledSource: "Samir's decision 2026-11-26 (supersedes brief §15.6's 12px floor)" },
   "--wd-line-height-body": { property: "Body line-height", status: "proposal", min: "1.5", preferred: "1.55", max: "1.6", units: "unitless", settledDate: null, settledSource: null },
@@ -146,12 +146,8 @@ export const FONT_TITLE_PX = 10;
 export const FONT_TITLE_MAX_PX = 120;
 // PROPOSAL — --wd-font-code (proposal; min)
 export const FONT_CODE_MIN_PX = 14;
-// PROPOSAL — --wd-font-code (proposal; preferred vw term)
-export const FONT_CODE_VW = 1.1;
-// PROPOSAL — --wd-font-code (proposal; preferred px term)
-export const FONT_CODE_PX = 6;
-// PROPOSAL — --wd-font-code (proposal; max)
-export const FONT_CODE_MAX_PX = 18;
+// PROPOSAL — --wd-font-code (proposal; preferred — ratio of the fitted body size)
+export const FONT_CODE_RATIO = 0.85;
 // PROPOSAL — --wd-font-small (proposal; min = max — fixed size)
 export const FONT_SMALL_PX = 14;
 // PROPOSAL — --wd-line-height-body (proposal; preferred)

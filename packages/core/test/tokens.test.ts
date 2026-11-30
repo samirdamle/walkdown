@@ -3,10 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   COLORS,
   FONT_BODY_MAX_PX,
-  FONT_CODE_MAX_PX,
   FONT_CODE_MIN_PX,
-  FONT_CODE_PX,
-  FONT_CODE_VW,
+  FONT_CODE_RATIO,
   FONT_FAMILY_BODY,
   FONT_FAMILY_CODE,
   FONT_FAMILY_TITLE,
@@ -180,7 +178,7 @@ describe('one token source', () => {
     expect(ZOOM_MAX_STEPS).toBe(4);
     expect(FONT_BODY_MAX_PX).toBe(80);
     expect([FONT_TITLE_MIN_PX, FONT_TITLE_VW, FONT_TITLE_PX, FONT_TITLE_MAX_PX]).toEqual([24, 3.2, 10, 120]);
-    expect([FONT_CODE_MIN_PX, FONT_CODE_VW, FONT_CODE_PX, FONT_CODE_MAX_PX]).toEqual([14, 1.1, 6, 18]);
+    expect([FONT_CODE_MIN_PX, FONT_CODE_RATIO]).toEqual([14, 0.85]);
     expect(FONT_SMALL_PX).toBe(14);
     expect(LINE_HEIGHT_BODY).toBe(1.55);
     expect(LINE_HEIGHT_TITLE).toBe(1.1);

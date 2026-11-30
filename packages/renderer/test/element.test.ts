@@ -696,10 +696,36 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     Object.defineProperty(screen, 'scrollTop', { value: 0, configurable: true });
     el.setContainerSize(1440, 900);
     expect(varOf(el, '--wd-font-body')).toBe('14px');
+    // Code shrinks with the body to the floor (§7.3, #136).
+    expect(varOf(el, '--wd-font-code')).toBe('14px');
     expect(screen.classList.contains('wd-screen--scrolling')).toBe(true);
     expect((el.shadowRoot?.querySelector('.wd-scroll-cue') as HTMLElement).classList.contains('wd-scroll-cue--visible')).toBe(true);
     // The measuring class is removed again after the pass — it
     // must never leak into the rendered screen.
+    expect(screen.classList.contains('wd-screen--measuring')).toBe(false);
+  });
+
+  it('the measurement pass shrinks code in lockstep with the body', () => {
+    const el = createDeck('# Short\n\n- One short bullet.\n');
+    const screen = screenEl(el);
+    // jsdom reports no layout: pretend the screen overflows
+    // while the body is above 26px, then fits — the pass
+    // stops mid-way instead of running to the floor.
+    Object.defineProperty(screen, 'scrollHeight', {
+      get() {
+        const body = parseFloat(varOf(el, '--wd-font-body')) || 80;
+        return body > 26 ? 2000 : 400;
+      },
+      configurable: true,
+    });
+    Object.defineProperty(screen, 'clientHeight', { value: 600, configurable: true });
+    Object.defineProperty(screen, 'scrollTop', { value: 0, configurable: true });
+    el.setContainerSize(1440, 900);
+    // Body shrinks 80 → 26 one pixel at a time; code follows
+    // at 0.85× instead of staying at its fitted 68px — code
+    // must never end up larger than the body it sits in.
+    expect(varOf(el, '--wd-font-body')).toBe('26px');
+    expect(varOf(el, '--wd-font-code')).toBe('22.1px');
     expect(screen.classList.contains('wd-screen--measuring')).toBe(false);
   });
 
@@ -711,6 +737,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     el.setContainerSize(1440, 900);
     // One short panel fits at the 80px ceiling.
     expect(varOf(el, '--wd-font-body')).toBe('80px');
+    expect(varOf(el, '--wd-font-code')).toBe('68px');
   });
 
   it('the fitted size is fixed for the screen: total content sets it from the first step', () => {

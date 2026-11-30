@@ -19,6 +19,7 @@ export {
 } from './model.js';
 export {
   computeLayout,
+  codeSizePx,
   columnCount,
   titleFactor,
   clampPx,

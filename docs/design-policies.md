@@ -96,7 +96,7 @@ container or the panel count changes.
 | ---- | ------------------- | --- | --- |
 | Screen title | `clamp(24px, 3.2vw + 10px, 120px)` × title factor | 24px | 120px |
 | Panel body | content-fit: largest size that fits the screen's total content (§2.2), less the bottom-controls reserve | 14px **[Settled]** | 80px **[Settled]** |
-| Panel code | `clamp(14px, 1.1vw + 6px, 18px)` | 14px | 18px |
+| Panel code | `0.85 × fitted body size` | 14px | — (inherits the body's 80px ceiling) |
 | Caption / small text | `14px` (fixed — the floor raise makes its min and max coincide, so the old `0.85vw + 7px` preferred term can never apply) | 14px | 14px |
 
 Why these shapes: the preferred term grows with the container
@@ -199,7 +199,7 @@ characters reaches 46.1px, not the ceiling — and only a dense
 screen reaches the floor; a sparse phone screen has no reason
 to sit at 14px when 46.1px fits.
 
-**Panel code** (px): 14 at 360 px, 14.4 at 768 px, 18 at 1440 px.
+**Panel code** (px) — 0.85 × the body size above, floored at 14px: 1 panel → 39.2 / 57.2 / 68; 2–3 panels → 20.9 / 25.6 / 46.0; 4–6 → 14 / 19.2 / 30.3; 7–8 → 14 / 14.8 / 22.5 (360 / 768 / 1440 px).
 **Caption / small text** (px): 14 at every width — the floor
 raise makes its min and max coincide, so small text is a
 fixed 14px.
@@ -728,7 +728,7 @@ needs rewriting, not a row to skip.
 | ----- | -------- | --- | --------- | --- | ----- | ------ | ----------- |
 | `--wd-font-title` | Screen title size | 24px | `3.2vw + 10px` × title factor | 120px | px / vw | Settled 2026-11-30 | CSS var + clamp; fixture screenshot |
 | `--wd-font-body` | Panel body size | 14px | largest size that fits total screen content (content-fit, §2.2), less bottom-controls reserve | 80px | px / vw | **Settled** | CSS var + clamp; fixture screenshot |
-| `--wd-font-code` | Panel code size | 14px | `1.1vw + 6px` | 18px | px / vw | Proposal | CSS var + clamp |
+| `--wd-font-code` | Panel code size | 14px | ×0.85 | — | factor | Proposal | Layout-engine check |
 | `--wd-font-small` | Caption / small size | 14px | — | 14px | px / vw | Proposal | CSS var + clamp |
 | `--wd-font-floor` | Absolute type floor | 14px | — | — | px | **Settled** | Layout-engine check; validator rule |
 | `--wd-line-height-body` | Body line-height | 1.5 | 1.55 | 1.6 | unitless | Proposal | CSS var |
