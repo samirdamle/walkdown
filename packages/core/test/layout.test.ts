@@ -116,6 +116,43 @@ describe('type scale (design-policies §2.2 computed values)', () => {
   });
 });
 
+describe('panel radius (design-policies §9.5, issue #135)', () => {
+  it('grows with the viewport: 8.4 / 14.5 / 18.4 / 24.6 / 31.8 / 60.6', () => {
+    // clamp(8px, 1.5vw + 3px, 64px) — the radius tracks the
+    // window, not the content: a small card and a large card
+    // on the same screen share one radius, which is what
+    // makes them read as a set (§9.5). At 1920px the radius
+    // is 31.8px — 0.4x the 80px body ceiling landing in #131 —
+    // where the old 18px cap read as square next to it.
+    expect(varPx(layout(360, 800, 1), '--wd-radius-panel')).toBeCloseTo(8.4, 1);
+    expect(varPx(layout(768, 800, 1), '--wd-radius-panel')).toBeCloseTo(14.5, 0);
+    expect(varPx(layout(1024, 900, 1), '--wd-radius-panel')).toBeCloseTo(18.4, 0);
+    expect(varPx(layout(1440, 900, 1), '--wd-radius-panel')).toBeCloseTo(24.6, 0);
+    expect(varPx(layout(1920, 1080, 1), '--wd-radius-panel')).toBeCloseTo(31.8, 0);
+    expect(varPx(layout(3840, 2160, 1), '--wd-radius-panel')).toBeCloseTo(60.6, 0);
+  });
+
+  it('is the same on every screen at one viewport width', () => {
+    // Radius is a function of the container (§9.5), not of
+    // the content — unlike the fitted body size, it does not
+    // vary with panel count, so the deck reads as a set
+    // while walking it.
+    for (const n of [1, 3, 6, 8]) {
+      expect(varPx(layout(1920, 1080, n), '--wd-radius-panel')).toBeCloseTo(31.8, 0);
+    }
+  });
+
+  it('keeps growing past 1920px and only caps at 64px', () => {
+    expect(varPx(layout(2560, 1440, 1), '--wd-radius-panel')).toBeCloseTo(41.4, 0);
+    // The 64px max binds only above ~4067px wide.
+    expect(varPx(layout(5120, 2880, 1), '--wd-radius-panel')).toBe(64);
+  });
+
+  it('never drops below the 8px floor', () => {
+    expect(varPx(layout(320, 800, 1), '--wd-radius-panel')).toBe(8);
+  });
+});
+
 describe('type floor and zoom (§7.3)', () => {
   it('no text renders below the 14px floor, at any width or zoom', () => {
     for (const w of [320, 360, 768, 1440]) {
