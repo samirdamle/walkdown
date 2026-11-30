@@ -25,9 +25,9 @@ import { isSafeLinkUrl, plainText, renderBlocks, renderInline } from '../src/mar
  *   attribute, via the `scanImage`/`mapImages` scanner, with
  *   the title tokenised before the emphasis passes. The image
  *   `src` is scanned with balanced parens (issue #126), so a
- *   paren URL renders in full; the src is still not tokenised,
- *   so a src with an underscore pair is mangled by emphasis
- *   exactly as before (a separate follow-up, NOT this issue).
+ *   paren URL renders in full, and the src is tokenised before
+ *   the emphasis passes (issue #128), so an underscore pair in
+ *   it is not mangled.
  */
 describe('renderInline — link scheme allowlist (issue #83)', () => {
   it.each([
@@ -354,9 +354,7 @@ describe('renderInline — titled images (issue #124)', () => {
  * title parsing (#124) composes with it: the title comes after
  * the full balanced source, not after the first `)`. The #83
  * allowlist still does not apply to images (per F12), and the
- * src is still not tokenised, so a src with an underscore pair
- * is mangled by emphasis exactly as before (a separate
- * follow-up, NOT this issue).
+ * src is tokenised before the emphasis passes (issue #128).
  */
 describe('renderInline — balanced parens in image srcs (issue #126)', () => {
   it('a URL with one balanced pair is a single live img with the full src', () => {
@@ -366,11 +364,10 @@ describe('renderInline — balanced parens in image srcs (issue #126)', () => {
   });
 
   it('nested balanced parens are consumed in full', () => {
-    // One underscore only: a second `_` would pair with it and the
-    // emphasis pass would mangle the src — the src is not tokenised,
-    // a separate follow-up, NOT this issue.
-    expect(renderInline('![alt](https://example.com/a_(b(c))d.png)')).toBe(
-      '<img alt="alt" src="https://example.com/a_(b(c))d.png">',
+    // The src also carries an underscore pair, which the emphasis
+    // pass would mangle if the src were not tokenised (issue #128).
+    expect(renderInline('![alt](https://example.com/a_(b_c(d))e.png)')).toBe(
+      '<img alt="alt" src="https://example.com/a_(b_c(d))e.png">',
     );
   });
 
@@ -418,6 +415,69 @@ describe('renderInline — balanced parens in image srcs (issue #126)', () => {
   it('a titled dangerous link next to a paren image stays plain text (#83 still holds)', () => {
     expect(renderInline('[x](javascript:alert "title") and ![alt](a_(b).png)')).toBe(
       'x and <img alt="alt" src="a_(b).png">',
+    );
+  });
+});
+
+/**
+ * Image srcs are tokenised (issue #128): the src is tokenised with
+ * its own sentinel before the emphasis passes and restored after,
+ * mirroring the link-URL (`\u0001`, issue #106) and image-title
+ * (`\u0003`, issue #124) pattern. The sentinel is `\u0004` — not
+ * `\u0001`/`\u0002`/`\u0003` — so the arrays can never collide.
+ * The alt stays inline, so emphasis inside alt text still applies.
+ */
+describe('renderInline — image srcs are tokenised (issue #128)', () => {
+  it('a src with an underscore pair renders intact, no <em> inside it', () => {
+    expect(renderInline('![alt](https://example.com/a_b_c.png)')).toBe(
+      '<img alt="alt" src="https://example.com/a_b_c.png">',
+    );
+  });
+
+  it('paren + underscore compose: a paren src with an underscore pair renders in full', () => {
+    expect(renderInline('![alt](https://example.com/a_(b_c).png)')).toBe(
+      '<img alt="alt" src="https://example.com/a_(b_c).png">',
+    );
+  });
+
+  it('a titled image with an underscore-pair src renders the full src AND the title', () => {
+    expect(renderInline('![alt](https://example.com/a_b_c.png "Title")')).toBe(
+      '<img alt="alt" src="https://example.com/a_b_c.png" title="Title">',
+    );
+  });
+
+  it('a src with an asterisk pair renders intact too', () => {
+    expect(renderInline('![alt](https://example.com/a*b*c.png)')).toBe(
+      '<img alt="alt" src="https://example.com/a*b*c.png">',
+    );
+  });
+
+  it('a src with a single underscore (no pair) is unchanged', () => {
+    expect(renderInline('![alt](https://example.com/a_b.png)')).toBe(
+      '<img alt="alt" src="https://example.com/a_b.png">',
+    );
+  });
+
+  it('untitled and titled images without underscore pairs are unchanged (#124/#126)', () => {
+    expect(renderInline('![alt](pic.png)')).toBe('<img alt="alt" src="pic.png">');
+    expect(renderInline('![alt](pic.png "Title")')).toBe(
+      '<img alt="alt" src="pic.png" title="Title">',
+    );
+  });
+
+  it('emphasis inside alt text still applies — the alt stays inline', () => {
+    expect(renderInline('![a *b* c](pic.png)')).toBe(
+      '<img alt="a <em>b</em> c" src="pic.png">',
+    );
+  });
+
+  it('a link URL with an underscore pair next to an underscore-pair image src: both intact (#106)', () => {
+    expect(
+      renderInline(
+        '[pc](https://example.com/PC_(personal_computer)) and ![alt](https://example.com/a_b_c.png)',
+      ),
+    ).toBe(
+      '<a href="https://example.com/PC_(personal_computer)">pc</a> and <img alt="alt" src="https://example.com/a_b_c.png">',
     );
   });
 });
