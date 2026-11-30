@@ -82,7 +82,10 @@ to the font tokens before clamping, and applies the zoom
 multiplier (`--wd-zoom-step`, ×1.1 per step, ±4 steps) to the
 computed type size, then re-clamps to the floor
 (`--wd-font-floor`, 14px) and the ceilings. Zoom never pushes
-type below the floor.
+type below the floor. Code is the exception to the clamping:
+it is not clamped at all — it follows the fitted body size
+at 0.85× (issue #136), so it inherits root scaling, zoom, and
+the body's ceiling from the body.
 
 Colour tokens are applied per theme (`light` / `dark`,
 frontmatter `theme`, default `light`). The style cascade is

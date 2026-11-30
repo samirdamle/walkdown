@@ -72,19 +72,18 @@
     },
     {
       "enforcement": [
-        "css-var-clamp"
+        "layout-engine-check"
       ],
-      "max": "18px",
+      "max": null,
       "min": "14px",
       "name": "--wd-font-code",
-      "preferred": "1.1vw + 6px",
+      "preferred": "×0.85",
       "property": "Panel code size",
       "settled_date": null,
       "settled_source": null,
       "status": "proposal",
       "units": [
-        "px",
-        "vw"
+        "factor"
       ]
     },
     {

@@ -7,7 +7,7 @@
  * only tells it the current facts and state; the fitted
  * body size lives here, never in the element.
  */
-import { bottomReservePx, computeLayout, controlsHeightFallbackPx, FONT_FLOOR_PX, fontScaleFactor } from '@walkdown/core';
+import { bottomReservePx, codeSizePx, computeLayout, controlsHeightFallbackPx, FONT_FLOOR_PX, fontScaleFactor } from '@walkdown/core';
 import type { WalkState } from '@walkdown/core';
 import type { DeckFacts } from './facts.js';
 
@@ -147,6 +147,10 @@ export class LayoutController {
    * after layout, shrink the body size 1px at a time while the
    * screen still overflows, down to the floor. At the floor
    * the screen scrolls internally and the scroll cue shows.
+   * Code shrinks in lockstep (§7.3, issue #136): it follows
+   * the body at 0.85×, so the pass re-derives it from the
+   * shrunken body on every step — otherwise code would end up
+   * larger than the body it sits in.
    * This pass only ever shrinks — growing is the fit's job, on
    * the next layout pass (resize, screen change, zoom change
    * — never a step change). The floor is the root-scaled floor
@@ -172,6 +176,7 @@ export class LayoutController {
     const el = this._screenEl;
     if (el.clientHeight === 0 || this._fittedBodyPx <= 0) return;
     const floorPx = FONT_FLOOR_PX * fontScaleFactor(rootFontSizePx);
+    const scale = fontScaleFactor(rootFontSizePx);
     this._screenEl.classList.add('wd-screen--measuring');
     try {
       let size = this._fittedBodyPx;
@@ -186,6 +191,7 @@ export class LayoutController {
       while (size > floorPx && el.scrollHeight > el.clientHeight + 4 && guard < maxSteps) {
         size = Math.max(floorPx, size - 1);
         this._deckEl.style.setProperty('--wd-font-body', `${size}px`);
+        this._deckEl.style.setProperty('--wd-font-code', `${codeSizePx(size, scale)}px`);
         guard++;
       }
     } finally {
