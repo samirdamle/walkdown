@@ -357,6 +357,11 @@ MAY carry a double-quoted title after the destination:
 to the full URL, title or not — a titled `javascript:` link MUST
 still render as plain text.
 
+An image MAY carry a double-quoted title after its source:
+`![alt](src "title")` MUST render as an `<img>` with `alt`,
+`src`, and `title` attributes (issue #124). A malformed title
+means no image at all — the text stays literal (§3.3).
+
 ### 3.3 Error tolerance
 
 Walkdown is a reader's tool: a deck with a mistake in it MUST

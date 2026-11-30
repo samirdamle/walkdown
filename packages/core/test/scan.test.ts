@@ -107,6 +107,10 @@ describe('scanBlocks — other kinds', () => {
     expect(scanBlocks(['![Alt](pic.png) extra'])[0]?.type).toBe('text');
   });
 
+  it('a titled image line is an image too — the title group matches on raw lines (issue #124)', () => {
+    expect(scanBlocks(['![Alt](pic.png "Title")'])[0]?.type).toBe('image');
+  });
+
   it('a comment records its inside text', () => {
     const blocks = scanBlocks(['<!-- reveal: step -->']);
     expect(blocks[0]).toMatchObject({ type: 'comment', inside: ' reveal: step ' });
