@@ -129,6 +129,22 @@ export interface LayoutInput {
    * the sizes at the 16px default root.
    */
   rootFontSizePx?: number;
+  /**
+   * Whether this screen is a hero (one-panel) screen (§4.3,
+   * issue #143): its panel renders at 1.15× the fitted body
+   * size, and the panel box is capped at the 720px hero width
+   * — so the fit evaluates the estimate at the multiplied
+   * size against the hero-capped column width. Default false.
+   * The renderer passes true when the screen has one panel.
+   */
+  isHero?: boolean;
+  /**
+   * Length (characters) of the longest unbreakable word on
+   * the screen (from `longestWordLength`, issue #143): it caps
+   * the fit, so a single long word cannot clip at the fitted
+   * size. Default 0 (no word bound).
+   */
+  longestWordLength?: number;
 }
 
 /** Output of the layout engine: CSS variables + column count (§7.2). */

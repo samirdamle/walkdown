@@ -844,8 +844,16 @@ lengths, container size) → CSS variables + column count. It MUST:
    computed once per screen from the total text of all its
    panels, between the 14px floor in §7.3 and the 80px
    ceiling), then measure real overflow of the full content
-   after rendering and shrink further if the estimate was
-   optimistic. Code is not fitted separately: it renders at
+   after rendering — vertical or horizontal — and shrink
+   further if the estimate was optimistic. The estimate MUST
+   be honest about the rendered size (issue #143):
+   characters-per-line counts the content width inside the
+   panel padding, not the full column width; a hero screen's
+   panel is estimated at its rendered 1.15× size against the
+   720px hero box; and the longest unbreakable word on the
+   screen caps the fit, so a single long word cannot clip —
+   the cap never takes the fit below the floor. Code is not
+   fitted separately: it renders at
    0.85 × the fitted body size (§7.3), and the measurement
    pass shrinks it in lockstep with the body, so code never
    exceeds the body. The fitted size is FIXED for the screen: it
@@ -856,8 +864,12 @@ lengths, container size) → CSS variables + column count. It MUST:
    `--wd-gap`, …); CSS does the distribution. No JS measuring
    per frame.
 6. Re-run on resize / orientation change / container change
-   (`ResizeObserver`), debounced, on screen change, and on
-   zoom change. NEVER on step change. No layout shift after
+   (`ResizeObserver`), debounced, on screen change, on
+   zoom change, and when the webfonts settle
+   (`document.fonts.ready` — the first layout can run before
+   the webfont loads, so the fit and the measurement pass run
+   against the fallback font's metrics until the re-run;
+   issue #143). NEVER on step change. No layout shift after
    the first paint if the first measurement happens before paint.
 7. Reserve the bottom controls: the navigation controls
    (progress bar + step count + Previous/Next) overlay the
@@ -909,12 +921,15 @@ lengths, container size) → CSS variables + column count. It MUST:
   (the ceiling scales with the root like the floor, below); the
   fit only reaches it on sparse screens on large viewports, and
   a dense screen stays small. A one-word panel may render at
-  the 80px ceiling — that is intended.
+  the 80px ceiling — that is intended — when the word fits one
+  line at that size; a word wider than the line caps the fit
+  below the ceiling (issue #143), and the cap never takes the
+  fit below the floor.
 - **Code follows the fitted body size (Samir's decision 2026-11-30, issue #136): 0.85 × the fitted body size, floored at 14px.**
   Code is not a viewport clamp: inline code and code blocks
   render at 0.85 × the screen's fitted body size — 68px when
-  the body fits at the 80px ceiling, 22.8px when it fits at
-  26.8px, 14px at the floor — and never above the body. The
+  the body fits at the 80px ceiling, 21.3px when it fits at
+  25.1px, 14px at the floor — and never above the body. The
   ratio keeps code's effective advance (~0.85 × 0.6em ≈ 0.51em
   per character) in line with the fit's 0.5em assumption, so
   the fit stays honest on code-heavy panels. Root scaling and

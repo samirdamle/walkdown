@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { COLORS, controlSizePx, NAV_MENU_MAX_HEIGHT_CSS, SPACE_MIN_PX, themeVars } from '@walkdown/core';
+import { COLORS, HERO_FONT_FACTOR, controlSizePx, NAV_MENU_MAX_HEIGHT_CSS, SPACE_MIN_PX, themeVars } from '@walkdown/core';
 import type { Theme } from '@walkdown/core';
 import { DEFAULT_CSS, themeVarsCss } from '../src/styles.js';
 
@@ -25,6 +25,20 @@ describe('generated token values in the stylesheet', () => {
   it('the reserve fallback uses the generated space-unit floor', () => {
     expect(SPACE_MIN_PX).toBe(8);
     expect(DEFAULT_CSS).toContain(`--wd-reserve-bottom: calc(var(--wd-control-size) + var(--wd-space, ${SPACE_MIN_PX}px) * 2.5);`);
+  });
+
+  it('the hero panel multiplier matches HERO_FONT_FACTOR (issue #143)', () => {
+    // The hero panel renders at 1.15× the fitted body size —
+    // and the fit in the core accounts for exactly that factor.
+    // Parse the multiplier out of the shipped CSS and assert it
+    // agrees with the constant, so a change to either side
+    // without the other fails here instead of shipping a fit
+    // that clips (the first screen did exactly that: the fit
+    // said 80px and the panel rendered at 92px).
+    expect(HERO_FONT_FACTOR).toBe(1.15);
+    const m = /\.wd-screen--hero \.wd-panel \{[^}]*font-size: calc\(var\(--wd-font-body\) \* ([0-9.]+)\);/.exec(DEFAULT_CSS);
+    expect(m).not.toBeNull();
+    expect(Number(m![1])).toBe(HERO_FONT_FACTOR);
   });
 
   it('the TS control-size function matches the CSS clamp at every width', () => {
