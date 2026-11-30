@@ -107,6 +107,21 @@ describe('scanBlocks — other kinds', () => {
     expect(scanBlocks(['![Alt](pic.png) extra'])[0]?.type).toBe('text');
   });
 
+  it('a titled image line is an image too — the title group matches on raw lines (issue #124)', () => {
+    expect(scanBlocks(['![Alt](pic.png "Title")'])[0]?.type).toBe('image');
+  });
+
+  it('a paren-URL image line is an image — the src counts balanced parens (issue #126)', () => {
+    expect(scanBlocks(['![Alt](https://example.com/a_(b).png)'])[0]?.type).toBe('image');
+    expect(scanBlocks(['![Alt](https://example.com/a_(b).png "Title")'])[0]?.type).toBe('image');
+    expect(scanBlocks(['![Alt](https://example.com/a_(b_(c))d.png)'])[0]?.type).toBe('image');
+  });
+
+  it('a paren-URL image line with an unmatched paren, or a space inside parens, is text (issue #126)', () => {
+    expect(scanBlocks(['![Alt](a_(b.png)'])[0]?.type).toBe('text');
+    expect(scanBlocks(['![Alt](a_(b c).png)'])[0]?.type).toBe('text');
+  });
+
   it('a comment records its inside text', () => {
     const blocks = scanBlocks(['<!-- reveal: step -->']);
     expect(blocks[0]).toMatchObject({ type: 'comment', inside: ' reveal: step ' });

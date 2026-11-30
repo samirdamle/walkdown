@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSafeLinkUrl, renderInline } from '../src/markdown.js';
+import { isSafeLinkUrl, plainText, renderBlocks, renderInline } from '../src/markdown.js';
 
 /**
  * Link URL allowlisting lives here (issue #83): `renderInline` turns
@@ -9,18 +9,25 @@ import { isSafeLinkUrl, renderInline } from '../src/markdown.js';
  * allowlist boundary directly, including the cases the regex alone
  * cannot see (mixed case, leading C0 controls).
  *
- * Two pre-existing parser limits shape the expectations below, and
- * neither is changed here:
- * - The link grammar does not do balanced parens: `[^)\s]+` stops
- *   at the first `)`, so a URL containing parens (e.g. the issue's
- *   own `javascript:alert(1)`) leaves a stray `)` after the
- *   replacement — exactly as a safe Wikipedia-style link with
- *   parens does today. The link itself is dead in every case; the
- *   stray `)` is plain text.
- * - The optional `"title"` group in the link regex is dead: `"` is
- *   escaped to `&quot;` before the regex runs, so a titled link
- *   never matches and renders as literal Markdown text. That is
- *   today's behaviour for safe and dangerous titles alike.
+ * The three parser limits the F12 tests pinned are all fixed now:
+ * - Balanced parens in the URL (issue #106): the destination is
+ *   scanned with paren-depth counting, so
+ *   `[a](https://example.com/a_(b))` is one link to the full URL,
+ *   and a dead `javascript:` link with parens consumes the full
+ *   URL too, leaving no stray `)`.
+ * - The optional `"title"` group for links (issue #107): the
+ *   scanner now accepts a double-quoted title after the
+ *   destination and `renderInline` renders it as a `title`
+ *   attribute. A titled dangerous link is still plain text,
+ *   via the allowlist.
+ * - The optional `"title"` group for images (issue #124): a
+ *   titled image renders as an `<img>` with a `title`
+ *   attribute, via the `scanImage`/`mapImages` scanner, with
+ *   the title tokenised before the emphasis passes. The image
+ *   `src` is scanned with balanced parens (issue #126), so a
+ *   paren URL renders in full, and the src is tokenised before
+ *   the emphasis passes (issue #128), so an underscore pair in
+ *   it is not mangled.
  */
 describe('renderInline — link scheme allowlist (issue #83)', () => {
   it.each([
@@ -39,17 +46,14 @@ describe('renderInline — link scheme allowlist (issue #83)', () => {
     expect(html).not.toContain('href');
   });
 
-  it('the issue’s own example is dead: no link, only the text (plus the pre-existing stray paren)', () => {
-    const html = renderInline('[click me](javascript:alert(1))');
-    expect(html).not.toContain('<a');
-    expect(html).not.toContain('href');
-    expect(html).not.toContain('javascript:');
-    expect(html).toContain('click me');
+  it('the issue’s own example is dead: no link, only the text — the full URL is consumed, no stray paren', () => {
+    expect(renderInline('[click me](javascript:alert(1))')).toBe('click me');
   });
 
-  it('a safe link with parens leaves the same stray paren today (pre-existing grammar limit)', () => {
-    const html = renderInline('[pc](https://example.com/a_(b))');
-    expect(html).toBe('<a href="https://example.com/a_(b">pc</a>)');
+  it('a safe link with parens is one live link to the full URL, no stray paren (issue #106)', () => {
+    expect(renderInline('[pc](https://example.com/a_(b))')).toBe(
+      '<a href="https://example.com/a_(b)">pc</a>',
+    );
   });
 
   it('the link text is still escaped when the link is dropped', () => {
@@ -58,13 +62,16 @@ describe('renderInline — link scheme allowlist (issue #83)', () => {
     );
   });
 
-  it('a titled link renders as literal text today — safe and dangerous alike (dead title group)', () => {
-    expect(renderInline('[x](https://example.com "title")')).toBe(
-      '[x](https://example.com &quot;title&quot;)',
+  it('a titled link renders a live link with the title attribute (issue #107)', () => {
+    expect(renderInline('[x](https://example.com "Title")')).toBe(
+      '<a href="https://example.com" title="Title">x</a>',
     );
-    expect(renderInline('[x](javascript:alert "title")')).toBe(
-      '[x](javascript:alert &quot;title&quot;)',
-    );
+  });
+
+  it('a dangerous titled link still renders as plain text, never as a live link (issue #107)', () => {
+    expect(renderInline('[x](javascript:alert "title")')).toBe('x');
+    expect(renderInline('[x](javascript:alert "title")')).not.toContain('javascript:');
+    expect(renderInline('[x](javascript:alert "title")')).not.toContain('<a');
   });
 
   it.each([
@@ -93,6 +100,388 @@ describe('renderInline — link scheme allowlist (issue #83)', () => {
   });
 });
 
+/**
+ * Balanced parens in link URLs (issue #106): the destination runs to
+ * the `)` that closes the outermost pair, so a URL may contain
+ * balanced parentheses. The #83 allowlist still applies to the full
+ * URL — a dead link consumes the whole destination too.
+ */
+describe('renderInline — balanced parens in link URLs (issue #106)', () => {
+  it('a URL with one balanced pair is a single live link to the full URL', () => {
+    expect(renderInline('[a](https://example.com/a_(b))')).toBe(
+      '<a href="https://example.com/a_(b)">a</a>',
+    );
+  });
+
+  it('nested balanced parens are consumed in full', () => {
+    expect(renderInline('[a](https://example.com/a_(b_(c))d)')).toBe(
+      '<a href="https://example.com/a_(b_(c))d">a</a>',
+    );
+  });
+
+  it('several balanced groups in one URL are consumed in full', () => {
+    expect(renderInline('[a](https://example.com/(x)_(y))')).toBe(
+      '<a href="https://example.com/(x)_(y)">a</a>',
+    );
+  });
+
+  it('the first close paren at depth 0 ends the link; the rest stays literal', () => {
+    expect(renderInline('[a](https://example.com/a)b)')).toBe(
+      '<a href="https://example.com/a">a</a>b)',
+    );
+  });
+
+  it('an unmatched open paren means no link — the text stays literal', () => {
+    expect(renderInline('[a](https://example.com/a_(b)')).toBe(
+      '[a](https://example.com/a_(b)',
+    );
+  });
+
+  it('an empty destination is not a link', () => {
+    expect(renderInline('[x]()')).toBe('[x]()');
+  });
+
+  it('a dangerous scheme with nested parens still renders as plain text, fully consumed', () => {
+    expect(renderInline('[x](javascript:foo(bar(1)))')).toBe('x');
+    expect(renderInline('[x](javascript:foo(bar(1)))')).not.toContain('javascript:');
+  });
+
+  it('a paren link inside a paragraph renders the same way', () => {
+    expect(renderInline('see [the page](https://example.com/a_(b)) for more')).toBe(
+      'see <a href="https://example.com/a_(b)">the page</a> for more',
+    );
+  });
+
+  it('a Wikipedia-style URL with underscores and parens is not mangled by the emphasis passes', () => {
+    expect(renderInline('[PC](https://en.wikipedia.org/wiki/PC_(personal_computer))')).toBe(
+      '<a href="https://en.wikipedia.org/wiki/PC_(personal_computer)">PC</a>',
+    );
+  });
+
+  it('emphasis inside the link text still applies — only the URL is protected', () => {
+    expect(renderInline('[a *b* c](https://example.com)')).toBe(
+      '<a href="https://example.com">a <em>b</em> c</a>',
+    );
+  });
+
+  it('plainText strips a paren link to its text with no phantom paren', () => {
+    expect(plainText('[a](https://example.com/a_(b))')).toBe('a');
+    expect(plainText('see [a](https://example.com/a_(b)) here')).toBe('see a here');
+  });
+});
+
+/**
+ * Titled links (issue #107): the destination scanner accepts an
+ * optional double-quoted title after the destination, and
+ * `renderInline` renders it as a `title` attribute. The #83
+ * allowlist still applies to the full URL — a titled dangerous
+ * link is plain text, title dropped with the URL. A malformed title
+ * means no link at all (§3.3): the text stays literal.
+ */
+describe('renderInline — titled links (issue #107)', () => {
+  it('a titled link renders a live link with the title attribute', () => {
+    expect(renderInline('[x](https://example.com "Title")')).toBe(
+      '<a href="https://example.com" title="Title">x</a>',
+    );
+  });
+
+  it('an untitled link is unchanged', () => {
+    expect(renderInline('[x](https://example.com)')).toBe(
+      '<a href="https://example.com">x</a>',
+    );
+  });
+
+  it('a titled link to a paren URL works — the #106 invariant holds with a title', () => {
+    expect(renderInline('[x](https://example.com/a_(b) "Title")')).toBe(
+      '<a href="https://example.com/a_(b)" title="Title">x</a>',
+    );
+    expect(renderInline('[x](https://example.com/a_(b_(c))d "Title")')).toBe(
+      '<a href="https://example.com/a_(b_(c))d" title="Title">x</a>',
+    );
+  });
+
+  it('a malformed title — unclosed quote — means no link; the text stays literal', () => {
+    expect(renderInline('[x](https://example.com "title)')).toBe(
+      '[x](https://example.com &quot;title)',
+    );
+  });
+
+  it('a space before the closer with no title means no link', () => {
+    expect(renderInline('[x](https://example.com )')).toBe('[x](https://example.com )');
+  });
+
+  it('a title with no destination is not a link', () => {
+    expect(renderInline('[x]( "title")')).toBe('[x]( &quot;title&quot;)');
+  });
+
+  it('the title is HTML-escaped, and emphasis inside it does not apply', () => {
+    expect(renderInline('[x](https://example.com "a <b> & c")')).toBe(
+      '<a href="https://example.com" title="a &lt;b&gt; &amp; c">x</a>',
+    );
+    expect(renderInline('[x](https://example.com "a *b* c")')).toBe(
+      '<a href="https://example.com" title="a *b* c">x</a>',
+    );
+  });
+
+  it('an empty title renders as an empty title attribute', () => {
+    expect(renderInline('[x](https://example.com "")')).toBe(
+      '<a href="https://example.com" title="">x</a>',
+    );
+  });
+
+  it('a titled link inside a paragraph renders the same way', () => {
+    expect(renderInline('see [the docs](https://example.com "Docs") for more')).toBe(
+      'see <a href="https://example.com" title="Docs">the docs</a> for more',
+    );
+  });
+
+  it('plainText strips a titled link to its text', () => {
+    expect(plainText('[x](https://example.com "title")')).toBe('x');
+    expect(plainText('see [x](https://example.com "title") here')).toBe('see x here');
+  });
+});
+
+/**
+ * Titled images (issue #124): the `"title"` group in the image
+ * regex was dead for the same reason as the link one (#107) — `"`
+ * is escaped to `&quot;` before the regex runs. Fixed here with
+ * the `scanImage`/`mapImages` scanner: a titled image renders as
+ * an `<img>` with a `title` attribute. Only double-quoted titles;
+ * a malformed title means no image at all (§3.3). The title is
+ * tokenised before the emphasis passes, so `*…*` inside it is
+ * not emphasis-processed. The image `src` is not tokenised — a
+ * src with an underscore pair is mangled by emphasis exactly as
+ * before (a separate follow-up, NOT this issue). Balanced parens
+ * in the src were a separate follow-up then (fixed by #126, which
+ * also updated the paren-URL test below); `plainText` already
+ * strips a titled image to its alt text, which is pinned, not
+ * changed.
+ */
+describe('renderInline — titled images (issue #124)', () => {
+  it('a titled image renders a live img with the title attribute', () => {
+    expect(renderInline('![alt](https://example.com/img.png "Title")')).toBe(
+      '<img alt="alt" src="https://example.com/img.png" title="Title">',
+    );
+  });
+
+  it('a titled image inside a paragraph renders the same way', () => {
+    expect(renderInline('see ![alt](pic.png "Title") here')).toBe(
+      'see <img alt="alt" src="pic.png" title="Title"> here',
+    );
+  });
+
+  it('an empty title renders as title=""', () => {
+    expect(renderInline('![alt](pic.png "")')).toBe('<img alt="alt" src="pic.png" title="">');
+  });
+
+  it('an untitled image is unchanged, including an empty alt', () => {
+    expect(renderInline('![alt](pic.png)')).toBe('<img alt="alt" src="pic.png">');
+    expect(renderInline('![](pic.png)')).toBe('<img alt="" src="pic.png">');
+  });
+
+  it('a titled image alone on a line renders as an image block with its title', () => {
+    expect(renderBlocks('![Alt](pic.png "Title")')).toBe(
+      '<p><img alt="Alt" src="pic.png" title="Title"></p>',
+    );
+  });
+
+  it('an unclosed quote means no image — the text stays literal', () => {
+    expect(renderInline('![alt](pic.png "unclosed)')).toBe('![alt](pic.png &quot;unclosed)');
+  });
+
+  it('a space before the closer with no title means no image', () => {
+    expect(renderInline('![alt](pic.png )')).toBe('![alt](pic.png )');
+  });
+
+  it('no destination means no image, even with a title', () => {
+    expect(renderInline('![alt]( "Title")')).toBe('![alt]( &quot;Title&quot;)');
+  });
+
+  it('anything between the title and the closer means no image', () => {
+    // A space after the title is not an image (#124's rule) — but
+    // the text is still a valid titled LINK (#107 allows whitespace
+    // after the title), so the `!` is left and a link is rendered.
+    // No `<img>` is produced either way.
+    expect(renderInline('![alt](pic.png "Title" )')).toBe(
+      '!<a href="pic.png" title="Title">alt</a>',
+    );
+    expect(renderInline('![alt](pic.png "Title" extra)')).toBe(
+      '![alt](pic.png &quot;Title&quot; extra)',
+    );
+  });
+
+  it('only double-quoted titles match — a single-quoted title stays literal', () => {
+    expect(renderInline("![alt](pic.png 'Title')")).toBe("![alt](pic.png 'Title')");
+  });
+
+  it('the title is escaped in the attribute', () => {
+    expect(renderInline('![alt](pic.png "a <b> & c")')).toBe(
+      '<img alt="alt" src="pic.png" title="a &lt;b&gt; &amp; c">',
+    );
+  });
+
+  it('emphasis inside the title is not processed — only the title is protected', () => {
+    expect(renderInline('![alt](pic.png "a *b* c")')).toBe(
+      '<img alt="alt" src="pic.png" title="a *b* c">',
+    );
+    expect(renderInline('![alt](pic.png "a _b_ c")')).toBe(
+      '<img alt="alt" src="pic.png" title="a _b_ c">',
+    );
+  });
+
+  it('plainText strips a titled image to its alt text', () => {
+    expect(plainText('![alt](pic.png "Title")')).toBe('alt');
+    expect(plainText('see ![alt](pic.png "Title") here')).toBe('see alt here');
+  });
+
+  it('a paren URL in the src renders in full — the #126 follow-up', () => {
+    expect(renderInline('![alt](a_(b).png)')).toBe('<img alt="alt" src="a_(b).png">');
+  });
+
+  it('a titled link and a titled image in one document both keep their titles (#107 + #124)', () => {
+    expect(
+      renderInline('[x](https://example.com "Link") and ![alt](pic.png "Pic")'),
+    ).toBe(
+      '<a href="https://example.com" title="Link">x</a> and <img alt="alt" src="pic.png" title="Pic">',
+    );
+  });
+});
+
+/**
+ * Balanced parens in image srcs (issue #126): the source runs to
+ * the `)` that closes the outermost pair, so a URL may contain
+ * balanced parentheses — the same rule links got in #106. The
+ * title parsing (#124) composes with it: the title comes after
+ * the full balanced source, not after the first `)`. The #83
+ * allowlist still does not apply to images (per F12), and the
+ * src is tokenised before the emphasis passes (issue #128).
+ */
+describe('renderInline — balanced parens in image srcs (issue #126)', () => {
+  it('a URL with one balanced pair is a single live img with the full src', () => {
+    expect(renderInline('![alt](https://example.com/a_(b).png)')).toBe(
+      '<img alt="alt" src="https://example.com/a_(b).png">',
+    );
+  });
+
+  it('nested balanced parens are consumed in full', () => {
+    // The src also carries an underscore pair, which the emphasis
+    // pass would mangle if the src were not tokenised (issue #128).
+    expect(renderInline('![alt](https://example.com/a_(b_c(d))e.png)')).toBe(
+      '<img alt="alt" src="https://example.com/a_(b_c(d))e.png">',
+    );
+  });
+
+  it('several balanced groups in one src are consumed in full', () => {
+    expect(renderInline('![alt](https://example.com/(x)_(y).png)')).toBe(
+      '<img alt="alt" src="https://example.com/(x)_(y).png">',
+    );
+  });
+
+  it('a titled paren image renders the full src AND the title attribute', () => {
+    expect(renderInline('![alt](https://example.com/a_(b).png "Title")')).toBe(
+      '<img alt="alt" src="https://example.com/a_(b).png" title="Title">',
+    );
+  });
+
+  it('a titled paren image inside a paragraph renders the same way', () => {
+    expect(renderInline('see ![alt](a_(b).png "Title") here')).toBe(
+      'see <img alt="alt" src="a_(b).png" title="Title"> here',
+    );
+  });
+
+  it('a paren image alone on a line renders as an image block with the full src', () => {
+    expect(renderBlocks('![Alt](a_(b).png)')).toBe('<p><img alt="Alt" src="a_(b).png"></p>');
+    expect(renderBlocks('![Alt](a_(b).png "Title")')).toBe(
+      '<p><img alt="Alt" src="a_(b).png" title="Title"></p>',
+    );
+  });
+
+  it('an unmatched `(` means no image — the text stays literal', () => {
+    expect(renderInline('![alt](https://example.com/a_(b.png)')).toBe(
+      '![alt](https://example.com/a_(b.png)',
+    );
+  });
+
+  it('a space inside balanced parens means no image', () => {
+    expect(renderInline('![alt](a_(b c).png)')).toBe('![alt](a_(b c).png)');
+  });
+
+  it('plainText strips a paren image to its alt text, with no phantom paren', () => {
+    expect(plainText('![alt](a_(b).png)')).toBe('alt');
+    expect(plainText('![alt](a_(b).png "Title")')).toBe('alt');
+    expect(plainText('see ![alt](a_(b).png) here')).toBe('see alt here');
+  });
+
+  it('a titled dangerous link next to a paren image stays plain text (#83 still holds)', () => {
+    expect(renderInline('[x](javascript:alert "title") and ![alt](a_(b).png)')).toBe(
+      'x and <img alt="alt" src="a_(b).png">',
+    );
+  });
+});
+
+/**
+ * Image srcs are tokenised (issue #128): the src is tokenised with
+ * its own sentinel before the emphasis passes and restored after,
+ * mirroring the link-URL (`\u0001`, issue #106) and image-title
+ * (`\u0003`, issue #124) pattern. The sentinel is `\u0004` — not
+ * `\u0001`/`\u0002`/`\u0003` — so the arrays can never collide.
+ * The alt stays inline, so emphasis inside alt text still applies.
+ */
+describe('renderInline — image srcs are tokenised (issue #128)', () => {
+  it('a src with an underscore pair renders intact, no <em> inside it', () => {
+    expect(renderInline('![alt](https://example.com/a_b_c.png)')).toBe(
+      '<img alt="alt" src="https://example.com/a_b_c.png">',
+    );
+  });
+
+  it('paren + underscore compose: a paren src with an underscore pair renders in full', () => {
+    expect(renderInline('![alt](https://example.com/a_(b_c).png)')).toBe(
+      '<img alt="alt" src="https://example.com/a_(b_c).png">',
+    );
+  });
+
+  it('a titled image with an underscore-pair src renders the full src AND the title', () => {
+    expect(renderInline('![alt](https://example.com/a_b_c.png "Title")')).toBe(
+      '<img alt="alt" src="https://example.com/a_b_c.png" title="Title">',
+    );
+  });
+
+  it('a src with an asterisk pair renders intact too', () => {
+    expect(renderInline('![alt](https://example.com/a*b*c.png)')).toBe(
+      '<img alt="alt" src="https://example.com/a*b*c.png">',
+    );
+  });
+
+  it('a src with a single underscore (no pair) is unchanged', () => {
+    expect(renderInline('![alt](https://example.com/a_b.png)')).toBe(
+      '<img alt="alt" src="https://example.com/a_b.png">',
+    );
+  });
+
+  it('untitled and titled images without underscore pairs are unchanged (#124/#126)', () => {
+    expect(renderInline('![alt](pic.png)')).toBe('<img alt="alt" src="pic.png">');
+    expect(renderInline('![alt](pic.png "Title")')).toBe(
+      '<img alt="alt" src="pic.png" title="Title">',
+    );
+  });
+
+  it('emphasis inside alt text still applies — the alt stays inline', () => {
+    expect(renderInline('![a *b* c](pic.png)')).toBe(
+      '<img alt="a <em>b</em> c" src="pic.png">',
+    );
+  });
+
+  it('a link URL with an underscore pair next to an underscore-pair image src: both intact (#106)', () => {
+    expect(
+      renderInline(
+        '[pc](https://example.com/PC_(personal_computer)) and ![alt](https://example.com/a_b_c.png)',
+      ),
+    ).toBe(
+      '<a href="https://example.com/PC_(personal_computer)">pc</a> and <img alt="alt" src="https://example.com/a_b_c.png">',
+    );
+  });
+});
+
 describe('isSafeLinkUrl — the allowlist', () => {
   it.each([
     ['http://example.com', true],
@@ -116,5 +505,42 @@ describe('isSafeLinkUrl — the allowlist', () => {
     ['\u0000\u0020javascript:alert(1)', false],
   ])('%s → %s', (url, expected) => {
     expect(isSafeLinkUrl(url)).toBe(expected);
+  });
+});
+
+/**
+ * Panel headings cap at <h2> (issue #90): `renderBlocks` renders
+ * panel content, and the screen title is the only <h1> (§2.3) — so
+ * a `#` heading inside a panel demotes to <h2>. Deeper levels are
+ * unchanged, so the outline stays sequential (h1 title, then h2).
+ * The demotion also applies inside blockquotes, which render
+ * through the same `renderBlocks` recursion.
+ */
+describe('renderBlocks — panel headings cap at h2 (issue #90)', () => {
+  it.each([
+    ['# Heading', '<h2>Heading</h2>'],
+    ['## Heading', '<h2>Heading</h2>'],
+    ['### Heading', '<h3>Heading</h3>'],
+    ['#### Heading', '<h4>Heading</h4>'],
+    ['###### Heading', '<h6>Heading</h6>'],
+  ])('%s → %s', (markdown, expected) => {
+    expect(renderBlocks(markdown)).toBe(expected);
+  });
+
+  it('never emits an <h1>, even with several # headings', () => {
+    const html = renderBlocks('# One\n\n# Two\n\n## Three\n\nText.');
+    expect(html).not.toContain('<h1');
+    expect(html).toContain('<h2>One</h2>');
+    expect(html).toContain('<h2>Two</h2>');
+    expect(html).toContain('<h2>Three</h2>');
+    expect(html).toContain('<p>Text.</p>');
+  });
+
+  it('keeps inline formatting inside a demoted heading', () => {
+    expect(renderBlocks('# Hello *world*')).toBe('<h2>Hello <em>world</em></h2>');
+  });
+
+  it('demotes a # heading inside a blockquote too', () => {
+    expect(renderBlocks('> # Quoted')).toBe('<blockquote><h2>Quoted</h2></blockquote>');
   });
 });

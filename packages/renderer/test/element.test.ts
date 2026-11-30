@@ -1272,6 +1272,38 @@ describe('navigation menu (§6.6)', () => {
     );
   });
 
+  it('the menu is a plain element, not a popover (issue #92, ADR-0001)', () => {
+    // The Popover API was considered and rejected (issue #92):
+    // the menu stays a plain absolutely-positioned element inside
+    // .wd-deck. No popover attribute anywhere in the shadow tree,
+    // and no popover invoker on the trigger — neither the
+    // popovertarget path nor the commandfor path.
+    const el = createDeck(SAMPLE_DECK);
+    expect(el.shadowRoot?.querySelector('[popover]')).toBeNull();
+    expect(menu(el).getAttribute('popover')).toBeNull();
+    expect(indicator(el).getAttribute('popovertarget')).toBeNull();
+    expect(indicator(el).getAttribute('popovertargetaction')).toBeNull();
+    expect(indicator(el).getAttribute('commandfor')).toBeNull();
+    expect(indicator(el).getAttribute('command')).toBeNull();
+    // Visibility is still the hidden attribute, not :popover-open.
+    expect(menu(el).hidden).toBe(true);
+    indicator(el).click();
+    expect(menu(el).hidden).toBe(false);
+  });
+
+  it('the menu is anchored to the deck, not the viewport (issue #92, ADR-0001)', () => {
+    // A popover in the top layer would resolve absolute
+    // positioning against the viewport, not the deck — so the
+    // deck-relative anchor is what the decision preserves: the
+    // menu is absolutely positioned inside .wd-deck, which is
+    // the positioned containing block.
+    const menuRule = /\.wd-nav-menu \{[^}]*\}/.exec(DEFAULT_CSS)?.[0] ?? '';
+    expect(menuRule).toContain('position: absolute;');
+    expect(menuRule).toContain('left: 50%;');
+    const deckRule = /\.wd-deck \{[^}]*\}/.exec(DEFAULT_CSS)?.[0] ?? '';
+    expect(deckRule).toContain('position: relative;');
+  });
+
   it('the menu keeps the controls visible while it is open', () => {
     // Visible AND focusable: opacity alone would leave the
     // controls opaque but unfocusable while the menu is open —
@@ -1950,6 +1982,20 @@ describe('host focus delegates to the screen region (§6.1, issue #81)', () => {
     expect(screen.getAttribute('aria-label')?.startsWith('Screen 1 of 15')).toBe(true);
   });
 
+  it('the screen region carries no aria-roledescription — it announces as "region", never "presentation" (§6.1, issue #91)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const screen = screenEl(el);
+    // The announced role is the region's own role: no roledescription
+    // overrides it (jsdom does not compute accessible names, so the
+    // mechanism — the attribute's absence — is what the test can see).
+    expect(screen.hasAttribute('aria-roledescription')).toBe(false);
+    expect(screen.getAttribute('role')).toBe('region');
+    // And the word "presentation" appears nowhere in the shadow tree
+    // as a roledescription, so no element can announce as one.
+    const described = [...(el.shadowRoot?.querySelectorAll('[aria-roledescription]') as NodeListOf<HTMLElement>)];
+    expect(described.map((d) => d.getAttribute('aria-roledescription'))).not.toContain('presentation');
+  });
+
   it('keyboard navigation still works from focus inside the shadow tree', () => {
     const el = createDeck(SAMPLE_DECK);
     // What delegation does in a real browser: focus lands on the
@@ -2083,5 +2129,17 @@ describe('document title follows the screen (§6.2, issue #86)', () => {
       if (descriptor === undefined) delete (document as unknown as Record<string, unknown>).title;
       else Object.defineProperty(document, 'title', descriptor);
     }
+  });
+});
+
+describe('screen title is the only <h1> (issue #90)', () => {
+  it('a # heading inside a panel renders as <h2>; the screen has exactly one <h1>', () => {
+    const el = createDeck('# Screen title\n\n# Panel heading\n\nBody text.\n');
+    const h1s = screenEl(el).querySelectorAll('h1');
+    expect(h1s).toHaveLength(1);
+    expect(h1s[0]?.classList.contains('wd-title')).toBe(true);
+    expect(h1s[0]?.textContent).toBe('Screen title');
+    expect(panels(el)[0]?.querySelector('h2')?.textContent).toBe('Panel heading');
+    expect(screenEl(el).querySelector('.wd-panel h1')).toBeNull();
   });
 });

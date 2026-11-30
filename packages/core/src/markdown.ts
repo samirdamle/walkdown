@@ -55,6 +55,226 @@ export function isSafeLinkUrl(url: string): boolean {
   return ALLOWED_LINK_SCHEMES.has((scheme[1] ?? '').toLowerCase());
 }
 
+/**
+ * Scan a link destination starting just after `(` at `start`.
+ * Returns the destination and the index just past the link's closing
+ * `)`, or null when there is no well-formed destination here.
+ *
+ * CommonMark balanced parens (issue #106): `(` opens a level and the
+ * `)` that closes level 0 ends the link, so a URL may contain balanced
+ * parentheses. An unmatched `(` before the end of the string means no
+ * link (the text is left literal, §3.3). An empty destination is not
+ * a link either. With `allowSpace` false — the renderInline rule — a
+ * space at depth 0 ends the destination: what follows may be a
+ * `"title"` (issue #107), parsed by `scanTitle` — in escaped form
+ * the quotes are `&quot;`. A space inside balanced parens, or a
+ * malformed title, means no link.
+ */
+function scanLinkDestination(
+  text: string,
+  start: number,
+  allowSpace: boolean,
+): { url: string; title?: string; end: number } | null {
+  let depth = 0;
+  let i = start;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') {
+      if (depth === 0) {
+        return i === start ? null : { url: text.slice(start, i), end: i + 1 };
+      }
+      depth--;
+    } else if (!allowSpace && /\s/.test(ch ?? '')) {
+      // A space ends the destination (renderInline only): a `"title"`
+      // may follow, or there is no link. Inside balanced parens a
+      // space still means no link, as before.
+      if (depth !== 0) return null;
+      return scanTitle(text, start, i);
+    }
+    i++;
+  }
+  return null;
+}
+
+/**
+ * Parse an optional `"title"` after a link destination, starting at
+ * the space that ended it (`spaceAt`). The text is already
+ * HTML-escaped, so the title's quotes are `&quot;` and its content
+ * is escaped too — it goes into the `title` attribute verbatim.
+ * Returns the destination, the title, and the index just past the
+ * closing `)`, or null when there is no well-formed title here
+ * (then there is no link at all, §3.3 — the text stays literal).
+ * Only double-quoted titles, as the old regex had them; a
+ * single-quoted or parenthesised title is not a title here.
+ */
+function scanTitle(
+  text: string,
+  urlStart: number,
+  spaceAt: number,
+): { url: string; title: string; end: number } | null {
+  const url = text.slice(urlStart, spaceAt);
+  if (url === '') return null;
+  let i = spaceAt;
+  while (i < text.length && /\s/.test(text[i] ?? '')) i++;
+  if (text.slice(i, i + 6) !== '&quot;') return null;
+  const titleStart = i + 6;
+  const close = text.indexOf('&quot;', titleStart);
+  if (close === -1) return null;
+  const title = text.slice(titleStart, close);
+  i = close + 6;
+  while (i < text.length && /\s/.test(text[i] ?? '')) i++;
+  if (text[i] !== ')') return null;
+  return { url, title, end: i + 1 };
+}
+
+/**
+ * Walk `text` left to right, replacing each `[text](destination)`
+ * with `replace(linkText, url, title)`. The destination is scanned with
+ * balanced parens (issue #106); an optional double-quoted `"title"`
+ * after the destination is scanned too (issue #107). When no
+ * well-formed destination follows, the `[` is copied through and
+ * scanning resumes after it. The link text is `[^\]]+`, as the old
+ * regex had it.
+ */
+function mapLinks(
+  text: string,
+  allowSpace: boolean,
+  replace: (linkText: string, url: string, title?: string) => string,
+): string {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const open = text.indexOf('[', i);
+    if (open === -1) {
+      out += text.slice(i);
+      break;
+    }
+    const close = text.indexOf(']', open + 1);
+    if (close === -1 || close === open + 1 || text[close + 1] !== '(') {
+      out += text.slice(i, open + 1);
+      i = open + 1;
+      continue;
+    }
+    const dest = scanLinkDestination(text, close + 2, allowSpace);
+    if (dest === null) {
+      out += text.slice(i, open + 1);
+      i = open + 1;
+      continue;
+    }
+    out += text.slice(i, open);
+    out += replace(text.slice(open + 1, close), dest.url, dest.title);
+    i = dest.end;
+  }
+  return out;
+}
+
+/**
+ * Scan an image's `(src "title")` starting just after `(` at `start`.
+ * Returns the source, the title (null when untitled), and the index
+ * just past the image's closing `)`, or null when there is no
+ * well-formed image here.
+ *
+ * CommonMark balanced parens (issue #126): `(` opens a level and the
+ * `)` that closes level 0 ends the source, so a URL may contain
+ * balanced parentheses — the same rule `scanLinkDestination` applies
+ * to links since #106. An unmatched `(` before the end of the string
+ * means no image (the text is left literal, §3.3). An empty source
+ * is not an image either. With `allowSpace` false — the renderInline
+ * rule — a space at depth 0 ends the source: what follows may be a
+ * `"title"` (issue #124), parsed in escaped form. A space inside
+ * balanced parens means no image. With `allowSpace` true — the
+ * plainText rule — a space is part of the source, as the old `[^)]+`
+ * had it, so the whole span strips to the alt text.
+ *
+ * The title is parsed in escaped form (issue #124): renderInline
+ * escapes `"` to `&quot;` before this runs, so the title is
+ * `&quot;…&quot;` here — the same shape as #107's `scanTitle` for
+ * links. Only double-quoted titles; a space before the closer with
+ * no title, an unclosed quote, or anything between the title and
+ * `)` means no image (the text is left literal, §3.3) — including
+ * a space after the title, which is why `![alt](pic.png "Title" )`
+ * is not an image here (it parses as a titled link instead, since
+ * #107 allows whitespace after its title).
+ */
+function scanImage(
+  text: string,
+  start: number,
+  allowSpace: boolean,
+): { src: string; title: string | null; end: number } | null {
+  let depth = 0;
+  let i = start;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') {
+      if (depth === 0) {
+        return i === start ? null : { src: text.slice(start, i), title: null, end: i + 1 };
+      }
+      depth--;
+    } else if (!allowSpace && /\s/.test(ch ?? '')) {
+      // A space ends the source (renderInline only): a `"title"`
+      // may follow, or there is no image. Inside balanced parens a
+      // space still means no image, as before.
+      if (depth !== 0 || i === start) return null;
+      const src = text.slice(start, i);
+      // Whitespace after the source: only a double-quoted title may
+      // follow — and the `)` must come right after its closing
+      // quote, with no whitespace in between (#124's rule).
+      let j = i;
+      while (j < text.length && /\s/.test(text[j] ?? '')) j++;
+      if (!text.startsWith('&quot;', j)) return null;
+      const titleStart = j + '&quot;'.length;
+      const titleEnd = text.indexOf('&quot;', titleStart);
+      if (titleEnd === -1) return null;
+      if (text[titleEnd + '&quot;'.length] !== ')') return null;
+      return { src, title: text.slice(titleStart, titleEnd), end: titleEnd + '&quot;'.length + 1 };
+    }
+    i++;
+  }
+  return null;
+}
+
+/**
+ * Walk `text` left to right, replacing each `![alt](src "title")`
+ * with `replace(alt, src, title)`. The source is scanned with
+ * balanced parens (issue #126); an optional double-quoted `"title"`
+ * after the source is scanned too (issue #124). When no well-formed
+ * image follows, the `!` is copied through and scanning resumes
+ * after it. The alt is `[^\]]*`, as the old regex had it.
+ */
+function mapImages(
+  text: string,
+  allowSpace: boolean,
+  replace: (alt: string, src: string, title: string | null) => string,
+): string {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const bang = text.indexOf('![', i);
+    if (bang === -1) {
+      out += text.slice(i);
+      break;
+    }
+    const close = text.indexOf(']', bang + 2);
+    if (close === -1 || text[close + 1] !== '(') {
+      out += text.slice(i, bang + 1);
+      i = bang + 1;
+      continue;
+    }
+    const image = scanImage(text, close + 2, allowSpace);
+    if (image === null) {
+      out += text.slice(i, bang + 1);
+      i = bang + 1;
+      continue;
+    }
+    out += text.slice(i, bang);
+    out += replace(text.slice(bang + 2, close), image.src, image.title);
+    i = image.end;
+  }
+  return out;
+}
+
 /** Inline Markdown: `code`, **bold**, *italic*, [links](…), ![images](…). */
 export function renderInline(text: string): string {
   // Tokenise code spans first so nothing inside them is parsed.
@@ -64,29 +284,76 @@ export function renderInline(text: string): string {
     return `\u0000${codeSpans.length - 1}\u0000`;
   });
   out = escapeHtml(out);
-  out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, '<img alt="$1" src="$2">');
-  out = out.replace(
-    /\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g,
-    (_m, text: string, url: string) =>
-      // A disallowed scheme renders as plain text (§3.2, issue #83):
-      // the link text stays, the URL is dropped, no `<a>` is emitted.
-      isSafeLinkUrl(url) ? `<a href="${url}">${text}</a>` : text,
+  // Image titles are tokenised like link URLs (#107's pattern):
+  // the emphasis passes below would otherwise rewrite `*…*`
+  // inside the title attribute into an `<em>` tag. The title
+  // sentinel is `\u0003` — not #107's `\u0002` for link titles —
+  // so the two title arrays can never collide when the branches
+  // merge. The alt stays inline, as the old regex had it. The src
+  // is tokenised the same way (issue #128): the emphasis passes
+  // would otherwise mangle a src containing an underscore pair —
+  // `a_b_c.png` — turning `_b_` into `<em>`, exactly as link URLs
+  // were mangled before #106. The src sentinel is `\u0004` — not
+  // `\u0001`/`\u0002`/`\u0003` — so the arrays can never collide.
+  const imageTitles: string[] = [];
+  const imageSrcs: string[] = [];
+  out = mapImages(
+    out,
+    false,
+    (alt, src, title) =>
+      `<img alt="${alt}" src="\u0004${imageSrcs.push(src) - 1}\u0004"${title === null ? '' : ` title="\u0003${imageTitles.push(title) - 1}\u0003"`}>`,
+  );
+  // Link URLs are tokenised like code spans: the emphasis passes
+  // below would otherwise mangle a URL containing an underscore
+  // pair — the canonical Wikipedia case, `PC_(personal_computer)` —
+  // turning `_(…)_` into `<em>`. The link text stays inline, so
+  // emphasis inside it still applies. (Issue #106: balanced-paren
+  // URLs put more underscores in the href, which is what exposed
+  // this ordering bug.) A link title is tokenised the same way
+  // (issue #107): it sits in an attribute, and the emphasis passes
+  // would otherwise rewrite `*…*` inside it into an `<em>` tag.
+  const linkUrls: string[] = [];
+  const linkTitles: string[] = [];
+  out = mapLinks(out, false, (text: string, url: string, title?: string) =>
+    // A disallowed scheme renders as plain text (§3.2, issue #83):
+    // the link text stays, the URL is dropped, no `<a>` is emitted.
+    // The whole destination is consumed either way (issue #106), so
+    // a dead link leaves no stray `)` behind. A titled dead link is
+    // plain text too (issue #107) — the title is dropped with the URL.
+    isSafeLinkUrl(url)
+      ? `<a href="\u0001${linkUrls.push(url) - 1}\u0001"${
+          title !== undefined ? ` title="\u0002${linkTitles.push(title) - 1}\u0002"` : ''
+        }>${text}</a>`
+      : text,
   );
   out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   out = out.replace(/__([^_]+)__/g, '<strong>$1</strong>');
   out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
   out = out.replace(/_([^_]+)_/g, '<em>$1</em>');
+  out = out.replace(/\u0001(\d+)\u0001/g, (_m, i: string) => linkUrls[Number(i)] ?? '');
+  out = out.replace(/\u0002(\d+)\u0002/g, (_m, i: string) => linkTitles[Number(i)] ?? '');
+  out = out.replace(/\u0003(\d+)\u0003/g, (_m, i: string) => imageTitles[Number(i)] ?? '');
+  out = out.replace(/\u0004(\d+)\u0004/g, (_m, i: string) => imageSrcs[Number(i)] ?? '');
   out = out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => codeSpans[Number(i)] ?? '');
   return out;
 }
 
 /** Strip Markdown syntax down to plain text (layout estimation). */
 export function plainText(markdown: string): string {
-  return markdown
+  let out = markdown
     .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1');
+  // Images strip to their alt text, with the source scanned the same
+  // balanced-paren way as renderInline (issue #126) — otherwise a
+  // paren image leaves a phantom `)` in the estimated text. Spaces are
+  // allowed in the source here, as the old `[^)]+` had them.
+  out = mapImages(out, true, (alt) => alt);
+  // Links strip to their text, with the destination scanned the same
+  // balanced-paren way as renderInline (issue #106) — otherwise a
+  // paren link leaves a phantom `)` in the estimated text. Spaces are
+  // allowed in the destination here, as the old `[^)]+` had them.
+  out = mapLinks(out, true, (text) => text);
+  return out
     .replace(/[*_#>|>-]/g, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/\s+/g, ' ')
@@ -184,7 +451,11 @@ export function renderBlocks(markdown: string): string {
       continue;
     }
     if (block.type === 'heading') {
-      const level = block.level ?? 1;
+      // Panel content MUST NOT contain an <h1> (issue #90): the
+      // screen title is the only <h1> (§2.3). A `#` heading inside a
+      // panel renders as <h2>; deeper levels are unchanged, so the
+      // outline stays sequential (h1 title, then h2 panel heading).
+      const level = Math.max(2, block.level ?? 1);
       const text = stripIndent(block.lines[0] ?? '').replace(/^#{1,6}\s+/, '');
       out.push(`<h${level}>${renderInline(text)}</h${level}>`);
       i++;

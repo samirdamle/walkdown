@@ -337,12 +337,38 @@ code, fenced code blocks, links, images, blockquotes, and thematic
 breaks. The choice MUST be recorded in the implementation plan
 when it is made; the spec does not depend on it.
 
+A `#` heading inside a panel MUST render as `<h2>`, never `<h1>`:
+the screen title is the only `<h1>` (§2.3), so panel content MUST
+NOT contain an `<h1>` (issue #90). Deeper heading levels are
+unchanged.
+
 Links are a trust boundary: only `http:`, `https:`, `mailto:`,
 relative, and fragment URLs become live links. Any other scheme
 (`javascript:`, `data:`, `vbscript:`, …) MUST render as plain text
 — the link text stays, the URL is dropped, no `<a>` is emitted
 (issue #83). A third-party deck loaded via `src` MUST NOT be able
-to produce a live `javascript:` link.
+to produce a live `javascript:` link. A link URL MAY contain
+balanced parentheses: the destination runs to the `)` that closes
+the outermost pair, so `[a](https://example.com/a_(b))` is one link
+to the full URL with no stray `)` left over (issue #106). A link
+MAY carry a double-quoted title after the destination:
+`[text](https://example.com "Title")` renders a live link with a
+`title="Title"` attribute (issue #107). The allowlist check applies
+to the full URL, title or not — a titled `javascript:` link MUST
+still render as plain text.
+
+An image MAY carry a double-quoted title after its source:
+`![alt](src "title")` MUST render as an `<img>` with `alt`,
+`src`, and `title` attributes (issue #124). A malformed title
+means no image at all — the text stays literal (§3.3). An image
+source MAY contain balanced parentheses: the source runs to the
+`)` that closes the outermost pair, so
+`![alt](https://example.com/a_(b).png)` is one image with the
+full source and no stray `)` left over (issue #126). An image
+source is tokenised before the emphasis passes, so an underscore
+pair in the source is not rewritten into emphasis:
+`![alt](https://example.com/a_b_c.png)` renders with the full
+source intact (issue #128).
 
 ### 3.3 Error tolerance
 
@@ -599,7 +625,11 @@ Scroll and advance are separate inputs by design (settled, brief
   screen region (§5, labelled `Screen N of M: …`), and Tab
   never stops on the host itself, which has no role and no
   name (issue #81). The host keeps `tabindex="0"` so the
-  delegating stop exists in the tab order at all.
+  delegating stop exists in the tab order at all. The screen
+  region carries no `aria-roledescription`, so it announces as
+  'region' (issue #91): 'presentation' would replace the
+  announced role with a word that in ARIA means no semantics
+  at all.
 
 ### 6.2 Transitions
 
@@ -659,6 +689,14 @@ Let the current state be `(s, k)` — screen *s*, step *k* — with
   movement (threshold: at least ~48 CSS px, or 1/8 of the
   screen width, whichever is smaller — exact value is a
   renderer tuning constant, recorded when implemented).
+- The screen MUST NOT let a gesture escape to the browser or
+  the page behind it: `overscroll-behavior-x: none` keeps a
+  horizontal edge swipe from chaining into the browser's
+  back/forward navigation gesture, and
+  `overscroll-behavior-y: contain` keeps a vertical scroll at
+  the top or bottom from chaining to the page behind an
+  embedded deck. (Partial on iOS Safari: edge swipes can
+  still reach the browser there.)
 
 ### 6.5 Controls
 
@@ -752,6 +790,18 @@ through it — the way Start and End are reached on screen.
   menu's own scroll is reachable by keyboard.
 - **Idle:** while the menu is open the controls MUST NOT
   auto-hide (§6.5) — the menu is anchored to them.
+- **Popover API (issue #92, decided — see ADR-0001):** the menu MUST
+  NOT use the Popover API (`popover="auto"`). It stays a plain
+  absolutely-positioned element inside `.wd-deck`, anchored to the
+  controls bar as above. The top layer would resolve that
+  positioning against the viewport, not the deck — without CSS
+  anchor positioning (Limited availability; Firefox unsupported) a
+  popover falls back to viewport-centred placement, which violates
+  the positioning rule above; native light-dismiss would also break
+  the tap-dismisses-without-navigating rule (it hides the menu on
+  pointerdown, before the pointerup that must see it still open).
+  Revisit only when anchor positioning is Baseline widely available
+  and the repo can test top-layer behaviour in a real browser.
 
 ## 7. Responsive layout
 
@@ -992,7 +1042,10 @@ cannot be met, go one rung down.
 - **Reduced motion:** `prefers-reduced-motion: reduce` → no
   enter / exit animation at all. Steps still advance; content
   simply appears. Reveal auto-scroll is instant, never smooth,
-  under reduced motion. This is not optional. On a `stack`
+  under reduced motion. This is not optional. The enter class
+  is never added under reduced motion in the first place, so no
+  stale class can linger and toggling reduced motion off
+  mid-session replays nothing. On a `stack`
   screen the fly/zoom transitions are instant in the same way
   — the state changes immediately — but the pile layout itself
   (peek, shade, perspective) is not motion and stays.
@@ -1127,6 +1180,12 @@ In load / application order, most deck-specific last:
   preference. The demo page likewise declares
   `<meta name="color-scheme" content="light dark">` so its
   canvas and root scrollbars are themed before the deck loads.
+
+- The host element honours the `hidden` attribute: the renderer
+  defaults include `:host([hidden]) { display: none; }`, because
+  the `:host` rule sets `display: block`, which would otherwise
+  override the attribute and leave a hidden deck visible,
+  focusable and in the accessibility tree (issue #87).
 
 Classes are hooks, not a layer: a `class:` or `panel-class:`
 (§11.3) names classes that the stylesheets above define.
