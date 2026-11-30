@@ -97,8 +97,9 @@ Before emitting variables, the layout engine MUST assert:
 
 - Column width is at least `--wd-panel-min-width` (240px);
   otherwise it drops a column.
-- Column count is at most `--wd-cols-max` (3) and content
-  width at most `--wd-content-max-width` (1200px).
+- Column count is at most `--wd-cols-max` (3); content width is
+  uncapped — the content fills the container width minus screen
+  padding.
 - Line length is within `--wd-line-length` (45–75ch) for
   hero / single-column text, and at least
   `--wd-line-length-panel` (30ch) in multi-column panels.

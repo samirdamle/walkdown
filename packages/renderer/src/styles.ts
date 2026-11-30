@@ -250,7 +250,6 @@ export const DEFAULT_CSS = `
      screen jump when a panel was revealed. The hero keeps its
      centred title (see .wd-screen--hero below). */
   margin: 0 0 var(--wd-gap-title);
-  max-width: var(--wd-content-max-width);
   width: 100%;
   text-wrap: balance;
 }
@@ -262,7 +261,6 @@ export const DEFAULT_CSS = `
   letter-spacing: 0.08em;
   text-transform: uppercase;
   margin: 0 0 var(--wd-space);
-  max-width: var(--wd-content-max-width);
   width: 100%;
 }
 
@@ -279,7 +277,6 @@ export const DEFAULT_CSS = `
   grid-template-columns: repeat(var(--wd-cols, 1), minmax(0, 1fr));
   gap: var(--wd-gap-panel);
   width: 100%;
-  max-width: var(--wd-content-max-width);
   margin: 0;
   align-content: start;
   flex: 0 0 auto;

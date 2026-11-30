@@ -30,7 +30,6 @@
  */
 import {
   COLS_MAX,
-  CONTENT_MAX_WIDTH_PX,
   FONT_BODY_MAX_PX,
   FONT_CODE_MAX_PX,
   FONT_CODE_MIN_PX,
@@ -309,7 +308,13 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   const screenPadXPx = round1(clampPx(SPACE_SCREEN_X_MIN_PX, SPACE_SCREEN_X_VW * vw + SPACE_SCREEN_X_PX, SPACE_SCREEN_X_MAX_PX));
   const screenPadYPx = round1(clampPx(SPACE_SCREEN_Y_MIN_PX, SPACE_SCREEN_Y_VH * vh + SPACE_SCREEN_Y_PX, SPACE_SCREEN_Y_MAX_PX));
 
-  const contentWidth = Math.min(width - 2 * screenPadXPx, CONTENT_MAX_WIDTH_PX);
+  // No content-width cap (issue #133): the content fills the
+  // container width minus screen padding, so a projected deck
+  // occupies the full width of the display. Columns still cap
+  // at 3 and each column stays above the minimum readable
+  // width (260px), so the layout bounds are the column cap
+  // and the type ceilings, not a width cap.
+  const contentWidth = width - 2 * screenPadXPx;
   const columnWidth = Math.max(1, (contentWidth - (columns - 1) * gapPanelPx) / columns);
 
   // Content-fit body size (§2.2): the fit runs on ALL panels'
@@ -351,7 +356,6 @@ export function computeLayout(input: LayoutInput): LayoutResult {
     '--wd-reserve-bottom': px(reserved),
     '--wd-pad-panel': px(padPanelPx),
     '--wd-radius-panel': px(radiusPx),
-    '--wd-content-max-width': px(CONTENT_MAX_WIDTH_PX),
     '--wd-hero-max-width': px(HERO_MAX_WIDTH_PX),
     '--wd-hero-min-height': `clamp(${HERO_MIN_HEIGHT_PX}px, ${HERO_MIN_HEIGHT_VH}vh, ${HERO_MAX_HEIGHT_PX}px)`,
     '--wd-image-max-height': `min(${IMAGE_MAX_HEIGHT_VH}vh, ${IMAGE_MAX_HEIGHT_PX}px)`,

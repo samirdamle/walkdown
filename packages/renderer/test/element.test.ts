@@ -719,32 +719,36 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     // the title (spec §4.1: top-of-screen markers only).
     const el = createDeck(`<!-- reveal: step -->\n\n# Mixed\n\n- Short.\n\n- ${long}\n`);
     // The fit is computed from the TOTAL content (short + long),
-    // once, at the first step — 26.7px, not the 80px ceiling
-    // the first panel alone would allow. (It was 27.2px before
-    // the width-aware reserve fallback: the jsdom reserve is
-    // 91.2px now, not 68px, so the fit has less height.)
+    // once, at the first step — 27.9px, not the 80px ceiling
+    // the first panel alone would allow. (The wider columns
+    // from the removed 1200px cap — 658px here, not 586px —
+    // lift the fit from 26.7px; the boundary lands exactly on
+    // 28.0px and the fit rounds down, so it reads 27.9px.
+    // The width-aware reserve fallback — the jsdom reserve is
+    // 91.2px, not 68px — is already in that number.)
     // Revealing the long panel must not change it.
-    expect(varOf(el, '--wd-font-body')).toBe('26.7px');
+    expect(varOf(el, '--wd-font-body')).toBe('27.9px');
     expect(panelVisible(el, 0)).toBe(true);
     expect(panelVisible(el, 1)).toBe(false);
     el.next();
-    expect(varOf(el, '--wd-font-body')).toBe('26.7px');
+    expect(varOf(el, '--wd-font-body')).toBe('27.9px');
     expect(panelVisible(el, 0)).toBe(true);
     expect(panelVisible(el, 1)).toBe(true);
   });
 
   it('the fit reserves the bottom controls: a screen that fits the full viewport fits smaller with the reserve', () => {
     // ~950 characters in one panel fits the 900px viewport at
-    // 32.4px without the reserve — but the fit shrinks once the
+    // 33.5px without the reserve — but the fit shrinks once the
     // controls' height + clearance is reserved (91.2px in
     // jsdom, where the controls have no layout to measure:
     // the width-aware fallback height, 83.2px at the 1440px
-    // fallback width, + 8px half-space).
+    // fallback width, + 8px half-space). (33.5px, not 32.4px:
+    // the full-width columns lift the no-reserve fit too.)
     const el = createDeck(`# One\n\n- ${'word '.repeat(190)}\n`);
     expect(varOf(el, '--wd-reserve-bottom')).toBe('91.2px');
     const size = parseFloat(varOf(el, '--wd-font-body'));
-    expect(size).toBeCloseTo(29.9, 1);
-    expect(size).toBeLessThan(32.4);
+    expect(size).toBeCloseTo(31, 1);
+    expect(size).toBeLessThan(33.5);
     expect(size).toBeGreaterThan(14);
   });
 
