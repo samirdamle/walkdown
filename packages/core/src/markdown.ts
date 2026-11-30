@@ -169,6 +169,77 @@ function mapLinks(
   return out;
 }
 
+/**
+ * Scan an image's `(src "title")` starting just after `(` at `start`.
+ * Returns the source, the title (null when untitled), and the index
+ * just past the image's closing `)`, or null when there is no
+ * well-formed image here.
+ *
+ * The title is parsed in escaped form (issue #124): renderInline
+ * escapes `"` to `&quot;` before this runs, so the title is
+ * `&quot;…&quot;` here — the same shape as #107's `scanTitle` for
+ * links. Only double-quoted titles; a space before the closer with
+ * no title, an unclosed quote, or anything between the title and
+ * `)` means no image (the text is left literal, §3.3). The source
+ * stops at the first `)` or whitespace — a paren URL in an image
+ * src is a separate follow-up, NOT this issue.
+ */
+function scanImage(
+  text: string,
+  start: number,
+): { src: string; title: string | null; end: number } | null {
+  let i = start;
+  while (i < text.length && text[i] !== ')' && !/\s/.test(text[i] ?? '')) i++;
+  if (i === start) return null;
+  const src = text.slice(start, i);
+  if (text[i] === ')') return { src, title: null, end: i + 1 };
+  // Whitespace after the source: only a double-quoted title may follow.
+  while (i < text.length && /\s/.test(text[i] ?? '')) i++;
+  if (!text.startsWith('&quot;', i)) return null;
+  const titleStart = i + '&quot;'.length;
+  const titleEnd = text.indexOf('&quot;', titleStart);
+  if (titleEnd === -1) return null;
+  if (text[titleEnd + '&quot;'.length] !== ')') return null;
+  return { src, title: text.slice(titleStart, titleEnd), end: titleEnd + '&quot;'.length + 1 };
+}
+
+/**
+ * Walk `text` left to right, replacing each `![alt](src "title")`
+ * with `replace(alt, src, title)`. When no well-formed image
+ * follows, the `!` is copied through and scanning resumes after
+ * it. The alt is `[^\]]*`, as the old regex had it.
+ */
+function mapImages(
+  text: string,
+  replace: (alt: string, src: string, title: string | null) => string,
+): string {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const bang = text.indexOf('![', i);
+    if (bang === -1) {
+      out += text.slice(i);
+      break;
+    }
+    const close = text.indexOf(']', bang + 2);
+    if (close === -1 || text[close + 1] !== '(') {
+      out += text.slice(i, bang + 1);
+      i = bang + 1;
+      continue;
+    }
+    const image = scanImage(text, close + 2);
+    if (image === null) {
+      out += text.slice(i, bang + 1);
+      i = bang + 1;
+      continue;
+    }
+    out += text.slice(i, bang);
+    out += replace(text.slice(bang + 2, close), image.src, image.title);
+    i = image.end;
+  }
+  return out;
+}
+
 /** Inline Markdown: `code`, **bold**, *italic*, [links](…), ![images](…). */
 export function renderInline(text: string): string {
   // Tokenise code spans first so nothing inside them is parsed.
@@ -178,7 +249,21 @@ export function renderInline(text: string): string {
     return `\u0000${codeSpans.length - 1}\u0000`;
   });
   out = escapeHtml(out);
-  out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, '<img alt="$1" src="$2">');
+  // Image titles are tokenised like link URLs (#107's pattern):
+  // the emphasis passes below would otherwise rewrite `*…*`
+  // inside the title attribute into an `<em>` tag. The title
+  // sentinel is `\u0003` — not #107's `\u0002` for link titles —
+  // so the two title arrays can never collide when the branches
+  // merge. The alt stays inline, as the old regex had it, and the
+  // src is not tokenised: a src with an underscore pair is mangled
+  // by emphasis exactly as before (a separate follow-up, NOT this
+  // issue).
+  const imageTitles: string[] = [];
+  out = mapImages(
+    out,
+    (alt, src, title) =>
+      `<img alt="${alt}" src="${src}"${title === null ? '' : ` title="\u0003${imageTitles.push(title) - 1}\u0003"`}>`,
+  );
   // Link URLs are tokenised like code spans: the emphasis passes
   // below would otherwise mangle a URL containing an underscore
   // pair — the canonical Wikipedia case, `PC_(personal_computer)` —
@@ -208,6 +293,7 @@ export function renderInline(text: string): string {
   out = out.replace(/_([^_]+)_/g, '<em>$1</em>');
   out = out.replace(/\u0001(\d+)\u0001/g, (_m, i: string) => linkUrls[Number(i)] ?? '');
   out = out.replace(/\u0002(\d+)\u0002/g, (_m, i: string) => linkTitles[Number(i)] ?? '');
+  out = out.replace(/\u0003(\d+)\u0003/g, (_m, i: string) => imageTitles[Number(i)] ?? '');
   out = out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => codeSpans[Number(i)] ?? '');
   return out;
 }

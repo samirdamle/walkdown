@@ -9,16 +9,25 @@ import { isSafeLinkUrl, plainText, renderBlocks, renderInline } from '../src/mar
  * allowlist boundary directly, including the cases the regex alone
  * cannot see (mixed case, leading C0 controls).
  *
- * The two limits the F12 tests pinned are both fixed now:
+ * The three parser limits the F12 tests pinned are all fixed now:
  * - Balanced parens in the URL (issue #106): the destination is
  *   scanned with paren-depth counting, so
  *   `[a](https://example.com/a_(b))` is one link to the full URL,
  *   and a dead `javascript:` link with parens consumes the full
  *   URL too, leaving no stray `)`.
- * - The optional `"title"` group (issue #107): the scanner now
- *   accepts a double-quoted title after the destination and
- *   `renderInline` renders it as a `title` attribute. A titled
- *   dangerous link is still plain text, via the allowlist.
+ * - The optional `"title"` group for links (issue #107): the
+ *   scanner now accepts a double-quoted title after the
+ *   destination and `renderInline` renders it as a `title`
+ *   attribute. A titled dangerous link is still plain text,
+ *   via the allowlist.
+ * - The optional `"title"` group for images (issue #124): a
+ *   titled image renders as an `<img>` with a `title`
+ *   attribute, via the `scanImage`/`mapImages` scanner, with
+ *   the title tokenised before the emphasis passes. The image
+ *   `src` still stops at the first `)` (a paren URL in an image
+ *   src is a separate follow-up, NOT this issue), and the src
+ *   is not tokenised, so a src with an underscore pair is
+ *   mangled by emphasis exactly as before.
  */
 describe('renderInline — link scheme allowlist (issue #83)', () => {
   it.each([
@@ -229,6 +238,109 @@ describe('renderInline — titled links (issue #107)', () => {
   it('plainText strips a titled link to its text', () => {
     expect(plainText('[x](https://example.com "title")')).toBe('x');
     expect(plainText('see [x](https://example.com "title") here')).toBe('see x here');
+  });
+});
+
+/**
+ * Titled images (issue #124): the `"title"` group in the image
+ * regex was dead for the same reason as the link one (#107) — `"`
+ * is escaped to `&quot;` before the regex runs. Fixed here with
+ * the `scanImage`/`mapImages` scanner: a titled image renders as
+ * an `<img>` with a `title` attribute. Only double-quoted titles;
+ * a malformed title means no image at all (§3.3). The title is
+ * tokenised before the emphasis passes, so `*…*` inside it is
+ * not emphasis-processed. The image `src` still stops at the
+ * first `)` and is not tokenised — both are separate follow-ups,
+ * NOT this issue — and `plainText` already strips a titled image
+ * to its alt text, which is pinned, not changed.
+ */
+describe('renderInline — titled images (issue #124)', () => {
+  it('a titled image renders a live img with the title attribute', () => {
+    expect(renderInline('![alt](https://example.com/img.png "Title")')).toBe(
+      '<img alt="alt" src="https://example.com/img.png" title="Title">',
+    );
+  });
+
+  it('a titled image inside a paragraph renders the same way', () => {
+    expect(renderInline('see ![alt](pic.png "Title") here')).toBe(
+      'see <img alt="alt" src="pic.png" title="Title"> here',
+    );
+  });
+
+  it('an empty title renders as title=""', () => {
+    expect(renderInline('![alt](pic.png "")')).toBe('<img alt="alt" src="pic.png" title="">');
+  });
+
+  it('an untitled image is unchanged, including an empty alt', () => {
+    expect(renderInline('![alt](pic.png)')).toBe('<img alt="alt" src="pic.png">');
+    expect(renderInline('![](pic.png)')).toBe('<img alt="" src="pic.png">');
+  });
+
+  it('a titled image alone on a line renders as an image block with its title', () => {
+    expect(renderBlocks('![Alt](pic.png "Title")')).toBe(
+      '<p><img alt="Alt" src="pic.png" title="Title"></p>',
+    );
+  });
+
+  it('an unclosed quote means no image — the text stays literal', () => {
+    expect(renderInline('![alt](pic.png "unclosed)')).toBe('![alt](pic.png &quot;unclosed)');
+  });
+
+  it('a space before the closer with no title means no image', () => {
+    expect(renderInline('![alt](pic.png )')).toBe('![alt](pic.png )');
+  });
+
+  it('no destination means no image, even with a title', () => {
+    expect(renderInline('![alt]( "Title")')).toBe('![alt]( &quot;Title&quot;)');
+  });
+
+  it('anything between the title and the closer means no image', () => {
+    // A space after the title is not an image (#124's rule) — but
+    // the text is still a valid titled LINK (#107 allows whitespace
+    // after the title), so the `!` is left and a link is rendered.
+    // No `<img>` is produced either way.
+    expect(renderInline('![alt](pic.png "Title" )')).toBe(
+      '!<a href="pic.png" title="Title">alt</a>',
+    );
+    expect(renderInline('![alt](pic.png "Title" extra)')).toBe(
+      '![alt](pic.png &quot;Title&quot; extra)',
+    );
+  });
+
+  it('only double-quoted titles match — a single-quoted title stays literal', () => {
+    expect(renderInline("![alt](pic.png 'Title')")).toBe("![alt](pic.png 'Title')");
+  });
+
+  it('the title is escaped in the attribute', () => {
+    expect(renderInline('![alt](pic.png "a <b> & c")')).toBe(
+      '<img alt="alt" src="pic.png" title="a &lt;b&gt; &amp; c">',
+    );
+  });
+
+  it('emphasis inside the title is not processed — only the title is protected', () => {
+    expect(renderInline('![alt](pic.png "a *b* c")')).toBe(
+      '<img alt="alt" src="pic.png" title="a *b* c">',
+    );
+    expect(renderInline('![alt](pic.png "a _b_ c")')).toBe(
+      '<img alt="alt" src="pic.png" title="a _b_ c">',
+    );
+  });
+
+  it('plainText strips a titled image to its alt text', () => {
+    expect(plainText('![alt](pic.png "Title")')).toBe('alt');
+    expect(plainText('see ![alt](pic.png "Title") here')).toBe('see alt here');
+  });
+
+  it('a paren URL in the src still stops at the first paren — unchanged, separate follow-up', () => {
+    expect(renderInline('![alt](a_(b).png)')).toBe('<img alt="alt" src="a_(b">.png)');
+  });
+
+  it('a titled link and a titled image in one document both keep their titles (#107 + #124)', () => {
+    expect(
+      renderInline('[x](https://example.com "Link") and ![alt](pic.png "Pic")'),
+    ).toBe(
+      '<a href="https://example.com" title="Link">x</a> and <img alt="alt" src="pic.png" title="Pic">',
+    );
   });
 });
 
