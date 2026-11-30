@@ -9,19 +9,16 @@ import { isSafeLinkUrl, plainText, renderBlocks, renderInline } from '../src/mar
  * allowlist boundary directly, including the cases the regex alone
  * cannot see (mixed case, leading C0 controls).
  *
- * One pre-existing parser limit shapes the expectations below, and
- * it is not changed here:
- * - The optional `"title"` group in the link regex is dead: `"` is
- *   escaped to `&quot;` before the regex runs, so a titled link
- *   never matches and renders as literal Markdown text. That is
- *   today's behaviour for safe and dangerous titles alike.
- *   (Issue #107.)
- *
- * The other limit the F12 tests pinned — balanced parens in the URL
- * — is fixed here (issue #106): the destination is scanned with
- * paren-depth counting, so `[a](https://example.com/a_(b))` is one
- * link to the full URL, and a dead `javascript:` link with parens
- * consumes the full URL too, leaving no stray `)`.
+ * The two limits the F12 tests pinned are both fixed now:
+ * - Balanced parens in the URL (issue #106): the destination is
+ *   scanned with paren-depth counting, so
+ *   `[a](https://example.com/a_(b))` is one link to the full URL,
+ *   and a dead `javascript:` link with parens consumes the full
+ *   URL too, leaving no stray `)`.
+ * - The optional `"title"` group (issue #107): the scanner now
+ *   accepts a double-quoted title after the destination and
+ *   `renderInline` renders it as a `title` attribute. A titled
+ *   dangerous link is still plain text, via the allowlist.
  */
 describe('renderInline — link scheme allowlist (issue #83)', () => {
   it.each([
@@ -56,13 +53,16 @@ describe('renderInline — link scheme allowlist (issue #83)', () => {
     );
   });
 
-  it('a titled link renders as literal text today — safe and dangerous alike (dead title group)', () => {
-    expect(renderInline('[x](https://example.com "title")')).toBe(
-      '[x](https://example.com &quot;title&quot;)',
+  it('a titled link renders a live link with the title attribute (issue #107)', () => {
+    expect(renderInline('[x](https://example.com "Title")')).toBe(
+      '<a href="https://example.com" title="Title">x</a>',
     );
-    expect(renderInline('[x](javascript:alert "title")')).toBe(
-      '[x](javascript:alert &quot;title&quot;)',
-    );
+  });
+
+  it('a dangerous titled link still renders as plain text, never as a live link (issue #107)', () => {
+    expect(renderInline('[x](javascript:alert "title")')).toBe('x');
+    expect(renderInline('[x](javascript:alert "title")')).not.toContain('javascript:');
+    expect(renderInline('[x](javascript:alert "title")')).not.toContain('<a');
   });
 
   it.each([
@@ -158,6 +158,77 @@ describe('renderInline — balanced parens in link URLs (issue #106)', () => {
   it('plainText strips a paren link to its text with no phantom paren', () => {
     expect(plainText('[a](https://example.com/a_(b))')).toBe('a');
     expect(plainText('see [a](https://example.com/a_(b)) here')).toBe('see a here');
+  });
+});
+
+/**
+ * Titled links (issue #107): the destination scanner accepts an
+ * optional double-quoted title after the destination, and
+ * `renderInline` renders it as a `title` attribute. The #83
+ * allowlist still applies to the full URL — a titled dangerous
+ * link is plain text, title dropped with the URL. A malformed title
+ * means no link at all (§3.3): the text stays literal.
+ */
+describe('renderInline — titled links (issue #107)', () => {
+  it('a titled link renders a live link with the title attribute', () => {
+    expect(renderInline('[x](https://example.com "Title")')).toBe(
+      '<a href="https://example.com" title="Title">x</a>',
+    );
+  });
+
+  it('an untitled link is unchanged', () => {
+    expect(renderInline('[x](https://example.com)')).toBe(
+      '<a href="https://example.com">x</a>',
+    );
+  });
+
+  it('a titled link to a paren URL works — the #106 invariant holds with a title', () => {
+    expect(renderInline('[x](https://example.com/a_(b) "Title")')).toBe(
+      '<a href="https://example.com/a_(b)" title="Title">x</a>',
+    );
+    expect(renderInline('[x](https://example.com/a_(b_(c))d "Title")')).toBe(
+      '<a href="https://example.com/a_(b_(c))d" title="Title">x</a>',
+    );
+  });
+
+  it('a malformed title — unclosed quote — means no link; the text stays literal', () => {
+    expect(renderInline('[x](https://example.com "title)')).toBe(
+      '[x](https://example.com &quot;title)',
+    );
+  });
+
+  it('a space before the closer with no title means no link', () => {
+    expect(renderInline('[x](https://example.com )')).toBe('[x](https://example.com )');
+  });
+
+  it('a title with no destination is not a link', () => {
+    expect(renderInline('[x]( "title")')).toBe('[x]( &quot;title&quot;)');
+  });
+
+  it('the title is HTML-escaped, and emphasis inside it does not apply', () => {
+    expect(renderInline('[x](https://example.com "a <b> & c")')).toBe(
+      '<a href="https://example.com" title="a &lt;b&gt; &amp; c">x</a>',
+    );
+    expect(renderInline('[x](https://example.com "a *b* c")')).toBe(
+      '<a href="https://example.com" title="a *b* c">x</a>',
+    );
+  });
+
+  it('an empty title renders as an empty title attribute', () => {
+    expect(renderInline('[x](https://example.com "")')).toBe(
+      '<a href="https://example.com" title="">x</a>',
+    );
+  });
+
+  it('a titled link inside a paragraph renders the same way', () => {
+    expect(renderInline('see [the docs](https://example.com "Docs") for more')).toBe(
+      'see <a href="https://example.com" title="Docs">the docs</a> for more',
+    );
+  });
+
+  it('plainText strips a titled link to its text', () => {
+    expect(plainText('[x](https://example.com "title")')).toBe('x');
+    expect(plainText('see [x](https://example.com "title") here')).toBe('see x here');
   });
 });
 

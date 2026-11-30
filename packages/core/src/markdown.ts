@@ -65,26 +65,32 @@ export function isSafeLinkUrl(url: string): boolean {
  * parentheses. An unmatched `(` before the end of the string means no
  * link (the text is left literal, §3.3). An empty destination is not
  * a link either. With `allowSpace` false — the renderInline rule — a
- * space before the closer also means no link, which is what keeps the
- * (dead, issue #107) `"title"` group dead: a titled link never
- * matches and renders as literal text.
+ * space at depth 0 ends the destination: what follows may be a
+ * `"title"` (issue #107), parsed by `scanTitle` — in escaped form
+ * the quotes are `&quot;`. A space inside balanced parens, or a
+ * malformed title, means no link.
  */
 function scanLinkDestination(
   text: string,
   start: number,
   allowSpace: boolean,
-): { url: string; end: number } | null {
+): { url: string; title?: string; end: number } | null {
   let depth = 0;
   let i = start;
   while (i < text.length) {
     const ch = text[i];
-    if (!allowSpace && /\s/.test(ch ?? '')) return null;
     if (ch === '(') depth++;
     else if (ch === ')') {
       if (depth === 0) {
         return i === start ? null : { url: text.slice(start, i), end: i + 1 };
       }
       depth--;
+    } else if (!allowSpace && /\s/.test(ch ?? '')) {
+      // A space ends the destination (renderInline only): a `"title"`
+      // may follow, or there is no link. Inside balanced parens a
+      // space still means no link, as before.
+      if (depth !== 0) return null;
+      return scanTitle(text, start, i);
     }
     i++;
   }
@@ -92,16 +98,49 @@ function scanLinkDestination(
 }
 
 /**
+ * Parse an optional `"title"` after a link destination, starting at
+ * the space that ended it (`spaceAt`). The text is already
+ * HTML-escaped, so the title's quotes are `&quot;` and its content
+ * is escaped too — it goes into the `title` attribute verbatim.
+ * Returns the destination, the title, and the index just past the
+ * closing `)`, or null when there is no well-formed title here
+ * (then there is no link at all, §3.3 — the text stays literal).
+ * Only double-quoted titles, as the old regex had them; a
+ * single-quoted or parenthesised title is not a title here.
+ */
+function scanTitle(
+  text: string,
+  urlStart: number,
+  spaceAt: number,
+): { url: string; title: string; end: number } | null {
+  const url = text.slice(urlStart, spaceAt);
+  if (url === '') return null;
+  let i = spaceAt;
+  while (i < text.length && /\s/.test(text[i] ?? '')) i++;
+  if (text.slice(i, i + 6) !== '&quot;') return null;
+  const titleStart = i + 6;
+  const close = text.indexOf('&quot;', titleStart);
+  if (close === -1) return null;
+  const title = text.slice(titleStart, close);
+  i = close + 6;
+  while (i < text.length && /\s/.test(text[i] ?? '')) i++;
+  if (text[i] !== ')') return null;
+  return { url, title, end: i + 1 };
+}
+
+/**
  * Walk `text` left to right, replacing each `[text](destination)`
- * with `replace(linkText, url)`. The destination is scanned with
- * balanced parens (issue #106); when no well-formed destination
- * follows, the `[` is copied through and scanning resumes after it.
- * The link text is `[^\]]+`, as the old regex had it.
+ * with `replace(linkText, url, title)`. The destination is scanned with
+ * balanced parens (issue #106); an optional double-quoted `"title"`
+ * after the destination is scanned too (issue #107). When no
+ * well-formed destination follows, the `[` is copied through and
+ * scanning resumes after it. The link text is `[^\]]+`, as the old
+ * regex had it.
  */
 function mapLinks(
   text: string,
   allowSpace: boolean,
-  replace: (linkText: string, url: string) => string,
+  replace: (linkText: string, url: string, title?: string) => string,
 ): string {
   let out = '';
   let i = 0;
@@ -124,7 +163,7 @@ function mapLinks(
       continue;
     }
     out += text.slice(i, open);
-    out += replace(text.slice(open + 1, close), dest.url);
+    out += replace(text.slice(open + 1, close), dest.url, dest.title);
     i = dest.end;
   }
   return out;
@@ -146,15 +185,21 @@ export function renderInline(text: string): string {
   // turning `_(…)_` into `<em>`. The link text stays inline, so
   // emphasis inside it still applies. (Issue #106: balanced-paren
   // URLs put more underscores in the href, which is what exposed
-  // this ordering bug.)
+  // this ordering bug.) A link title is tokenised the same way
+  // (issue #107): it sits in an attribute, and the emphasis passes
+  // would otherwise rewrite `*…*` inside it into an `<em>` tag.
   const linkUrls: string[] = [];
-  out = mapLinks(out, false, (text: string, url: string) =>
+  const linkTitles: string[] = [];
+  out = mapLinks(out, false, (text: string, url: string, title?: string) =>
     // A disallowed scheme renders as plain text (§3.2, issue #83):
     // the link text stays, the URL is dropped, no `<a>` is emitted.
     // The whole destination is consumed either way (issue #106), so
-    // a dead link leaves no stray `)` behind.
+    // a dead link leaves no stray `)` behind. A titled dead link is
+    // plain text too (issue #107) — the title is dropped with the URL.
     isSafeLinkUrl(url)
-      ? `<a href="\u0001${linkUrls.push(url) - 1}\u0001">${text}</a>`
+      ? `<a href="\u0001${linkUrls.push(url) - 1}\u0001"${
+          title !== undefined ? ` title="\u0002${linkTitles.push(title) - 1}\u0002"` : ''
+        }>${text}</a>`
       : text,
   );
   out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
@@ -162,6 +207,7 @@ export function renderInline(text: string): string {
   out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
   out = out.replace(/_([^_]+)_/g, '<em>$1</em>');
   out = out.replace(/\u0001(\d+)\u0001/g, (_m, i: string) => linkUrls[Number(i)] ?? '');
+  out = out.replace(/\u0002(\d+)\u0002/g, (_m, i: string) => linkTitles[Number(i)] ?? '');
   out = out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => codeSpans[Number(i)] ?? '');
   return out;
 }
