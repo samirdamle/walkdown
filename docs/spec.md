@@ -350,8 +350,12 @@ relative, and fragment URLs become live links. Any other scheme
 to produce a live `javascript:` link. A link URL MAY contain
 balanced parentheses: the destination runs to the `)` that closes
 the outermost pair, so `[a](https://example.com/a_(b))` is one link
-to the full URL with no stray `)` left over (issue #106). The
-allowlist check applies to the full URL.
+to the full URL with no stray `)` left over (issue #106). A link
+MAY carry a double-quoted title after the destination:
+`[text](https://example.com "Title")` renders a live link with a
+`title="Title"` attribute (issue #107). The allowlist check applies
+to the full URL, title or not — a titled `javascript:` link MUST
+still render as plain text.
 
 ### 3.3 Error tolerance
 
