@@ -489,7 +489,10 @@ Rules:
   the pile with the first *k* cards already dismissed (§5).
 - `duration` is the enter animation duration for each panel.
   Values outside 0–2000ms MUST be clamped into that range.
-  A malformed duration is ignored and the default used.
+  A malformed duration is ignored and the default used. A
+  `stack` screen's step runs at half this duration (§8, issue
+  #147): the dismiss, the promote, and the level shift share
+  the halved duration.
 - `class` puts class names on the screen element; `panel-class`
   puts class names on every panel of this screen (§11.3). `class`
   cascades from Section to screen: a screen carries its Section's
@@ -1043,12 +1046,16 @@ cannot be met, go one rung down.
   does not spread the pile. Advancing a step dismisses the
   front card: it flies away in the screen's `direction`
   (default `left`) — translating 130% of its own size in that
-  direction, rotating ±6°, fading to 0 — over the screen's
-  `durationMs`, ease-in; the next card rises to the front
-  (scale to 1, shade to full, ease-out) while the card behind
-  it shifts up one level (ease-in-out). Going back re-deals
-  the dismissed card: it flies back in from the same
-  direction, ease-out, and the front card settles back down a
+  direction, rotating ±6°, fading to 0 — over half the
+  screen's `durationMs`, ease-in: the step runs at twice the
+  reveal duration's speed (issue #147), and the next card
+  rises to the front (scale to 1, shade to full, ease-out)
+  over the same halved duration while the card behind it
+  shifts up one level (ease-in-out) — the dismiss and the
+  promote are one coordinated handoff, so they share one
+  duration. Going back re-deals the dismissed card: it flies
+  back in from the same direction, ease-out, over the same
+  halved duration, and the front card settles back down a
   level. The pile is a pure function of (screen, stepIndex)
   (§5): entering or jumping to a stack screen shows the pile
   with the first `stepIndex` cards already dismissed, with no
