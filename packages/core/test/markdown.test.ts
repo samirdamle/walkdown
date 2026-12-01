@@ -544,3 +544,39 @@ describe('renderBlocks — panel headings cap at h2 (issue #90)', () => {
     expect(renderBlocks('> # Quoted')).toBe('<blockquote><h2>Quoted</h2></blockquote>');
   });
 });
+
+/**
+ * An image inside a link (issue #155): the two scanners compose —
+ * `mapImages` runs first and emits the `<img>`, then `mapLinks`
+ * wraps it in the `<a>`. This is the linked thumbnail the demo
+ * deck's video screen uses: raw HTML is not part of the format
+ * (spec §2.7), so a video arrives as a link, and the thumbnail
+ * is the link's content.
+ */
+describe('renderInline — an image inside a link (issue #155)', () => {
+  it('wraps the image in the link: a linked thumbnail', () => {
+    expect(
+      renderInline(
+        '[![Me at the zoo, the first video on YouTube](https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg)](https://www.youtube.com/watch?v=jNQXAC9IVRw)',
+      ),
+    ).toBe(
+      '<a href="https://www.youtube.com/watch?v=jNQXAC9IVRw"><img alt="Me at the zoo, the first video on YouTube" src="https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg"></a>',
+    );
+  });
+
+  it('a titled image inside a link keeps its title on the img', () => {
+    expect(
+      renderInline('[![alt](pic.png "Pic")](https://example.com)'),
+    ).toBe('<a href="https://example.com"><img alt="alt" src="pic.png" title="Pic"></a>');
+  });
+
+  it('a dangerous link around an image drops the link and keeps the image', () => {
+    // The #83 allowlist applies to the link: a javascript: href
+    // renders as plain text, but the image inside is still an
+    // image — the link text is the img tag, which the allowlist
+    // does not strip.
+    expect(renderInline('[![alt](pic.png)](javascript:alert(1))')).toBe(
+      '<img alt="alt" src="pic.png">',
+    );
+  });
+});
