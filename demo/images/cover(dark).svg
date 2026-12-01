@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500" role="img" aria-label="Walkdown cover art">
+  <rect width="800" height="500" fill="#0B2545"/>
+  <text x="48" y="270" font-family="Georgia, 'Times New Roman', serif" font-size="72" fill="#F5F5F0">Walkdown</text>
+  <rect x="48" y="300" width="120" height="6" fill="#20B2AA"/>
+  <text x="48" y="348" font-family="Georgia, 'Times New Roman', serif" font-size="28" fill="#20B2AA">Markdown in, a presentation that walks.</text>
+</svg>

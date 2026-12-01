@@ -13,20 +13,20 @@ describe('examples/walkdown-itself.md', () => {
   const deck = parseDeck(SAMPLE_DECK);
   const screens = flatScreens(deck);
 
-  it('parses to 15 screens in 4 Sections', () => {
-    expect(screens).toHaveLength(15);
-    expect(deck.sections.map((s) => s.title)).toEqual(['Intro', 'How it works', 'Walking', 'Customize']);
-    expect(deck.sections.map((s) => s.screens.length)).toEqual([3, 4, 2, 6]);
+  it('parses to 20 screens in 5 Sections', () => {
+    expect(screens).toHaveLength(20);
+    expect(deck.sections.map((s) => s.title)).toEqual(['Intro', 'How it works', 'Walking', 'Customize', 'Examples']);
+    expect(deck.sections.map((s) => s.screens.length)).toEqual([3, 4, 2, 6, 5]);
   });
 
-  it('parses to 54 panels and 54 steps', () => {
+  it('parses to 67 panels and 67 steps', () => {
     const panelCount = screens.reduce((sum, s) => sum + s.panels.length, 0);
-    expect(panelCount).toBe(54);
-    expect(totalSteps(deck)).toBe(54);
+    expect(panelCount).toBe(67);
+    expect(totalSteps(deck)).toBe(67);
   });
 
   it('has the right panel counts per screen', () => {
-    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 3, 3, 4, 4, 3, 3]);
+    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 3, 3, 4, 4, 3, 3, 3, 3, 2, 3, 2]);
   });
 
   it('has the right screen titles', () => {
@@ -46,6 +46,11 @@ describe('examples/walkdown-itself.md', () => {
       'Make it yours',
       'The smallest deck',
       'Your first deck',
+      'Links in the text',
+      'Pictures in the deck',
+      'A video, one tap away',
+      'A screen of its own',
+      'Back to default',
     ]);
   });
 
@@ -247,5 +252,87 @@ describe('examples/walkdown-itself.md', () => {
     expect(deck.styles).toContain("--wd-font-family-body: 'Open Sans'");
     expect(deck.styles).toContain("--wd-font-family-title: 'Open Sans'");
     expect(deck.styles).toContain('!important');
+  });
+
+  it('the Examples section adds five screens, and only the showcase one carries a class (issue #155)', () => {
+    expect(deck.sections[4]?.title).toBe('Examples');
+    expect(deck.sections[4]?.screens.map((s) => s.title)).toEqual([
+      'Links in the text',
+      'Pictures in the deck',
+      'A video, one tap away',
+      'A screen of its own',
+      'Back to default',
+    ]);
+    expect(deck.sections[4]?.screens.map((s) => s.panels.length)).toEqual([3, 3, 2, 3, 2]);
+    // The Examples section sets no class of its own: the first
+    // three screens and the revert screen carry none, and the
+    // showcase screen's class is its own.
+    expect(screens.slice(15, 18).map((s) => s.classNames)).toEqual([[], [], []]);
+    expect(screens[18]?.classNames).toEqual(['showcase']);
+    expect(screens[19]?.classNames).toEqual([]);
+    // Deck defaults apply to the whole section (step, fade-in,
+    // 500ms) — the showcase screen's marker sets only its class.
+    expect(screens[18]?.reveal).toEqual({ mode: 'step', sequence: [0, 1, 2], effect: 'fade-in', durationMs: 500, direction: 'left' });
+    expect(screens[19]?.reveal).toEqual({ mode: 'step', sequence: [0, 1], effect: 'fade-in', durationMs: 500, direction: 'left' });
+  });
+
+  it('the links screen exercises plain, titled, and balanced-paren links (issues #106, #107)', () => {
+    const screen = screens[15];
+    expect(screen?.title).toBe('Links in the text');
+    expect(screen?.panels).toHaveLength(3);
+    const html = screen?.panels.map((p) => p.blocks[0]?.html ?? '');
+    expect(html[0]).toContain('<a href="https://github.com/samirdamle/walkdown">Walkdown on GitHub</a>');
+    expect(html[1]).toContain('<a href="https://github.com/samirdamle/walkdown/blob/develop/docs/spec.md" title="Walkdown spec">the Walkdown spec</a>');
+    expect(html[2]).toContain('<a href="https://en.wikipedia.org/wiki/PC_(personal_computer)">PC (personal computer)</a>');
+  });
+
+  it('the images screen exercises plain, titled, and balanced-paren images (issues #124, #126, #128)', () => {
+    const screen = screens[16];
+    expect(screen?.title).toBe('Pictures in the deck');
+    expect(screen?.panels).toHaveLength(3);
+    const html = screen?.panels.map((p) => p.blocks[0]?.html ?? '');
+    expect(html[0]).toContain('<img alt="A random photograph" src="https://picsum.photos/seed/walkdown/800/500">');
+    expect(html[1]).toContain('<img alt="A random photograph" src="https://picsum.photos/seed/walkdown-2/800/500" title="Random photograph">');
+    // The paren-URL image is a small local asset under demo/, so
+    // the example is verifiable without the network: the src is
+    // page-relative — the renderer emits it verbatim and the
+    // browser resolves it against the demo page, not the deck URL
+    // — and demo/images/ is copied to the published site
+    // alongside the demo.
+    expect(html[2]).toContain('<img alt="Walkdown cover art" src="./images/cover(dark).svg">');
+  });
+
+  it('the video screen links out to YouTube through a thumbnail (issue #155)', () => {
+    const screen = screens[17];
+    expect(screen?.title).toBe('A video, one tap away');
+    expect(screen?.panels).toHaveLength(2);
+    const html = screen?.panels[0]?.blocks[0]?.html ?? '';
+    // A linked image composes: the image renders inside the link,
+    // so the thumbnail is the link. No iframe anywhere — raw HTML
+    // is not part of the format (spec §2.7), so the deck links out
+    // and says so in its second panel.
+    expect(html).toBe(
+      '<p><a href="https://www.youtube.com/watch?v=jNQXAC9IVRw"><img alt="Me at the zoo, the first video on YouTube" src="https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg"></a></p>',
+    );
+    expect(html).not.toContain('<iframe');
+    expect(screen?.panels[1]?.text).toContain('raw HTML is not part of the format');
+  });
+
+  it('the showcase screen re-themes one screen only, and the next screen reverts (issue #155)', () => {
+    // The theme lives in the deck stylesheet as public vars on
+    // `.wd-screen.showcase` — the renderer's aliases re-resolve
+    // them per element, so the whole screen subtree follows with
+    // no !important, and screens without the class are untouched.
+    expect(deck.styles).toContain('.wd-screen.showcase');
+    expect(deck.styles).toContain('background: #0B2545;');
+    expect(deck.styles).toContain('--wd-color-panel: #13315C;');
+    expect(deck.styles).toContain('--wd-color-accent: lightseagreen;');
+    expect(deck.styles).toContain("Georgia, 'Times New Roman', serif;");
+    expect(deck.styles).toContain('.wd-screen.showcase .wd-title');
+    // The showcase rules never mention the dark class or the hero:
+    // they key off .showcase alone, so no other screen is touched.
+    // (The '#0B2545' value appears exactly once — on the showcase
+    // screen's background, nowhere else in the deck.)
+    expect(deck.styles.split('#0B2545').length - 1).toBe(1);
   });
 });

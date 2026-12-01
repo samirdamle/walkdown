@@ -109,14 +109,14 @@ afterEach(() => {
 });
 
 describe('<walkdown-deck> with the sample deck', () => {
-  it('renders 15 screens / 54 steps, starting at the hero', () => {
+  it('renders 20 screens / 67 steps, starting at the hero', () => {
     const el = createDeck(SAMPLE_DECK);
-    expect(el.screens).toHaveLength(15);
-    expect(el.stepsTotal).toBe(54);
+    expect(el.screens).toHaveLength(20);
+    expect(el.stepsTotal).toBe(67);
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('Walkdown');
     expect(screenEl(el).classList.contains('wd-screen--hero')).toBe(true);
-    expect(progressText(el)).toBe('1 / 54');
+    expect(progressText(el)).toBe('1 / 67');
   });
 
   it('the smallest deck screen is not hero-centred (3 panels, code block full width)', () => {
@@ -156,6 +156,44 @@ describe('<walkdown-deck> with the sample deck', () => {
     expect(screenEl(el).classList.contains('dark')).toBe(true);
     el.jumpTo(1);
     expect(screenEl(el).classList.contains('dark')).toBe(false);
+  });
+
+  it('the showcase screen carries its class on the screen element, and the next screen does not (§11.3, issue #155)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const idx = el.screens.findIndex((s) => s.title === 'A screen of its own');
+    expect(idx).toBe(18);
+    el.jumpTo(idx);
+    expect(screenEl(el).classList.contains('showcase')).toBe(true);
+    // The revert screen is the very next screen: no showcase, no
+    // dark — the custom theme lives on one screen's class only.
+    el.jumpTo(idx + 1);
+    expect(el.screens[19]?.title).toBe('Back to default');
+    expect(screenEl(el).classList.contains('showcase')).toBe(false);
+    expect(screenEl(el).classList.contains('dark')).toBe(false);
+    // And the Examples screens before the showcase have no class.
+    for (const i of [15, 16, 17]) {
+      el.jumpTo(i);
+      expect(screenEl(el).classList.contains('showcase')).toBe(false);
+    }
+  });
+
+  it('the showcase theme reaches the Shadow DOM as the deck stylesheet, sanitised (issue #155)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    // _applyDeckStyles runs fire-and-forget, but the inline style
+    // is assigned synchronously at its top — before any fetch —
+    // so the deck CSS is readable right after createDeck.
+    const css = el.shadowRoot?.querySelector('#wd-inline')?.textContent ?? '';
+    expect(css).toContain('.wd-screen.showcase');
+    expect(css).toContain('background: #0B2545;');
+    expect(css).toContain('--wd-color-panel: #13315C;');
+    expect(css).toContain('--wd-color-accent: lightseagreen;');
+    expect(css).toContain("Georgia, 'Times New Roman', serif;");
+    expect(css).toContain('.wd-screen.showcase .wd-title');
+    // The sanitiser kept the rules whole: no hiding declarations
+    // to drop, no external url() — so the showcase theme survives
+    // verbatim. The rendered colours want a look on the live demo
+    // (jsdom does not compute shadow-DOM stylesheet rules).
+    expect(css).not.toContain('display: none');
   });
 
   it('dark screens re-theme the chrome: the label and cue sit on the dark screen (§7.4, issue #74)', () => {
@@ -218,16 +256,16 @@ describe('<walkdown-deck> with the sample deck', () => {
     el.prev();
     expect(el.state.screenIndex).toBe(0);
     expect(el.state.stepIndex).toBe(0);
-    for (let i = 0; i < 53; i++) el.next();
-    expect(el.state.screenIndex).toBe(14);
-    expect(el.state.stepIndex).toBe(2); // last screen has 3 panels, all stepped
+    for (let i = 0; i < 66; i++) el.next();
+    expect(el.state.screenIndex).toBe(19);
+    expect(el.state.stepIndex).toBe(1); // last screen has 2 panels, both stepped
     el.next();
-    expect(el.state.screenIndex).toBe(14);
+    expect(el.state.screenIndex).toBe(19);
     el.goToStart();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     el.goToEnd();
-    expect(el.state.screenIndex).toBe(14);
-    expect(el.state.stepIndex).toBe(2);
+    expect(el.state.screenIndex).toBe(19);
+    expect(el.state.stepIndex).toBe(1);
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(false);
   });
 
@@ -242,7 +280,7 @@ describe('<walkdown-deck> with the sample deck', () => {
     key(el, ' ');
     expect(el.state.screenIndex).toBe(1);
     key(el, 'End');
-    expect(el.state.screenIndex).toBe(14);
+    expect(el.state.screenIndex).toBe(19);
     key(el, 'Home');
     expect(el.state.screenIndex).toBe(0);
     key(el, '+');
@@ -263,8 +301,8 @@ describe('<walkdown-deck> with the sample deck', () => {
   it('clamps an out-of-range deep link to the last step', () => {
     window.location.hash = '#/99/99';
     const el = createDeck(SAMPLE_DECK);
-    expect(el.state.screenIndex).toBe(14);
-    expect(el.state.stepIndex).toBe(2);
+    expect(el.state.screenIndex).toBe(19);
+    expect(el.state.stepIndex).toBe(1);
   });
 
   it('navigates by click halves and ignores drags', () => {
@@ -319,7 +357,7 @@ describe('Start over button and zoom-in effect', () => {
     restart.click();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(true);
-    expect(progressText(el)).toBe('1 / 54');
+    expect(progressText(el)).toBe('1 / 67');
   });
 
   it('the Start over button is a native keyboard-operable button', () => {
@@ -668,7 +706,7 @@ describe('scroll cue position (§7.4, issue #64)', () => {
 
   it('away from the end the deck is not marked at-end, so the cue sits at the reserve', () => {
     const el = createDeck(SAMPLE_DECK);
-    expect(progressText(el)).toBe('1 / 54');
+    expect(progressText(el)).toBe('1 / 67');
     expect(deckEl(el).classList.contains('wd-deck--end')).toBe(false);
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(true);
   });
@@ -1187,6 +1225,7 @@ describe('navigation menu (§6.6)', () => {
       'How it works',
       'Walking',
       'Customize',
+      'Examples',
       'Last screen',
     ]);
     for (const item of menuItems(el)) {
@@ -1255,8 +1294,8 @@ describe('navigation menu (§6.6)', () => {
     expect(menu(el).hidden).toBe(true);
     indicator(el).click();
     menuItems(el).find((b) => b.textContent === 'Last screen')?.click();
-    expect(el.state.screenIndex).toBe(14);
-    expect(el.state.stepIndex).toBe(2);
+    expect(el.state.screenIndex).toBe(19);
+    expect(el.state.stepIndex).toBe(1);
     expect(menu(el).hidden).toBe(true);
   });
 
@@ -1344,12 +1383,12 @@ describe('navigation menu (§6.6)', () => {
     indicator(el).click();
     menuKey(el, 'Home');
     const seen: string[] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 7; i++) {
       seen.push(shadowActive(el)?.textContent ?? '');
       menuKey(el, 'ArrowDown');
     }
-    expect(seen).toEqual(['First screen', 'Intro', 'How it works', 'Walking', 'Customize', 'Last screen']);
-    // After the sixth ArrowDown focus wrapped to the first item;
+    expect(seen).toEqual(['First screen', 'Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Last screen']);
+    // After the seventh ArrowDown focus wrapped to the first item;
     // ArrowUp from there lands back on the last.
     expect(shadowActive(el)?.textContent).toBe('First screen');
     menuKey(el, 'ArrowUp');
@@ -1514,9 +1553,9 @@ describe('step-count indicator name (§6.6, issue #82)', () => {
     const btn = indicator(el);
     // No aria-label: the name comes from the button's content, so it
     // is exactly the visible text — a voice-control user saying
-    // "click 1 / 54" matches it (WCAG 2.5.3 Label in Name).
+    // "click 1 / 67" matches it (WCAG 2.5.3 Label in Name).
     expect(btn.hasAttribute('aria-label')).toBe(false);
-    expect(btn.textContent).toBe('1 / 54');
+    expect(btn.textContent).toBe('1 / 67');
     // jsdom does not compute accessible names, so the name is pinned
     // at the mechanism level: no label override + content IS the
     // visible text. The computed name itself wants a live check
@@ -1524,17 +1563,17 @@ describe('step-count indicator name (§6.6, issue #82)', () => {
     expect(btn.getAttribute('aria-describedby')).toBe('wd-progress-desc');
     const desc = description(el);
     expect(desc.classList.contains('wd-visually-hidden')).toBe(true);
-    expect(desc.textContent).toBe('Step 1 of 54. Activate to jump to a screen.');
+    expect(desc.textContent).toBe('Step 1 of 67. Activate to jump to a screen.');
   });
 
   it('the description follows the step as the deck walks', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'ArrowRight');
-    expect(progressText(el)).toBe('2 / 54');
-    expect(description(el).textContent).toBe('Step 2 of 54. Activate to jump to a screen.');
+    expect(progressText(el)).toBe('2 / 67');
+    expect(description(el).textContent).toBe('Step 2 of 67. Activate to jump to a screen.');
     el.jumpTo(14);
-    expect(progressText(el)).toBe('52 / 54');
-    expect(description(el).textContent).toBe('Step 52 of 54. Activate to jump to a screen.');
+    expect(progressText(el)).toBe('52 / 67');
+    expect(description(el).textContent).toBe('Step 52 of 67. Activate to jump to a screen.');
   });
 
   it('an empty deck clears the count and the description', () => {
@@ -1708,7 +1747,7 @@ describe('bottom clearance is scrollable (issue #38)', () => {
   // padding-based bottom clearance let the last panel scroll
   // only as far as the container's bottom edge — underneath
   // the overlaid controls, as Samir's screenshot showed
-  // ("Lists inside panels", step 18/54). The clearance must
+  // ("Lists inside panels", step 18/67). The clearance must
   // therefore be an in-flow flex item (a trailing spacer), not
   // container padding. jsdom has no layout, so the mechanism
   // is pinned on the shipped CSS text and the clearance is
@@ -1843,12 +1882,12 @@ describe('Space activates the focused control (§6.1, issue #73)', () => {
   it('Space on Start over does not go Next; clicking it restarts', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'End');
-    expect(el.state.screenIndex).toBe(14);
+    expect(el.state.screenIndex).toBe(19);
     const btn = restartBtn(el);
     btn.focus();
     const ev = spaceOn(btn);
     expect(ev.defaultPrevented).toBe(false);
-    expect(el.state.screenIndex).toBe(14);
+    expect(el.state.screenIndex).toBe(19);
     btn.click();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
@@ -2162,7 +2201,7 @@ describe('host focus delegates to the screen region (§6.1, issue #81)', () => {
     expect(firstFocusable(el)).toBe(screen);
     expect(screen.tabIndex).toBe(0);
     expect(screen.getAttribute('role')).toBe('region');
-    expect(screen.getAttribute('aria-label')?.startsWith('Screen 1 of 15')).toBe(true);
+    expect(screen.getAttribute('aria-label')?.startsWith('Screen 1 of 20')).toBe(true);
   });
 
   it('the screen region carries no aria-roledescription — it announces as "region", never "presentation" (§6.1, issue #91)', () => {
