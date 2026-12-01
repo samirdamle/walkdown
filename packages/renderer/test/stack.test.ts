@@ -386,7 +386,10 @@ describe('stack WAAPI choreography (stubbed)', () => {
     expect(dismiss.keyframes[1]?.transform).toBe('translateX(-130%) rotate(-6deg)');
     expect(dismiss.keyframes[1]?.opacity).toBe('0');
     expect(dismiss.options.easing).toBe('ease-in');
-    expect(dismiss.options.duration).toBe(300);
+    // Issue #147: the step runs at twice the reveal
+    // duration's speed — STACK_DECK has the 300ms default
+    // duration, so the dismiss runs at 150ms.
+    expect(dismiss.options.duration).toBe(150);
     expect(promote.el.dataset.panel).toBe('1');
     expect(promote.keyframes[0]?.transform).toBe('translateY(-10px) scale(0.97)');
     expect(promote.keyframes[1]?.transform).toBe('translateY(0px) scale(1)');
@@ -443,6 +446,61 @@ describe('stack WAAPI choreography (stubbed)', () => {
     expect(calls).toHaveLength(2);
     expect(calls[0]?.keyframes[1]?.transform).toBe('translateY(-130%) rotate(-6deg)');
     await flush();
+    expect(levels(el)).toEqual([-1, 0]);
+  });
+
+  it('the whole step shares the halved duration: dismiss, promote, and shift (issue #147)', async () => {
+    // The dismiss and the promote are one coordinated handoff
+    // — the next card arrives as the front card leaves — so
+    // halving only the dismiss would leave the pile empty
+    // mid-step. All three animations run at 150ms (half the
+    // 300ms default duration).
+    const calls = stubWaapi();
+    const el = createDeck(STACK_DECK);
+    el.next();
+    expect(calls).toHaveLength(3);
+    for (const call of calls) expect(call.options.duration).toBe(150);
+    await flush();
+    expect(levels(el)).toEqual([-1, 0, 1]);
+  });
+
+  it('the demo stack screen dismisses at 250ms: half its 500ms deck default (issue #147)', async () => {
+    // Before / after, measured as the duration handed to
+    // WAAPI: the demo deck's frontmatter default is 500ms, so
+    // the fly-out was 500ms and is now 250ms.
+    const calls = stubWaapi();
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(2);
+    el.next();
+    expect(calls).toHaveLength(3);
+    for (const call of calls) expect(call.options.duration).toBe(250);
+    await flush();
+    expect(levels(el)).toEqual([-1, 0, 1]);
+  });
+
+  it('going back re-deals at the same halved duration (issue #147)', async () => {
+    const calls = stubWaapi();
+    const el = createDeck(STACK_DECK);
+    el.next();
+    await flush();
+    calls.length = 0;
+    el.prev();
+    // Back from step 1 to step 0 the third card shifts too
+    // (re-deal + demote + shift), like the forward step's
+    // three animations — all at the halved 150ms.
+    expect(calls).toHaveLength(3);
+    for (const call of calls) expect(call.options.duration).toBe(150);
+    await flush();
+    expect(levels(el)).toEqual([0, 1, 2]);
+  });
+
+  it('a zero duration still means no animation, synchronously (issue #147)', () => {
+    // Halving preserves zero: duration 0 / 2 is still 0, so
+    // the step jumps with no choreography at all.
+    const calls = stubWaapi();
+    const el = createDeck(`<!-- reveal: step; effect: stack; duration: 0ms -->\n\n# Pile\n\n- One\n- Two\n`);
+    el.next();
+    expect(calls).toHaveLength(0);
     expect(levels(el)).toEqual([-1, 0]);
   });
 });
