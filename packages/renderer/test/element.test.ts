@@ -976,7 +976,12 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
     expect(css).toContain('--wd-control-size: clamp(44px, 3vw + 8px, 56px);');
     expect(css).toContain('width: var(--wd-control-size);');
     expect(css).toContain('height: var(--wd-control-size);');
-    expect(css).toContain('font-size: 1.25em;');
+    // The chevron SVG sizes off the same clamp (issue #145):
+    // 0.4x the button, constant across screens — the old
+    // 1.25em glyph sizing (100px in a 44px button on the hero
+    // screen) is gone.
+    expect(css).toContain('width: calc(var(--wd-control-size) * 0.4);');
+    expect(css).not.toContain('font-size: 1.25em;');
     expect(css).not.toContain('font-size: 20px;');
     expect(css).not.toContain('width: 40px;');
     expect(css).not.toContain('height: 40px;');
@@ -1053,6 +1058,54 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
       expect(bottom).toBeGreaterThan(controls);
       expect(bottom - controls).toBeCloseTo(0.5 * space, 5);
     }
+  });
+});
+
+describe('chevron buttons (issue #145)', () => {
+  function chevronButton(el: WalkdownDeckElement, cls: string): HTMLButtonElement {
+    return el.shadowRoot?.querySelector(`.${cls}`) as HTMLButtonElement;
+  }
+
+  it('the chevrons are inline SVGs, not text glyphs, and the buttons keep their accessible names', () => {
+    // The ‹ › text glyphs sat low in their circles: a glyph's
+    // vertical position depends on the font's metrics, and the
+    // glyph was sized 1.25em of the fitted body — 100px in a
+    // 44px button on the hero screen. The chevron is now an
+    // inline SVG (precise geometry, no font metrics), sized
+    // off the button (see styles.test.ts).
+    const el = createDeck('# T\n\n- One.\n');
+    for (const [cls, label, d] of [
+      ['wd-prev', 'Previous step', 'M15 5 8 12l7 7'],
+      ['wd-next', 'Next step', 'M9 5l7 7-7 7'],
+    ] as const) {
+      const btn = chevronButton(el, cls);
+      expect(btn.getAttribute('aria-label')).toBe(label);
+      // No text at all — the accessible name is exactly the
+      // label, with nothing else for a screen reader to read.
+      expect(btn.textContent?.trim()).toBe('');
+      const svg = btn.querySelector('svg');
+      expect(svg).not.toBeNull();
+      // Decorative: hidden from assistive technology (the
+      // icons guide: mark decorative SVGs aria-hidden and give
+      // the containing control its own accessible name).
+      expect(svg!.getAttribute('aria-hidden')).toBe('true');
+      expect(svg!.getAttribute('viewBox')).toBe('0 0 24 24');
+      // The chevron points the right way: prev left, next right.
+      expect(svg!.querySelector('path')?.getAttribute('d')).toBe(d);
+      // currentColor, so the chevron follows the button's ink
+      // (and its contrast) in both themes.
+      expect(svg!.getAttribute('stroke')).toBe('currentColor');
+    }
+  });
+
+  it('the chevron still navigates: clicking prev / next walks the deck', () => {
+    // A stepwise screen: two panels, two steps.
+    const el = createDeck('<!-- reveal: step -->\n\n# T\n\n- One.\n\n- Two.\n');
+    expect(progressText(el)).toBe('1 / 2');
+    chevronButton(el, 'wd-next').click();
+    expect(progressText(el)).toBe('2 / 2');
+    chevronButton(el, 'wd-prev').click();
+    expect(progressText(el)).toBe('1 / 2');
   });
 });
 

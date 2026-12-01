@@ -465,3 +465,50 @@ describe('double-tap zoom on the chrome buttons (issue #144)', () => {
     expect(DEFAULT_CSS.split('touch-action: pan-y;').length - 1).toBe(1);
   });
 });
+
+describe('chevron centring (issue #145)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the Previous / Next buttons flex-centre the chevron, sized off the button — not the fitted body', () => {
+    const button = ruleBlock('.wd-controls button {');
+    // Centred by layout, not by the font's metrics.
+    expect(button).toContain('display: flex;');
+    expect(button).toContain('align-items: center;');
+    expect(button).toContain('justify-content: center;');
+    // The 44px minimum touch target is the button size.
+    expect(button).toContain('width: var(--wd-control-size);');
+    expect(button).toContain('height: var(--wd-control-size);');
+    // The chevron is no longer a text glyph: no font-size tied
+    // to the fitted body in the button rule at all.
+    expect(button).not.toContain('font-size: 1.25em;');
+    expect(button).not.toContain('--wd-font-body');
+    // The SVG sizes off the button: 0.4x the control size —
+    // 17.6px in a 44px button, constant across screens (the
+    // old 1.25em glyph was 100px on the hero screen).
+    const svgStart = DEFAULT_CSS.indexOf('.wd-prev svg,');
+    expect(svgStart).toBeGreaterThanOrEqual(0);
+    const svg = DEFAULT_CSS.slice(svgStart, DEFAULT_CSS.indexOf('}', svgStart));
+    expect(svg).toContain('width: calc(var(--wd-control-size) * 0.4);');
+    expect(svg).toContain('height: calc(var(--wd-control-size) * 0.4);');
+    expect(svg).toContain('flex: none;');
+  });
+
+  it('the progress pill keeps its own sizing rule', () => {
+    // The pill is NOT a chevron: it fits its text at the small
+    // size, with its own line-height — the base button rule no
+    // longer sets either.
+    const pill = ruleBlock('.wd-controls button.wd-progress-text {');
+    expect(pill).toContain('width: auto;');
+    expect(pill).toContain('height: auto;');
+    expect(pill).toContain('font-size: var(--wd-font-small);');
+    expect(pill).toContain('line-height: 1;');
+    // And the base rule carries no text sizing for it to inherit.
+    const button = ruleBlock('.wd-controls button {');
+    expect(button).not.toContain('font-size:');
+    expect(button).not.toContain('line-height:');
+  });
+});
