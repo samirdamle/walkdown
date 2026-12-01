@@ -192,6 +192,48 @@ defaults:
 - Walk it. Then change one thing, and walk it again.
 - That is Walkdown. Markdown in, a presentation that walks.
 
+---
+
+<!-- section: Examples -->
+
+# Links in the text
+
+- A plain link just works: [Walkdown on GitHub](https://github.com/samirdamle/walkdown).
+- A titled link carries a title: [the Walkdown spec](https://github.com/samirdamle/walkdown/blob/develop/docs/spec.md "Walkdown spec") — hover to see it.
+- A URL with balanced parentheses survives: [PC (personal computer)](https://en.wikipedia.org/wiki/PC_(personal_computer)).
+
+---
+
+# Pictures in the deck
+
+- A plain image, no title: ![A random photograph](https://picsum.photos/seed/walkdown/800/500)
+- A titled image — hover for its title: ![A random photograph](https://picsum.photos/seed/walkdown-2/800/500 "Random photograph")
+- A URL with balanced parentheses: ![Walkdown cover art](./images/cover(dark).svg)
+
+---
+
+# A video, one tap away
+
+- [![Me at the zoo, the first video on YouTube](https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg)](https://www.youtube.com/watch?v=jNQXAC9IVRw)
+- Tap the thumbnail and YouTube opens. The deck links out instead of embedding: raw HTML is not part of the format, so a video arrives as a link — and nothing downloads until you ask for it.
+
+---
+
+<!-- reveal: step; class: showcase -->
+
+# A screen of its own
+
+- This screen wears its own theme: a dark blue background, light sea green headings, Georgia type — set by one class and a few lines of CSS.
+- The class sits on the screen marker; the CSS sets the theme variables on that screen only. Everything inside it follows; nothing outside it changes.
+- The next screen is back to the default theme. A class styles one screen; the deck stays itself.
+
+---
+
+# Back to default
+
+- This screen carries no class, so it renders in the default theme — same deck, same stylesheet, no overrides.
+- The custom theme never leaks: it lives on one screen's class, and only there.
+
 ```css
 /* Open Sans is this deck's default font — deck-scoped, not the
    renderer default (the renderer stays on its system stack).
@@ -209,5 +251,33 @@ defaults:
 
 .hero {
   text-align: left;
+}
+
+/* The showcase screen (Examples section) wears its own theme.
+   The class sits on the screen marker; the rules below set the
+   theme's public variables on that screen, and the renderer's
+   aliases re-resolve per element — so the whole screen subtree
+   follows with no !important, and the screens after it (no class)
+   keep the default theme. The screen's own background and text
+   color are direct rules, like the deck's .dark rule in
+   walkdown-theme.css: the deck background lives on .wd-deck, not
+   on the screen, so a variable alone would not paint it. */
+.wd-screen.showcase {
+  background: #0B2545;
+  color: #F5F5F0;
+  --wd-color-panel: #13315C;
+  --wd-color-ink: #F5F5F0;
+  --wd-color-muted: #C9D6E8;
+  --wd-color-border: #3D5A80;
+  --wd-color-accent: lightseagreen;
+  --wd-font-family-body: Georgia, 'Times New Roman', serif;
+  --wd-font-family-title: Georgia, 'Times New Roman', serif;
+}
+.wd-screen.showcase .wd-panel {
+  color: var(--_wd-color-ink);
+}
+.wd-screen.showcase .wd-title,
+.wd-screen.showcase .wd-panel h2 {
+  color: lightseagreen;
 }
 ```

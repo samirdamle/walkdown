@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isEmptyDeck, parseDeck } from '../src/parser.js';
+import { isEmptyDeck, parseColumns, parseDeck } from '../src/parser.js';
 import { flatScreens, totalSteps } from '../src/model.js';
 
 describe('frontmatter', () => {
@@ -558,6 +558,62 @@ defaults:
 `);
     expect(flatScreens(deck)[0]?.reveal.sequence).toEqual([0, 1]);
     expect(flatScreens(deck)[0]?.reveal.mode).toBe('step');
+  });
+});
+
+describe('author columns (issue #154)', () => {
+  it('frontmatter columns: resolves as the deck default', () => {
+    const deck = parseDeck(`---\ncolumns: 2\n---\n\n# A\n\n- One\n- Two\n- Three\n\n---\n\n# B\n\n- Four\n- Five\n`);
+    expect(flatScreens(deck).map((s) => s.maxColumns)).toEqual([2, 2]);
+  });
+
+  it('resolves per property: screen wins over Section over deck', () => {
+    const deck = parseDeck(`---\ncolumns: 2\n---\n\n<!-- section: S; columns: 3 -->\n\n# A\n\n- One\n- Two\n- Three\n\n---\n\n<!-- reveal: step; columns: 1 -->\n\n# B\n\n- Four\n- Five\n\n---\n\n# C\n\n- Six\n- Seven\n`);
+    const screens = flatScreens(deck);
+    // A: the Section's 3 beats the deck's 2. B: the screen's 1
+    // beats both. C: same Section, no screen marker — the
+    // Section's 3 still applies.
+    expect(screens.map((s) => s.maxColumns)).toEqual([3, 1, 3]);
+  });
+
+  it('no columns anywhere leaves maxColumns absent (default cap 3)', () => {
+    const deck = parseDeck(`# A\n\n- One\n- Two\n`);
+    expect(flatScreens(deck)[0]?.maxColumns).toBeUndefined();
+  });
+
+  it('columns: alone in a screen marker does not flip the mode to step', () => {
+    // `columns` is a layout setting, not a reveal parameter
+    // (§4.2): like `class:`, it must not make a screen
+    // step-reveal on its own.
+    const deck = parseDeck(`<!-- reveal: columns: 1 -->\n\n# A\n\n- One\n- Two\n`);
+    const screen = flatScreens(deck)[0];
+    expect(screen?.maxColumns).toBe(1);
+    expect(screen?.reveal.mode).toBe('all');
+  });
+
+  it('out-of-range integers clamp, malformed values are ignored', () => {
+    expect(parseColumns('0')).toBe(1);
+    expect(parseColumns('9')).toBe(4);
+    expect(parseColumns('-3')).toBe(1);
+    expect(parseColumns('2.5')).toBeUndefined();
+    expect(parseColumns('two')).toBeUndefined();
+    expect(parseColumns('')).toBeUndefined();
+    // Through the deck: frontmatter columns: 9 clamps to 4.
+    const deck = parseDeck(`---\ncolumns: 9\n---\n\n# A\n\n- One\n`);
+    expect(flatScreens(deck)[0]?.maxColumns).toBe(4);
+  });
+
+  it('columns: inside defaults: is ignored (it is a top-level key)', () => {
+    const deck = parseDeck(`---\ndefaults:\n  columns: 2\n---\n\n# A\n\n- One\n`);
+    expect(flatScreens(deck)[0]?.maxColumns).toBeUndefined();
+  });
+
+  it('columns: in a panel marker is ignored (screen-level only)', () => {
+    // The comment sits after the title, so it addresses the
+    // next panel only — and panels take only effect/duration
+    // from a marker (§4.1).
+    const deck = parseDeck(`# A\n\n<!-- reveal: columns: 1 -->\n\n- One\n- Two\n`);
+    expect(flatScreens(deck)[0]?.maxColumns).toBeUndefined();
   });
 });
 

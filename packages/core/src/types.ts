@@ -63,6 +63,16 @@ export interface Screen {
   reveal: Reveal;
   /** Class names from the reveal marker's `class:` (§4.2). */
   classNames: string[];
+  /**
+   * Author-specified maximum column count (issue #154): the
+   * cap the layout uses instead of the token default (3) — a
+   * maximum, not an exact count, so a narrow container still
+   * falls back by width. Resolved at parse time from
+   * frontmatter `columns:`, the Section marker's `columns:`,
+   * or the screen marker's `columns:` — screen wins over
+   * Section over deck. Absent = the default cap (3).
+   */
+  maxColumns?: number;
 }
 
 export interface Section {
@@ -119,6 +129,17 @@ export interface LayoutInput {
    * fixed for the screen. Default false (grid fit).
    */
   isStack?: boolean;
+  /**
+   * Author-specified maximum column count for this screen
+   * (issue #154), resolved by the parser from frontmatter
+   * `columns:`, the Section marker's `columns:`, or the screen
+   * marker's `columns:` (1–4). The layout picks the largest
+   * count up to this cap where each column stays above the
+   * minimum readable width — the cap is a maximum, not an
+   * exact count, so a narrow container still falls back.
+   * Default: the token cap `COLS_MAX` (3).
+   */
+  maxColumns?: number;
   /**
    * Height (CSS px) reserved at the bottom of the screen for the
    * navigation controls plus a small clearance (§7.2). Subtracted

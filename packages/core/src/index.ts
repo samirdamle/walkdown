@@ -1,4 +1,4 @@
-export { parseDeck, isEmptyDeck, parseDuration } from './parser.js';
+export { parseDeck, isEmptyDeck, parseDuration, parseColumns } from './parser.js';
 export {
   stepsForScreen,
   flatScreens,
