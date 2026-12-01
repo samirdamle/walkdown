@@ -166,10 +166,10 @@ export class WalkdownDeckElement extends HTMLElement {
         <div class="wd-end-note" hidden><button class="wd-restart" type="button">Start over</button></div>
         <div class="wd-nav-menu" id="wd-nav-menu" role="menu" aria-label="Jump to" hidden></div>
         <div class="wd-controls">
-          <button class="wd-prev" type="button" aria-label="Previous step">‹</button>
+          <button class="wd-prev" type="button" aria-label="Previous step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg></button>
           <button class="wd-progress-text" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="wd-nav-menu" aria-describedby="wd-progress-desc" aria-live="polite"></button>
           <span id="wd-progress-desc" class="wd-visually-hidden"></span>
-          <button class="wd-next" type="button" aria-label="Next step">›</button>
+          <button class="wd-next" type="button" aria-label="Next step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
         </div>
         <div class="wd-empty" hidden><p>This deck is empty.</p></div>
       </div>`;

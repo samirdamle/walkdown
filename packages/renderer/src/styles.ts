@@ -633,12 +633,13 @@ export const DEFAULT_CSS = `
      pinch zoom and panning, so the viewport meta stays untouched
      (no user-scalable=no). */
   touch-action: manipulation;
+  /* Flex-centred (issue #145): the button's content — the
+     chevron SVG below — is centred by layout, not by the
+     font's metrics, so it cannot sit low in the circle. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-family: var(--_wd-font-family-body);
-  /* 1.25× the fitted body size, so the chevron stays proportional
-     to the type. The 0.7× alternative was rejected: at the 14px
-     floor it would shrink the glyph below legibility. */
-  font-size: 1.25em;
-  line-height: 1;
   width: var(--wd-control-size);
   height: var(--wd-control-size);
   border-radius: 50%;
@@ -646,6 +647,19 @@ export const DEFAULT_CSS = `
   background: var(--_wd-color-panel);
   color: var(--_wd-color-ink);
   cursor: pointer;
+}
+/* The chevron is an inline SVG, not a text glyph (issue #145):
+   its geometry is exact — no font metrics to sit low — and its
+   size is a fraction of the button, not of the fitted body size
+   (the old 1.25em glyph was 100px in a 44px button on the hero
+   screen, and 17.5px at the 14px floor: 0.4x the button keeps
+   the floor case's size and makes it constant). The SVG is
+   decorative (aria-hidden); the button's aria-label names it. */
+.wd-prev svg,
+.wd-next svg {
+  width: calc(var(--wd-control-size) * 0.4);
+  height: calc(var(--wd-control-size) * 0.4);
+  flex: none;
 }
 .wd-controls button:hover { border-color: var(--_wd-color-accent); }
 .wd-controls button:disabled { opacity: 0.35; cursor: default; }
@@ -671,6 +685,10 @@ export const DEFAULT_CSS = `
   height: auto;
   border-radius: 999px;
   font-size: var(--wd-font-small);
+  /* The pill keeps its own text metrics (issue #145): the
+     base button rule no longer sets a line-height — the
+     chevron is an SVG now — so the pill carries its own. */
+  line-height: 1;
   cursor: pointer;
 }
 .wd-progress-text[aria-expanded="true"] { border-color: var(--_wd-color-accent); }
