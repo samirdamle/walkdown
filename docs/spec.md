@@ -482,14 +482,24 @@ Rules:
   instead of a grid (§8): the front card is in flow, the cards
   behind peek at the top edge, scaled down and shaded darker
   per level, and only the front card plus two behind are ever
-  visibly distinct. The pile order follows the reveal order:
+  visibly distinct. The pile fills the screen's available
+  width and height above the bottom nav bar: the pile
+  stretches to fill the height, the front card stretches to
+  fill the pile, the cards behind stretch to the front card's
+  height, and each card's content is centred vertically in
+  the card. The type is sized for the LONGEST panel alone
+  (§7.2 rule 8), not the total text of all panels. The pile
+  order follows the reveal order:
   the first panel in `sequence` order is on top, so a stack
   screen with a `sequence` deals its cards in sequence order.
   Step count is unchanged: step *k* of a stack screen shows
   the pile with the first *k* cards already dismissed (§5).
 - `duration` is the enter animation duration for each panel.
   Values outside 0–2000ms MUST be clamped into that range.
-  A malformed duration is ignored and the default used.
+  A malformed duration is ignored and the default used. A
+  `stack` screen's step runs at half this duration (§8, issue
+  #147): the dismiss, the promote, and the level shift share
+  the halved duration.
 - `class` puts class names on the screen element; `panel-class`
   puts class names on every panel of this screen (§11.3). `class`
   cascades from Section to screen: a screen carries its Section's
@@ -844,8 +854,16 @@ lengths, container size) → CSS variables + column count. It MUST:
    computed once per screen from the total text of all its
    panels, between the 14px floor in §7.3 and the 80px
    ceiling), then measure real overflow of the full content
-   after rendering and shrink further if the estimate was
-   optimistic. Code is not fitted separately: it renders at
+   after rendering — vertical or horizontal — and shrink
+   further if the estimate was optimistic. The estimate MUST
+   be honest about the rendered size (issue #143):
+   characters-per-line counts the content width inside the
+   panel padding, not the full column width; a hero screen's
+   panel is estimated at its rendered 1.15× size against the
+   720px hero box; and the longest unbreakable word on the
+   screen caps the fit, so a single long word cannot clip —
+   the cap never takes the fit below the floor. Code is not
+   fitted separately: it renders at
    0.85 × the fitted body size (§7.3), and the measurement
    pass shrinks it in lockstep with the body, so code never
    exceeds the body. The fitted size is FIXED for the screen: it
@@ -856,8 +874,12 @@ lengths, container size) → CSS variables + column count. It MUST:
    `--wd-gap`, …); CSS does the distribution. No JS measuring
    per frame.
 6. Re-run on resize / orientation change / container change
-   (`ResizeObserver`), debounced, on screen change, and on
-   zoom change. NEVER on step change. No layout shift after
+   (`ResizeObserver`), debounced, on screen change, on
+   zoom change, and when the webfonts settle
+   (`document.fonts.ready` — the first layout can run before
+   the webfont loads, so the fit and the measurement pass run
+   against the fallback font's metrics until the re-run;
+   issue #143). NEVER on step change. No layout shift after
    the first paint if the first measurement happens before paint.
 7. Reserve the bottom controls: the navigation controls
    (progress bar + step count + Previous/Next) overlay the
@@ -876,24 +898,37 @@ lengths, container size) → CSS variables + column count. It MUST:
    shown and keep the clearance when they reappear; re-check
    the fit when the controls show or hide.
 8. A `stack` screen (§4.2) lays its panels out as a pile, not
-   a grid: the front card is in flow and sets the pile height;
-   the cards behind are absolutely positioned over it, aligned
-   with the front card's top edge and lifted by a per-level
-   peek offset, so their top edges show. The pile container
-   carries top padding equal to the full peek (the number of
-   visible cards behind × the offset), so the peek never
-   overflows the screen's scroll container — the screen needs
-   no overflow change. The font-fit (rule 4) still counts the
-   total text of ALL panels, as for every screen, and the
-   measurement pass measures the pile as rendered: its height
-   is the front card's (a taller card behind still counts,
-   because it extends the pile's scrollable overflow — the
-   pass shrinks type until the tallest pile card fits). The
-   pass MUST NOT count dismissed cards: they are translated
-   far off the pile, and an up/down dismissal would otherwise
-   inflate the scrollable overflow and shrink the font for a
-   pile that fits. A later, taller front card that still
-   overflows at the floor scrolls internally, as usual (§7.4).
+   a grid: the pile stretches to fill the screen's available
+   width and height above the bottom nav bar (the width was
+   already full — the pile is the content width; the height is
+   the change), the front card is in flow and stretches to
+   fill the pile, the cards behind are absolutely positioned
+   over it, aligned with the front card's top edge and lifted
+   by a per-level peek offset, so their top edges show, and
+   stretched to the front card's height, so a promotion never
+   changes the pile's height. Each card's content is centred
+   vertically in the card. The pile container carries top
+   padding equal to the full peek (the number of visible cards
+   behind × the offset), so the peek never overflows the
+   screen's scroll container — the screen needs no overflow
+   change. The pile never shrinks below its content: a pile
+   taller than the screen keeps its content height and the
+   screen scrolls, as usual (§7.4). The font-fit (rule 4) does
+   NOT count the total text of ALL panels on a stack screen:
+   the pile shows one card at a time, so the fit sizes the
+   type for the LONGEST panel alone — one column, full content
+   width. The longest panel is the tallest front card across
+   steps, so the fitted size is still fixed for the screen.
+   The measurement pass measures the pile as rendered: its
+   height is the front card's (a taller card behind still
+   counts, because its content extends the pile's scrollable
+   overflow — the pass shrinks type until the tallest pile
+   card fits). The pass MUST NOT count dismissed cards: they
+   are translated far off the pile, and an up/down dismissal
+   would otherwise inflate the scrollable overflow and shrink
+   the font for a pile that fits. A later, taller front card
+   that still overflows at the floor scrolls internally, as
+   usual (§7.4).
 
 ### 7.3 Type floor and zoom
 
@@ -909,12 +944,15 @@ lengths, container size) → CSS variables + column count. It MUST:
   (the ceiling scales with the root like the floor, below); the
   fit only reaches it on sparse screens on large viewports, and
   a dense screen stays small. A one-word panel may render at
-  the 80px ceiling — that is intended.
+  the 80px ceiling — that is intended — when the word fits one
+  line at that size; a word wider than the line caps the fit
+  below the ceiling (issue #143), and the cap never takes the
+  fit below the floor.
 - **Code follows the fitted body size (Samir's decision 2026-11-30, issue #136): 0.85 × the fitted body size, floored at 14px.**
   Code is not a viewport clamp: inline code and code blocks
   render at 0.85 × the screen's fitted body size — 68px when
-  the body fits at the 80px ceiling, 22.8px when it fits at
-  26.8px, 14px at the floor — and never above the body. The
+  the body fits at the 80px ceiling, 21.3px when it fits at
+  25.1px, 14px at the floor — and never above the body. The
   ratio keeps code's effective advance (~0.85 × 0.6em ≈ 0.51em
   per character) in line with the fit's 0.5em assumption, so
   the fit stays honest on code-heavy panels. Root scaling and
@@ -1043,12 +1081,16 @@ cannot be met, go one rung down.
   does not spread the pile. Advancing a step dismisses the
   front card: it flies away in the screen's `direction`
   (default `left`) — translating 130% of its own size in that
-  direction, rotating ±6°, fading to 0 — over the screen's
-  `durationMs`, ease-in; the next card rises to the front
-  (scale to 1, shade to full, ease-out) while the card behind
-  it shifts up one level (ease-in-out). Going back re-deals
-  the dismissed card: it flies back in from the same
-  direction, ease-out, and the front card settles back down a
+  direction, rotating ±6°, fading to 0 — over half the
+  screen's `durationMs`, ease-in: the step runs at twice the
+  reveal duration's speed (issue #147), and the next card
+  rises to the front (scale to 1, shade to full, ease-out)
+  over the same halved duration while the card behind it
+  shifts up one level (ease-in-out) — the dismiss and the
+  promote are one coordinated handoff, so they share one
+  duration. Going back re-deals the dismissed card: it flies
+  back in from the same direction, ease-out, over the same
+  halved duration, and the front card settles back down a
   level. The pile is a pure function of (screen, stepIndex)
   (§5): entering or jumping to a stack screen shows the pile
   with the first `stepIndex` cards already dismissed, with no

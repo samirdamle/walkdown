@@ -297,6 +297,55 @@ describe('stack pile through the element', () => {
   });
 });
 
+describe('stack pile fit through the element (issue #146)', () => {
+  function varOf(el: WalkdownDeckElement, name: string): string {
+    return (el.shadowRoot?.querySelector('.wd-deck') as HTMLElement).style.getPropertyValue(name).trim();
+  }
+
+  it('the demo stack screen fits at the pile size, not the grid size', () => {
+    // 390x844 (Samir's iPhone): the pile fit is 49px — the
+    // grid fit for the same three panels is 27.3px. At
+    // 1440x900 the pile reaches the 80px ceiling; the grid fit
+    // is 52.1px. The fitted size is the proof the renderer
+    // routes a stack screen through the pile fit (isStack).
+    // (Recomputed against the #148 estimator: 51.5 / 29.2 /
+    // 55.9 were the pre-#143 chars-per-line values.)
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(2);
+    el.setContainerSize(390, 844);
+    expect(varOf(el, '--wd-font-body')).toBe('49px');
+    expect(varOf(el, '--wd-cols')).toBe('1');
+    el.setContainerSize(1440, 900);
+    expect(varOf(el, '--wd-font-body')).toBe('80px');
+    expect(varOf(el, '--wd-cols')).toBe('1');
+  });
+
+  it('a grid screen next to it still fits as a grid', () => {
+    // Screen 1 ("What it is") has the same three-panel shape
+    // but a grid effect: its fit is the grid fit, smaller than
+    // the pile fit for the same panel count at the same size.
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(1);
+    el.setContainerSize(390, 844);
+    const gridBody = parseFloat(varOf(el, '--wd-font-body'));
+    el.jumpTo(2);
+    const pileBody = parseFloat(varOf(el, '--wd-font-body'));
+    expect(pileBody).toBeGreaterThan(gridBody);
+    expect(pileBody).toBeCloseTo(49, 1);
+  });
+
+  it('the fitted size is fixed across steps: dismissing a card never changes the type', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(2);
+    el.setContainerSize(390, 844);
+    expect(varOf(el, '--wd-font-body')).toBe('49px');
+    el.next();
+    expect(varOf(el, '--wd-font-body')).toBe('49px');
+    el.next();
+    expect(varOf(el, '--wd-font-body')).toBe('49px');
+  });
+});
+
 describe('stack WAAPI choreography (stubbed)', () => {
   interface Call {
     el: HTMLElement;
@@ -337,7 +386,10 @@ describe('stack WAAPI choreography (stubbed)', () => {
     expect(dismiss.keyframes[1]?.transform).toBe('translateX(-130%) rotate(-6deg)');
     expect(dismiss.keyframes[1]?.opacity).toBe('0');
     expect(dismiss.options.easing).toBe('ease-in');
-    expect(dismiss.options.duration).toBe(300);
+    // Issue #147: the step runs at twice the reveal
+    // duration's speed — STACK_DECK has the 300ms default
+    // duration, so the dismiss runs at 150ms.
+    expect(dismiss.options.duration).toBe(150);
     expect(promote.el.dataset.panel).toBe('1');
     expect(promote.keyframes[0]?.transform).toBe('translateY(-10px) scale(0.97)');
     expect(promote.keyframes[1]?.transform).toBe('translateY(0px) scale(1)');
@@ -394,6 +446,61 @@ describe('stack WAAPI choreography (stubbed)', () => {
     expect(calls).toHaveLength(2);
     expect(calls[0]?.keyframes[1]?.transform).toBe('translateY(-130%) rotate(-6deg)');
     await flush();
+    expect(levels(el)).toEqual([-1, 0]);
+  });
+
+  it('the whole step shares the halved duration: dismiss, promote, and shift (issue #147)', async () => {
+    // The dismiss and the promote are one coordinated handoff
+    // — the next card arrives as the front card leaves — so
+    // halving only the dismiss would leave the pile empty
+    // mid-step. All three animations run at 150ms (half the
+    // 300ms default duration).
+    const calls = stubWaapi();
+    const el = createDeck(STACK_DECK);
+    el.next();
+    expect(calls).toHaveLength(3);
+    for (const call of calls) expect(call.options.duration).toBe(150);
+    await flush();
+    expect(levels(el)).toEqual([-1, 0, 1]);
+  });
+
+  it('the demo stack screen dismisses at 250ms: half its 500ms deck default (issue #147)', async () => {
+    // Before / after, measured as the duration handed to
+    // WAAPI: the demo deck's frontmatter default is 500ms, so
+    // the fly-out was 500ms and is now 250ms.
+    const calls = stubWaapi();
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(2);
+    el.next();
+    expect(calls).toHaveLength(3);
+    for (const call of calls) expect(call.options.duration).toBe(250);
+    await flush();
+    expect(levels(el)).toEqual([-1, 0, 1]);
+  });
+
+  it('going back re-deals at the same halved duration (issue #147)', async () => {
+    const calls = stubWaapi();
+    const el = createDeck(STACK_DECK);
+    el.next();
+    await flush();
+    calls.length = 0;
+    el.prev();
+    // Back from step 1 to step 0 the third card shifts too
+    // (re-deal + demote + shift), like the forward step's
+    // three animations — all at the halved 150ms.
+    expect(calls).toHaveLength(3);
+    for (const call of calls) expect(call.options.duration).toBe(150);
+    await flush();
+    expect(levels(el)).toEqual([0, 1, 2]);
+  });
+
+  it('a zero duration still means no animation, synchronously (issue #147)', () => {
+    // Halving preserves zero: duration 0 / 2 is still 0, so
+    // the step jumps with no choreography at all.
+    const calls = stubWaapi();
+    const el = createDeck(`<!-- reveal: step; effect: stack; duration: 0ms -->\n\n# Pile\n\n- One\n- Two\n`);
+    el.next();
+    expect(calls).toHaveLength(0);
     expect(levels(el)).toEqual([-1, 0]);
   });
 });

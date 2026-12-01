@@ -25,6 +25,18 @@ import { panelHtml } from './render.js';
 export const STACK_DISMISS_DISTANCE = '130%';
 /** The slight rotation a dismissed card carries as it flies away (§4.2). */
 export const STACK_DISMISS_ROTATE_DEG = 6;
+/**
+ * The stack step runs at twice the reveal duration's speed
+ * (§8, issue #147): the choreography's duration is the
+ * screen's `durationMs` divided by this. The dismiss and the
+ * promote are one coordinated handoff — the next card arrives
+ * as the front card leaves — so the whole step shares the
+ * halved duration: halving only the dismiss would leave the
+ * pile empty mid-step while the promote was still rising.
+ * The re-deal (a step back) shares it too, so forward and
+ * backward steps are symmetric.
+ */
+export const STACK_STEP_SPEED = 2;
 
 /** A screen uses the pile layout when its resolved effect is `stack`. */
 export function isStackScreen(screen: Screen): boolean {
@@ -158,7 +170,13 @@ export function animateStackStep(
   toStep: number,
   forward: boolean,
 ): StackStepAnimation | null {
-  const durationMs = screen.reveal.durationMs;
+  // The step runs at twice the reveal duration's speed
+  // (§8, issue #147): the dismiss, the promote, and the level
+  // shift all share the halved duration, so the next card
+  // arrives as the front card leaves. A zero duration still
+  // means no animation (the check below is unchanged: halving
+  // preserves zero).
+  const durationMs = screen.reveal.durationMs / STACK_STEP_SPEED;
   if (durationMs <= 0) return null;
   const direction = screen.reveal.direction;
   const order = screen.reveal.sequence;

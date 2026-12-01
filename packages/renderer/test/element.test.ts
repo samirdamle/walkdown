@@ -729,6 +729,70 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     expect(screen.classList.contains('wd-screen--measuring')).toBe(false);
   });
 
+  it('the measurement pass shrinks a screen that overflows horizontally only (issue #143)', () => {
+    const el = createDeck('# Short\n\n- One short bullet.\n');
+    const screen = screenEl(el);
+    // Vertically the screen fits — but horizontally it does
+    // not: a word wider than the panel clips sideways, and
+    // the old pass only checked vertical overflow, so it never
+    // shrank (the hero's "Walkdown" at 92px did exactly that).
+    // Pretend the screen is horizontally overflowing while
+    // the body is above 50px, then fits — the pass stops
+    // mid-way instead of running to the floor.
+    Object.defineProperty(screen, 'scrollHeight', { value: 400, configurable: true });
+    Object.defineProperty(screen, 'clientHeight', { value: 600, configurable: true });
+    Object.defineProperty(screen, 'scrollWidth', {
+      get() {
+        const body = parseFloat(varOf(el, '--wd-font-body')) || 80;
+        return body > 50 ? 2000 : 300;
+      },
+      configurable: true,
+    });
+    Object.defineProperty(screen, 'clientWidth', { value: 600, configurable: true });
+    Object.defineProperty(screen, 'scrollTop', { value: 0, configurable: true });
+    el.setContainerSize(1440, 900);
+    // Body shrinks 80 → 50 one pixel at a time on the
+    // horizontal overflow alone; code follows at 0.85×.
+    expect(varOf(el, '--wd-font-body')).toBe('50px');
+    expect(varOf(el, '--wd-font-code')).toBe('42.5px');
+    expect(screen.classList.contains('wd-screen--measuring')).toBe(false);
+  });
+
+  it('the layout re-runs when the webfonts settle (issue #143)', async () => {
+    // The first layout can run before Inter (display=swap)
+    // loads, so the fit and the measurement pass run against
+    // the fallback font's metrics — and nothing re-checked
+    // them once Inter arrived. When document.fonts.ready
+    // resolves, the layout re-runs from scratch. jsdom has
+    // no document.fonts, so stub it with a controllable
+    // promise — and prove the re-run by changing the root
+    // font size after the first layout (nothing else re-runs
+    // it: jsdom fires no ResizeObserver): the fit must pick
+    // up the new root only after the fonts settle.
+    let resolveFonts!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      resolveFonts = resolve;
+    });
+    Object.defineProperty(document, 'fonts', { value: { ready }, configurable: true });
+    try {
+      const el = createDeck('# Short\n\n- One short bullet.\n');
+      expect(varOf(el, '--wd-font-body')).toBe('80px');
+      document.documentElement.style.fontSize = '20px';
+      // The root changed but no layout re-ran yet.
+      expect(varOf(el, '--wd-font-body')).toBe('80px');
+      resolveFonts();
+      await ready;
+      await new Promise((r) => setTimeout(r, 0));
+      // The fonts settled, so the layout re-ran and the fit
+      // picked up the 20px root: 100px, not 80px.
+      expect(varOf(el, '--wd-font-body')).toBe('100px');
+    } finally {
+      document.documentElement.style.fontSize = '';
+      // jsdom has no document.fonts of its own: remove the stub.
+      delete (document as unknown as Record<string, unknown>).fonts;
+    }
+  });
+
   it('the measurement pass leaves a fitting screen at its fitted size', () => {
     const el = createDeck('# Short\n\n- One short bullet.\n');
     const screen = screenEl(el);
@@ -746,36 +810,44 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     // the title (spec §4.1: top-of-screen markers only).
     const el = createDeck(`<!-- reveal: step -->\n\n# Mixed\n\n- Short.\n\n- ${long}\n`);
     // The fit is computed from the TOTAL content (short + long),
-    // once, at the first step — 27.9px, not the 80px ceiling
+    // once, at the first step — 26.7px, not the 80px ceiling
     // the first panel alone would allow. (The wider columns
     // from the removed 1200px cap — 658px here, not 586px —
-    // lift the fit from 26.7px; the boundary lands exactly on
-    // 28.0px and the fit rounds down, so it reads 27.9px.
-    // The width-aware reserve fallback — the jsdom reserve is
-    // 91.2px, not 68px — is already in that number.)
+    // lift the fit; at 26.7px the estimate is 808.0px against
+    // 808.8px available, and at 26.8px it is 810.2px, so the
+    // binary search stops one tenth below the boundary and
+    // reads 26.7px. 26.7px, not the 27.9px from before #143:
+    // the honest estimator counts the content width inside
+    // the panel padding — 590px, not 658px — so the long
+    // panel needs more lines. The width-aware reserve
+    // fallback — the jsdom reserve is 91.2px, not 68px — is
+    // already in that number.)
     // Revealing the long panel must not change it.
-    expect(varOf(el, '--wd-font-body')).toBe('27.9px');
+    expect(varOf(el, '--wd-font-body')).toBe('26.7px');
     expect(panelVisible(el, 0)).toBe(true);
     expect(panelVisible(el, 1)).toBe(false);
     el.next();
-    expect(varOf(el, '--wd-font-body')).toBe('27.9px');
+    expect(varOf(el, '--wd-font-body')).toBe('26.7px');
     expect(panelVisible(el, 0)).toBe(true);
     expect(panelVisible(el, 1)).toBe(true);
   });
 
   it('the fit reserves the bottom controls: a screen that fits the full viewport fits smaller with the reserve', () => {
     // ~950 characters in one panel fits the 900px viewport at
-    // 33.5px without the reserve — but the fit shrinks once the
+    // 20.8px without the reserve — but the fit shrinks once the
     // controls' height + clearance is reserved (91.2px in
     // jsdom, where the controls have no layout to measure:
     // the width-aware fallback height, 83.2px at the 1440px
-    // fallback width, + 8px half-space). (33.5px, not 32.4px:
-    // the full-width columns lift the no-reserve fit too.)
+    // fallback width, + 8px half-space). (19px with the
+    // reserve, 20.8px without — not the 31px / 33.5px from
+    // before #143: a one-panel screen is a hero, so the fit
+    // now runs against the 720px hero box at the 1.15×
+    // rendered size instead of the 1344px column at 1×.)
     const el = createDeck(`# One\n\n- ${'word '.repeat(190)}\n`);
     expect(varOf(el, '--wd-reserve-bottom')).toBe('91.2px');
     const size = parseFloat(varOf(el, '--wd-font-body'));
-    expect(size).toBeCloseTo(31, 1);
-    expect(size).toBeLessThan(33.5);
+    expect(size).toBeCloseTo(19, 1);
+    expect(size).toBeLessThan(20.8);
     expect(size).toBeGreaterThan(14);
   });
 
@@ -904,7 +976,12 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
     expect(css).toContain('--wd-control-size: clamp(44px, 3vw + 8px, 56px);');
     expect(css).toContain('width: var(--wd-control-size);');
     expect(css).toContain('height: var(--wd-control-size);');
-    expect(css).toContain('font-size: 1.25em;');
+    // The chevron SVG sizes off the same clamp (issue #145):
+    // 0.4x the button, constant across screens — the old
+    // 1.25em glyph sizing (100px in a 44px button on the hero
+    // screen) is gone.
+    expect(css).toContain('width: calc(var(--wd-control-size) * 0.4);');
+    expect(css).not.toContain('font-size: 1.25em;');
     expect(css).not.toContain('font-size: 20px;');
     expect(css).not.toContain('width: 40px;');
     expect(css).not.toContain('height: 40px;');
@@ -981,6 +1058,54 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
       expect(bottom).toBeGreaterThan(controls);
       expect(bottom - controls).toBeCloseTo(0.5 * space, 5);
     }
+  });
+});
+
+describe('chevron buttons (issue #145)', () => {
+  function chevronButton(el: WalkdownDeckElement, cls: string): HTMLButtonElement {
+    return el.shadowRoot?.querySelector(`.${cls}`) as HTMLButtonElement;
+  }
+
+  it('the chevrons are inline SVGs, not text glyphs, and the buttons keep their accessible names', () => {
+    // The ‹ › text glyphs sat low in their circles: a glyph's
+    // vertical position depends on the font's metrics, and the
+    // glyph was sized 1.25em of the fitted body — 100px in a
+    // 44px button on the hero screen. The chevron is now an
+    // inline SVG (precise geometry, no font metrics), sized
+    // off the button (see styles.test.ts).
+    const el = createDeck('# T\n\n- One.\n');
+    for (const [cls, label, d] of [
+      ['wd-prev', 'Previous step', 'M15 5 8 12l7 7'],
+      ['wd-next', 'Next step', 'M9 5l7 7-7 7'],
+    ] as const) {
+      const btn = chevronButton(el, cls);
+      expect(btn.getAttribute('aria-label')).toBe(label);
+      // No text at all — the accessible name is exactly the
+      // label, with nothing else for a screen reader to read.
+      expect(btn.textContent?.trim()).toBe('');
+      const svg = btn.querySelector('svg');
+      expect(svg).not.toBeNull();
+      // Decorative: hidden from assistive technology (the
+      // icons guide: mark decorative SVGs aria-hidden and give
+      // the containing control its own accessible name).
+      expect(svg!.getAttribute('aria-hidden')).toBe('true');
+      expect(svg!.getAttribute('viewBox')).toBe('0 0 24 24');
+      // The chevron points the right way: prev left, next right.
+      expect(svg!.querySelector('path')?.getAttribute('d')).toBe(d);
+      // currentColor, so the chevron follows the button's ink
+      // (and its contrast) in both themes.
+      expect(svg!.getAttribute('stroke')).toBe('currentColor');
+    }
+  });
+
+  it('the chevron still navigates: clicking prev / next walks the deck', () => {
+    // A stepwise screen: two panels, two steps.
+    const el = createDeck('<!-- reveal: step -->\n\n# T\n\n- One.\n\n- Two.\n');
+    expect(progressText(el)).toBe('1 / 2');
+    chevronButton(el, 'wd-next').click();
+    expect(progressText(el)).toBe('2 / 2');
+    chevronButton(el, 'wd-prev').click();
+    expect(progressText(el)).toBe('1 / 2');
   });
 });
 

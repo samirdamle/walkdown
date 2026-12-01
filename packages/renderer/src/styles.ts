@@ -283,18 +283,27 @@ export const DEFAULT_CSS = `
 }
 
 /* --- Stack pile (§4.2): panels as a card deck instead of a grid. --- */
-/* The pile container is a plain block, not a grid: the front card
-   is in flow and sets the pile height; the cards behind are
-   absolute over it, lifted by the peek offset so their top edges
-   show. The top padding absorbs the peek — the pile never
-   overflows the screen's scroll container, so the screen needs
-   no overflow change (its overflow-x: hidden already clips a
-   dismissing card at the screen edge). Dismiss direction is a
-   data attribute on the container; the dismissed card's rest
-   transform reads it. */
+/* The pile container is a flex column, not a grid: it grows
+   (flex: 1 1 auto) to fill the screen's available height above
+   the bottom nav bar — the deck occupies the whole space, not
+   just its front card's content height — and the front card
+   stretches to fill it. The cards behind are absolute over it,
+   lifted by the peek offset so their top edges show. The top
+   padding absorbs the peek — the pile never overflows the
+   screen's scroll container, so the screen needs no overflow
+   change (its overflow-x: hidden already clips a dismissing
+   card at the screen edge). Dismiss direction is a data
+   attribute on the container; the dismissed card's rest
+   transform reads it. The pile never shrinks below its
+   content (min-height: auto, the flex default): a pile taller
+   than the screen keeps its content height and the screen
+   scrolls, as before. Width is the base .wd-panels width:
+   100% of the content width (issue #133) — already full. */
 .wd-panels--stack {
-  display: block;
+  display: flex;
+  flex-direction: column;
   position: relative;
+  flex: 1 1 auto;
   padding-top: calc(var(--wd-stack-visible-behind) * var(--wd-stack-offset));
 }
 .wd-panel--stack {
@@ -302,18 +311,31 @@ export const DEFAULT_CSS = `
     scale(calc(1 - var(--wd-stack-level, 0) * var(--wd-stack-scale-step)));
   filter: brightness(calc(1 - var(--wd-stack-level, 0) * var(--wd-stack-shade-step)));
   transform-origin: top center;
+  /* A stretched card is taller than its content: centre the
+     content vertically, like the hero panel (§7.4) — otherwise
+     the text sits at the top of a tall card and the bottom
+     reads as empty space. Every level centres, so a promoted
+     card's content does not jump when it reaches the front. */
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
-/* The front card is in flow (it sets the pile height); every
-   other card is absolute over it, aligned with the front card's
-   top edge — the transform lifts it by its level's peek. */
+/* The front card is in flow and stretches to fill the pile
+   (flex: 1 1 auto); every other card is absolute over it,
+   aligned with the front card's top edge — the transform lifts
+   it by its level's peek — and stretched to the pile's bottom
+   edge too, so every card in the pile is the front card's
+   height and a promotion never changes the pile's height. */
 .wd-panel--stack[data-stack-level="0"] {
   position: relative;
+  flex: 1 1 auto;
 }
 .wd-panel--stack:not([data-stack-level="0"]) {
   position: absolute;
   top: calc(var(--wd-stack-visible-behind) * var(--wd-stack-offset));
   left: 0;
   right: 0;
+  bottom: 0;
 }
 /* A dismissed card has flown away in the container's direction
    and faded out; it stays in the DOM (visibility hidden, never
@@ -628,12 +650,18 @@ export const DEFAULT_CSS = `
 }
 .wd-controls button {
   pointer-events: auto;
+  /* Double-tap must not zoom the page (issue #144): manipulation
+     disables double-tap-to-zoom on the buttons while keeping
+     pinch zoom and panning, so the viewport meta stays untouched
+     (no user-scalable=no). */
+  touch-action: manipulation;
+  /* Flex-centred (issue #145): the button's content — the
+     chevron SVG below — is centred by layout, not by the
+     font's metrics, so it cannot sit low in the circle. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-family: var(--_wd-font-family-body);
-  /* 1.25× the fitted body size, so the chevron stays proportional
-     to the type. The 0.7× alternative was rejected: at the 14px
-     floor it would shrink the glyph below legibility. */
-  font-size: 1.25em;
-  line-height: 1;
   width: var(--wd-control-size);
   height: var(--wd-control-size);
   border-radius: 50%;
@@ -641,6 +669,19 @@ export const DEFAULT_CSS = `
   background: var(--_wd-color-panel);
   color: var(--_wd-color-ink);
   cursor: pointer;
+}
+/* The chevron is an inline SVG, not a text glyph (issue #145):
+   its geometry is exact — no font metrics to sit low — and its
+   size is a fraction of the button, not of the fitted body size
+   (the old 1.25em glyph was 100px in a 44px button on the hero
+   screen, and 17.5px at the 14px floor: 0.4x the button keeps
+   the floor case's size and makes it constant). The SVG is
+   decorative (aria-hidden); the button's aria-label names it. */
+.wd-prev svg,
+.wd-next svg {
+  width: calc(var(--wd-control-size) * 0.4);
+  height: calc(var(--wd-control-size) * 0.4);
+  flex: none;
 }
 .wd-controls button:hover { border-color: var(--_wd-color-accent); }
 .wd-controls button:disabled { opacity: 0.35; cursor: default; }
@@ -666,6 +707,10 @@ export const DEFAULT_CSS = `
   height: auto;
   border-radius: 999px;
   font-size: var(--wd-font-small);
+  /* The pill keeps its own text metrics (issue #145): the
+     base button rule no longer sets a line-height — the
+     chevron is an SVG now — so the pill carries its own. */
+  line-height: 1;
   cursor: pointer;
 }
 .wd-progress-text[aria-expanded="true"] { border-color: var(--_wd-color-accent); }
@@ -758,6 +803,7 @@ export const DEFAULT_CSS = `
   border: none;
   padding: calc(var(--wd-space) * 0.5) var(--wd-space);
   cursor: pointer;
+  touch-action: manipulation;
 }
 .wd-nav-menu-item:hover { background: color-mix(in srgb, var(--_wd-color-ink) 5%, transparent); }
 .wd-nav-menu-item:focus-visible {
@@ -811,6 +857,7 @@ export const DEFAULT_CSS = `
   border-radius: 999px;
   padding: calc(var(--wd-space) * 0.25) var(--wd-space);
   cursor: pointer;
+  touch-action: manipulation;
 }
 .wd-end-note button:hover { border-color: var(--_wd-color-accent); }
 .wd-end-note button:focus-visible {

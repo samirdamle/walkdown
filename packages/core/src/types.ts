@@ -110,6 +110,16 @@ export interface LayoutInput {
    */
   contentLengths: number[];
   /**
+   * Whether this screen renders as a stack pile (§4.2, issue
+   * #146): the pile shows one card at a time and stretches to
+   * fill the available height, so the fit sizes the type for the
+   * LONGEST panel alone — one column, full content width —
+   * instead of the grid of all panels. The longest panel is the
+   * tallest front card across steps, so the fitted size is still
+   * fixed for the screen. Default false (grid fit).
+   */
+  isStack?: boolean;
+  /**
    * Height (CSS px) reserved at the bottom of the screen for the
    * navigation controls plus a small clearance (§7.2). Subtracted
    * from the container height before fitting, so panels never sit
@@ -129,6 +139,22 @@ export interface LayoutInput {
    * the sizes at the 16px default root.
    */
   rootFontSizePx?: number;
+  /**
+   * Whether this screen is a hero (one-panel) screen (§4.3,
+   * issue #143): its panel renders at 1.15× the fitted body
+   * size, and the panel box is capped at the 720px hero width
+   * — so the fit evaluates the estimate at the multiplied
+   * size against the hero-capped column width. Default false.
+   * The renderer passes true when the screen has one panel.
+   */
+  isHero?: boolean;
+  /**
+   * Length (characters) of the longest unbreakable word on
+   * the screen (from `longestWordLength`, issue #143): it caps
+   * the fit, so a single long word cannot clip at the fitted
+   * size. Default 0 (no word bound).
+   */
+  longestWordLength?: number;
 }
 
 /** Output of the layout engine: CSS variables + column count (§7.2). */

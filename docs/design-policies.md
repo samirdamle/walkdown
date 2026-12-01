@@ -173,6 +173,14 @@ size, factor (rootPx / 16), never below 1 (spec §7.3), so the
 14→80 range keeps its 5.71× ratio at any root. The renderer
 then measures the real overflow and shrinks further if the
 estimate was optimistic.
+The estimate is honest about the rendered size (issue #143):
+characters-per-line counts the content width inside the panel
+padding, not the full column width; a hero screen's panel is
+estimated at its rendered 1.15× size against the 720px hero
+box; and the longest unbreakable word on the screen caps the
+fit, so a single long word cannot clip — a fit that ignored
+any of the three returned the 80px ceiling for the first
+screen on a phone and clipped it.
 The fit runs on the TOTAL content of all panels on the screen
 and is fixed for the screen — revealing another panel never
 changes the type size; the grid, and every visible panel's
@@ -185,21 +193,35 @@ Examples, 120 characters per panel:
 
 | Panels | 360 px | 768 px | 1440 px |
 | ------ | ------ | ------ | ------- |
-| 1 | 46.1 | 67.3 | 80 |
-| 2–3 | 24.6 | 30.1 | 54.1 |
-| 4–6 | 15.8 | 22.6 | 35.7 |
-| 7–8 | 14 | 17.4 | 26.5 |
+| 1 | 37.1 | 56.6 | 57 |
+| 2–3 | 24.2 | 29.2 | 48.7 |
+| 4–6 | 14.5 | 21.4 | 31.3 |
+| 7–8 | 14 | 17.4 | 24.3 |
 
 And by amount of content, at 1440×900: one panel of 30
 characters → 80px (the ceiling); four panels of 200 characters
-each → 26.8px; eight panels of 900 characters at 360×640 →
+each → 25.1px; eight panels of 900 characters at 360×640 →
 14px, scrolling. Read the 360 px column as the fit doing its
 job: on a phone the fit is height-bound — one panel of 120
-characters reaches 46.1px, not the ceiling — and only a dense
+characters reaches 37.1px, not the ceiling — and only a dense
 screen reaches the floor; a sparse phone screen has no reason
-to sit at 14px when 46.1px fits.
+to sit at 14px when 37.1px fits.
 
-**Panel code** (px) — 0.85 × the body size above, floored at 14px: 1 panel → 39.2 / 57.2 / 68; 2–3 panels → 20.9 / 25.6 / 46.0; 4–6 → 14 / 19.2 / 30.3; 7–8 → 14 / 14.8 / 22.5 (360 / 768 / 1440 px).
+**Stack pile** (issue #146): a stack screen fits its LONGEST
+panel alone — the pile shows one card at a time, so the fit
+sizes the type for the longest panel in one full-width
+column, and the pile stretches to fill the available height
+above the bottom nav bar. Three 120-char panels in a pile
+fit at 42.6 / 65.1 / 80 (360×800 / 768×800 / 1440×900,
+before the reserve) — larger than the hero 1-panel row above
+(37.1 / 56.6 / 57), because there is no 1.15× rendered size
+and no 720px box, and far larger than the grid fit for the
+same content (24.2 / 29.2 / 48.7). The demo's stack screen
+(longest panel 98 chars) fits at 49px at 390×844 and 80px at
+1440×900 with the bottom reserve counted, where the grid fit
+gave 27.3px and 52.1px.
+
+**Panel code** (px) — 0.85 × the body size above, floored at 14px: 1 panel → 31.5 / 48.1 / 48.4; 2–3 panels → 20.6 / 24.8 / 41.4; 4–6 → 14 / 18.2 / 26.6; 7–8 → 14 / 14.8 / 20.7 (360 / 768 / 1440 px).
 **Caption / small text** (px): 14 at every width — the floor
 raise makes its min and max coincide, so small text is a
 fixed 14px.
@@ -639,8 +661,8 @@ MUST ignore them if they appear in a `class:` list.
 | Screen, current | `.wd-screen--current` | Which screen the walk is on (transitions) | No — renderer state | Yes |
 | Screen title | `.wd-screen-title` | Title type, title-to-panel gap | No | Yes |
 | Panels container | `.wd-panels` | The grid: columns, gaps, row heights | No | Yes |
-| Panels container, stack pile | `.wd-panels--stack` | Card-deck layout (§4.2): pile container, top padding absorbs the peek, dismiss direction | No — renderer state | Yes |
-| Panel, in a stack pile | `.wd-panel--stack`, `.wd-panel--stack-dismissed` | Pile level transform / shade; dismissed state (flown away, faded) | No — renderer state | Yes |
+| Panels container, stack pile | `.wd-panels--stack` | Card-deck layout (§4.2): pile container stretches to fill the available height above the bottom nav bar, top padding absorbs the peek, dismiss direction | No — renderer state | Yes |
+| Panel, in a stack pile | `.wd-panel--stack`, `.wd-panel--stack-dismissed` | Pile level transform / shade; cards stretch to the pile height, content centred; dismissed state (flown away, faded) | No — renderer state | Yes |
 | Panel | `.wd-panel` (+ author `panel-class:`) | Card frame: padding, radius, border, shadow | Via `panel-class:` only (all panels on the screen) | Yes |
 | Panel, by kind | `.wd-panel--text`, `.wd-panel--image`, `.wd-panel--code`, `.wd-panel--quote` | Content treatment per kind (§4.4) | No — derived from content | Yes |
 | Panel, revealed / hidden | `.wd-panel--revealed`, `.wd-panel--hidden` | Step state: visible now, or waiting for its step | No — renderer state | Yes (e.g. a theme may restyle the hidden state, but MUST NOT make hidden panels visible or take space — §5 of the spec) |

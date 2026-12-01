@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { COLORS, controlSizePx, NAV_MENU_MAX_HEIGHT_CSS, SPACE_MIN_PX, themeVars } from '@walkdown/core';
+import { COLORS, HERO_FONT_FACTOR, controlSizePx, NAV_MENU_MAX_HEIGHT_CSS, SPACE_MIN_PX, themeVars } from '@walkdown/core';
 import type { Theme } from '@walkdown/core';
 import { DEFAULT_CSS, themeVarsCss } from '../src/styles.js';
 
@@ -25,6 +25,20 @@ describe('generated token values in the stylesheet', () => {
   it('the reserve fallback uses the generated space-unit floor', () => {
     expect(SPACE_MIN_PX).toBe(8);
     expect(DEFAULT_CSS).toContain(`--wd-reserve-bottom: calc(var(--wd-control-size) + var(--wd-space, ${SPACE_MIN_PX}px) * 2.5);`);
+  });
+
+  it('the hero panel multiplier matches HERO_FONT_FACTOR (issue #143)', () => {
+    // The hero panel renders at 1.15× the fitted body size —
+    // and the fit in the core accounts for exactly that factor.
+    // Parse the multiplier out of the shipped CSS and assert it
+    // agrees with the constant, so a change to either side
+    // without the other fails here instead of shipping a fit
+    // that clips (the first screen did exactly that: the fit
+    // said 80px and the panel rendered at 92px).
+    expect(HERO_FONT_FACTOR).toBe(1.15);
+    const m = /\.wd-screen--hero \.wd-panel \{[^}]*font-size: calc\(var\(--wd-font-body\) \* ([0-9.]+)\);/.exec(DEFAULT_CSS);
+    expect(m).not.toBeNull();
+    expect(Number(m![1])).toBe(HERO_FONT_FACTOR);
   });
 
   it('the TS control-size function matches the CSS clamp at every width', () => {
@@ -409,6 +423,83 @@ describe('host hidden attribute (issue #87)', () => {
   });
 });
 
+describe('stack pile fills the available space (issue #146)', () => {
+  // Rule-block extractor, as the overscroll test below does:
+  // the base rule is the unindented selector; the block ends
+  // at the next unindented closing brace.
+  function rule(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(`\n${selector} {`);
+    expect(start).toBeGreaterThan(-1);
+    const end = DEFAULT_CSS.indexOf('\n}', start);
+    return DEFAULT_CSS.slice(start, end);
+  }
+
+  it('the pile stretches to fill the screen height above the bottom controls', () => {
+    const pile = rule('.wd-panels--stack');
+    // A flex column that grows into the screen's free height
+    // (css-layout guide: the `flex` shorthand for grow /
+    // shrink / basis) — the deck occupies the whole space
+    // above the bottom nav bar, not just its front card's
+    // content height. It never shrinks below its content
+    // (min-height: auto, the flex default), so a tall pile
+    // still scrolls instead of clipping.
+    expect(pile).toContain('display: flex;');
+    expect(pile).toContain('flex-direction: column;');
+    expect(pile).toContain('flex: 1 1 auto;');
+    expect(pile).toContain('position: relative;');
+    // The peek padding is unchanged: the top padding still
+    // absorbs the peek.
+    expect(pile).toContain('padding-top: calc(var(--wd-stack-visible-behind) * var(--wd-stack-offset));');
+    // Width is NOT set here: the pile takes the base
+    // .wd-panels width — 100% of the content width, already
+    // full (issue #133) — so there is no second width to drift.
+    expect(pile).not.toContain('width:');
+    expect(pile).not.toContain('max-width');
+    // Exactly two `flex: 1 1 auto` declarations in the whole
+    // stylesheet: the pile and its front card, nothing else.
+    expect(DEFAULT_CSS.split('flex: 1 1 auto;').length - 1).toBe(2);
+  });
+
+  it('the front card stretches to fill the pile and centres its content', () => {
+    const front = rule('.wd-panel--stack[data-stack-level="0"]');
+    expect(front).toContain('position: relative;');
+    expect(front).toContain('flex: 1 1 auto;');
+    // Every pile card centres its content vertically when the
+    // card is taller than its content — like the hero panel
+    // (§7.4) — so the text does not sit at the top of a tall
+    // card with empty space below it. All levels centre, so a
+    // promoted card's content does not jump when it reaches
+    // the front.
+    const card = rule('.wd-panel--stack');
+    expect(card).toContain('display: flex;');
+    expect(card).toContain('flex-direction: column;');
+    expect(card).toContain('justify-content: center;');
+  });
+
+  it('the cards behind stretch to the pile height too', () => {
+    const behind = rule('.wd-panel--stack:not([data-stack-level="0"])');
+    expect(behind).toContain('position: absolute;');
+    expect(behind).toContain('top: calc(var(--wd-stack-visible-behind) * var(--wd-stack-offset));');
+    expect(behind).toContain('left: 0;');
+    expect(behind).toContain('right: 0;');
+    // bottom: 0 is the new declaration: a behind card is the
+    // front card's height, so a promotion never changes the
+    // pile's height. (Its peek transform still lifts it, so
+    // its bottom edge sits behind the front card — invisible.)
+    expect(behind).toContain('bottom: 0;');
+  });
+
+  it('a non-stack grid does not stretch: .wd-panels stays content-height', () => {
+    // The stretch is scoped to the pile. A grid screen keeps
+    // `flex: 0 0 auto` — stretching a grid would stretch its
+    // rows — and its width is already 100%.
+    const panels = rule('.wd-panels');
+    expect(panels).toContain('width: 100%;');
+    expect(panels).toContain('flex: 0 0 auto;');
+    expect(panels).toContain('align-content: start;');
+  });
+});
+
 describe('screen overscroll behavior (issue #88)', () => {
   it('.wd-screen carries overscroll-behavior-x: none and overscroll-behavior-y: contain', () => {
     // One declaration each — no second copy elsewhere.
@@ -429,5 +520,72 @@ describe('screen overscroll behavior (issue #88)', () => {
     // gestures handed to JS — the declarations belong here.
     expect(screenRule).toContain('overflow-y: auto;');
     expect(screenRule).toContain('touch-action: pan-y;');
+  });
+});
+
+describe('double-tap zoom on the chrome buttons (issue #144)', () => {
+  it('the Previous / Next, nav-menu and Start over buttons carry touch-action: manipulation', () => {
+    // Double-tapping Previous / Next zoomed the page: the
+    // buttons had no touch-action, so the browser's
+    // double-tap-to-zoom applied. manipulation disables it
+    // while keeping pinch zoom and panning — the viewport meta
+    // stays untouched (no user-scalable=no).
+    for (const selector of ['.wd-controls button {', '.wd-nav-menu-item {', '.wd-end-note button {']) {
+      const start = DEFAULT_CSS.indexOf(selector);
+      expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+      const block = DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+      expect(block).toContain('touch-action: manipulation;');
+    }
+    // Exactly three declarations — one per button rule — and
+    // the screen's pan-y is still the only other touch-action.
+    expect(DEFAULT_CSS.split('touch-action: manipulation;').length - 1).toBe(3);
+    expect(DEFAULT_CSS.split('touch-action: pan-y;').length - 1).toBe(1);
+  });
+});
+
+describe('chevron centring (issue #145)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the Previous / Next buttons flex-centre the chevron, sized off the button — not the fitted body', () => {
+    const button = ruleBlock('.wd-controls button {');
+    // Centred by layout, not by the font's metrics.
+    expect(button).toContain('display: flex;');
+    expect(button).toContain('align-items: center;');
+    expect(button).toContain('justify-content: center;');
+    // The 44px minimum touch target is the button size.
+    expect(button).toContain('width: var(--wd-control-size);');
+    expect(button).toContain('height: var(--wd-control-size);');
+    // The chevron is no longer a text glyph: no font-size tied
+    // to the fitted body in the button rule at all.
+    expect(button).not.toContain('font-size: 1.25em;');
+    expect(button).not.toContain('--wd-font-body');
+    // The SVG sizes off the button: 0.4x the control size —
+    // 17.6px in a 44px button, constant across screens (the
+    // old 1.25em glyph was 100px on the hero screen).
+    const svgStart = DEFAULT_CSS.indexOf('.wd-prev svg,');
+    expect(svgStart).toBeGreaterThanOrEqual(0);
+    const svg = DEFAULT_CSS.slice(svgStart, DEFAULT_CSS.indexOf('}', svgStart));
+    expect(svg).toContain('width: calc(var(--wd-control-size) * 0.4);');
+    expect(svg).toContain('height: calc(var(--wd-control-size) * 0.4);');
+    expect(svg).toContain('flex: none;');
+  });
+
+  it('the progress pill keeps its own sizing rule', () => {
+    // The pill is NOT a chevron: it fits its text at the small
+    // size, with its own line-height — the base button rule no
+    // longer sets either.
+    const pill = ruleBlock('.wd-controls button.wd-progress-text {');
+    expect(pill).toContain('width: auto;');
+    expect(pill).toContain('height: auto;');
+    expect(pill).toContain('font-size: var(--wd-font-small);');
+    expect(pill).toContain('line-height: 1;');
+    // And the base rule carries no text sizing for it to inherit.
+    const button = ruleBlock('.wd-controls button {');
+    expect(button).not.toContain('font-size:');
+    expect(button).not.toContain('line-height:');
   });
 });

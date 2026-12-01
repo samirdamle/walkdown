@@ -166,10 +166,10 @@ export class WalkdownDeckElement extends HTMLElement {
         <div class="wd-end-note" hidden><button class="wd-restart" type="button">Start over</button></div>
         <div class="wd-nav-menu" id="wd-nav-menu" role="menu" aria-label="Jump to" hidden></div>
         <div class="wd-controls">
-          <button class="wd-prev" type="button" aria-label="Previous step">‹</button>
+          <button class="wd-prev" type="button" aria-label="Previous step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg></button>
           <button class="wd-progress-text" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="wd-nav-menu" aria-describedby="wd-progress-desc" aria-live="polite"></button>
           <span id="wd-progress-desc" class="wd-visually-hidden"></span>
-          <button class="wd-next" type="button" aria-label="Next step">›</button>
+          <button class="wd-next" type="button" aria-label="Next step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
         </div>
         <div class="wd-empty" hidden><p>This deck is empty.</p></div>
       </div>`;
@@ -376,6 +376,22 @@ export class WalkdownDeckElement extends HTMLElement {
     if (typeof ResizeObserver !== 'undefined') {
       this._resizeObserver = new ResizeObserver(() => this._applyLayout());
       this._resizeObserver.observe(this);
+    }
+    // Re-run the layout once the webfonts settle (issue #143):
+    // the first layout can run before Inter (display=swap)
+    // loads, so the fit and the measurement pass run against
+    // the fallback font's metrics — and nothing re-checked
+    // them once Inter arrived. `document.fonts.ready` resolves
+    // when the initial font loads settle; the re-layout
+    // re-fits from scratch (growing is the fit's job) and
+    // re-measures, so a font swap that widens the text shrinks
+    // the type instead of clipping it. One shot, no listener
+    // to remove; the `isConnected` guard covers a disconnect
+    // before the fonts settle. Absent in jsdom, so guarded.
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (this.isConnected) this._applyLayout();
+      });
     }
     this._armIdleTimer();
     if (this._deck !== null) {
