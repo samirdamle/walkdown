@@ -27,6 +27,8 @@ export {
   fitFontSize,
   estimateScreenHeight,
   fontScaleFactor,
+  longestWordLength,
+  HERO_FONT_FACTOR,
   FONT_BODY_MAX_PX,
 } from './layout.js';
 export { bottomReservePx, CONTROLS_HEIGHT_FALLBACK_PX, controlsHeightFallbackPx, controlSizePx, fallbackReservePx } from './reserve.js';

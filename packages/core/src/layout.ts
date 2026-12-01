@@ -104,6 +104,38 @@ export function fontScaleFactor(rootFontSizePx: number): number {
 /** Average glyph width, in em — the estimation constant (§7.4). */
 const AVG_CHAR_WIDTH_EM = 0.5;
 
+/**
+ * The hero panel's rendered size is 1.15× the fitted body
+ * size (`.wd-screen--hero .wd-panel` in the renderer's
+ * stylesheet, design-policies §4.3) — the fit must account
+ * for it, or a hero screen fits at the ceiling and clips
+ * (issue #143: the 80px fit renders at 92px on the first
+ * screen). The renderer passes `isHero` to `computeLayout`
+ * for a one-panel screen; the fit then evaluates the
+ * estimate at the multiplied size. The CSS literal and this
+ * constant are pinned to agree by a renderer test.
+ */
+export const HERO_FONT_FACTOR = 1.15;
+
+/**
+ * Length (characters) of the longest unbreakable word in the
+ * screen's plain text — the word that bounds the fit from
+ * above when it is wider than a line (issue #143): a word
+ * cannot wrap, so a size that makes the longest word wider
+ * than the panel's content width clips no matter how short
+ * the text is overall. Words are whitespace-separated runs;
+ * a panel with no words (or no panels) has no bound (0).
+ */
+export function longestWordLength(texts: string[]): number {
+  let longest = 0;
+  for (const text of texts) {
+    for (const word of text.split(/\s+/)) {
+      if (word.length > longest) longest = word.length;
+    }
+  }
+  return longest;
+}
+
 export interface ScreenHeightEstimate {
   fontBodyPx: number;
   /** Plain-text lengths of the panels being fitted (all panels on the screen). */
@@ -126,7 +158,16 @@ export interface ScreenHeightEstimate {
  * renderer measures for real and corrects it.
  */
 export function estimateScreenHeight(e: ScreenHeightEstimate): number {
-  const charsPerLine = Math.max(10, Math.floor(e.columnWidth / (e.fontBodyPx * AVG_CHAR_WIDTH_EM)));
+  // The line width is the content width INSIDE the panel
+  // padding — a character at the panel's edge is not
+  // available for text (issue #143: the estimate used the
+  // full column width, so it counted ~2 characters per line
+  // that do not exist). And the floor is 1, not 10: at a
+  // large fitted size on a narrow screen the real
+  // characters-per-line is 8, and flooring at 10 made the
+  // fit believe 50 characters were 5 lines when they are 7.
+  const contentWidth = Math.max(1, e.columnWidth - 2 * e.padPanelPx);
+  const charsPerLine = Math.max(1, Math.floor(contentWidth / (e.fontBodyPx * AVG_CHAR_WIDTH_EM)));
   const panelHeights = (e.contentLengths.length > 0 ? e.contentLengths : [0]).map((len) => {
     const lines = Math.max(1, Math.ceil(len / charsPerLine));
     return lines * e.fontBodyPx * LINE_HEIGHT_BODY + 2 * e.padPanelPx;
@@ -167,6 +208,22 @@ export interface FitFontSizeInput {
    */
   fontFloorPx?: number;
   fontCeilingPx?: number;
+  /**
+   * Hero multiplier (§4.3, issue #143): the panel's rendered
+   * size is `fontBodyPx × heroFactor` on a hero screen, so
+   * the estimate runs at the multiplied size — a fit of 80px
+   * that renders at 92px is not a fit at all. Default 1
+   * (no multiplier, every non-hero screen).
+   */
+  heroFactor?: number;
+  /**
+   * Longest unbreakable word on the screen, in characters
+   * (from `longestWordLength`, issue #143). It caps the fit:
+   * the longest word at the fitted size must fit one line of
+   * the panel's content width, or the word clips. Default 0
+   * (no word bound — the caller has no word information).
+   */
+  longestWordLength?: number;
 }
 
 /**
@@ -189,15 +246,38 @@ export function fitFontSize(input: FitFontSizeInput): number {
   const height = Math.max(1, input.containerHeight - reserved);
   const floor = input.fontFloorPx ?? FONT_FLOOR_PX;
   const ceiling = input.fontCeilingPx ?? FONT_BODY_MAX_PX;
+  // The hero multiplier (issue #143): the estimate runs at
+  // the size the panel actually renders at — the fitted size
+  // times the hero factor — so a hero screen's fit is the
+  // body size whose RENDERED size fits, not one that clips
+  // once the 1.15× applies.
+  const heroFactor = input.heroFactor ?? 1;
+  // The longest-word bound (issue #143): the longest word,
+  // at the fitted size times the hero factor, must fit one
+  // line of the panel's content width (column width minus
+  // both paddings). A word cannot wrap, so without this the
+  // fit can return a size that clips a single long word even
+  // when the total height fits. The bound never takes the fit
+  // below the floor: a word longer than the line at the floor
+  // degrades like any other overflow — the floor wins and the
+  // screen scrolls (§7.3).
+  const wordLength = input.longestWordLength ?? 0;
+  const contentWidth = Math.max(1, input.columnWidth - 2 * input.padPanelPx);
+  const wordCeiling = wordLength > 0 ? contentWidth / (wordLength * AVG_CHAR_WIDTH_EM * heroFactor) : ceiling;
+  const effectiveCeiling = Math.min(ceiling, wordCeiling);
   const fits = (f: number): boolean =>
-    estimateScreenHeight({ ...input, fontBodyPx: f }) <= height;
+    estimateScreenHeight({ ...input, fontBodyPx: f * heroFactor }) <= height;
   // Binary search approaches the boundary from below and never
   // lands on it — so check the ceiling (and the floor) exactly
   // first, and only search the open interval between them.
-  if (fits(ceiling)) return ceiling;
+  // The ceiling returned here is the effective ceiling
+  // (word-capped when the word binds), rounded down to one
+  // decimal — rounding down can only make the estimate
+  // smaller, so it still fits — and never below the floor.
+  if (fits(effectiveCeiling)) return Math.max(floor, Math.min(ceiling, Math.floor(effectiveCeiling * 10) / 10));
   if (!fits(floor)) return floor;
   let lo = floor;
-  let hi = ceiling;
+  let hi = effectiveCeiling;
   for (let i = 0; i < 24; i++) {
     const mid = (lo + hi) / 2;
     if (fits(mid)) lo = mid;
@@ -338,12 +418,23 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   // revealing another panel never changes the type. Columns
   // come from the total panel count, so the grid — and every
   // visible panel's position in it — stays put across steps.
+  // Hero screens (issue #143): a one-panel screen renders
+  // its panel at 1.15× the fitted body size (§4.3), so the
+  // fit evaluates the estimate at the multiplied size — and
+  // caps the fit so the longest word fits one line — against
+  // the hero box's width (720px cap), or the hero fits at
+  // the ceiling and clips, as the first screen did on a
+  // phone. The title, gap and padding are unchanged: only
+  // the panel's rendered size and the fit column change.
+  const isHero = input.isHero ?? false;
+  const heroFactor = isHero ? HERO_FONT_FACTOR : 1;
+  const fitColumnWidth = isHero ? Math.min(columnWidth, HERO_MAX_WIDTH_PX) : columnWidth;
   const fitBodyPx = fitFontSize({
     containerHeight: height,
     reservedBottomPx: reserved,
     contentLengths: input.contentLengths,
     columns,
-    columnWidth,
+    columnWidth: fitColumnWidth,
     screenPadYPx,
     titlePx: titleBasePx,
     gapTitlePx,
@@ -351,6 +442,8 @@ export function computeLayout(input: LayoutInput): LayoutResult {
     gapPanelPx,
     fontFloorPx: floorPx,
     fontCeilingPx: ceilingPx,
+    heroFactor,
+    longestWordLength: input.longestWordLength ?? 0,
   });
   const fontBodyPx = floor1(applyZoom(fitBodyPx));
 

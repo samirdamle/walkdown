@@ -7,7 +7,7 @@
  * only tells it the current facts and state; the fitted
  * body size lives here, never in the element.
  */
-import { bottomReservePx, codeSizePx, computeLayout, controlsHeightFallbackPx, FONT_FLOOR_PX, fontScaleFactor } from '@walkdown/core';
+import { bottomReservePx, codeSizePx, computeLayout, controlsHeightFallbackPx, FONT_FLOOR_PX, fontScaleFactor, longestWordLength } from '@walkdown/core';
 import type { WalkState } from '@walkdown/core';
 import type { DeckFacts } from './facts.js';
 
@@ -125,6 +125,14 @@ export class LayoutController {
       reservedBottomPx: this.controlsReservePx(width),
       zoom: state.zoom,
       rootFontSizePx,
+      // A one-panel screen is a hero (§4.3): its panel
+      // renders at 1.15× the fitted body size, so the fit
+      // evaluates the estimate at the multiplied size and
+      // caps it so the longest word fits one line (issue
+      // #143) — otherwise the hero fits at the ceiling and
+      // clips, as the first screen did on a phone.
+      isHero: screen.panels.length === 1,
+      longestWordLength: longestWordLength(screen.panels.map((p) => p.text)),
     });
     for (const [k, v] of Object.entries(result.vars)) this._deckEl.style.setProperty(k, v);
     this._fittedBodyPx = result.fontBodyPx;
@@ -145,17 +153,22 @@ export class LayoutController {
    * Measurement is the authority (§7.4): the fit is an
    * estimate (average glyph ≈ 0.5em, uniform line-height), so
    * after layout, shrink the body size 1px at a time while the
-   * screen still overflows, down to the floor. At the floor
-   * the screen scrolls internally and the scroll cue shows.
-   * Code shrinks in lockstep (§7.3, issue #136): it follows
-   * the body at 0.85×, so the pass re-derives it from the
-   * shrunken body on every step — otherwise code would end up
-   * larger than the body it sits in.
+   * screen still overflows — vertically OR horizontally —
+   * down to the floor. At the floor the screen scrolls
+   * internally and the scroll cue shows. The horizontal check
+   * is the backstop for a word that clips sideways (issue
+   * #143: the pass only checked vertical overflow, so a panel
+   * that fit vertically but overflowed horizontally — the
+   * hero's "Walkdown" at 92px — was never shrunk). Code
+   * shrinks in lockstep (§7.3, issue #136): it follows the
+   * body at 0.85×, so the pass re-derives it from the shrunken
+   * body on every step — otherwise code would end up larger
+   * than the body it sits in.
    * This pass only ever shrinks — growing is the fit's job, on
-   * the next layout pass (resize, screen change, zoom change
-   * — never a step change). The floor is the root-scaled floor
-   * (§7.3): at a larger root the pass stops at the scaled
-   * floor, never at the 14px default-root floor.
+   * the next layout pass (resize, screen change, zoom change,
+   * webfont load — never a step change). The floor is the
+   * root-scaled floor (§7.3): at a larger root the pass stops
+   * at the scaled floor, never at the 14px default-root floor.
    *
    * The measurement sees the FULL screen, not just the visible
    * panels: hidden panels take no space (§5), so they are
@@ -188,7 +201,11 @@ export class LayoutController {
       // computed from the fitted size — the old constant 24
       // only covered the 32px ceiling at small roots.
       const maxSteps = Math.ceil(size - floorPx) + 1;
-      while (size > floorPx && el.scrollHeight > el.clientHeight + 4 && guard < maxSteps) {
+      while (
+        size > floorPx &&
+        (el.scrollHeight > el.clientHeight + 4 || el.scrollWidth > el.clientWidth + 4) &&
+        guard < maxSteps
+      ) {
         size = Math.max(floorPx, size - 1);
         this._deckEl.style.setProperty('--wd-font-body', `${size}px`);
         this._deckEl.style.setProperty('--wd-font-code', `${codeSizePx(size, scale)}px`);
