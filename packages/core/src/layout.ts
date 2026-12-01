@@ -298,14 +298,18 @@ export function titleFactor(panelCount: number): number {
 }
 
 /**
- * Column count (§7.2): the largest c such that each column stays
- * above the minimum readable width (260px), capped at 3 and at
- * the panel count. This reproduces the reference arrangements:
+ * Column count (§7.2, issue #154): the largest c such that each
+ * column stays above the minimum readable width (260px), capped
+ * at `maxColumns` and at the panel count. `maxColumns` is the
+ * author's `columns:` (1–4) when the parser resolved one, else
+ * the token default `COLS_MAX` (3) — a maximum, not an exact
+ * count, so a narrow container still falls back by width. This
+ * reproduces the reference arrangements at the default cap:
  * 3 panels → 3 columns wide, 1 column narrow; 6 panels → 3×2
  * wide, 2×3 medium, 1×6 narrow.
  */
-export function columnCount(containerWidth: number, panelCount: number): number {
-  const max = Math.min(COLS_MAX, Math.max(1, panelCount));
+export function columnCount(containerWidth: number, panelCount: number, maxColumns: number = COLS_MAX): number {
+  const max = Math.min(maxColumns, Math.max(1, panelCount));
   for (let c = max; c >= 1; c--) {
     if (containerWidth / c >= PANEL_MIN_WIDTH_PX) return c;
   }
@@ -397,7 +401,11 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   // one column, however wide the container — and the fit below
   // sizes the type for the longest panel alone.
   const isStack = input.isStack ?? false;
-  const columns = isStack ? 1 : columnCount(width, panelCount);
+  // Author column cap (issue #154): the screen's resolved
+  // `maxColumns` replaces the token default (3) as the cap
+  // `columnCount` starts from — the width and panel-count
+  // clamps still apply below it.
+  const columns = isStack ? 1 : columnCount(width, panelCount, input.maxColumns);
 
   const gapPanelPx = round1(clampPx(GAP_PANEL_MIN_PX, GAP_PANEL_VW * vw + GAP_PANEL_PX, GAP_PANEL_MAX_PX));
   const padPanelPx = round1(clampPx(PAD_PANEL_MIN_PX, PAD_PANEL_VW * vw + PAD_PANEL_PX, PAD_PANEL_MAX_PX));
@@ -410,9 +418,10 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   // No content-width cap (issue #133): the content fills the
   // container width minus screen padding, so a projected deck
   // occupies the full width of the display. Columns still cap
-  // at 3 and each column stays above the minimum readable
-  // width (260px), so the layout bounds are the column cap
-  // and the type ceilings, not a width cap.
+  // at the maximum (3 by default, or the author's `columns:`
+  // — issue #154) and each column stays above the minimum
+  // readable width (260px), so the layout bounds are the
+  // column cap and the type ceilings, not a width cap.
   const contentWidth = width - 2 * screenPadXPx;
   const columnWidth = Math.max(1, (contentWidth - (columns - 1) * gapPanelPx) / columns);
 

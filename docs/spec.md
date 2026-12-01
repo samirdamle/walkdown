@@ -140,12 +140,14 @@ only in v0.1. Known keys:
 | `title` | string | first `#` heading, or unset |
 | `author` | string | unset |
 | `theme` | `light` \| `dark` | `light` |
+| `columns` | integer 1–4 | `3` (the token default cap, §7.2) |
 | `defaults` | map: `reveal` (`step` \| `all`), `effect`, `duration`, `direction` | no deck defaults (spec §4.3) |
 | `stylesheets` | list of strings (URLs / paths) | empty (no external stylesheet) |
 
 ```yaml
 ---
 title: My deck
+columns: 2
 defaults:
   reveal: step
   effect: fade-in
@@ -154,6 +156,17 @@ stylesheets:
   - ./theme.css
 ---
 ```
+
+- `columns` is the deck-level column maximum (§4.2, §7.2): the
+  largest column count the layout may use, 1–4. It is a
+  maximum, not an exact count — a narrow container still
+  falls back by width, so `columns: 4` on a phone renders one
+  column. It is a top-level key, NOT part of `defaults:` (a
+  `columns` key inside `defaults:` MUST be ignored). A
+  Section marker (§2.4) or a screen marker (§4.1) may
+  override it per Section or per screen; a malformed value
+  MUST be ignored and an out-of-range integer MUST clamp
+  into 1–4 (`0` → 1, `9` → 4).
 
 - `defaults` is the deck-level reveal default (§4.3). It holds
   only `reveal`, `effect`, `duration`, and `direction` —
@@ -204,11 +217,11 @@ first screen of the Section:
   it opens (at the top of a screen, or at the top of the file).
 - The marker MAY carry semicolon-separated parameters, in the same
   grammar as reveal markers (§4.1): `reveal`, `effect`, `duration`,
-  `direction`, and `class`. These are the Section's reveal defaults (§4.3) and
-  its class (§11.3):
+  `direction`, `columns`, and `class`. These are the Section's reveal defaults (§4.3), its column
+  maximum (§4.2), and its class (§11.3):
 
   ```markdown
-  <!-- section: Why it matters; reveal: step; effect: slide-in; duration: 250ms; class: dark -->
+  <!-- section: Why it matters; reveal: step; effect: slide-in; duration: 250ms; columns: 2; class: dark -->
   ```
 
   The first value is always the Section title; there is no bare
@@ -413,7 +426,7 @@ marker    := "<!--" WS "reveal" ":" param-list WS "-->"
 param-list:= param (";" param)*
 param     := key ":" value | bare-value
 bare-value:= "step" | "all"
-key       := "sequence" | "effect" | "duration" | "direction" | "class" | "panel-class"
+key       := "sequence" | "effect" | "duration" | "direction" | "columns" | "class" | "panel-class"
 value     := <text up to the next ";" or "-->">
 ```
 
@@ -422,7 +435,10 @@ Rules:
 - The **first** parameter MAY be a bare value (`step` or `all`);
   it sets the mode. If no bare value is given, the mode is `step`
   when any other parameter is present, and `all` when the marker
-  is absent entirely.
+  is absent entirely. `columns` is the exception: it is a layout
+  setting, not a reveal parameter (§4.2), so a marker with only
+  `columns:` leaves the mode at its default — like `class:`,
+  it must not flip a screen into step-reveal on its own.
 - A `sequence` value is a comma-separated list of 1-based panel
   indices, e.g. `sequence: 3, 1, 2`. The commas inside it are
   part of that one value; they do not start a new parameter.
@@ -437,7 +453,7 @@ Rules:
   the title, or between panels — is a **panel marker**: it
   applies to the next panel only, and only its `effect` and
   `duration` take effect. `mode`, `sequence`, `direction`,
-  `class`, and `panel-class` in a panel marker are ignored:
+  `columns`, `class`, and `panel-class` in a panel marker are ignored:
   they are screen-level settings. `stack` as a panel marker's
   effect is likewise ignored — `stack` is screen-level only
   (§4.2): the panel falls back to the screen's effect, while a
@@ -456,6 +472,7 @@ Rules:
 | `effect` | `fade-in` \| `slide-in` \| `zoom-in` \| `stack` \| `none` | `fade-in` |
 | `duration` | CSS time, e.g. `1s`, `250ms` | `300ms` |
 | `direction` | `left` \| `right` \| `up` \| `down` | `left` |
+| `columns` | integer 1–4 | `3` (the token default cap) |
 | `class` | space-separated class names, e.g. `hero dark` | none |
 | `panel-class` | space-separated class names, applied to every panel on this screen | none |
 
@@ -478,6 +495,26 @@ Rules:
   `left`. An invalid value is ignored and the default used. On
   any screen whose effect is not `stack`, `direction` is
   ignored — it changes nothing.
+- `columns` is the maximum column count the layout may use
+  for this screen (§7.2 rule 3): an integer 1–4, default 3
+  (the token cap). It is a MAXIMUM, not an exact count — the
+  layout still picks the largest count up to it where each
+  column stays above the minimum readable width, so
+  `columns: 4` on a phone renders one column and a 2-panel
+  screen never renders more than two. It cascades like the
+  reveal settings (§4.3): frontmatter `columns:` (§2.1) sets
+  the deck default, a Section marker's `columns:` (§2.4) the
+  Section's, a screen marker's `columns:` the screen's —
+  screen wins over Section over deck, per property. A
+  malformed value MUST be ignored and an out-of-range integer
+  MUST clamp into 1–4 (`0` → 1, `9` → 4). Fewer columns mean
+  more rows and smaller fitted type (§7.2 rule 4); a hero
+  screen (one panel) and a `stack` screen (one column by
+  construction) are unaffected by it. It is a layout setting,
+  not a reveal setting: it never changes mode, sequence,
+  effect, or duration — and, unlike the reveal parameters, a
+  marker with only `columns:` does not flip the mode to `step`
+  (§4.1).
 - `stack` lays a screen's panels out as a pile — a card deck —
   instead of a grid (§8): the front card is in flow, the cards
   behind peek at the top edge, scaled down and shaded darker
@@ -544,6 +581,15 @@ Rules:
   marker sets it, and it is validated per §4.2. A `sequence`
   key in frontmatter `defaults:` or in a section marker MUST
   be ignored.
+- `columns` cascades the same way, per property, but it is a
+  layout setting, not a reveal setting (§4.2): frontmatter
+  `columns:` (§2.1) is the deck default, a Section marker's
+  `columns:` (§2.4) the Section's, a screen marker's
+  `columns:` (§4.1) the screen's — screen wins over Section
+  over deck. The parser MUST resolve it at parse time like the
+  reveal settings: `Screen.maxColumns` in the model (§1.1)
+  carries the resolved value (absent = the default cap of 3),
+  and the renderer MUST NOT re-resolve it.
 - `panel-class` does not participate in this cascade (§4.2).
   `class` DOES cascade, but separately from reveal: a screen
   carries its Section's `class:` followed by its own (§4.2,
@@ -842,10 +888,12 @@ lengths, container size) → CSS variables + column count. It MUST:
    lines, image aspect if present).
 3. Choose a column count: the largest *c* such that each column
    stays above a minimum readable width (~240–280 CSS px for
-   text panels, less for short labels) and the row count stays
-   reasonable. Reference arrangements (not hard rules — the
-   engine MUST produce these at the stated sizes, and SHOULD
-   generalise from them): 3 panels → 3 columns on wide,
+   text panels, less for short labels), the row count stays
+   reasonable, and *c* does not exceed the screen's maximum
+   columns — the author's `columns:` (§4.2), default 3.
+   Reference arrangements (not hard rules — the engine MUST
+   produce these at the stated sizes, and SHOULD generalise
+   from them): 3 panels → 3 columns on wide,
    1 column on narrow. 6 panels → 3×2 on wide, 2×3 on medium,
    1×6 on narrow.
 4. Choose a type scale: the largest body size that fits the
