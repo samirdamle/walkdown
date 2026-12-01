@@ -14,7 +14,7 @@ import {
 } from '../src/layout.js';
 import type { LayoutResult } from '../src/types.js';
 
-function layout(width: number, height: number, panels: number, chars = 120, zoom = 0, longestWord = 0) {
+function layout(width: number, height: number, panels: number, chars = 120, zoom = 0, longestWord = 0, maxColumns?: number) {
   return computeLayout({
     containerWidth: width,
     containerHeight: height,
@@ -27,6 +27,7 @@ function layout(width: number, height: number, panels: number, chars = 120, zoom
     // file are hero fits, matching what the renderer passes.
     isHero: panels === 1,
     longestWordLength: longestWord,
+    maxColumns,
   });
 }
 
@@ -56,6 +57,66 @@ describe('column count (§7.2 reference arrangements)', () => {
     expect(columnCount(2560, 8)).toBe(3);
     expect(columnCount(1440, 1)).toBe(1);
     expect(columnCount(1440, 2)).toBe(2);
+  });
+});
+
+describe('author column cap (issue #154)', () => {
+  it('caps the count: 1, 2, and 4 engage where the width allows', () => {
+    expect(columnCount(1440, 6, 1)).toBe(1);
+    expect(columnCount(1440, 6, 2)).toBe(2);
+    expect(columnCount(1440, 6, 4)).toBe(4);
+    expect(columnCount(2560, 8, 4)).toBe(4);
+  });
+
+  it('the author cap is still width- and panel-count-clamped', () => {
+    // A phone cannot fit two 260px columns, however high the cap.
+    expect(columnCount(390, 6, 4)).toBe(1);
+    // Two panels cannot fill four columns.
+    expect(columnCount(1440, 2, 4)).toBe(2);
+    // 768px fits two 260px columns, not four.
+    expect(columnCount(768, 6, 4)).toBe(2);
+  });
+
+  it('fewer columns means more rows and smaller type (8 panels, 1440×900)', () => {
+    const one = layout(1440, 900, 8, 120, 0, 0, 1);
+    expect(one.columns).toBe(1);
+    // One column of eight panels hits the 14px floor — the
+    // honest cost of a single-column list.
+    expect(varPx(one, '--wd-font-body')).toBeCloseTo(14, 1);
+    const two = layout(1440, 900, 8, 120, 0, 0, 2);
+    expect(two.columns).toBe(2);
+    expect(varPx(two, '--wd-font-body')).toBeCloseTo(21.5, 1);
+    const three = layout(1440, 900, 8, 120, 0, 0, 3);
+    expect(three.columns).toBe(3);
+    expect(varPx(three, '--wd-font-body')).toBeCloseTo(24.3, 1);
+    const four = layout(1440, 900, 8, 120, 0, 0, 4);
+    expect(four.columns).toBe(4);
+    expect(varPx(four, '--wd-font-body')).toBeCloseTo(26.9, 1);
+  });
+
+  it('a phone falls back to one column even with max 2', () => {
+    const r = layout(390, 844, 6, 120, 0, 0, 2);
+    expect(r.columns).toBe(1);
+    expect(varPx(r, '--wd-font-body')).toBeCloseTo(15.9, 1);
+  });
+
+  it('stack ignores the author cap (one column by construction)', () => {
+    const stack = computeLayout({
+      containerWidth: 1440,
+      containerHeight: 900,
+      panelCount: 6,
+      contentLengths: Array.from({ length: 6 }, () => 120),
+      isStack: true,
+      maxColumns: 4,
+    });
+    expect(stack.columns).toBe(1);
+  });
+
+  it('a hero is one column either way, and its fit is unchanged by the cap', () => {
+    const plain = layout(1440, 900, 1);
+    const capped = layout(1440, 900, 1, 120, 0, 0, 4);
+    expect(capped.columns).toBe(1);
+    expect(varPx(capped, '--wd-font-body')).toBe(varPx(plain, '--wd-font-body'));
   });
 });
 

@@ -359,13 +359,19 @@ shrink toward its floor; only then does the layout degrade
   columns, down to 160px, because they have no line-length
   problem to solve.
 - **Maximum content width [Removed 2026-11-30 — supersedes the Settled 2026-11-25 value of 1200px]: none.** The screen's content area fills the container width minus screen padding (§3.2); on a very wide screen the columns and panels grow with it, bounded by the 3-column cap and the type ceilings. Why: Walkdown is for presentation mode — a projected deck should occupy the full width of the display, not a centred column.
-- **Maximum columns [Settled 2026-11-25]: 3 in v0.1.** Eight panels lay
-  out as 3 + 3 + 2, never 4 + 4. Why: four columns at the
+- **Maximum columns [Settled 2026-11-25]: 3 by default.** Eight panels lay
+  out as 3 + 3 + 2, never 4 + 4 — unless the author asks for
+  more: an author's `columns:` (issue #154) may raise the cap
+  to 4, and then four columns engage only where the width
+  allows them (over 1000px of content width at the 260px
+  minimum). Why 3 is the default: four columns at the
   minimum width need over 1000px of content width, which
   leaves almost no width where four columns are both possible
   and readable; three columns cover the spec's reference
   arrangements (spec §7.2) and keep every panel wide enough
-  to read. Four columns is a question for v0.2 (§9).
+  to read. *Superseded 2026-12-01: the "four columns is a
+  question for v0.2" line above is answered — 4 is allowed as
+  an author-specified maximum, the default stays 3.*
 - **Panel height: content-driven, never fixed.** Panels in a
   row share a row height (the tallest panel in the row sets
   it — settled, brief §7.1), and panel content is vertically
@@ -402,10 +408,14 @@ shrink toward its floor; only then does the layout degrade
 Columns are chosen by the minimum-width rule, not by fixed
 breakpoints **[Settled]** (spec §7.2): the engine takes the
 largest column count such that every column is at least 260px
-wide, capped by the panel count and by the 3-column maximum.
+wide, capped by the panel count and by the maximum columns —
+3 by default, or the author's `columns:` (issue #154, 1–4).
 The table below is the *expected outcome* of that rule at the
-three tested widths — it is what the rule produces, not a
-separate rule. If the rule and the table ever disagree, the
+three tested widths, at the default cap of 3 — it is what the
+rule produces, not a separate rule. An author's `columns:`
+changes which row of this table a screen uses (fewer columns
+mean more rows and smaller type); the table itself is the
+default. If the rule and the table ever disagree, the
 rule wins.
 
 | Panels | 360 px | 768 px | 1440 px |
@@ -804,10 +814,13 @@ item).
    *Settled value: 16px.* If the root were 14px or 18px,
    every `rem`-based value in a theme would shift with it.
 2. **Maximum content width: none (§4.1).** *Superseded 2026-11-30: the Settled 2026-11-25 value of 1200px is removed.* The content fills the container width minus screen padding; on a very wide screen the columns and panels grow with it.
-3. **Maximum columns: 3 (§4.2).** Eight panels lay out as
+3. **Maximum columns: 3 by default (§4.2).** Eight panels lay out as
    3 + 3 + 2. *Settled value: 3 for v0.1.* Four columns
    would need a content width over 1000px to stay readable,
    which leaves almost no width where four columns help.
+   *Superseded 2026-12-01 (issue #154): the default stays 3,
+   but an author may raise the cap to 4 with `columns:` —
+   the "four columns is a question for v0.2" line is answered.*
 4. **Image max-height: `min(45vh, 420px)` (§5).** *Settled value: as written.* A taller cap (60vh) would let images
    dominate; a shorter one (35vh) would make image panels
    feel cramped.

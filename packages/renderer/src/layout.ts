@@ -128,6 +128,11 @@ export class LayoutController {
       panelCount: screen.panels.length,
       contentLengths: screen.panels.map((p) => p.text.length),
       isStack: isStackScreen(screen),
+      // Author column cap (issue #154): the screen's resolved
+      // `maxColumns` replaces the token default (3) as the cap
+      // — a maximum, not an exact count, so a narrow container
+      // still falls back by width. Absent = the default cap.
+      maxColumns: screen.maxColumns,
       reservedBottomPx: this.controlsReservePx(width),
       zoom: state.zoom,
       rootFontSizePx,

@@ -422,6 +422,24 @@ describe('zoom and layout', () => {
     el.setContainerSize(360, 640);
     expect(varOf(el, '--wd-cols')).toBe('1');
   });
+
+  it('applies the author column cap from frontmatter (issue #154)', () => {
+    const el = createDeck(`---\ncolumns: 2\n---\n\n# Six\n\n- One\n- Two\n- Three\n- Four\n- Five\n- Six\n`);
+    el.setContainerSize(1440, 900);
+    expect(varOf(el, '--wd-cols')).toBe('2');
+    // The cap is a maximum, not an exact count: a phone still
+    // falls back to one column.
+    el.setContainerSize(360, 640);
+    expect(varOf(el, '--wd-cols')).toBe('1');
+  });
+
+  it('a screen marker columns: 1 beats the deck default (issue #154)', () => {
+    const el = createDeck(`---\ncolumns: 2\n---\n\n# Six\n\n- One\n- Two\n- Three\n- Four\n- Five\n- Six\n\n---\n\n<!-- reveal: step; columns: 1 -->\n\n# List\n\n- A\n- B\n- C\n`);
+    el.setContainerSize(1440, 900);
+    expect(varOf(el, '--wd-cols')).toBe('2');
+    el.jumpTo(1);
+    expect(varOf(el, '--wd-cols')).toBe('1');
+  });
 });
 
 describe('themes and stylesheets', () => {

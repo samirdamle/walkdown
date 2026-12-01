@@ -49,6 +49,8 @@ interface DeckDefaults {
 
 interface SectionParams extends DeckDefaults {
   classNames: string[];
+  /** Author column maximum for the Section's screens (issue #154), 1–4. */
+  columns?: number;
 }
 
 interface Frontmatter {
@@ -56,6 +58,8 @@ interface Frontmatter {
   author?: string;
   theme: Theme;
   defaults: DeckDefaults;
+  /** Author column maximum for the whole deck (issue #154), 1–4; top-level key, NOT part of `defaults:`. */
+  columns?: number;
   stylesheets: string[];
 }
 
@@ -95,6 +99,23 @@ function parseDirection(value: string): RevealDirection | undefined {
   return (DIRECTIONS as readonly string[]).includes(v) ? (v as RevealDirection) : undefined;
 }
 
+/** Author column range (issue #154): a deck may ask for 1–4 columns as a maximum; the default cap is 3 (§7.2). */
+export const AUTHOR_COLUMNS_MIN = 1;
+export const AUTHOR_COLUMNS_MAX = 4;
+
+/**
+ * Parse a `columns:` value: an integer, clamped into 1–4;
+ * undefined when malformed (§3.3) — a non-integer, an empty
+ * value, or anything that is not a number is ignored, never an
+ * error. Out-of-range integers clamp to the bound (`0` → 1,
+ * `9` → 4), like durations clamp into 0–2000ms.
+ */
+export function parseColumns(value: string): number | undefined {
+  if (!/^-?\d+$/.test(value.trim())) return undefined;
+  const n = Number(value.trim());
+  return Math.min(AUTHOR_COLUMNS_MAX, Math.max(AUTHOR_COLUMNS_MIN, n));
+}
+
 /** Minimal YAML-subset reader for frontmatter (§2.1): scalar keys, a `defaults:` map, a `stylesheets:` list. Unknown keys are ignored, never an error. */
 function parseFrontmatter(lines: string[]): { frontmatter: Frontmatter; rest: string[] } {
   if (lines[0]?.trim() !== '---') return { frontmatter: { ...EMPTY_FRONTMATTER }, rest: lines };
@@ -128,7 +149,8 @@ function parseFrontmatter(lines: string[]): { frontmatter: Frontmatter; rest: st
       else if (key === 'theme') {
         const t = stripQuotes(value).toLowerCase();
         if (t === 'light' || t === 'dark') fm.theme = t;
-      } else if (key === 'defaults' && value.trim() === '') section = 'defaults';
+      } else if (key === 'columns') fm.columns = parseColumns(value);
+      else if (key === 'defaults' && value.trim() === '') section = 'defaults';
       else if (key === 'stylesheets' && value.trim() === '') section = 'stylesheets';
       else section = 'root';
     } else if (section === 'defaults') {
@@ -231,6 +253,8 @@ interface ScreenMarker {
   direction?: RevealDirection;
   classNames: string[];
   panelClassNames: string[];
+  /** Author column maximum for this screen (issue #154), 1–4. */
+  columns?: number;
 }
 
 function parseRevealMarker(inside: string): ScreenMarker | undefined {
@@ -261,6 +285,11 @@ function parseRevealMarker(inside: string): ScreenMarker | undefined {
     } else if (key === 'direction') {
       marker.direction = parseDirection(value);
       marker.hasRevealParams = true;
+    } else if (key === 'columns') {
+      // A layout setting, not a reveal parameter (§4.2): it
+      // does not make the marker a reveal marker, so a marker
+      // with only `columns:` leaves the mode at its default.
+      marker.columns = parseColumns(value);
     } else if (key === 'class') {
       marker.classNames = validClassNames(value);
     } else if (key === 'panel-class') {
@@ -293,6 +322,7 @@ function parseSectionMarker(inside: string): SectionMarker | undefined {
     else if (key === 'effect') params.effect = parseEffect(value);
     else if (key === 'duration') params.durationMs = parseDuration(value);
     else if (key === 'direction') params.direction = parseDirection(value);
+    else if (key === 'columns') params.columns = parseColumns(value);
     else if (key === 'class') params.classNames = validClassNames(value);
     // `sequence` is NOT a section parameter (§4.2) — ignored.
   }
@@ -630,12 +660,19 @@ export function parseDeck(text: string): Deck {
     }
 
     const reveal = resolveReveal(frontmatter.defaults, currentParams, revealMarker, panels.length);
+    // Author column cap (issue #154): screen wins over Section
+    // over deck, per property like the reveal cascade (§4.3) —
+    // a level that sets only `columns` overrides only that.
+    // Absent everywhere = the token default cap (3); the
+    // Screen carries no field then, and the layout defaults.
+    const maxColumns = revealMarker?.columns ?? currentParams.columns ?? frontmatter.columns;
     const panelClassNames = revealMarker?.panelClassNames ?? [];
     for (const panel of panels) panel.classNames = [...panelClassNames];
     const screen: Screen = {
       ...(title !== undefined ? { title } : {}),
       panels,
       reveal,
+      ...(maxColumns !== undefined ? { maxColumns } : {}),
       // Section `class:` cascades to its screens (§11.3): the
       // Section's classes first, then the screen's own. There is
       // no section element in the renderer, so the screens are
