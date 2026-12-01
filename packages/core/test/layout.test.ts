@@ -513,6 +513,117 @@ describe('hero fit (issue #143)', () => {
   });
 });
 
+describe('stack pile fit (§4.2, issue #146)', () => {
+  // The demo's stack screen ("Screens, not slides"): three
+  // panels, lengths [96, 67, 98]. The pile shows one card at
+  // a time and stretches to fill the available height, so the
+  // fit sizes the type for the LONGEST panel alone — one
+  // column, full content width — instead of the grid of all
+  // panels.
+  const STACK = [96, 67, 98];
+  function pile(width: number, height: number, reservedBottomPx = 0) {
+    return computeLayout({
+      containerWidth: width,
+      containerHeight: height,
+      panelCount: 3,
+      contentLengths: STACK,
+      reservedBottomPx,
+      isStack: true,
+    });
+  }
+  function grid(width: number, height: number, reservedBottomPx = 0) {
+    return computeLayout({
+      containerWidth: width,
+      containerHeight: height,
+      panelCount: 3,
+      contentLengths: STACK,
+      reservedBottomPx,
+    });
+  }
+
+  it('a stack screen fits its longest panel alone (table convention, no reserve)', () => {
+    // Three 120-char panels in a pile, at the §2.2 table sizes
+    // (360×800 / 768×800 / 1440×900, before the reserve): the
+    // pile fit is 42.6 / 65.1 / 80 — larger than the hero
+    // 1-panel row (37.1 / 56.6 / 57), because a pile has no
+    // 1.15× rendered size and no 720px box, and far larger
+    // than the grid fit for the same content (24.2 / 29.2 /
+    // 48.7): that gap is the bug — the pile was sized as a
+    // grid it never renders. (Recomputed against the #148
+    // estimator: the old numbers 46.1 / 67.5 / 80 came from
+    // the pre-#143 chars-per-line, which counted padding as
+    // text width.)
+    const three120 = [120, 120, 120];
+    const stack = (w: number, h: number) =>
+      computeLayout({ containerWidth: w, containerHeight: h, panelCount: 3, contentLengths: three120, isStack: true });
+    expect(stack(360, 800).fontBodyPx).toBeCloseTo(42.6, 1);
+    expect(stack(768, 800).fontBodyPx).toBeCloseTo(65.1, 1);
+    expect(stack(1440, 900).fontBodyPx).toBe(80);
+    expect(layout(360, 800, 1, 120).fontBodyPx).toBeCloseTo(37.1, 1);
+    expect(layout(768, 800, 1, 120).fontBodyPx).toBeCloseTo(56.6, 1);
+    expect(layout(1440, 900, 1, 120).fontBodyPx).toBe(57);
+    expect(layout(360, 800, 3, 120).fontBodyPx).toBeCloseTo(24.2, 1);
+    expect(layout(768, 800, 3, 120).fontBodyPx).toBeCloseTo(29.2, 1);
+    expect(layout(1440, 900, 3, 120).fontBodyPx).toBeCloseTo(48.7, 1);
+  });
+
+  it('the demo stack screen fits much larger as a pile than as a grid (rendered, reserve 64)', () => {
+    // What Samir sees: the pile fit is the headline number of
+    // the fix — the type nearly doubles on a phone and reaches
+    // the ceiling on a desktop, because the pile is one tall
+    // card, not three short ones.
+    expect(pile(390, 844, 64).fontBodyPx).toBeCloseTo(49, 1);
+    expect(grid(390, 844, 64).fontBodyPx).toBeCloseTo(27.3, 1);
+    expect(pile(768, 800, 64).fontBodyPx).toBeCloseTo(65.1, 1);
+    expect(grid(768, 800, 64).fontBodyPx).toBeCloseTo(29.2, 1);
+    expect(pile(1440, 900, 64).fontBodyPx).toBe(80);
+    expect(grid(1440, 900, 64).fontBodyPx).toBeCloseTo(52.1, 1);
+  });
+
+  it('only the longest panel matters: shorter panels do not change the fit', () => {
+    // The fit is the longest panel's fit: dropping the two
+    // shorter panels, or padding them to the longest length,
+    // changes nothing; lengthening the longest shrinks it.
+    const base = pile(390, 844, 64).fontBodyPx;
+    const alone = computeLayout({
+      containerWidth: 390, containerHeight: 844, panelCount: 1,
+      contentLengths: [98], reservedBottomPx: 64, isStack: true,
+    }).fontBodyPx;
+    expect(alone).toBe(base);
+    const padded = computeLayout({
+      containerWidth: 390, containerHeight: 844, panelCount: 3,
+      contentLengths: [98, 98, 98], reservedBottomPx: 64, isStack: true,
+    }).fontBodyPx;
+    expect(padded).toBe(base);
+    const longer = computeLayout({
+      containerWidth: 390, containerHeight: 844, panelCount: 3,
+      contentLengths: [200, 67, 98], reservedBottomPx: 64, isStack: true,
+    }).fontBodyPx;
+    expect(longer).toBeLessThan(base);
+  });
+
+  it('a stack screen is one column: --wd-cols is 1 at any width', () => {
+    // The pile is one card wide — the grid column count never
+    // applies — so --wd-cols is 1 even on a 1440px container
+    // where the same three panels as a grid would be 3 columns.
+    const r = pile(1440, 900, 64);
+    expect(r.columns).toBe(1);
+    expect(r.vars['--wd-cols']).toBe('1');
+    expect(r.fontBodyPx).toBe(parseFloat(r.vars['--wd-font-body'] ?? ''));
+    expect(grid(1440, 900, 64).columns).toBe(3);
+  });
+
+  it('isStack defaults to the grid fit, and empty content does not crash', () => {
+    // Omitting isStack changes nothing: the grid fit is the
+    // default, so every non-stack screen is untouched.
+    expect(grid(390, 844, 64).fontBodyPx).toBeCloseTo(27.3, 1);
+    expect(computeLayout({
+      containerWidth: 390, containerHeight: 844, panelCount: 3,
+      contentLengths: [], isStack: true,
+    }).fontBodyPx).toBe(80);
+  });
+});
+
 describe('LayoutResult shape (§7.2)', () => {
   it('returns only columns, fontBodyPx, and vars', () => {
     const result = layout(1440, 900, 3);

@@ -423,6 +423,83 @@ describe('host hidden attribute (issue #87)', () => {
   });
 });
 
+describe('stack pile fills the available space (issue #146)', () => {
+  // Rule-block extractor, as the overscroll test below does:
+  // the base rule is the unindented selector; the block ends
+  // at the next unindented closing brace.
+  function rule(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(`\n${selector} {`);
+    expect(start).toBeGreaterThan(-1);
+    const end = DEFAULT_CSS.indexOf('\n}', start);
+    return DEFAULT_CSS.slice(start, end);
+  }
+
+  it('the pile stretches to fill the screen height above the bottom controls', () => {
+    const pile = rule('.wd-panels--stack');
+    // A flex column that grows into the screen's free height
+    // (css-layout guide: the `flex` shorthand for grow /
+    // shrink / basis) — the deck occupies the whole space
+    // above the bottom nav bar, not just its front card's
+    // content height. It never shrinks below its content
+    // (min-height: auto, the flex default), so a tall pile
+    // still scrolls instead of clipping.
+    expect(pile).toContain('display: flex;');
+    expect(pile).toContain('flex-direction: column;');
+    expect(pile).toContain('flex: 1 1 auto;');
+    expect(pile).toContain('position: relative;');
+    // The peek padding is unchanged: the top padding still
+    // absorbs the peek.
+    expect(pile).toContain('padding-top: calc(var(--wd-stack-visible-behind) * var(--wd-stack-offset));');
+    // Width is NOT set here: the pile takes the base
+    // .wd-panels width — 100% of the content width, already
+    // full (issue #133) — so there is no second width to drift.
+    expect(pile).not.toContain('width:');
+    expect(pile).not.toContain('max-width');
+    // Exactly two `flex: 1 1 auto` declarations in the whole
+    // stylesheet: the pile and its front card, nothing else.
+    expect(DEFAULT_CSS.split('flex: 1 1 auto;').length - 1).toBe(2);
+  });
+
+  it('the front card stretches to fill the pile and centres its content', () => {
+    const front = rule('.wd-panel--stack[data-stack-level="0"]');
+    expect(front).toContain('position: relative;');
+    expect(front).toContain('flex: 1 1 auto;');
+    // Every pile card centres its content vertically when the
+    // card is taller than its content — like the hero panel
+    // (§7.4) — so the text does not sit at the top of a tall
+    // card with empty space below it. All levels centre, so a
+    // promoted card's content does not jump when it reaches
+    // the front.
+    const card = rule('.wd-panel--stack');
+    expect(card).toContain('display: flex;');
+    expect(card).toContain('flex-direction: column;');
+    expect(card).toContain('justify-content: center;');
+  });
+
+  it('the cards behind stretch to the pile height too', () => {
+    const behind = rule('.wd-panel--stack:not([data-stack-level="0"])');
+    expect(behind).toContain('position: absolute;');
+    expect(behind).toContain('top: calc(var(--wd-stack-visible-behind) * var(--wd-stack-offset));');
+    expect(behind).toContain('left: 0;');
+    expect(behind).toContain('right: 0;');
+    // bottom: 0 is the new declaration: a behind card is the
+    // front card's height, so a promotion never changes the
+    // pile's height. (Its peek transform still lifts it, so
+    // its bottom edge sits behind the front card — invisible.)
+    expect(behind).toContain('bottom: 0;');
+  });
+
+  it('a non-stack grid does not stretch: .wd-panels stays content-height', () => {
+    // The stretch is scoped to the pile. A grid screen keeps
+    // `flex: 0 0 auto` — stretching a grid would stretch its
+    // rows — and its width is already 100%.
+    const panels = rule('.wd-panels');
+    expect(panels).toContain('width: 100%;');
+    expect(panels).toContain('flex: 0 0 auto;');
+    expect(panels).toContain('align-content: start;');
+  });
+});
+
 describe('screen overscroll behavior (issue #88)', () => {
   it('.wd-screen carries overscroll-behavior-x: none and overscroll-behavior-y: contain', () => {
     // One declaration each — no second copy elsewhere.

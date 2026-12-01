@@ -297,6 +297,55 @@ describe('stack pile through the element', () => {
   });
 });
 
+describe('stack pile fit through the element (issue #146)', () => {
+  function varOf(el: WalkdownDeckElement, name: string): string {
+    return (el.shadowRoot?.querySelector('.wd-deck') as HTMLElement).style.getPropertyValue(name).trim();
+  }
+
+  it('the demo stack screen fits at the pile size, not the grid size', () => {
+    // 390x844 (Samir's iPhone): the pile fit is 49px — the
+    // grid fit for the same three panels is 27.3px. At
+    // 1440x900 the pile reaches the 80px ceiling; the grid fit
+    // is 52.1px. The fitted size is the proof the renderer
+    // routes a stack screen through the pile fit (isStack).
+    // (Recomputed against the #148 estimator: 51.5 / 29.2 /
+    // 55.9 were the pre-#143 chars-per-line values.)
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(2);
+    el.setContainerSize(390, 844);
+    expect(varOf(el, '--wd-font-body')).toBe('49px');
+    expect(varOf(el, '--wd-cols')).toBe('1');
+    el.setContainerSize(1440, 900);
+    expect(varOf(el, '--wd-font-body')).toBe('80px');
+    expect(varOf(el, '--wd-cols')).toBe('1');
+  });
+
+  it('a grid screen next to it still fits as a grid', () => {
+    // Screen 1 ("What it is") has the same three-panel shape
+    // but a grid effect: its fit is the grid fit, smaller than
+    // the pile fit for the same panel count at the same size.
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(1);
+    el.setContainerSize(390, 844);
+    const gridBody = parseFloat(varOf(el, '--wd-font-body'));
+    el.jumpTo(2);
+    const pileBody = parseFloat(varOf(el, '--wd-font-body'));
+    expect(pileBody).toBeGreaterThan(gridBody);
+    expect(pileBody).toBeCloseTo(49, 1);
+  });
+
+  it('the fitted size is fixed across steps: dismissing a card never changes the type', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(2);
+    el.setContainerSize(390, 844);
+    expect(varOf(el, '--wd-font-body')).toBe('49px');
+    el.next();
+    expect(varOf(el, '--wd-font-body')).toBe('49px');
+    el.next();
+    expect(varOf(el, '--wd-font-body')).toBe('49px');
+  });
+});
+
 describe('stack WAAPI choreography (stubbed)', () => {
   interface Call {
     el: HTMLElement;

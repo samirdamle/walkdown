@@ -482,7 +482,14 @@ Rules:
   instead of a grid (§8): the front card is in flow, the cards
   behind peek at the top edge, scaled down and shaded darker
   per level, and only the front card plus two behind are ever
-  visibly distinct. The pile order follows the reveal order:
+  visibly distinct. The pile fills the screen's available
+  width and height above the bottom nav bar: the pile
+  stretches to fill the height, the front card stretches to
+  fill the pile, the cards behind stretch to the front card's
+  height, and each card's content is centred vertically in
+  the card. The type is sized for the LONGEST panel alone
+  (§7.2 rule 8), not the total text of all panels. The pile
+  order follows the reveal order:
   the first panel in `sequence` order is on top, so a stack
   screen with a `sequence` deals its cards in sequence order.
   Step count is unchanged: step *k* of a stack screen shows
@@ -888,24 +895,37 @@ lengths, container size) → CSS variables + column count. It MUST:
    shown and keep the clearance when they reappear; re-check
    the fit when the controls show or hide.
 8. A `stack` screen (§4.2) lays its panels out as a pile, not
-   a grid: the front card is in flow and sets the pile height;
-   the cards behind are absolutely positioned over it, aligned
-   with the front card's top edge and lifted by a per-level
-   peek offset, so their top edges show. The pile container
-   carries top padding equal to the full peek (the number of
-   visible cards behind × the offset), so the peek never
-   overflows the screen's scroll container — the screen needs
-   no overflow change. The font-fit (rule 4) still counts the
-   total text of ALL panels, as for every screen, and the
-   measurement pass measures the pile as rendered: its height
-   is the front card's (a taller card behind still counts,
-   because it extends the pile's scrollable overflow — the
-   pass shrinks type until the tallest pile card fits). The
-   pass MUST NOT count dismissed cards: they are translated
-   far off the pile, and an up/down dismissal would otherwise
-   inflate the scrollable overflow and shrink the font for a
-   pile that fits. A later, taller front card that still
-   overflows at the floor scrolls internally, as usual (§7.4).
+   a grid: the pile stretches to fill the screen's available
+   width and height above the bottom nav bar (the width was
+   already full — the pile is the content width; the height is
+   the change), the front card is in flow and stretches to
+   fill the pile, the cards behind are absolutely positioned
+   over it, aligned with the front card's top edge and lifted
+   by a per-level peek offset, so their top edges show, and
+   stretched to the front card's height, so a promotion never
+   changes the pile's height. Each card's content is centred
+   vertically in the card. The pile container carries top
+   padding equal to the full peek (the number of visible cards
+   behind × the offset), so the peek never overflows the
+   screen's scroll container — the screen needs no overflow
+   change. The pile never shrinks below its content: a pile
+   taller than the screen keeps its content height and the
+   screen scrolls, as usual (§7.4). The font-fit (rule 4) does
+   NOT count the total text of ALL panels on a stack screen:
+   the pile shows one card at a time, so the fit sizes the
+   type for the LONGEST panel alone — one column, full content
+   width. The longest panel is the tallest front card across
+   steps, so the fitted size is still fixed for the screen.
+   The measurement pass measures the pile as rendered: its
+   height is the front card's (a taller card behind still
+   counts, because its content extends the pile's scrollable
+   overflow — the pass shrinks type until the tallest pile
+   card fits). The pass MUST NOT count dismissed cards: they
+   are translated far off the pile, and an up/down dismissal
+   would otherwise inflate the scrollable overflow and shrink
+   the font for a pile that fits. A later, taller front card
+   that still overflows at the floor scrolls internally, as
+   usual (§7.4).
 
 ### 7.3 Type floor and zoom
 
