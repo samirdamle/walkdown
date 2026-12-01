@@ -445,3 +445,23 @@ describe('screen overscroll behavior (issue #88)', () => {
     expect(screenRule).toContain('touch-action: pan-y;');
   });
 });
+
+describe('double-tap zoom on the chrome buttons (issue #144)', () => {
+  it('the Previous / Next, nav-menu and Start over buttons carry touch-action: manipulation', () => {
+    // Double-tapping Previous / Next zoomed the page: the
+    // buttons had no touch-action, so the browser's
+    // double-tap-to-zoom applied. manipulation disables it
+    // while keeping pinch zoom and panning — the viewport meta
+    // stays untouched (no user-scalable=no).
+    for (const selector of ['.wd-controls button {', '.wd-nav-menu-item {', '.wd-end-note button {']) {
+      const start = DEFAULT_CSS.indexOf(selector);
+      expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+      const block = DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+      expect(block).toContain('touch-action: manipulation;');
+    }
+    // Exactly three declarations — one per button rule — and
+    // the screen's pan-y is still the only other touch-action.
+    expect(DEFAULT_CSS.split('touch-action: manipulation;').length - 1).toBe(3);
+    expect(DEFAULT_CSS.split('touch-action: pan-y;').length - 1).toBe(1);
+  });
+});

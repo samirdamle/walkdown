@@ -628,6 +628,11 @@ export const DEFAULT_CSS = `
 }
 .wd-controls button {
   pointer-events: auto;
+  /* Double-tap must not zoom the page (issue #144): manipulation
+     disables double-tap-to-zoom on the buttons while keeping
+     pinch zoom and panning, so the viewport meta stays untouched
+     (no user-scalable=no). */
+  touch-action: manipulation;
   font-family: var(--_wd-font-family-body);
   /* 1.25× the fitted body size, so the chevron stays proportional
      to the type. The 0.7× alternative was rejected: at the 14px
@@ -758,6 +763,7 @@ export const DEFAULT_CSS = `
   border: none;
   padding: calc(var(--wd-space) * 0.5) var(--wd-space);
   cursor: pointer;
+  touch-action: manipulation;
 }
 .wd-nav-menu-item:hover { background: color-mix(in srgb, var(--_wd-color-ink) 5%, transparent); }
 .wd-nav-menu-item:focus-visible {
@@ -811,6 +817,7 @@ export const DEFAULT_CSS = `
   border-radius: 999px;
   padding: calc(var(--wd-space) * 0.25) var(--wd-space);
   cursor: pointer;
+  touch-action: manipulation;
 }
 .wd-end-note button:hover { border-color: var(--_wd-color-accent); }
 .wd-end-note button:focus-visible {
