@@ -207,6 +207,20 @@ characters reaches 37.1px, not the ceiling — and only a dense
 screen reaches the floor; a sparse phone screen has no reason
 to sit at 14px when 37.1px fits.
 
+**Stack pile** (issue #146): a stack screen fits its LONGEST
+panel alone — the pile shows one card at a time, so the fit
+sizes the type for the longest panel in one full-width
+column, and the pile stretches to fill the available height
+above the bottom nav bar. Three 120-char panels in a pile
+fit at 42.6 / 65.1 / 80 (360×800 / 768×800 / 1440×900,
+before the reserve) — larger than the hero 1-panel row above
+(37.1 / 56.6 / 57), because there is no 1.15× rendered size
+and no 720px box, and far larger than the grid fit for the
+same content (24.2 / 29.2 / 48.7). The demo's stack screen
+(longest panel 98 chars) fits at 49px at 390×844 and 80px at
+1440×900 with the bottom reserve counted, where the grid fit
+gave 27.3px and 52.1px.
+
 **Panel code** (px) — 0.85 × the body size above, floored at 14px: 1 panel → 31.5 / 48.1 / 48.4; 2–3 panels → 20.6 / 24.8 / 41.4; 4–6 → 14 / 18.2 / 26.6; 7–8 → 14 / 14.8 / 20.7 (360 / 768 / 1440 px).
 **Caption / small text** (px): 14 at every width — the floor
 raise makes its min and max coincide, so small text is a
@@ -647,8 +661,8 @@ MUST ignore them if they appear in a `class:` list.
 | Screen, current | `.wd-screen--current` | Which screen the walk is on (transitions) | No — renderer state | Yes |
 | Screen title | `.wd-screen-title` | Title type, title-to-panel gap | No | Yes |
 | Panels container | `.wd-panels` | The grid: columns, gaps, row heights | No | Yes |
-| Panels container, stack pile | `.wd-panels--stack` | Card-deck layout (§4.2): pile container, top padding absorbs the peek, dismiss direction | No — renderer state | Yes |
-| Panel, in a stack pile | `.wd-panel--stack`, `.wd-panel--stack-dismissed` | Pile level transform / shade; dismissed state (flown away, faded) | No — renderer state | Yes |
+| Panels container, stack pile | `.wd-panels--stack` | Card-deck layout (§4.2): pile container stretches to fill the available height above the bottom nav bar, top padding absorbs the peek, dismiss direction | No — renderer state | Yes |
+| Panel, in a stack pile | `.wd-panel--stack`, `.wd-panel--stack-dismissed` | Pile level transform / shade; cards stretch to the pile height, content centred; dismissed state (flown away, faded) | No — renderer state | Yes |
 | Panel | `.wd-panel` (+ author `panel-class:`) | Card frame: padding, radius, border, shadow | Via `panel-class:` only (all panels on the screen) | Yes |
 | Panel, by kind | `.wd-panel--text`, `.wd-panel--image`, `.wd-panel--code`, `.wd-panel--quote` | Content treatment per kind (§4.4) | No — derived from content | Yes |
 | Panel, revealed / hidden | `.wd-panel--revealed`, `.wd-panel--hidden` | Step state: visible now, or waiting for its step | No — renderer state | Yes (e.g. a theme may restyle the hidden state, but MUST NOT make hidden panels visible or take space — §5 of the spec) |

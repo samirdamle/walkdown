@@ -110,6 +110,16 @@ export interface LayoutInput {
    */
   contentLengths: number[];
   /**
+   * Whether this screen renders as a stack pile (§4.2, issue
+   * #146): the pile shows one card at a time and stretches to
+   * fill the available height, so the fit sizes the type for the
+   * LONGEST panel alone — one column, full content width —
+   * instead of the grid of all panels. The longest panel is the
+   * tallest front card across steps, so the fitted size is still
+   * fixed for the screen. Default false (grid fit).
+   */
+  isStack?: boolean;
+  /**
    * Height (CSS px) reserved at the bottom of the screen for the
    * navigation controls plus a small clearance (§7.2). Subtracted
    * from the container height before fitting, so panels never sit

@@ -10,6 +10,7 @@
 import { bottomReservePx, codeSizePx, computeLayout, controlsHeightFallbackPx, FONT_FLOOR_PX, fontScaleFactor, longestWordLength } from '@walkdown/core';
 import type { WalkState } from '@walkdown/core';
 import type { DeckFacts } from './facts.js';
+import { isStackScreen } from './stack.js';
 
 /** The container size, in CSS px. */
 export interface ContainerSize {
@@ -110,6 +111,10 @@ export class LayoutController {
     // panel count (inside computeLayout), so the grid — and
     // every visible panel's position in it — stays put across
     // steps; only the type size changes, never a position.
+    // Stack pile (§4.2, issue #146): the pile shows one card
+    // at a time and stretches to fill the available height, so
+    // the fit sizes the type for the LONGEST panel alone — one
+    // column, full content width (computeLayout's `isStack`).
     // The fit also reserves the bottom controls' height plus
     // clearance, so panels never run underneath them.
     // The fitted type scales with the user's root font size
@@ -122,6 +127,7 @@ export class LayoutController {
       containerHeight: height,
       panelCount: screen.panels.length,
       contentLengths: screen.panels.map((p) => p.text.length),
+      isStack: isStackScreen(screen),
       reservedBottomPx: this.controlsReservePx(width),
       zoom: state.zoom,
       rootFontSizePx,

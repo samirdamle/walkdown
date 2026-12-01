@@ -393,7 +393,11 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   // below).
   const fontSmallPx = round1(applyZoom(FONT_SMALL_PX * scale));
 
-  const columns = columnCount(width, panelCount);
+  // Stack pile (§4.2, issue #146): the pile is one card wide —
+  // one column, however wide the container — and the fit below
+  // sizes the type for the longest panel alone.
+  const isStack = input.isStack ?? false;
+  const columns = isStack ? 1 : columnCount(width, panelCount);
 
   const gapPanelPx = round1(clampPx(GAP_PANEL_MIN_PX, GAP_PANEL_VW * vw + GAP_PANEL_PX, GAP_PANEL_MAX_PX));
   const padPanelPx = round1(clampPx(PAD_PANEL_MIN_PX, PAD_PANEL_VW * vw + PAD_PANEL_PX, PAD_PANEL_MAX_PX));
@@ -429,10 +433,20 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   const isHero = input.isHero ?? false;
   const heroFactor = isHero ? HERO_FONT_FACTOR : 1;
   const fitColumnWidth = isHero ? Math.min(columnWidth, HERO_MAX_WIDTH_PX) : columnWidth;
+  // Stack pile (§4.2, issue #146): the pile shows one card at
+  // a time and stretches to fill the available height, so the
+  // fit sizes the type for the LONGEST panel alone — one
+  // column, full content width — instead of the grid of all
+  // panels. The longest panel is the tallest front card across
+  // steps, so the fitted size is still fixed for the screen.
+  const fitLengths =
+    isStack && input.contentLengths.length > 0
+      ? [Math.max(...input.contentLengths)]
+      : input.contentLengths;
   const fitBodyPx = fitFontSize({
     containerHeight: height,
     reservedBottomPx: reserved,
-    contentLengths: input.contentLengths,
+    contentLengths: fitLengths,
     columns,
     columnWidth: fitColumnWidth,
     screenPadYPx,
