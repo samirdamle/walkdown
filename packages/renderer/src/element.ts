@@ -68,7 +68,7 @@ import {
 import type { Deck, Panel, Screen, Theme, WalkState } from '@walkdown/core';
 import { animatePanelIn } from './effects.js';
 import { DeckFacts } from './facts.js';
-import { PointerTracker } from './gestures.js';
+import { PointerTracker, isInteractiveTarget } from './gestures.js';
 import { LayoutController } from './layout.js';
 import { NavMenu } from './nav-menu.js';
 import { PresenterChannel, newPresenterChannelId, presenterPageUrl } from './presenter.js';
@@ -1073,10 +1073,12 @@ export class WalkdownDeckElement extends HTMLElement {
    * element. `e.target` is retargeted to the host inside shadow DOM, so
    * the real target is resolved from `e.composedPath()[0]` (§6.1,
    * issue #73). Space must activate a focused control, not walk the deck.
+   * This delegates to the shared selector in gestures.ts — the tap
+   * guard and the key guard must agree (issue #181): a `<video>` is
+   * interactive for both, so Space on a focused video toggles play.
    */
   private _isInteractiveTarget(target: EventTarget | null): boolean {
-    if (!(target instanceof Element)) return false;
-    return target.closest('button, a[href], input, select, textarea, [contenteditable]') !== null;
+    return isInteractiveTarget(target);
   }
 
   private _onKeyDown = (e: KeyboardEvent): void => {

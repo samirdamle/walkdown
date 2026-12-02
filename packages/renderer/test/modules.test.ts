@@ -205,6 +205,32 @@ describe('PointerTracker (gestures.ts)', () => {
     expect(tracker.up(700, 300)).toEqual({ hadStart: true, tapX: null });
   });
 
+  it('a tap starting on a video or audio element is not a tap (issue #181)', () => {
+    // The player's own controls own the gesture: a tap on the
+    // play button must reach the player, not walk the deck.
+    // A tap starting on a *child* of the player counts too —
+    // closest() walks up to the media element.
+    const tracker = new PointerTracker();
+    tracker.down(700, 300, document.createElement('video'));
+    expect(tracker.up(700, 300)).toEqual({ hadStart: true, tapX: null });
+
+    tracker.down(700, 300, document.createElement('audio'));
+    expect(tracker.up(700, 300)).toEqual({ hadStart: true, tapX: null });
+
+    const wrapper = document.createElement('div');
+    const video = document.createElement('video');
+    wrapper.appendChild(video);
+    tracker.down(700, 300, video);
+    expect(tracker.up(700, 300)).toEqual({ hadStart: true, tapX: null });
+  });
+
+  it('a swipe starting on a video still does not navigate (issue #181)', () => {
+    const tracker = new PointerTracker();
+    tracker.down(400, 300, document.createElement('video'));
+    expect(tracker.move(300, 300, 1440)).toBe(null);
+    expect(tracker.up(300, 300)).toEqual({ hadStart: true, tapX: null });
+  });
+
   it('a pointerup with no pointerdown reports no start', () => {
     const tracker = new PointerTracker();
     expect(tracker.up(100, 100)).toEqual({ hadStart: false, tapX: null });
