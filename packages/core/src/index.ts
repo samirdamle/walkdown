@@ -28,11 +28,15 @@ export {
   estimateScreenHeight,
   fontScaleFactor,
   longestWordLength,
+  videoHeightPx,
+  VIDEO_ASPECT_RATIO,
   HERO_FONT_FACTOR,
   FONT_BODY_MAX_PX,
 } from './layout.js';
 export { bottomReservePx, CONTROLS_HEIGHT_FALLBACK_PX, controlsHeightFallbackPx, controlSizePx, fallbackReservePx } from './reserve.js';
 export { renderInline, renderBlocks, plainText, isSafeLinkUrl } from './markdown.js';
+export { classifyVideoUrl, videoEmbedHtml } from './video.js';
+export type { VideoEmbed } from './video.js';
 export {
   themeVars,
   COLORS,

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { COLORS, HERO_FONT_FACTOR, controlSizePx, NAV_MENU_MAX_HEIGHT_CSS, SPACE_MIN_PX, themeVars } from '@walkdown/core';
+import { COLORS, HERO_FONT_FACTOR, VIDEO_ASPECT_RATIO, controlSizePx, NAV_MENU_MAX_HEIGHT_CSS, SPACE_MIN_PX, themeVars } from '@walkdown/core';
 import type { Theme } from '@walkdown/core';
 import { DEFAULT_CSS, themeVarsCss } from '../src/styles.js';
 
@@ -587,5 +587,45 @@ describe('chevron centring (issue #145)', () => {
     const button = ruleBlock('.wd-controls button {');
     expect(button).not.toContain('font-size:');
     expect(button).not.toContain('line-height:');
+  });
+});
+
+describe('video player (issue #163)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the player is 16:9 at full panel width, capped at the image max-height', () => {
+    // The aspect ratio the CSS renders and the ratio the fit
+    // reserves are the same number: parse the CSS literal and
+    // assert it agrees with VIDEO_ASPECT_RATIO, so a change to
+    // either side without the other fails here instead of
+    // shipping a player the fit did not reserve.
+    expect(VIDEO_ASPECT_RATIO).toBeCloseTo(16 / 9, 10);
+    const box = ruleBlock('.wd-panel--video .wd-video {');
+    const m = /aspect-ratio: ([0-9.]+) \/ ([0-9.]+);/.exec(box);
+    expect(m).not.toBeNull();
+    expect(Number(m![1]) / Number(m![2])).toBeCloseTo(VIDEO_ASPECT_RATIO, 10);
+    expect(box).toContain('width: 100%;');
+    expect(box).toContain('max-height: var(--wd-image-max-height);');
+    // The black background is the letterbox colour when the cap
+    // binds and the box is wider than 16:9; the box is rounded
+    // like an image and clips the player to that rounding.
+    expect(box).toContain('background: #000;');
+    expect(box).toContain('border-radius: calc(var(--wd-radius-panel) / 2);');
+    expect(box).toContain('overflow: hidden;');
+  });
+
+  it('the iframe and the video fill the box with no border, and the video letterboxes', () => {
+    const inner = ruleBlock('.wd-panel--video .wd-video iframe,');
+    expect(inner).toContain('display: block;');
+    expect(inner).toContain('width: 100%;');
+    expect(inner).toContain('height: 100%;');
+    expect(inner).toContain('border: 0;');
+    // The standalone video rule (not the combined iframe/video
+    // rule above it): the video letterboxes inside the box.
+    expect(DEFAULT_CSS).toContain('.wd-panel--video .wd-video video {\n  object-fit: contain;\n}');
   });
 });

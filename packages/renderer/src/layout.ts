@@ -136,6 +136,13 @@ export class LayoutController {
       reservedBottomPx: this.controlsReservePx(width),
       zoom: state.zoom,
       rootFontSizePx,
+      // A video panel is a fixed-height player (issue #163):
+      // the fit reserves its 16:9 height (capped at the image
+      // max-height) instead of fitting it from its text length
+      // (a video panel has no text). Without this the fit would
+      // believe the panel is one empty line tall and the player
+      // would overflow the screen.
+      videoPanels: screen.panels.map((p) => p.kind === 'video'),
       // A one-panel screen is a hero (§4.3): its panel
       // renders at 1.15× the fitted body size, so the fit
       // evaluates the estimate at the multiplied size and

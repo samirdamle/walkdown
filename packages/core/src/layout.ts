@@ -140,6 +140,14 @@ export interface ScreenHeightEstimate {
   fontBodyPx: number;
   /** Plain-text lengths of the panels being fitted (all panels on the screen). */
   contentLengths: number[];
+  /**
+   * Which panels are video panels (issue #163), parallel to
+   * `contentLengths`: a video panel's height is its fixed player
+   * height (`videoHeightPx`), not a text-derived height.
+   */
+  videoPanels?: boolean[];
+  /** Fixed player height (CSS px) for a video panel — see `videoHeightPx`. */
+  videoHeightPx?: number;
   columns: number;
   columnWidth: number;
   screenPadYPx: number;
@@ -168,7 +176,15 @@ export function estimateScreenHeight(e: ScreenHeightEstimate): number {
   // fit believe 50 characters were 5 lines when they are 7.
   const contentWidth = Math.max(1, e.columnWidth - 2 * e.padPanelPx);
   const charsPerLine = Math.max(1, Math.floor(contentWidth / (e.fontBodyPx * AVG_CHAR_WIDTH_EM)));
-  const panelHeights = (e.contentLengths.length > 0 ? e.contentLengths : [0]).map((len) => {
+  const panelHeights = (e.contentLengths.length > 0 ? e.contentLengths : [0]).map((len, i) => {
+    // A video panel is a fixed-height player (issue #163), not
+    // text: its height is the player height plus the panel
+    // padding, whatever the fitted size. Its text length is 0,
+    // so without this the fit would believe the panel is one
+    // empty line tall and the video would overflow the screen.
+    if (e.videoPanels?.[i] === true && (e.videoHeightPx ?? 0) > 0) {
+      return (e.videoHeightPx ?? 0) + 2 * e.padPanelPx;
+    }
     const lines = Math.max(1, Math.ceil(len / charsPerLine));
     return lines * e.fontBodyPx * LINE_HEIGHT_BODY + 2 * e.padPanelPx;
   });
@@ -186,6 +202,13 @@ export interface FitFontSizeInput {
   containerHeight: number;
   /** Plain-text lengths of the panels being fitted (all panels on the screen). */
   contentLengths: number[];
+  /**
+   * Which panels are video panels (issue #163), parallel to
+   * `contentLengths` — see `ScreenHeightEstimate`.
+   */
+  videoPanels?: boolean[];
+  /** Fixed player height (CSS px) for a video panel — see `videoHeightPx`. */
+  videoHeightPx?: number;
   /**
    * Height (CSS px) reserved at the bottom of the screen for the
    * navigation controls plus a small clearance (§7.2). Subtracted
@@ -287,6 +310,26 @@ export function fitFontSize(input: FitFontSizeInput): number {
   // can drop a character per line and add a whole line), so
   // rounding up could land on a size that no longer fits.
   return Math.floor(lo * 10) / 10;
+}
+
+/** Video aspect ratio (issue #163): the player is 16:9. The CSS literal `aspect-ratio: 16 / 9` and this constant are pinned to agree by a renderer test. */
+export const VIDEO_ASPECT_RATIO = 16 / 9;
+
+/**
+ * Fixed player height for a video panel (issue #163): 16:9 at
+ * full panel content width (column width minus both paddings),
+ * capped at the image max-height (`min(45vh, 420px)`) — the
+ * same cap the CSS applies to the player box, so the fit and
+ * the render agree. Rounded UP to one decimal: the estimate
+ * must never be optimistic about a fixed height, or the
+ * measurement pass would shrink text to fix a video-caused
+ * overflow it cannot fix.
+ */
+export function videoHeightPx(columnWidth: number, padPanelPx: number, containerHeight: number): number {
+  const contentWidth = Math.max(1, columnWidth - 2 * padPanelPx);
+  const uncapped = contentWidth / VIDEO_ASPECT_RATIO;
+  const cap = Math.min((IMAGE_MAX_HEIGHT_VH * Math.max(1, containerHeight)) / 100, IMAGE_MAX_HEIGHT_PX);
+  return Math.ceil(Math.min(uncapped, cap) * 10) / 10;
 }
 
 /** Title factor (§2.1): the title shrinks less than body text — it is one line shared by all panels. */
@@ -452,10 +495,21 @@ export function computeLayout(input: LayoutInput): LayoutResult {
     isStack && input.contentLengths.length > 0
       ? [Math.max(...input.contentLengths)]
       : input.contentLengths;
+  // Video panels (issue #163): the fit reserves each video
+  // panel's fixed player height — 16:9 at the fitted column
+  // width (hero-capped, like the panel box itself), capped at
+  // the image max-height. Only when the screen has a video
+  // panel; otherwise the height is 0 and the estimate is
+  // unchanged. On a stack screen the pile sizes type from its
+  // text panels only (see `LayoutInput.videoPanels`).
+  const hasVideoPanel = (input.videoPanels ?? []).some(Boolean);
+  const fitVideoHeightPx = hasVideoPanel ? videoHeightPx(fitColumnWidth, padPanelPx, height) : 0;
   const fitBodyPx = fitFontSize({
     containerHeight: height,
     reservedBottomPx: reserved,
     contentLengths: fitLengths,
+    videoPanels: isStack ? undefined : input.videoPanels,
+    videoHeightPx: isStack ? undefined : fitVideoHeightPx,
     columns,
     columnWidth: fitColumnWidth,
     screenPadYPx,

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   FONT_BODY_MAX_PX,
   HERO_FONT_FACTOR,
+  VIDEO_ASPECT_RATIO,
   codeSizePx,
   columnCount,
   computeLayout,
@@ -11,6 +12,7 @@ import {
   longestWordLength,
   spaceUnitPx,
   titleFactor,
+  videoHeightPx,
 } from '../src/layout.js';
 import type { LayoutResult } from '../src/types.js';
 
@@ -898,5 +900,96 @@ describe('root font size scaling (§7.3, issue #76)', () => {
     // Defaults unchanged.
     expect(fitFontSize(input)).toBe(80);
     expect(fitFontSize({ ...input, contentLengths: [5000] })).toBe(14);
+  });
+});
+
+describe('video panel fit (§7.2, issue #163)', () => {
+  it('a video panel is 16:9 at full panel content width', () => {
+    // 429.3px column, 32px panel padding: (429.3 − 64) × 9/16.
+    expect(VIDEO_ASPECT_RATIO).toBeCloseTo(16 / 9, 10);
+    expect(videoHeightPx(429.3, 32, 900)).toBeCloseTo(205.5, 1);
+    expect(videoHeightPx(330, 16, 844)).toBeCloseTo(167.7, 1);
+    expect(videoHeightPx(660, 23.4, 800)).toBeCloseTo(345, 1);
+  });
+
+  it('the video height caps at the image max-height (min(45vh, 420px))', () => {
+    // A 1344px column would be 720px tall at 16:9 — the 45vh
+    // cap (405px at 900px height) binds instead; at 2000px the
+    // same cap binds, and the 420px cap never binds above it.
+    expect(videoHeightPx(1344, 32, 900)).toBe(405);
+    expect(videoHeightPx(2000, 32, 900)).toBe(405);
+    expect(videoHeightPx(1000, 32, 900)).toBe(405);
+  });
+
+  it('the estimate counts a video panel at its fixed height, not its (empty) text length', () => {
+    // Two panels in two columns at 40px body: the video row is
+    // 205.5 + 64 padding, the 10-char text row is one line —
+    // without the video the screen is 237px tall, with it 380.5px.
+    const base = {
+      fontBodyPx: 40,
+      contentLengths: [0, 10],
+      columns: 2,
+      columnWidth: 429.3,
+      screenPadYPx: 20,
+      titlePx: 50,
+      gapTitlePx: 16,
+      padPanelPx: 32,
+      gapPanelPx: 28,
+    };
+    expect(estimateScreenHeight(base)).toBeCloseTo(237, 1);
+    expect(estimateScreenHeight({ ...base, videoPanels: [true, false], videoHeightPx: 205.5 })).toBeCloseTo(380.5, 1);
+  });
+
+  it('the demo video screen fits smaller on a phone and tablet, unchanged on a desktop', () => {
+    // Three panels (two videos + a 200-char text panel), reserve
+    // 64: on a phone and a tablet the two fixed video rows bind
+    // the fit — without the video height the fit would believe
+    // the panels are empty lines and the players would overflow.
+    // On a desktop the text panel is taller than the videos, so
+    // the text binds and the fit is unchanged by the videos.
+    const video = (w: number, h: number) =>
+      computeLayout({
+        containerWidth: w, containerHeight: h, panelCount: 3,
+        contentLengths: [0, 0, 200], videoPanels: [true, true, false], reservedBottomPx: 64,
+      }).fontBodyPx;
+    const noVideo = (w: number, h: number) =>
+      computeLayout({
+        containerWidth: w, containerHeight: h, panelCount: 3,
+        contentLengths: [0, 0, 200], reservedBottomPx: 64,
+      }).fontBodyPx;
+    expect(video(390, 844)).toBeCloseTo(18.7, 1);
+    expect(noVideo(390, 844)).toBeCloseTo(29.6, 1);
+    expect(video(768, 800)).toBeCloseTo(23.8, 1);
+    expect(noVideo(768, 800)).toBeCloseTo(29.1, 1);
+    expect(video(1440, 900)).toBeCloseTo(36.5, 1);
+    expect(noVideo(1440, 900)).toBeCloseTo(36.5, 1);
+  });
+
+  it('a video-only hero fits at the ceiling: a fixed height needs no type', () => {
+    // One video panel, no text anywhere: the fit has nothing to
+    // size, and the fixed 405px player fits the screen — so the
+    // ceiling, not the floor, and the video never crushes type
+    // that does not exist.
+    for (const [w, h] of [[1440, 900], [390, 844]] as const) {
+      expect(
+        computeLayout({
+          containerWidth: w, containerHeight: h, panelCount: 1,
+          contentLengths: [0], videoPanels: [true], reservedBottomPx: 64, isHero: true,
+        }).fontBodyPx,
+      ).toBe(80);
+    }
+  });
+
+  it('a stack screen sizes type from its text panels only, video or not', () => {
+    // The pile stretches and scrolls, so a video card's fixed
+    // height is the pile's business, not the fit's: flagging a
+    // panel as video changes nothing on a stack screen.
+    const stack = (videoPanels?: boolean[]) =>
+      computeLayout({
+        containerWidth: 1440, containerHeight: 900, panelCount: 3,
+        contentLengths: [0, 120, 80], videoPanels, reservedBottomPx: 64, isStack: true,
+      }).fontBodyPx;
+    expect(stack([true, false, false])).toBe(stack(undefined));
+    expect(stack([true, false, false])).toBe(80);
   });
 });
