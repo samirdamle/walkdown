@@ -197,6 +197,16 @@ export interface LayoutInput {
    * size. Default 0 (no word bound).
    */
   longestWordLength?: number;
+  /**
+   * Longest heading word on the screen, in effective body
+   * characters (from `longestHeadingWordLength`, issue
+   * #178): the longest heading word's length times its
+   * rendered level's size factor. It caps the fit alongside
+   * `longestWordLength`, at the bold advance — headings
+   * render bold, so a heading word bounded at the body
+   * average clips. Default 0 (no headings on the screen).
+   */
+  longestHeadingWordLength?: number;
 }
 
 /** Output of the layout engine: CSS variables + column count (§7.2). */
