@@ -115,8 +115,23 @@ describe('videoEmbedHtml (issue #163)', () => {
   it('renders a local video with controls, lazy metadata preload, playsinline, and explicit 16:9 size', () => {
     const html = videoEmbedHtml({ kind: 'local', src: './videos/clip.mp4', title: 'Video' });
     expect(html).toBe(
-      '<div class="wd-video"><video controls preload="metadata" loading="lazy" playsinline width="1280" height="720" src="./videos/clip.mp4" title="Video"></video></div>',
+      '<div class="wd-video"><video controls preload="metadata" loading="lazy" playsinline width="1280" height="720" poster="./videos/clip-poster.jpg" src="./videos/clip.mp4" title="Video"></video></div>',
     );
+  });
+
+  it('derives the poster from the clip path, keeping the query string off it (issue #181)', () => {
+    const html = videoEmbedHtml({ kind: 'local', src: './videos/clip.webm?x=1#t=2', title: 'Video' });
+    expect(html).toContain('poster="./videos/clip-poster.jpg"');
+    expect(html).toContain('src="./videos/clip.webm?x=1#t=2"');
+  });
+
+  it('an iframe embed gets no poster attribute (issue #181)', () => {
+    const html = videoEmbedHtml({
+      kind: 'youtube',
+      src: 'https://www.youtube-nocookie.com/embed/jNQXAC9IVRw',
+      title: 'YouTube video',
+    });
+    expect(html).not.toContain('poster=');
   });
 
   it('escapes the src: a quote or ampersand in the path cannot break out of the attribute', () => {

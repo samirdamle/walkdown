@@ -438,7 +438,11 @@ The player is 16:9 at full panel width, capped at the image
 max-height (`min(45vh, 420px)`), and loads lazily — the iframe
 and the `<video>` carry `loading="lazy"`, the `<video>` also
 `preload="metadata"`, so nothing downloads until the screen is
-showing and the reader presses play. The URL is the first
+showing and the reader presses play. A local clip MAY ship a
+poster image named `<name>-poster.jpg` beside the clip; when
+present it is the `<video>`'s `poster`, so the player shows the
+clip's title card instead of a black box before first play
+(§2.5, issue #181). The URL is the first
 whitespace-separated token after `video:`; anything after it is
 ignored.
 
@@ -751,7 +755,7 @@ Scroll and advance are separate inputs by design (settled, brief
 | Vertical swipe / drag | Scroll within the current screen |
 | `ArrowRight` | Advance one step (Next) |
 | `ArrowLeft` | Retreat one step (Previous) |
-| `Space` | Advance one step (Next) — only when focus is on the screen region or the deck itself; when focus is on a control (button, link, menu item, …) Space activates that control instead (issue #73) |
+| `Space` | Advance one step (Next) — only when focus is on the screen region or the deck itself; when focus is on a control (button, link, menu item, media player, …) Space activates that control instead (issue #73; a focused video's Space toggles play, issue #181) |
 | `PageDown` | Advance one step (Next) |
 | `PageUp` | Retreat one step (Previous) |
 | Click / tap, right half | Advance one step (Next) |
@@ -762,7 +766,7 @@ Scroll and advance are separate inputs by design (settled, brief
 | `End` | End — last step of the last screen |
 | Click the step count | Open the navigation menu (§6.6) |
 | `+` / `-` | Zoom type in / out (§7.3) |
-| `P` | Open the presenter view in a second window (§6.7) — only when focus is not on a control (button, link, input, …), like Space (§6.1, issue #73) |
+| `P` | Open the presenter view in a second window (§6.7) — only when focus is not on a control (button, link, input, media player, …), like Space (§6.1, issue #73) |
 
 - The deck host is a delegating tab stop, not a bare one: the
   shadow root is attached with `delegatesFocus: true`, so
@@ -815,10 +819,14 @@ Let the current state be `(s, k)` — screen *s*, step *k* — with
   in the left half retreats.
 - A click MUST NOT navigate when the user is selecting text,
   clicking a link, button, or other control, or starting a
-  scroll / drag. The renderer MUST distinguish a tap from a
-  drag (pointer movement beyond a small threshold cancels
-  the tap) and from text selection (a click that extends or
-  starts a selection does nothing).
+  scroll / drag. A media element is a control for this purpose:
+  a tap or swipe starting on a `<video>` or `<audio>` element
+  MUST NOT navigate — its own controls own the gesture (issue
+  #181). The keyboard half is §6.1: Space on a focused media
+  element toggles play, it does not walk the deck. The renderer
+  MUST distinguish a tap from a drag (pointer movement beyond a
+  small threshold cancels the tap) and from text selection (a
+  click that extends or starts a selection does nothing).
 - On-screen Previous / Next chevron controls, where shown,
   are ordinary buttons and are exempt from the half rule —
   they do what they say.

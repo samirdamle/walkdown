@@ -26,10 +26,25 @@ export function swipeThreshold(containerWidth: number): number {
 const TAP_MAX_MOVE_PX = 8;
 const SWIPE_VERTICAL_MIN_PX = 10;
 
+/**
+ * The interactive-element selector shared by the tap guard below
+ * and the keyboard guard in element.ts (`_isInteractiveTarget`):
+ * one definition, so a target cannot be interactive for one and
+ * navigation for the other. Links, buttons, inputs and the deck's
+ * own controls are interactive; so are media elements (issue
+ * #181) — a tap on a `<video>`'s play button or control bar must
+ * reach the player, not walk the deck, and Space on a focused
+ * video toggles play. An `<iframe>` needs no entry: taps inside
+ * one never reach the deck's handlers at all (separate browsing
+ * context), which is why YouTube embeds always worked.
+ */
+const INTERACTIVE_SELECTOR =
+  'a, button, input, textarea, select, video, audio, [contenteditable], .wd-controls';
+
 /** A tap that starts a scroll/drag, or on an interactive element, is not navigation (§6.3). */
 export function isInteractiveTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
-  return target.closest('a, button, input, textarea, select, [contenteditable], .wd-controls') !== null;
+  return target.closest(INTERACTIVE_SELECTOR) !== null;
 }
 
 /** What a pointerup resolved to. `hadStart` is false when no pointerdown preceded it. */
@@ -59,7 +74,11 @@ export class PointerTracker {
 
   /** A swipe resolves as soon as the threshold is crossed; returns 'next' / 'prev' once, then null. */
   move(clientX: number, clientY: number, containerWidth: number): 'next' | 'prev' | null {
-    if (this._start === null || this._gesture === 'handled' || this._gesture === 'vertical') return null;
+    // A gesture that starts on an interactive element belongs to
+    // that element (issue #181): a scrub across a video's seek bar
+    // — or a drag starting on a link — must not walk the deck.
+    // The tap half of the same omission is guarded in up().
+    if (this._start === null || this._start.interactive || this._gesture === 'handled' || this._gesture === 'vertical') return null;
     const dx = clientX - this._start.x;
     const dy = clientY - this._start.y;
     if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_VERTICAL_MIN_PX) {

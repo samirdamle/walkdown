@@ -353,7 +353,7 @@ describe('examples/walkdown-itself.md', () => {
     const local = screen?.panels[1];
     expect(local?.kind).toBe('video');
     expect(local?.blocks[0]?.html).toBe(
-      '<div class="wd-video"><video controls preload="metadata" loading="lazy" playsinline width="1280" height="720" src="./videos/walkdown-sample.mp4" title="Video"></video></div>',
+      '<div class="wd-video"><video controls preload="metadata" loading="lazy" playsinline width="1280" height="720" poster="./videos/walkdown-sample-poster.jpg" src="./videos/walkdown-sample.mp4" title="Video"></video></div>',
     );
     // The text panel still says raw HTML is not part of the
     // format — the marker is the way a video arrives now — and
