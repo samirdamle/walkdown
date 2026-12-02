@@ -14,7 +14,8 @@
     "Settled \u00a79 decisions that are not \u00a78 tokens (root font size 16px; fluid layout as the primary mechanism; centre-crop for images in v0.1) are recorded in design-policies.md \u00a79, not as tokens here. If \u00a78 gains tokens for them, this file gains matching entries.",
     "Formulas are written in vw/vh for the full-screen case; the renderer MUST use container query units (cqw/cqh) when the deck is embedded in a page, card or iframe (design-policies \u00a70, spec \u00a77.2). Read vw as 1% of container width and vh as 1% of container height throughout.",
     "A dash (\u2014) in \u00a78 means the bound does not apply; it is null here.",
-    "The 'title factor' and 'count factor' in the font preferred formulas are defined in design-policies \u00a72 (panel-count factors 1.00 / 0.92 / 0.84 / 0.78, gentler title factors). The layout engine applies them before clamping."
+    "The 'title factor' and 'count factor' in the font preferred formulas are defined in design-policies \u00a72 (panel-count factors 1.00 / 0.92 / 0.84 / 0.78, gentler title factors). The layout engine applies them before clamping.",
+    "Built-in themes (issue #164): `ocean`, `forest`, `sunset` are Proposal themes — their palettes are proposed in the #164 PR, not settled by Samir. Every text ratio below was verified by computation (a WCAG contrast function cross-checked against the six recorded light/dark ratios, which it reproduces exactly): ink 15.9/15.9/15.8:1 on bg (AAA), muted 6.5/6.8/6.9:1 (AA), accent 4.6/4.7/6.5:1 (AA), thumb 4.0/4.0/3.9:1 (non-text \u22653:1). The `themes` array is the theme list: the generator emits one COLORS entry per theme, in that order, and fails loudly if any colour token lacks a value for any listed theme."
   ],
   "opt_in_themes": [
     {
@@ -32,6 +33,38 @@
     "proposal": "A number this document proposes; Samir may change it in a later review.",
     "settled": "A decision Samir has already made; the structured form MUST reproduce the settled value exactly."
   },
+  "themes": [
+    {
+      "name": "light",
+      "notes": "The default theme. Warm off-white background, white panels, ocean-green accent.",
+      "scheme": "light",
+      "status": "settled"
+    },
+    {
+      "name": "dark",
+      "notes": "The dark theme. Near-black background, dark panels, seafoam accent.",
+      "scheme": "dark",
+      "status": "settled"
+    },
+    {
+      "name": "ocean",
+      "notes": "Proposal theme (issue #164). Pale sea-foam background, white panels, the ocean-green accent. The demo deck's theme.",
+      "scheme": "light",
+      "status": "proposal"
+    },
+    {
+      "name": "forest",
+      "notes": "Proposal theme (issue #164). Pale leaf background, white panels, forest-green accent.",
+      "scheme": "light",
+      "status": "proposal"
+    },
+    {
+      "name": "sunset",
+      "notes": "Proposal theme (issue #164). Pale peach background, white panels, terracotta accent.",
+      "scheme": "light",
+      "status": "proposal"
+    }
+  ],
   "token_count": 40,
   "tokens": [
     {
@@ -600,7 +633,10 @@
       ],
       "values": {
         "dark": "#18181C",
-        "light": "#FAFAF7"
+        "forest": "#F3F7F0",
+        "light": "#FAFAF7",
+        "ocean": "#F2F7F5",
+        "sunset": "#FBF4EC"
       }
     },
     {
@@ -621,7 +657,10 @@
       ],
       "values": {
         "dark": "#202024",
-        "light": "#FFFFFF"
+        "forest": "#FFFFFF",
+        "light": "#FFFFFF",
+        "ocean": "#FFFFFF",
+        "sunset": "#FFFFFF"
       }
     },
     {
@@ -631,9 +670,24 @@
           "ratio": "16.2:1",
           "wcag": "AAA"
         },
+        "forest": {
+          "against": "--wd-color-bg",
+          "ratio": "15.9:1",
+          "wcag": "AAA"
+        },
         "light": {
           "against": "--wd-color-bg",
           "ratio": "16.5:1",
+          "wcag": "AAA"
+        },
+        "ocean": {
+          "against": "--wd-color-bg",
+          "ratio": "15.9:1",
+          "wcag": "AAA"
+        },
+        "sunset": {
+          "against": "--wd-color-bg",
+          "ratio": "15.8:1",
           "wcag": "AAA"
         }
       },
@@ -654,7 +708,10 @@
       ],
       "values": {
         "dark": "#F5F5F0",
-        "light": "#1B1B18"
+        "forest": "#1B1B18",
+        "light": "#1B1B18",
+        "ocean": "#1B1B18",
+        "sunset": "#1B1B18"
       }
     },
     {
@@ -664,9 +721,24 @@
           "ratio": "7.5:1",
           "wcag": "AAA"
         },
+        "forest": {
+          "against": "--wd-color-bg",
+          "ratio": "6.8:1",
+          "wcag": "AA"
+        },
         "light": {
           "against": "--wd-color-bg",
           "ratio": "6.4:1",
+          "wcag": "AA"
+        },
+        "ocean": {
+          "against": "--wd-color-bg",
+          "ratio": "6.5:1",
+          "wcag": "AA"
+        },
+        "sunset": {
+          "against": "--wd-color-bg",
+          "ratio": "6.9:1",
           "wcag": "AA"
         }
       },
@@ -689,7 +761,10 @@
       ],
       "values": {
         "dark": "#A9A9A0",
-        "light": "#5C5C57"
+        "forest": "#51584A",
+        "light": "#5C5C57",
+        "ocean": "#4F5B57",
+        "sunset": "#5D5347"
       }
     },
     {
@@ -710,7 +785,10 @@
       ],
       "values": {
         "dark": "#2E2E33",
-        "light": "#E5E5DF"
+        "forest": "#DCE3D2",
+        "light": "#E5E5DF",
+        "ocean": "#D8E3DE",
+        "sunset": "#EADFCE"
       }
     },
     {
@@ -720,9 +798,24 @@
           "ratio": "9.2:1",
           "wcag": "AAA"
         },
+        "forest": {
+          "against": "--wd-color-bg",
+          "ratio": "4.7:1",
+          "wcag": "AA"
+        },
         "light": {
           "against": "--wd-color-bg",
           "ratio": "4.7:1",
+          "wcag": "AA"
+        },
+        "ocean": {
+          "against": "--wd-color-bg",
+          "ratio": "4.6:1",
+          "wcag": "AA"
+        },
+        "sunset": {
+          "against": "--wd-color-bg",
+          "ratio": "6.5:1",
           "wcag": "AA"
         }
       },
@@ -733,7 +826,7 @@
       "max": null,
       "min": null,
       "name": "--wd-color-accent",
-      "notes": "One accent only: ocean green in both themes — #2E7D6B in light mode, #7FC8B8 (a lighter seafoam) in dark mode. It is the single accent colour for both themes.",
+      "notes": "One accent per theme: ocean green #2E7D6B in light and ocean, seafoam #7FC8B8 in dark, forest green #2E7D32 in forest, terracotta #92400E in sunset. Each theme's accent is its single accent colour.",
       "preferred": null,
       "property": "Accent (one accent only)",
       "settled_date": "2026-11-26",
@@ -744,7 +837,10 @@
       ],
       "values": {
         "dark": "#7FC8B8",
-        "light": "#2E7D6B"
+        "forest": "#2E7D32",
+        "light": "#2E7D6B",
+        "ocean": "#2E7D6B",
+        "sunset": "#92400E"
       }
     },
     {
@@ -754,9 +850,24 @@
           "ratio": "4.1:1",
           "wcag": "non-text ≥3:1"
         },
+        "forest": {
+          "against": "--wd-color-bg",
+          "ratio": "4.0:1",
+          "wcag": "non-text ≥3:1"
+        },
         "light": {
           "against": "--wd-color-bg",
           "ratio": "4.1:1",
+          "wcag": "non-text ≥3:1"
+        },
+        "ocean": {
+          "against": "--wd-color-bg",
+          "ratio": "4.0:1",
+          "wcag": "non-text ≥3:1"
+        },
+        "sunset": {
+          "against": "--wd-color-bg",
+          "ratio": "3.9:1",
           "wcag": "non-text ≥3:1"
         }
       },
@@ -766,7 +877,7 @@
       "max": null,
       "min": null,
       "name": "--wd-color-thumb",
-      "notes": "Scrollbar thumb (issue #80, F9). Same mid-grey in both themes: the thumb must clear 3:1 against BOTH backgrounds in either theme — a light deck shows dark screens (deck .dark background #18181C) as well as light ones — and #7A7A7A is the maximin: 4.10:1 on the light background, 4.12:1 on the dark background. The issue's suggested color-mix (ink 40% over transparent) was rejected: 2.48:1 on light, and 1.01:1 on a dark screen in a light deck (a regression from today's 14.0:1).",
+      "notes": "Scrollbar thumb (issue #80, F9). Same mid-grey in both themes: the thumb must clear 3:1 against BOTH backgrounds in either theme — a light deck shows dark screens (deck .dark background #18181C) as well as light ones — and #7A7A7A is the maximin: 4.10:1 on the light background, 4.12:1 on the dark background. The issue's suggested color-mix (ink 40% over transparent) was rejected: 2.48:1 on light, and 1.01:1 on a dark screen in a light deck (a regression from today's 14.0:1). The three new light-scheme themes reuse #7A7A7A: 4.0:1 on ocean, 4.0:1 on forest, 3.9:1 on sunset — all clear 3:1.",
       "preferred": null,
       "property": "Scrollbar thumb",
       "settled_date": null,
@@ -777,7 +888,10 @@
       ],
       "values": {
         "dark": "#7A7A7A",
-        "light": "#7A7A7A"
+        "forest": "#7A7A7A",
+        "light": "#7A7A7A",
+        "ocean": "#7A7A7A",
+        "sunset": "#7A7A7A"
       }
     }
   ]

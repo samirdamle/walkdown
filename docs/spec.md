@@ -51,7 +51,9 @@ is the contract between parser, layout engine, and renderer.
 Deck
  ├─ title?: string
  ├─ author?: string
- ├─ theme: 'light' | 'dark'            // default 'light'
+ ├─ theme: 'light' | 'dark' | 'ocean' | 'forest' | 'sunset'
+                                        // default 'light'; ocean, forest and
+                                        // sunset are PROPOSAL palettes (§2.1)
  ├─ stylesheets: string[]             // frontmatter §2.1, loaded §11.4
  ├─ styles: string                    // inline CSS block §2.8 ('' if none)
  └─ sections: Section[]                // one or more; a deck with no
@@ -147,7 +149,7 @@ only in v0.1. Known keys:
 | --- | ---- | ------- |
 | `title` | string | first `#` heading, or unset |
 | `author` | string | unset |
-| `theme` | `light` \| `dark` | `light` |
+| `theme` | `light` \| `dark` \| `ocean` \| `forest` \| `sunset` | `light` |
 | `columns` | integer 1–4 | `3` (the token default cap, §7.2) |
 | `defaults` | map: `reveal` (`step` \| `all`), `effect`, `duration`, `direction` | no deck defaults (spec §4.3) |
 | `stylesheets` | list of strings (URLs / paths) | empty (no external stylesheet) |
@@ -164,6 +166,28 @@ stylesheets:
   - ./theme.css
 ---
 ```
+
+- `theme` picks one of the built-in palettes (issue #164).
+  `light` is the default. `dark` is the dark palette.
+  `ocean`, `forest` and `sunset` are light-scheme palettes —
+  white panels on a pale tinted background — and are PROPOSAL:
+  Samir has not settled them. Each theme is a token set
+  (background / panel / ink / muted / border / accent) from
+  `policies/design-tokens.json`; the generator fails loudly if
+  any colour token lacks a value for any listed theme, and the
+  `Theme` type in core is the same list, so a theme added in
+  one place without the other fails the build. Every palette
+  passes AA on the pairs that matter — ink and accent on panel
+  and on background, muted on background — computed from the
+  token values, not asserted as strings (the test recomputes
+  the WCAG ratios): ocean 15.9 / 4.6 ink / accent on bg,
+  forest 15.9 / 4.7, sunset 15.8 / 6.5. A `theme:` value that is
+  not a built-in name MUST be ignored (the default `light`
+  applies) and MUST NOT be an error (§3.3). A theme composes
+  with `class:` overrides (§11.3): a class still wins over the
+  theme for its screen — `class: dark` always means the dark
+  palette, whatever the deck theme is. There is no
+  theme-switcher UI in v0.1: the theme is frontmatter-only.
 
 - `columns` is the deck-level column maximum (§4.2, §7.2): the
   largest column count the layout may use, 1–4. It is a
@@ -1403,8 +1427,8 @@ changes CSS. The two cascades share the marker grammar
 
 In load / application order, most deck-specific last:
 
-1. **Renderer defaults** — the built-in light / dark theme
-   (§2.1 `theme`). Always present.
+1. **Renderer defaults** — the built-in themes (§2.1
+   `theme`). Always present.
 2. **External stylesheet(s)** — frontmatter `stylesheets:`
    (§2.1, §11.4), in listed order.
 3. **Inline CSS block** — the trailing ```css block (§2.8).
@@ -1424,11 +1448,14 @@ In load / application order, most deck-specific last:
   pass and still go inline on `.wd-deck` (§7.2).
 
 - The theme layer also tells the browser the active theme: it
-  sets `color-scheme: light` / `color-scheme: dark` on
-  `.wd-deck`, so UA surfaces inside the deck (scrollbars, form
-  controls, canvas) match the theme the deck chose. This is NOT
-  automatic `prefers-color-scheme` switching — the value
-  follows the deck's explicit `theme` (§2.1), never the system
+  sets `color-scheme` on `.wd-deck`, so UA surfaces inside
+  the deck (scrollbars, form controls, canvas) match the theme
+  the deck chose. The value is the theme's *scheme*, not its
+  name: `light` and the light-scheme themes (`ocean`, `forest`,
+  `sunset`) declare `color-scheme: light`; `dark` declares
+  `color-scheme: dark`. This is NOT automatic
+  `prefers-color-scheme` switching — the value follows the
+  deck's explicit `theme` (§2.1), never the system
   preference. The demo page likewise declares
   `<meta name="color-scheme" content="light dark">` so its
   canvas and root scrollbars are themed before the deck loads.

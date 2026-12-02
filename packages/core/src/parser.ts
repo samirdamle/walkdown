@@ -19,6 +19,7 @@
 import { escapeHtml, isSafeLinkUrl, plainText, renderBlocks } from './markdown.js';
 import { parseMarkerParams, parseMarkerSegment, splitMarkerSegments } from './marker.js';
 import { scanBlocks, type ScannedBlock } from './scan.js';
+import { THEMES } from './tokens.js';
 import { classifyVideoUrl, videoEmbedHtml } from './video.js';
 import type {
   Block,
@@ -100,6 +101,12 @@ function parseDirection(value: string): RevealDirection | undefined {
   return (DIRECTIONS as readonly string[]).includes(v) ? (v as RevealDirection) : undefined;
 }
 
+/** A `theme:` value is one of the built-in themes (issue #164); anything else is ignored, never an error (§3.3). */
+export function parseTheme(value: string): Theme | undefined {
+  const t = stripQuotes(value).toLowerCase();
+  return (THEMES as readonly string[]).includes(t) ? (t as Theme) : undefined;
+}
+
 /** Author column range (issue #154): a deck may ask for 1–4 columns as a maximum; the default cap is 3 (§7.2). */
 export const AUTHOR_COLUMNS_MIN = 1;
 export const AUTHOR_COLUMNS_MAX = 4;
@@ -148,8 +155,8 @@ function parseFrontmatter(lines: string[]): { frontmatter: Frontmatter; rest: st
       if (key === 'title') fm.title = stripQuotes(value) || undefined;
       else if (key === 'author') fm.author = stripQuotes(value) || undefined;
       else if (key === 'theme') {
-        const t = stripQuotes(value).toLowerCase();
-        if (t === 'light' || t === 'dark') fm.theme = t;
+        const t = parseTheme(value);
+        if (t !== undefined) fm.theme = t;
       } else if (key === 'columns') fm.columns = parseColumns(value);
       else if (key === 'defaults' && value.trim() === '') section = 'defaults';
       else if (key === 'stylesheets' && value.trim() === '') section = 'stylesheets';

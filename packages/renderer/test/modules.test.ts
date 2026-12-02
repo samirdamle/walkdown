@@ -85,8 +85,8 @@ describe('DeckFacts (facts.ts)', () => {
   const facts = new DeckFacts(deck);
 
   it('derives the flat screens and the total step count once', () => {
-    expect(facts.screens).toHaveLength(20);
-    expect(facts.totalSteps).toBe(68);
+    expect(facts.screens).toHaveLength(21);
+    expect(facts.totalSteps).toBe(71);
   });
 
   it('counts the steps before each screen', () => {
@@ -95,21 +95,27 @@ describe('DeckFacts (facts.ts)', () => {
     expect(facts.stepsBefore(3)).toBe(7);
     expect(facts.stepsBefore(13)).toBe(48);
     // The Examples section is appended at the end: screen 19 is
-    // the last screen, and 66 steps precede it.
+    // the second-to-last screen (66 steps precede it), and
+    // screen 20 — the built-in-themes screen (issue #164) — is
+    // the last, with 68 steps before it.
     expect(facts.stepsBefore(19)).toBe(66);
+    expect(facts.stepsBefore(20)).toBe(68);
   });
 
   it('reports progress in steps', () => {
-    expect(facts.progress({ screenIndex: 0, stepIndex: 0, zoom: 0 })).toEqual({ current: 1, total: 68 });
-    expect(facts.progress({ screenIndex: 14, stepIndex: 2, zoom: 0 })).toEqual({ current: 54, total: 68 });
-    expect(facts.progress({ screenIndex: 19, stepIndex: 1, zoom: 0 })).toEqual({ current: 68, total: 68 });
+    expect(facts.progress({ screenIndex: 0, stepIndex: 0, zoom: 0 })).toEqual({ current: 1, total: 71 });
+    expect(facts.progress({ screenIndex: 14, stepIndex: 2, zoom: 0 })).toEqual({ current: 54, total: 71 });
+    expect(facts.progress({ screenIndex: 19, stepIndex: 1, zoom: 0 })).toEqual({ current: 68, total: 71 });
+    expect(facts.progress({ screenIndex: 20, stepIndex: 2, zoom: 0 })).toEqual({ current: 71, total: 71 });
   });
 
   it('knows the first and last steps', () => {
     expect(facts.isAtStart({ screenIndex: 0, stepIndex: 0, zoom: 0 })).toBe(true);
     expect(facts.isAtStart({ screenIndex: 0, stepIndex: 1, zoom: 0 })).toBe(false);
-    expect(facts.isAtEnd({ screenIndex: 19, stepIndex: 1, zoom: 0 })).toBe(true);
-    expect(facts.isAtEnd({ screenIndex: 19, stepIndex: 0, zoom: 0 })).toBe(false);
+    expect(facts.isAtEnd({ screenIndex: 20, stepIndex: 2, zoom: 0 })).toBe(true);
+    expect(facts.isAtEnd({ screenIndex: 20, stepIndex: 1, zoom: 0 })).toBe(false);
+    // Screen 19 used to be the last screen; it is mid-deck now.
+    expect(facts.isAtEnd({ screenIndex: 19, stepIndex: 1, zoom: 0 })).toBe(false);
     // Screen 14 used to be the last screen; it is mid-deck now.
     expect(facts.isAtEnd({ screenIndex: 14, stepIndex: 2, zoom: 0 })).toBe(false);
   });
@@ -139,7 +145,7 @@ describe('navMenuTargets (nav-menu.ts)', () => {
       { label: 'Walking', kind: 'section', screenIndex: 7, sectionIndex: 2 },
       { label: 'Customize', kind: 'section', screenIndex: 9, sectionIndex: 3 },
       { label: 'Examples', kind: 'section', screenIndex: 15, sectionIndex: 4 },
-      { label: 'Last screen', kind: 'last', screenIndex: 19 },
+      { label: 'Last screen', kind: 'last', screenIndex: 20 },
     ]);
   });
 
@@ -325,31 +331,31 @@ describe('animatePanelIn (effects.ts)', () => {
 });
 
 describe('end-to-end walk-through through the split modules', () => {
-  it('walks all 68 steps, zooms, jumps from the menu, and restores a deep link', () => {
+  it('walks all 71 steps, zooms, jumps from the menu, and restores a deep link', () => {
     const el = createDeck(SAMPLE_DECK);
-    expect(el.screens).toHaveLength(20);
-    expect(el.stepsTotal).toBe(68);
-    expect(progressText(el)).toBe('1 / 68');
+    expect(el.screens).toHaveLength(21);
+    expect(el.stepsTotal).toBe(71);
+    expect(progressText(el)).toBe('1 / 71');
 
     // Walk the whole deck via Next; every step lands on the next count.
-    for (let step = 2; step <= 68; step++) {
+    for (let step = 2; step <= 71; step++) {
       el.next();
-      expect(progressText(el)).toBe(`${step} / 68`);
+      expect(progressText(el)).toBe(`${step} / 71`);
     }
-    expect(el.state.screenIndex).toBe(19);
-    expect(el.state.stepIndex).toBe(1);
+    expect(el.state.screenIndex).toBe(20);
+    expect(el.state.stepIndex).toBe(2);
     // At the end the Start over button shows; Next is a no-op.
     const endNote = el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement;
     expect(endNote.hidden).toBe(false);
     el.next();
-    expect(progressText(el)).toBe('68 / 68');
+    expect(progressText(el)).toBe('71 / 71');
 
     // Zoom in and out; the state survives, the step does not move.
     el.zoomInStep();
     expect(el.state.zoom).toBe(1);
     el.zoomOutStep();
     expect(el.state.zoom).toBe(0);
-    expect(progressText(el)).toBe('68 / 68');
+    expect(progressText(el)).toBe('71 / 71');
 
     // The menu jumps to a Section's first screen.
     const indicator = el.shadowRoot?.querySelector('.wd-progress-text') as HTMLButtonElement;
@@ -381,13 +387,13 @@ describe('end-to-end walk-through through the split modules', () => {
 
     // Start over returns to the hero.
     el.goToStart();
-    expect(progressText(el)).toBe('1 / 68');
+    expect(progressText(el)).toBe('1 / 71');
 
     // A deep link restores on load.
     window.location.hash = '#/3/2';
     const el2 = createDeck(SAMPLE_DECK);
     expect(el2.state.screenIndex).toBe(2);
     expect(el2.state.stepIndex).toBe(1);
-    expect(progressText(el2)).toBe('6 / 68');
+    expect(progressText(el2)).toBe('6 / 71');
   });
 });

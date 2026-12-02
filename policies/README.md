@@ -51,12 +51,33 @@ verified by computation and match exactly.
   muted used for the chrome on dark screens, where the light
   muted was 2.63:1),
   border `#2E2E33`, accent ocean green (seafoam) `#7FC8B8` (9.2:1, AAA).
+- **Colours, ocean / forest / sunset (Proposal, issue #164 —
+  Samir has not settled these palettes).** All three are
+  light-scheme palettes: white panels, the same ink `#1B1B18`
+  (17.3:1 on panel, AAA), a pale tinted background, a tinted
+  muted and border, and one accent each. Ocean: background
+  `#F2F7F5`, muted `#4F5B57` (6.5:1 on bg, AA), border
+  `#D8E3DE`, accent ocean green `#2E7D6B` (4.9:1 on panel,
+  4.6:1 on bg, AA). Forest: background `#F3F7F0`, muted
+  `#51584A` (6.8:1 on bg, AA), border `#DCE3D2`, accent forest
+  green `#2E7D32` (5.1:1 on panel, 4.7:1 on bg, AA). Sunset:
+  background `#FBF4EC`, muted `#5D5347` (6.9:1 on bg, AA),
+  border `#EADFCE`, accent terracotta `#92400E` (7.1:1 on
+  panel, 6.5:1 on bg, AA). The scrollbar thumb stays `#7A7A7A`
+  in all three (4.0:1 on bg, non-text ≥3:1). The ratios are
+  computed from the token values, not asserted as strings —
+  `tokens.test.ts` recomputes the WCAG ratios for every theme.
+  The demo deck renders in `ocean` (frontmatter `theme: ocean`),
+  and its Examples section ends with a "Built-in themes" screen
+  naming all three.
 - **Scrollbar thumb (Proposal, issue #80):** `#7A7A7A` in both
   themes — 4.10:1 on the light background, 4.12:1 on the dark
   background. One value for both themes because the thumb must
   clear 3:1 against both backgrounds in either theme (a light
   deck shows dark screens); `#7A7A7A` is the maximin grey.
-- **One accent only:** ocean green in both themes — `#2E7D6B` light, `#7FC8B8` dark.
+- **One accent per theme:** ocean green `#2E7D6B` in light and
+  ocean, seafoam `#7FC8B8` in dark, forest green `#2E7D32` in
+  forest, terracotta `#92400E` in sunset.
 - **Fraunces titles is an opt-in theme.** Its body half (Inter)
   is now the default theme (Samir, 2026-11-27); opting in only
   swaps the title font to Fraunces. A deck opts in by linking the
@@ -87,8 +108,8 @@ it is not clamped at all — it follows the fitted body size
 at 0.85× (issue #136), so it inherits root scaling, zoom, and
 the body's ceiling from the body.
 
-Colour tokens are applied per theme (`light` / `dark`,
-frontmatter `theme`, default `light`). The style cascade is
+Colour tokens are applied per theme (`light`, `dark`, `ocean`,
+`forest`, `sunset` — frontmatter `theme`, default `light`). The style cascade is
 spec §11.2: renderer defaults → external stylesheet(s) →
 inline CSS block. A `class:` that no stylesheet defines
 renders with the renderer defaults; a missing class is never

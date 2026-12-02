@@ -60,6 +60,7 @@ import {
   prevState,
   startState,
   stateFromHash,
+  THEMES,
   visiblePanelIndexes,
   zoomIn,
   zoomOut,
@@ -488,7 +489,7 @@ export class WalkdownDeckElement extends HTMLElement {
     if (name === 'src' && value !== null) void this._loadFromSrc(value);
     if (name === 'markdown' && value !== null) this.markdown = value;
     if (name === 'theme' && value !== null) {
-      this._themeOverride = value === 'dark' ? 'dark' : 'light';
+      this._themeOverride = (THEMES as readonly string[]).includes(value) ? (value as Theme) : 'light';
       this._applyThemeVars();
       this._applyLayout();
     }
