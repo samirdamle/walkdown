@@ -110,14 +110,14 @@ afterEach(() => {
 });
 
 describe('<walkdown-deck> with the sample deck', () => {
-  it('renders 20 screens / 68 steps, starting at the hero', () => {
+  it('renders 21 screens / 71 steps, starting at the hero', () => {
     const el = createDeck(SAMPLE_DECK);
-    expect(el.screens).toHaveLength(20);
-    expect(el.stepsTotal).toBe(68);
+    expect(el.screens).toHaveLength(21);
+    expect(el.stepsTotal).toBe(71);
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('Walkdown');
     expect(screenEl(el).classList.contains('wd-screen--hero')).toBe(true);
-    expect(progressText(el)).toBe('1 / 68');
+    expect(progressText(el)).toBe('1 / 71');
   });
 
   it('the smallest deck screen is not hero-centred (3 panels, code block full width)', () => {
@@ -327,16 +327,16 @@ describe('<walkdown-deck> with the sample deck', () => {
     el.prev();
     expect(el.state.screenIndex).toBe(0);
     expect(el.state.stepIndex).toBe(0);
-    for (let i = 0; i < 67; i++) el.next();
-    expect(el.state.screenIndex).toBe(19);
-    expect(el.state.stepIndex).toBe(1); // last screen has 2 panels, both stepped
+    for (let i = 0; i < 70; i++) el.next();
+    expect(el.state.screenIndex).toBe(20);
+    expect(el.state.stepIndex).toBe(2); // last screen has 3 panels, all stepped
     el.next();
-    expect(el.state.screenIndex).toBe(19);
+    expect(el.state.screenIndex).toBe(20);
     el.goToStart();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     el.goToEnd();
-    expect(el.state.screenIndex).toBe(19);
-    expect(el.state.stepIndex).toBe(1);
+    expect(el.state.screenIndex).toBe(20);
+    expect(el.state.stepIndex).toBe(2);
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(false);
   });
 
@@ -351,7 +351,7 @@ describe('<walkdown-deck> with the sample deck', () => {
     key(el, ' ');
     expect(el.state.screenIndex).toBe(1);
     key(el, 'End');
-    expect(el.state.screenIndex).toBe(19);
+    expect(el.state.screenIndex).toBe(20);
     key(el, 'Home');
     expect(el.state.screenIndex).toBe(0);
     key(el, '+');
@@ -372,8 +372,8 @@ describe('<walkdown-deck> with the sample deck', () => {
   it('clamps an out-of-range deep link to the last step', () => {
     window.location.hash = '#/99/99';
     const el = createDeck(SAMPLE_DECK);
-    expect(el.state.screenIndex).toBe(19);
-    expect(el.state.stepIndex).toBe(1);
+    expect(el.state.screenIndex).toBe(20);
+    expect(el.state.stepIndex).toBe(2);
   });
 
   it('navigates by click halves and ignores drags', () => {
@@ -428,7 +428,7 @@ describe('Start over button and zoom-in effect', () => {
     restart.click();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(true);
-    expect(progressText(el)).toBe('1 / 68');
+    expect(progressText(el)).toBe('1 / 71');
   });
 
   it('the Start over button is a native keyboard-operable button', () => {
@@ -552,13 +552,25 @@ describe('zoom and layout', () => {
 });
 
 describe('themes and stylesheets', () => {
-  it('applies the settled light palette by default', () => {
+  it('the sample deck renders in its ocean theme (issue #164)', () => {
+    // The demo deck's frontmatter is `theme: ocean`: the whole
+    // deck renders in the pale sea-foam palette. The accent is
+    // the same ocean green as light; the background is what
+    // tells them apart.
     const el = createDeck(SAMPLE_DECK);
-    expect(themeVarOf(el, '--wd-color-bg')).toBe('#FAFAF7');
+    expect(themeVarOf(el, '--wd-color-bg')).toBe('#F2F7F5');
+    expect(themeVarOf(el, '--wd-color-panel')).toBe('#FFFFFF');
     expect(themeVarOf(el, '--wd-color-ink')).toBe('#1B1B18');
     expect(themeVarOf(el, '--wd-color-accent')).toBe('#2E7D6B');
     expect(themeVarOf(el, '--wd-font-family-title')).toContain('Inter');
     expect(themeVarOf(el, '--wd-font-family-body')).toContain('Inter');
+  });
+
+  it('a deck with no theme still gets the settled light palette', () => {
+    const el = createDeck('# Plain\n\n- One panel.\n');
+    expect(themeVarOf(el, '--wd-color-bg')).toBe('#FAFAF7');
+    expect(themeVarOf(el, '--wd-color-ink')).toBe('#1B1B18');
+    expect(themeVarOf(el, '--wd-color-accent')).toBe('#2E7D6B');
   });
 
   it('the sample deck overrides its fonts to Open Sans via its inline CSS', async () => {
@@ -670,6 +682,55 @@ describe('themes and stylesheets', () => {
     expect(themeVarOf(el, '--wd-color-bg')).toBe('#18181C');
   });
 
+  it('switches to each built-in theme from frontmatter theme: (issue #164)', () => {
+    const palettes = {
+      ocean: { bg: '#F2F7F5', accent: '#2E7D6B' },
+      forest: { bg: '#F3F7F0', accent: '#2E7D32' },
+      sunset: { bg: '#FBF4EC', accent: '#92400E' },
+    } as const;
+    for (const [theme, { bg, accent }] of Object.entries(palettes)) {
+      const el = createDeck(`---\ntheme: ${theme}\n---\n\n# T\n\n- One panel.\n`);
+      expect(themeVarOf(el, '--wd-color-bg')).toBe(bg);
+      expect(themeVarOf(el, '--wd-color-panel')).toBe('#FFFFFF');
+      expect(themeVarOf(el, '--wd-color-ink')).toBe('#1B1B18');
+      expect(themeVarOf(el, '--wd-color-accent')).toBe(accent);
+    }
+  });
+
+  it('the theme attribute accepts the built-in themes and rejects unknown values (issue #164)', () => {
+    const el = document.createElement('walkdown-deck') as WalkdownDeckElement;
+    document.body.appendChild(el);
+    const theme = el.shadowRoot?.querySelector('#wd-theme') as HTMLStyleElement;
+    el.setAttribute('theme', 'forest');
+    expect(theme.textContent).toContain('--_wd-color-bg: var(--wd-color-bg, #F3F7F0);');
+    expect(theme.textContent).toContain('--_wd-color-accent: var(--wd-color-accent, #2E7D32);');
+    el.setAttribute('theme', 'sunset');
+    expect(theme.textContent).toContain('--_wd-color-bg: var(--wd-color-bg, #FBF4EC);');
+    expect(theme.textContent).toContain('--_wd-color-accent: var(--wd-color-accent, #92400E);');
+    // Unknown → light, never a half-themed layer: the old
+    // validation fell back to light too, and the new themes do
+    // not change that contract.
+    el.setAttribute('theme', 'midnight');
+    expect(theme.textContent).toContain('--_wd-color-bg: var(--wd-color-bg, #FAFAF7);');
+    expect(theme.textContent).toContain('color-scheme: light;');
+  });
+
+  it('a dark screen keeps the dark palette under an ocean deck — class: dark is not the deck theme (issue #164, F3)', () => {
+    // The Customize section carries `class: dark`. Under the
+    // ocean deck theme the screen still gets the dark class, the
+    // deck theme layer still carries the ocean fallbacks, and the
+    // static dark-panel rule still pins the dark literals — so
+    // the dark screen does not become a pale ocean screen.
+    // jsdom does not compute shadow-DOM stylesheet rules, so the
+    // rendered dark panels themselves want a live-demo check;
+    // what a test can pin is the wiring.
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(9);
+    expect(screenEl(el).classList.contains('dark')).toBe(true);
+    expect(themeVarOf(el, '--wd-color-bg')).toBe('#F2F7F5');
+    expect(themeVarOf(el, '--wd-color-accent')).toBe('#2E7D6B');
+  });
+
   it('loads the external stylesheet into the Shadow DOM, in order', async () => {
     const el = createDeck(SAMPLE_DECK);
     await vi.waitFor(() => {
@@ -777,7 +838,7 @@ describe('scroll cue position (§7.4, issue #64)', () => {
 
   it('away from the end the deck is not marked at-end, so the cue sits at the reserve', () => {
     const el = createDeck(SAMPLE_DECK);
-    expect(progressText(el)).toBe('1 / 68');
+    expect(progressText(el)).toBe('1 / 71');
     expect(deckEl(el).classList.contains('wd-deck--end')).toBe(false);
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(true);
   });
@@ -1365,8 +1426,8 @@ describe('navigation menu (§6.6)', () => {
     expect(menu(el).hidden).toBe(true);
     indicator(el).click();
     menuItems(el).find((b) => b.textContent === 'Last screen')?.click();
-    expect(el.state.screenIndex).toBe(19);
-    expect(el.state.stepIndex).toBe(1);
+    expect(el.state.screenIndex).toBe(20);
+    expect(el.state.stepIndex).toBe(2);
     expect(menu(el).hidden).toBe(true);
   });
 
@@ -1624,9 +1685,9 @@ describe('step-count indicator name (§6.6, issue #82)', () => {
     const btn = indicator(el);
     // No aria-label: the name comes from the button's content, so it
     // is exactly the visible text — a voice-control user saying
-    // "click 1 / 68" matches it (WCAG 2.5.3 Label in Name).
+    // "click 1 / 71" matches it (WCAG 2.5.3 Label in Name).
     expect(btn.hasAttribute('aria-label')).toBe(false);
-    expect(btn.textContent).toBe('1 / 68');
+    expect(btn.textContent).toBe('1 / 71');
     // jsdom does not compute accessible names, so the name is pinned
     // at the mechanism level: no label override + content IS the
     // visible text. The computed name itself wants a live check
@@ -1634,17 +1695,17 @@ describe('step-count indicator name (§6.6, issue #82)', () => {
     expect(btn.getAttribute('aria-describedby')).toBe('wd-progress-desc');
     const desc = description(el);
     expect(desc.classList.contains('wd-visually-hidden')).toBe(true);
-    expect(desc.textContent).toBe('Step 1 of 68. Activate to jump to a screen.');
+    expect(desc.textContent).toBe('Step 1 of 71. Activate to jump to a screen.');
   });
 
   it('the description follows the step as the deck walks', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'ArrowRight');
-    expect(progressText(el)).toBe('2 / 68');
-    expect(description(el).textContent).toBe('Step 2 of 68. Activate to jump to a screen.');
+    expect(progressText(el)).toBe('2 / 71');
+    expect(description(el).textContent).toBe('Step 2 of 71. Activate to jump to a screen.');
     el.jumpTo(14);
-    expect(progressText(el)).toBe('52 / 68');
-    expect(description(el).textContent).toBe('Step 52 of 68. Activate to jump to a screen.');
+    expect(progressText(el)).toBe('52 / 71');
+    expect(description(el).textContent).toBe('Step 52 of 71. Activate to jump to a screen.');
   });
 
   it('an empty deck clears the count and the description', () => {
@@ -1953,12 +2014,12 @@ describe('Space activates the focused control (§6.1, issue #73)', () => {
   it('Space on Start over does not go Next; clicking it restarts', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'End');
-    expect(el.state.screenIndex).toBe(19);
+    expect(el.state.screenIndex).toBe(20);
     const btn = restartBtn(el);
     btn.focus();
     const ev = spaceOn(btn);
     expect(ev.defaultPrevented).toBe(false);
-    expect(el.state.screenIndex).toBe(19);
+    expect(el.state.screenIndex).toBe(20);
     btn.click();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
@@ -2272,7 +2333,7 @@ describe('host focus delegates to the screen region (§6.1, issue #81)', () => {
     expect(firstFocusable(el)).toBe(screen);
     expect(screen.tabIndex).toBe(0);
     expect(screen.getAttribute('role')).toBe('region');
-    expect(screen.getAttribute('aria-label')?.startsWith('Screen 1 of 20')).toBe(true);
+    expect(screen.getAttribute('aria-label')?.startsWith('Screen 1 of 21')).toBe(true);
   });
 
   it('the screen region carries no aria-roledescription — it announces as "region", never "presentation" (§6.1, issue #91)', () => {
@@ -2501,7 +2562,7 @@ describe('presenter view (§6.7, issue #162)', () => {
     expect(el.openPresenter(PRESENTER_PAGE)).toBeNull();
     expect(el.presenterChannelName).toBeNull();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
-    expect(progressText(el)).toBe('1 / 68');
+    expect(progressText(el)).toBe('1 / 71');
   });
 
   it('local navigation broadcasts a state message to the presenter window', () => {
@@ -2557,7 +2618,7 @@ describe('presenter view (§6.7, issue #162)', () => {
     // applies the state: the joined element now shows the deck.
     joined.loadDeck(detail.deck as never);
     joined.applyRemoteState(detail.state as never);
-    expect(joined.screens).toHaveLength(20);
+    expect(joined.screens).toHaveLength(21);
     expect(joined.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
 

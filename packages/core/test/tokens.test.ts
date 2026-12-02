@@ -40,6 +40,7 @@ import {
   PAD_PANEL_PX,
   PAD_PANEL_VW,
   PANEL_MIN_WIDTH_PX,
+  PROPOSAL_THEMES,
   PROPOSAL_TOKENS,
   RADIUS_MAX_PX,
   RADIUS_MIN_PX,
@@ -62,6 +63,8 @@ import {
   STACK_SCALE_STEP,
   STACK_SHADE_STEP,
   STACK_VISIBLE_BEHIND,
+  THEME_SCHEMES,
+  THEMES,
   TOKEN_META,
   ZOOM_MAX_STEPS,
   ZOOM_MIN_STEPS,
@@ -171,6 +174,12 @@ describe('one token source', () => {
     expect(COLORS).toEqual({
       light: { bg: '#FAFAF7', panel: '#FFFFFF', ink: '#1B1B18', muted: '#5C5C57', border: '#E5E5DF', accent: '#2E7D6B', thumb: '#7A7A7A' },
       dark: { bg: '#18181C', panel: '#202024', ink: '#F5F5F0', muted: '#A9A9A0', border: '#2E2E33', accent: '#7FC8B8', thumb: '#7A7A7A' },
+      // Proposal themes (issue #164): pale tinted backgrounds,
+      // white panels, the same ink, a tinted muted and border,
+      // and one accent each.
+      ocean: { bg: '#F2F7F5', panel: '#FFFFFF', ink: '#1B1B18', muted: '#4F5B57', border: '#D8E3DE', accent: '#2E7D6B', thumb: '#7A7A7A' },
+      forest: { bg: '#F3F7F0', panel: '#FFFFFF', ink: '#1B1B18', muted: '#51584A', border: '#DCE3D2', accent: '#2E7D32', thumb: '#7A7A7A' },
+      sunset: { bg: '#FBF4EC', panel: '#FFFFFF', ink: '#1B1B18', muted: '#5D5347', border: '#EADFCE', accent: '#92400E', thumb: '#7A7A7A' },
     });
     expect(FONT_FLOOR_PX).toBe(14);
     expect(ZOOM_STEP).toBe(1.1);
@@ -223,5 +232,61 @@ describe('one token source', () => {
     expect(generated).not.toContain('// PROPOSAL — --wd-font-floor');
     expect(generated).not.toContain('// PROPOSAL — --wd-font-title');
     expect(generated).not.toContain('// PROPOSAL — --wd-color-accent');
+  });
+
+  it('the theme list, schemes, and proposal themes come from the JSON (issue #164)', () => {
+    // The JSON `themes` array is the single list: the parser,
+    // the element and the generator all read it, never a
+    // hand-written list. A theme added to the JSON without its
+    // colour values fails the generator loudly; a theme added
+    // here without the JSON fails the drift test above.
+    expect(THEMES).toEqual(['light', 'dark', 'ocean', 'forest', 'sunset']);
+    expect(Object.keys(COLORS)).toEqual([...THEMES]);
+    expect(THEME_SCHEMES).toEqual({ light: 'light', dark: 'dark', ocean: 'light', forest: 'light', sunset: 'light' });
+    // Only light and dark are settled: the three new palettes
+    // are proposals Samir has not settled (issue #164).
+    expect(PROPOSAL_THEMES).toEqual(['ocean', 'forest', 'sunset']);
+    const generated = readFileSync(GENERATED_PATH, 'utf8');
+    expect(generated).toContain('// PROPOSAL — theme "ocean"');
+    expect(generated).toContain('// PROPOSAL — theme "forest"');
+    expect(generated).toContain('// PROPOSAL — theme "sunset"');
+    expect(generated).not.toContain('// PROPOSAL — theme "light"');
+    expect(generated).not.toContain('// PROPOSAL — theme "dark"');
+  });
+
+  it('every theme passes AA on the pairs the issue requires, computed from COLORS (issue #164)', () => {
+    // WCAG 2.x relative luminance, computed here — not copied
+    // from the JSON strings — so a palette edit that breaks AA
+    // fails this test instead of shipping silently. The function
+    // reproduces the six recorded light/dark ratios exactly
+    // (16.5/6.4/4.7 light, 16.2/7.5/9.2 dark).
+    const luminance = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+    };
+    const ratio = (fg: string, bg: string): number => {
+      const hi = Math.max(luminance(fg), luminance(bg));
+      const lo = Math.min(luminance(fg), luminance(bg));
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    // Sanity: the recorded light/dark ratios, recomputed.
+    expect(ratio(COLORS.light.ink, COLORS.light.bg)).toBeCloseTo(16.5, 1);
+    expect(ratio(COLORS.light.accent, COLORS.light.bg)).toBeCloseTo(4.7, 1);
+    expect(ratio(COLORS.dark.accent, COLORS.dark.bg)).toBeCloseTo(9.2, 1);
+    for (const theme of THEMES) {
+      const c = COLORS[theme];
+      // Text pairs the issue requires: ink and accent on panel
+      // and on bg, muted on bg — all AA (4.5:1).
+      expect(ratio(c.ink, c.panel), `${theme} ink on panel`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(c.ink, c.bg), `${theme} ink on bg`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(c.accent, c.panel), `${theme} accent on panel`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(c.accent, c.bg), `${theme} accent on bg`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(c.muted, c.bg), `${theme} muted on bg`).toBeGreaterThanOrEqual(4.5);
+      // The scrollbar thumb is non-text: 3:1 against the bg.
+      expect(ratio(c.thumb, c.bg), `${theme} thumb on bg`).toBeGreaterThanOrEqual(3);
+    }
   });
 });

@@ -741,6 +741,17 @@ conversion step should be able to take this table almost
 as-is — a row that cannot be turned into a check is a row that
 needs rewriting, not a row to skip.
 
+Colour tokens (`--wd-color-*`) are not rows in this table:
+each carries one value per theme, and the values live in
+`policies/design-tokens.json` (source of truth) and
+`policies/README.md` (the palette, with contrast ratios).
+The theme list is `light` and `dark` (settled) plus `ocean`,
+`forest` and `sunset` — three light-scheme palettes, PROPOSAL
+(issue #164; Samir has not settled them). A theme composes
+with `class:` overrides: a class still wins over the theme
+for its screen, and `class: dark` always means the dark
+palette, whatever the deck theme is (spec §2.1, §11.2, §11.3).
+
 **Enforcement kinds used below:**
 
 - **CSS var + clamp** — the token is a CSS custom property;
