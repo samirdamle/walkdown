@@ -42,7 +42,18 @@ export interface Block {
 export interface Panel {
   kind: PanelKind;
   blocks: Block[];
-  /** Class names from the screen marker's `panel-class:` (§4.2) — every panel on the screen carries them. */
+  /**
+   * Resolved class names for the panel element (§4.2): the
+   * screen marker's `panel-class:` first — every panel on the
+   * screen carries those — then the panel's own `class:`
+   * (issue #165), from a `<!-- class: ... -->` comment on the
+   * panel's own lines or on its own line immediately before it.
+   * Both apply; on a property both classes set, the panel's own
+   * class wins by the authoring rule in §4.2 (per-panel rules
+   * are defined after screen panel-class rules, at equal
+   * specificity). A panel with no own class carries only the
+   * screen's.
+   */
   classNames: string[];
   /**
    * A panel's own enter animation, from a `reveal:` comment line

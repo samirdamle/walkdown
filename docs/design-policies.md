@@ -700,7 +700,7 @@ MUST ignore them if they appear in a `class:` list.
 | Panels container | `.wd-panels` | The grid: columns, gaps, row heights | No | Yes |
 | Panels container, stack pile | `.wd-panels--stack` | Card-deck layout (§4.2): pile container stretches to fill the available height above the bottom nav bar, top padding absorbs the peek, dismiss direction | No — renderer state | Yes |
 | Panel, in a stack pile | `.wd-panel--stack`, `.wd-panel--stack-dismissed` | Pile level transform / shade; cards stretch to the pile height, content centred; dismissed state (flown away, faded) | No — renderer state | Yes |
-| Panel | `.wd-panel` (+ author `panel-class:`) | Card frame: padding, radius, border, shadow | Via `panel-class:` only (all panels on the screen) | Yes |
+| Panel | `.wd-panel` (+ author `panel-class:` and the panel's own `class:`) | Card frame: padding, radius, border, shadow | Via `panel-class:` (all panels on the screen) and the panel's own `class:` (§4.2, issue #165) | Yes |
 | Panel, by kind | `.wd-panel--text`, `.wd-panel--image`, `.wd-panel--code`, `.wd-panel--quote` | Content treatment per kind (§4.4) | No — derived from content | Yes |
 | Panel, revealed / hidden | `.wd-panel--revealed`, `.wd-panel--hidden` | Step state: visible now, or waiting for its step | No — renderer state | Yes (e.g. a theme may restyle the hidden state, but MUST NOT make hidden panels visible or take space — §5 of the spec) |
 | Panel content | `.wd-panel-content` | Prose inside a panel: body type, line-height | No | Yes |

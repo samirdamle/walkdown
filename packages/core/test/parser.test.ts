@@ -1087,3 +1087,82 @@ describe('video markers (issue #163)', () => {
     expect(panel?.blocks[0]?.html).toContain('src="https://www.youtube-nocookie.com/embed/jNQXAC9IVRw"');
   });
 });
+
+describe('per-panel classes (issue #165, §4.2)', () => {
+  it('an inline `class:` comment on a bullet sets that panel only, and is stripped from the text', () => {
+    const deck = parseDeck('# T\n\n- One\n- Two <!-- class: highlight -->\n- Three\n');
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels).toHaveLength(3);
+    expect(screen?.panels.map((p) => p.classNames)).toEqual([[], ['highlight'], []]);
+    // The marker is gone from the rendered panel: no comment in
+    // the HTML, and the plain text is just the bullet's words.
+    expect(screen?.panels[1]?.blocks[0]?.html).not.toContain('<!--');
+    expect(screen?.panels[1]?.blocks[0]?.html).not.toContain('highlight');
+    expect(screen?.panels[1]?.text).toBe('Two');
+  });
+
+  it('a `class:` comment on its own line before a panel sets that panel only', () => {
+    const deck = parseDeck('# T\n\n- One\n\n<!-- class: highlight -->\n\n- Two\n\n- Three\n');
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels).toHaveLength(3);
+    expect(screen?.panels.map((p) => p.classNames)).toEqual([[], ['highlight'], []]);
+  });
+
+  it('the standalone form works before a paragraph panel, not just a bullet', () => {
+    const deck = parseDeck('# T\n\nFirst para.\n\n<!-- class: lead -->\n\nSecond para.\n');
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels).toHaveLength(2);
+    expect(screen?.panels.map((p) => p.classNames)).toEqual([[], ['lead']]);
+  });
+
+  it('a panel class composes with the screen `panel-class:` — screen first, panel own after', () => {
+    const deck = parseDeck('<!-- reveal: step; panel-class: dimmed -->\n\n# T\n\n- One\n- Two <!-- class: highlight -->\n- Three\n');
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels.map((p) => p.classNames)).toEqual([['dimmed'], ['dimmed', 'highlight'], ['dimmed']]);
+  });
+
+  it('invalid class tokens are ignored, and two class comments before one panel combine', () => {
+    const deck = parseDeck('# T\n\n<!-- class: 123bad ok -->\n\n- One <!-- class: also-ok -->\n');
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels).toHaveLength(1);
+    expect(screen?.panels[0]?.classNames).toEqual(['ok', 'also-ok']);
+  });
+
+  it('a `class:` comment inside a backtick code span is displayed text, not a marker', () => {
+    const deck = parseDeck('# T\n\n- Show `<!-- class: not-a-marker -->` as code\n');
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels).toHaveLength(1);
+    expect(screen?.panels[0]?.classNames).toEqual([]);
+    expect(screen?.panels[0]?.blocks[0]?.html).toContain('<code>&lt;!-- class: not-a-marker --&gt;</code>');
+  });
+
+  it('a class marker and a reveal marker on the same panel both apply', () => {
+    const deck = parseDeck('# T\n\n<!-- reveal: effect: zoom-in; duration: 1s -->\n\n<!-- class: highlight -->\n\n- One\n');
+    const panel = flatScreens(deck)[0]?.panels[0];
+    expect(panel?.effect).toBe('zoom-in');
+    expect(panel?.durationMs).toBe(1000);
+    expect(panel?.classNames).toEqual(['highlight']);
+  });
+
+  it('a class marker before a video panel applies to the video panel', () => {
+    const deck = parseDeck('# T\n\n<!-- class: framed -->\n\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\n');
+    const panel = flatScreens(deck)[0]?.panels[0];
+    expect(panel?.kind).toBe('video');
+    expect(panel?.classNames).toEqual(['framed']);
+  });
+
+  it('a `class:` comment before the screen title is swallowed by the marker scan, like a panel reveal marker (§4.1)', () => {
+    // A class comment for the first panel goes after the screen
+    // title — at the top of the screen it sits in the marker
+    // scan, which ignores unknown comments.
+    const deck = parseDeck('<!-- class: highlight -->\n\n# T\n\n- One\n');
+    expect(flatScreens(deck)[0]?.panels[0]?.classNames).toEqual([]);
+  });
+
+  it('a `class:` key inside a panel `reveal:` marker is still ignored (§4.1)', () => {
+    const deck = parseDeck('# T\n\n<!-- reveal: effect: fade-in; class: highlight -->\n\n- One\n');
+    const panel = flatScreens(deck)[0]?.panels[0];
+    expect(panel?.effect).toBe('fade-in');
+    expect(panel?.classNames).toEqual([]);
+  });
+});
