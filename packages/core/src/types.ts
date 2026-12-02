@@ -10,7 +10,7 @@ export type RevealMode = 'step' | 'all';
 /** The direction a `stack` front card flies when dismissed (§4.2). Ignored by every other effect. */
 export type RevealDirection = 'left' | 'right' | 'up' | 'down';
 export type Theme = 'light' | 'dark';
-export type PanelKind = 'text' | 'image' | 'code' | 'quote';
+export type PanelKind = 'text' | 'image' | 'code' | 'quote' | 'video';
 
 /** A fully resolved reveal setting for one screen (spec §4.3). */
 export interface Reveal {
@@ -26,7 +26,7 @@ export interface Reveal {
 }
 
 /** One block of content inside a panel (spec §2.5). */
-export type BlockType = 'paragraph' | 'list' | 'code' | 'image' | 'quote' | 'heading';
+export type BlockType = 'paragraph' | 'list' | 'code' | 'image' | 'quote' | 'heading' | 'video';
 
 export interface Block {
   type: BlockType;
@@ -63,6 +63,13 @@ export interface Screen {
   reveal: Reveal;
   /** Class names from the reveal marker's `class:` (§4.2). */
   classNames: string[];
+  /**
+   * Speaker notes for this screen (issue #162, §4.4): author
+   * text (Markdown), from a `notes:` comment at the top of the
+   * screen. Never rendered in the deck itself — only the
+   * presenter view shows them (§6.7). Absent = no notes.
+   */
+  notes?: string;
   /**
    * Author-specified maximum column count (issue #154): the
    * cap the layout uses instead of the token default (3) — a
@@ -140,6 +147,19 @@ export interface LayoutInput {
    * Default: the token cap `COLS_MAX` (3).
    */
   maxColumns?: number;
+  /**
+   * A video panel's fixed height (CSS px, issue #163): a video
+   * is 16:9 at full panel width, capped at the image max-height
+   * (`min(45vh, 420px)`) — so the fit reserves exactly the height
+   * the player renders at, and the video never crushes the type
+   * to the floor on a wide screen. The renderer passes true for
+   * panels whose kind is `video`; the layout computes the height
+   * itself (it knows the column width). Default: no video panels.
+   * On a stack screen the pile sizes type from its text panels
+   * only — the pile stretches and scrolls, so a video card's
+   * fixed height is handled by the pile, not the fit.
+   */
+  videoPanels?: boolean[];
   /**
    * Height (CSS px) reserved at the bottom of the screen for the
    * navigation controls plus a small clearance (§7.2). Subtracted

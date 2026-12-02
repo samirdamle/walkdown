@@ -910,3 +910,158 @@ describe('panel headings cap at h2 (issue #90)', () => {
     expect(html).not.toContain('<h1');
   });
 });
+
+describe('speaker notes (issue #162, §4.4)', () => {
+  it('a notes comment at the top of a screen lands on Screen.notes, verbatim', () => {
+    const deck = parseDeck(
+      '<!-- notes: Welcome the room: this deck explains Walkdown itself. -->\n\n# Hello\n\n- One\n',
+    );
+    const screen = flatScreens(deck)[0];
+    expect(screen?.notes).toBe('Welcome the room: this deck explains Walkdown itself.');
+  });
+
+  it('semicolons and colons inside a note are just text — the note is not a reveal marker', () => {
+    const deck = parseDeck(
+      '<!-- notes: Remind the room: the demo is live; do not click the menu yet. -->\n\n# Hello\n\n- One\n',
+    );
+    const screen = flatScreens(deck)[0];
+    expect(screen?.notes).toBe('Remind the room: the demo is live; do not click the menu yet.');
+    // And it does not flip the screen into step-reveal on its own.
+    expect(screen?.reveal.mode).toBe('all');
+  });
+
+  it('the first notes comment wins; notes sit beside section and reveal markers, in any order', () => {
+    const deck = parseDeck(
+      '<!-- reveal: step -->\n\n<!-- notes: Second note wins? No — the first does. -->\n\n<!-- notes: Ignored, the second. -->\n\n# Hello\n\n- One\n- Two\n',
+    );
+    const screen = flatScreens(deck)[0];
+    expect(screen?.notes).toBe('Second note wins? No — the first does.');
+    expect(screen?.reveal.mode).toBe('step');
+  });
+
+  it('an empty notes comment means no notes', () => {
+    const deck = parseDeck('<!-- notes:   -->\n\n# Hello\n\n- One\n');
+    expect(flatScreens(deck)[0]?.notes).toBeUndefined();
+  });
+
+  it('a notes comment after the content begins is ignored — notes live at the top of the screen', () => {
+    const deck = parseDeck('# Hello\n\n- One\n\n<!-- notes: Too late, this is a panel comment. -->\n\n- Two\n');
+    expect(flatScreens(deck)[0]?.notes).toBeUndefined();
+  });
+
+  it('notes stay on their own screen and never become panels, steps, or deck content', () => {
+    const deck = parseDeck(
+      '<!-- notes: Screen one note. -->\n\n# One\n\n- A\n\n---\n\n# Two\n\n- B\n\n---\n\n<!-- notes: Screen three note. -->\n\n# Three\n\n- C\n',
+    );
+    const screens = flatScreens(deck);
+    expect(screens.map((s) => s.notes)).toEqual(['Screen one note.', undefined, 'Screen three note.']);
+    expect(screens.map((s) => s.panels.length)).toEqual([1, 1, 1]);
+    expect(totalSteps(deck)).toBe(3);
+    const html = screens.flatMap((s) => s.panels.flatMap((p) => p.blocks.map((b) => b.html))).join('');
+    expect(html).not.toContain('Screen one note');
+    expect(html).not.toContain('Screen three note');
+  });
+});
+
+describe('video markers (issue #163)', () => {
+  it('a `video:` line on its own is a video panel, with the player as its only block', () => {
+    const deck = parseDeck('# T\n\n<!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw -->\n\n- Text\n');
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels).toHaveLength(2);
+    const panel = screen?.panels[0];
+    expect(panel?.kind).toBe('video');
+    expect(panel?.blocks).toHaveLength(1);
+    expect(panel?.blocks[0]?.type).toBe('video');
+    expect(panel?.blocks[0]?.html).toContain(
+      '<iframe src="https://www.youtube-nocookie.com/embed/jNQXAC9IVRw" title="YouTube video" loading="lazy"',
+    );
+    // A video panel has no text: its height is fixed by the fit,
+    // not by text — the fit must not count it as an empty line.
+    expect(panel?.text).toBe('');
+  });
+
+  it('a local .mp4 becomes a `<video>` panel', () => {
+    const deck = parseDeck('# T\n\n<!-- video: ./videos/clip.mp4 -->\n');
+    const panel = flatScreens(deck)[0]?.panels[0];
+    expect(panel?.kind).toBe('video');
+    expect(panel?.blocks[0]?.html).toContain('<video controls preload="metadata" loading="lazy" playsinline');
+    expect(panel?.blocks[0]?.html).toContain('src="./videos/clip.mp4"');
+  });
+
+  it('a non-allowlisted URL is a text panel with the URL as a link, never an embed', () => {
+    const deck = parseDeck('# T\n\n<!-- video: https://example.com/clip.mp4 -->\n');
+    const panel = flatScreens(deck)[0]?.panels[0];
+    expect(panel?.kind).toBe('text');
+    expect(panel?.blocks[0]?.html).toBe('<p><a href="https://example.com/clip.mp4">https://example.com/clip.mp4</a></p>');
+    expect(panel?.blocks[0]?.html).not.toContain('<iframe');
+    expect(panel?.blocks[0]?.html).not.toContain('<video');
+  });
+
+  it('a `javascript:` URL in a video marker renders as plain text, not a live link', () => {
+    const deck = parseDeck('# T\n\n<!-- video: javascript:alert(1) -->\n');
+    const panel = flatScreens(deck)[0]?.panels[0];
+    expect(panel?.kind).toBe('text');
+    expect(panel?.blocks[0]?.html).toBe('<p>javascript:alert(1)</p>');
+  });
+
+  it('an empty `video:` marker is ignored (§3.3): it adds no panel', () => {
+    const deck = parseDeck('# T\n\n<!-- video: -->\n\n- Text\n');
+    expect(flatScreens(deck)[0]?.panels).toHaveLength(1);
+  });
+
+  it('a video marker as the first line of a screen still becomes its panel', () => {
+    // The top-of-screen marker scan ends at a `video:` comment
+    // instead of skipping it — otherwise a video-first screen
+    // would lose its player.
+    const deck = parseDeck('<!-- video: https://youtu.be/jNQXAC9IVRw -->\n\n# T\n\n- Text\n');
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels).toHaveLength(2);
+    expect(screen?.panels[0]?.kind).toBe('video');
+  });
+
+  it('a video marker after the screen reveal marker still becomes a panel', () => {
+    const deck = parseDeck('<!-- reveal: step -->\n\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\n\n# T\n\n- Text\n');
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels).toHaveLength(2);
+    expect(screen?.panels[0]?.kind).toBe('video');
+    expect(screen?.reveal.mode).toBe('step');
+  });
+
+  it('a per-panel reveal marker immediately before a video marker applies to the video panel', () => {
+    const deck = parseDeck('# T\n\n<!-- reveal: effect: zoom-in; duration: 1s -->\n\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\n');
+    const panel = flatScreens(deck)[0]?.panels[0];
+    expect(panel?.kind).toBe('video');
+    expect(panel?.effect).toBe('zoom-in');
+    expect(panel?.durationMs).toBe(1000);
+  });
+
+  it('a video marker inside a list item is literal text, not a panel', () => {
+    const deck = parseDeck('# T\n\n- point <!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw -->\n');
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels).toHaveLength(1);
+    expect(screen?.panels[0]?.kind).toBe('text');
+    expect(screen?.panels[0]?.blocks[0]?.html).toContain('&lt;!-- video:');
+    expect(screen?.panels[0]?.blocks[0]?.html).not.toContain('<iframe');
+  });
+
+  it('a video panel carries the screen’s panel-class like any panel', () => {
+    const deck = parseDeck('<!-- reveal: step; panel-class: big -->\n\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\n\n# T\n');
+    const panel = flatScreens(deck)[0]?.panels[0];
+    expect(panel?.kind).toBe('video');
+    expect(panel?.classNames).toEqual(['big']);
+  });
+
+  it('a semicolon in the URL survives: the marker never splits on `;`', () => {
+    const deck = parseDeck('# T\n\n<!-- video: ./clip;v2.mp4 -->\n');
+    const panel = flatScreens(deck)[0]?.panels[0];
+    expect(panel?.kind).toBe('video');
+    expect(panel?.blocks[0]?.html).toContain('src="./clip;v2.mp4"');
+  });
+
+  it('the URL is the first token: trailing words are ignored', () => {
+    const deck = parseDeck('# T\n\n<!-- video: https://youtu.be/jNQXAC9IVRw some words -->\n');
+    const panel = flatScreens(deck)[0]?.panels[0];
+    expect(panel?.kind).toBe('video');
+    expect(panel?.blocks[0]?.html).toContain('src="https://www.youtube-nocookie.com/embed/jNQXAC9IVRw"');
+  });
+});

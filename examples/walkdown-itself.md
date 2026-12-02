@@ -15,6 +15,8 @@ stylesheets:
 
 <!-- reveal: all; class: hero -->
 
+<!-- notes: Welcome the room: this deck explains Walkdown itself. The whole deck is one Markdown file — this screen is its first line. -->
+
 # Walkdown
 
 ## Walkdown
@@ -212,10 +214,13 @@ defaults:
 
 ---
 
-# A video, one tap away
+# A video, right here
 
-- [![Me at the zoo, the first video on YouTube](https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg)](https://www.youtube.com/watch?v=jNQXAC9IVRw)
-- Tap the thumbnail and YouTube opens. The deck links out instead of embedding: raw HTML is not part of the format, so a video arrives as a link — and nothing downloads until you ask for it.
+<!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw -->
+
+<!-- video: ./videos/walkdown-sample.mp4 -->
+
+- The video plays here, not in another tab: a `video:` marker embeds it — the YouTube video, and a local clip made for this deck (two seconds, dark blue). Raw HTML is still not part of the format, so the marker is the way a video arrives — and the player loads lazily, only when this screen is showing.
 
 ---
 

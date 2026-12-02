@@ -19,14 +19,21 @@ describe('examples/walkdown-itself.md', () => {
     expect(deck.sections.map((s) => s.screens.length)).toEqual([3, 4, 2, 6, 5]);
   });
 
-  it('parses to 67 panels and 67 steps', () => {
+  it('parses to 68 panels and 68 steps', () => {
     const panelCount = screens.reduce((sum, s) => sum + s.panels.length, 0);
-    expect(panelCount).toBe(67);
-    expect(totalSteps(deck)).toBe(67);
+    expect(panelCount).toBe(68);
+    expect(totalSteps(deck)).toBe(68);
+  });
+
+  it('the hero screen carries speaker notes; no other screen does (issue #162)', () => {
+    expect(screens[0]?.notes).toBe(
+      'Welcome the room: this deck explains Walkdown itself. The whole deck is one Markdown file — this screen is its first line.',
+    );
+    expect(screens.slice(1).map((s) => s.notes)).toEqual(Array(19).fill(undefined));
   });
 
   it('has the right panel counts per screen', () => {
-    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 3, 3, 4, 4, 3, 3, 3, 3, 2, 3, 2]);
+    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 3, 3, 4, 4, 3, 3, 3, 3, 3, 3, 2]);
   });
 
   it('has the right screen titles', () => {
@@ -48,7 +55,7 @@ describe('examples/walkdown-itself.md', () => {
       'Your first deck',
       'Links in the text',
       'Pictures in the deck',
-      'A video, one tap away',
+      'A video, right here',
       'A screen of its own',
       'Back to default',
     ]);
@@ -259,11 +266,11 @@ describe('examples/walkdown-itself.md', () => {
     expect(deck.sections[4]?.screens.map((s) => s.title)).toEqual([
       'Links in the text',
       'Pictures in the deck',
-      'A video, one tap away',
+      'A video, right here',
       'A screen of its own',
       'Back to default',
     ]);
-    expect(deck.sections[4]?.screens.map((s) => s.panels.length)).toEqual([3, 3, 2, 3, 2]);
+    expect(deck.sections[4]?.screens.map((s) => s.panels.length)).toEqual([3, 3, 3, 3, 2]);
     // The Examples section sets no class of its own: the first
     // three screens and the revert screen carry none, and the
     // showcase screen's class is its own.
@@ -302,20 +309,36 @@ describe('examples/walkdown-itself.md', () => {
     expect(html[2]).toContain('<img alt="Walkdown cover art" src="./images/cover(dark).svg">');
   });
 
-  it('the video screen links out to YouTube through a thumbnail (issue #155)', () => {
+  it('the video screen embeds YouTube and a local clip through the `video:` marker (issue #163)', () => {
     const screen = screens[17];
-    expect(screen?.title).toBe('A video, one tap away');
-    expect(screen?.panels).toHaveLength(2);
-    const html = screen?.panels[0]?.blocks[0]?.html ?? '';
-    // A linked image composes: the image renders inside the link,
-    // so the thumbnail is the link. No iframe anywhere — raw HTML
-    // is not part of the format (spec §2.7), so the deck links out
-    // and says so in its second panel.
-    expect(html).toBe(
-      '<p><a href="https://www.youtube.com/watch?v=jNQXAC9IVRw"><img alt="Me at the zoo, the first video on YouTube" src="https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg"></a></p>',
+    expect(screen?.title).toBe('A video, right here');
+    expect(screen?.panels).toHaveLength(3);
+    // The YouTube panel is a video panel: the marker becomes an
+    // iframe to the privacy-enhanced embed — no linked thumbnail
+    // any more, and no raw HTML anywhere (spec §2.7).
+    const youTube = screen?.panels[0];
+    expect(youTube?.kind).toBe('video');
+    expect(youTube?.blocks[0]?.type).toBe('video');
+    expect(youTube?.blocks[0]?.html).toBe(
+      '<div class="wd-video"><iframe src="https://www.youtube-nocookie.com/embed/jNQXAC9IVRw" title="YouTube video" loading="lazy" allowfullscreen allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"></iframe></div>',
     );
-    expect(html).not.toContain('<iframe');
-    expect(screen?.panels[1]?.text).toContain('raw HTML is not part of the format');
+    expect(youTube?.text).toBe('');
+    // The local clip is a `<video>` panel: a 2-second sample
+    // under demo/, page-relative — the renderer emits it
+    // verbatim and the browser resolves it against the demo
+    // page, not the deck URL, and demo/videos/ is copied to
+    // the published site alongside the demo.
+    const local = screen?.panels[1];
+    expect(local?.kind).toBe('video');
+    expect(local?.blocks[0]?.html).toBe(
+      '<div class="wd-video"><video controls preload="metadata" loading="lazy" playsinline width="1280" height="720" src="./videos/walkdown-sample.mp4" title="Video"></video></div>',
+    );
+    // The text panel still says raw HTML is not part of the
+    // format — the marker is the way a video arrives now — and
+    // that the player loads lazily.
+    expect(screen?.panels[2]?.kind).toBe('text');
+    expect(screen?.panels[2]?.text).toContain('Raw HTML is still not part of the format');
+    expect(screen?.panels[2]?.text).toContain('loads lazily');
   });
 
   it('the showcase screen re-themes one screen only, and the next screen reverts (issue #155)', () => {

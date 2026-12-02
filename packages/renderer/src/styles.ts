@@ -421,6 +421,33 @@ export const DEFAULT_CSS = `
   border-radius: calc(var(--wd-radius-panel) / 2);
   margin: 0 auto;
 }
+/* Video player (issue #163): 16:9 at full panel width, capped
+   at the image max-height — the same cap the fit reserves, so
+   the player never overflows the screen it was fitted for.
+   When the cap binds, the box is wider than 16:9; the player
+   letterboxes inside it (the iframe does it itself, the video
+   via object-fit), so the picture is never stretched. The
+   black background is the letterbox colour, and the box is
+   rounded like an image. */
+.wd-panel--video .wd-video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: var(--wd-image-max-height);
+  margin: 0 auto;
+  background: #000;
+  border-radius: calc(var(--wd-radius-panel) / 2);
+  overflow: hidden;
+}
+.wd-panel--video .wd-video iframe,
+.wd-panel--video .wd-video video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.wd-panel--video .wd-video video {
+  object-fit: contain;
+}
 .wd-panel a { color: var(--_wd-color-accent); }
 .wd-panel h1, .wd-panel h2, .wd-panel h3, .wd-panel h4 {
   font-family: var(--_wd-font-family-title);
