@@ -177,6 +177,76 @@ describe('<walkdown-deck> with the sample deck', () => {
     }
   });
 
+  it('paints the deck background the incoming screen’s colour on a screen change (issue #159)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    // jsdom does not compute shadow-DOM stylesheet rules, so the
+    // deck CSS that paints a dark screen (.dark → #18181c) is
+    // invisible here: stub the computed background a real browser
+    // returns for a dark screen. The stub delegates to the real
+    // implementation for every other element (the layout engine
+    // reads the root font size through the same function).
+    const real = window.getComputedStyle.bind(window);
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((elt, pseudo) => {
+      if (elt === screenEl(el)) return { backgroundColor: 'rgb(24, 24, 28)' } as CSSStyleDeclaration;
+      return real(elt, pseudo);
+    });
+    // Screen 10 is the first Customize screen (dark class).
+    el.jumpTo(9);
+    expect(deckEl(el).style.background).toBe('rgb(24, 24, 28)');
+    // A step change on the same screen does not re-sync: change
+    // what the stub returns, step forward, and the deck keeps the
+    // dark colour it synced on the screen change.
+    spy.mockImplementation((elt, pseudo) => {
+      if (elt === screenEl(el)) return { backgroundColor: 'rgb(255, 0, 0)' } as CSSStyleDeclaration;
+      return real(elt, pseudo);
+    });
+    el.next();
+    expect(deckEl(el).style.background).toBe('rgb(24, 24, 28)');
+  });
+
+  it('clears the deck background on a light screen after a dark one (issue #159)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const real = window.getComputedStyle.bind(window);
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((elt, pseudo) => {
+      if (elt === screenEl(el)) return { backgroundColor: 'rgb(24, 24, 28)' } as CSSStyleDeclaration;
+      return real(elt, pseudo);
+    });
+    el.jumpTo(9);
+    expect(deckEl(el).style.background).toBe('rgb(24, 24, 28)');
+    // Screen 9 is light: its computed background is transparent,
+    // so the inline background is cleared and the deck falls back
+    // to its theme background.
+    spy.mockImplementation((elt, pseudo) => {
+      if (elt === screenEl(el)) return { backgroundColor: 'rgba(0, 0, 0, 0)' } as CSSStyleDeclaration;
+      return real(elt, pseudo);
+    });
+    el.jumpTo(8);
+    expect(deckEl(el).style.background).toBe('');
+  });
+
+  it('paints the deck background the showcase screen’s colour too (issue #159)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((elt, pseudo) => {
+      if (elt === screenEl(el)) return { backgroundColor: 'rgb(11, 37, 69)' } as CSSStyleDeclaration;
+      return real(elt, pseudo);
+    });
+    const idx = el.screens.findIndex((s) => s.title === 'A screen of its own');
+    expect(idx).toBe(18);
+    el.jumpTo(idx);
+    expect(deckEl(el).style.background).toBe('rgb(11, 37, 69)');
+  });
+
+  it('the screen enter animation still plays on a screen change (issue #159)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    // The fix matches the backdrop behind the fade; it does not
+    // remove the fade itself — crossing a screen boundary with
+    // Next still adds the forward enter class.
+    el.next();
+    expect(el.state.screenIndex).toBe(1);
+    expect(screenEl(el).classList.contains('wd-screen-enter--forward')).toBe(true);
+  });
+
   it('the showcase theme reaches the Shadow DOM as the deck stylesheet, sanitised (issue #155)', () => {
     const el = createDeck(SAMPLE_DECK);
     // _applyDeckStyles runs fire-and-forget, but the inline style

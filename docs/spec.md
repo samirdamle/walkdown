@@ -1150,6 +1150,15 @@ cannot be met, go one rung down.
   its enter animation backwards. Screens cross-fade / slide a
   short distance on screen change; the direction follows the
   walk (forward = in from the right, back = in from the left).
+  The screen change fades the incoming screen in from
+  transparent, so the deck behind it shows through: the deck
+  background follows the incoming screen's own background
+  (issue #159) — on a screen change the renderer paints the
+  deck the screen's computed background colour (the deck CSS
+  that paints a dark screen — the `.dark` rule, a custom screen
+  class — is the source of truth), falling back to the theme
+  background when the screen has none. A dark screen therefore
+  never flashes light while it fades in.
 - **Reduced motion:** `prefers-reduced-motion: reduce` → no
   enter / exit animation at all. Steps still advance; content
   simply appears. Reveal auto-scroll is instant, never smooth,
