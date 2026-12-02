@@ -14,6 +14,15 @@ export type { SanitizeOptions } from './sanitize.js';
 export { loadStylesheets, fetchStylesheet, resolveStylesheetUrl } from './loader.js';
 export type { LoadedStylesheet } from './loader.js';
 export { DEFAULT_CSS } from './styles.js';
+export {
+  PresenterChannel,
+  presenterPreviewHtml,
+  formatElapsed,
+  presenterPageUrl,
+  newPresenterChannelId,
+  PRESENTER_CHANNEL_PREFIX,
+} from './presenter.js';
+export type { PresenterMessage } from './presenter.js';
 
 /** Register `<walkdown-deck>` if it is not already defined. Safe to call twice. */
 export function defineWalkdownDeck(): void {

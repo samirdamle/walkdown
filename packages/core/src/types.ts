@@ -64,6 +64,13 @@ export interface Screen {
   /** Class names from the reveal marker's `class:` (§4.2). */
   classNames: string[];
   /**
+   * Speaker notes for this screen (issue #162, §4.4): author
+   * text (Markdown), from a `notes:` comment at the top of the
+   * screen. Never rendered in the deck itself — only the
+   * presenter view shows them (§6.7). Absent = no notes.
+   */
+  notes?: string;
+  /**
    * Author-specified maximum column count (issue #154): the
    * cap the layout uses instead of the token default (3) — a
    * maximum, not an exact count, so a narrow container still

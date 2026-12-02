@@ -70,6 +70,8 @@ import { DeckFacts } from './facts.js';
 import { PointerTracker } from './gestures.js';
 import { LayoutController } from './layout.js';
 import { NavMenu } from './nav-menu.js';
+import { PresenterChannel, newPresenterChannelId, presenterPageUrl } from './presenter.js';
+import type { PresenterMessage } from './presenter.js';
 import { panelsHtml } from './render.js';
 import { panelContentRect, prefersReducedMotion, scrollPanelIntoView } from './scroll.js';
 import { animateStackStep, isStackScreen, stackPanelsHtml } from './stack.js';
@@ -141,6 +143,14 @@ export class WalkdownDeckElement extends HTMLElement {
   private _idleTimer: ReturnType<typeof setTimeout> | null = null;
   private _stylesLoaded = false;
   private _srcLoading: string | null = null;
+  /** Presenter view (§6.7, issue #162): the open window and its sync channel, null when no presenter is open. */
+  private _presenterWindow: Window | null = null;
+  private _presenterChannel: PresenterChannel | null = null;
+  private _presenterChannelName: string | null = null;
+  /** Whether this element owns the deck on its presenter channel (it opened the presenter) — only the owner answers `hello` with the deck; a joined presenter window never does. */
+  private _presenterOwnsDeck = false;
+  /** When the presentation started (`Date.now()` at deck load): the presenter's elapsed timer counts from here, not from when the presenter window opened. */
+  private _presentationStartedAt: number | null = null;
 
   constructor() {
     super();
@@ -278,6 +288,10 @@ export class WalkdownDeckElement extends HTMLElement {
     this._facts = deck === null ? null : new DeckFacts(deck);
     this._deckUrl = deckUrl;
     this._stylesLoaded = false;
+    // A new deck is a new presentation: the elapsed timer
+    // (§6.7) counts from here, not from when the presenter
+    // window happens to open.
+    this._presentationStartedAt = Date.now();
     this._state = startState();
     if (deck !== null && !isEmptyDeck(deck)) {
       // Restore a deep link on load (§1.4); an out-of-range link clamps.
@@ -334,6 +348,138 @@ export class WalkdownDeckElement extends HTMLElement {
 
   zoomOutStep(): void {
     this._setZoom(zoomOut(this._state.zoom));
+  }
+
+  // --- Presenter view (§6.7, issue #162) --------------------------------
+
+  /**
+   * The presenter channel this element is on, or null when no
+   * presenter is open or joined — the session id, for tests and
+   * for a host page that wants to listen in.
+   */
+  get presenterChannelName(): string | null {
+    return this._presenterChannelName;
+  }
+
+  /**
+   * Open the presenter view in a second window (§6.7): the
+   * current screen, the next screen, the current screen's
+   * notes, and the timers. Returns the window, or null when
+   * the popup was blocked — the deck is unaffected either way.
+   * Reuses the open presenter window (focusing it) instead of
+   * opening a second one. `pageUrl` overrides the presenter
+   * page's URL (default: `presenter.html` beside the host page);
+   * the channel id is appended as `?channel=`.
+   */
+  openPresenter(pageUrl?: string): Window | null {
+    if (this._presenterWindow !== null && !this._presenterWindow.closed) {
+      this._presenterWindow.focus();
+      return this._presenterWindow;
+    }
+    const channelId = newPresenterChannelId();
+    let url: string;
+    try {
+      const base = pageUrl ?? new URL('presenter.html', document.baseURI).href;
+      url = presenterPageUrl(channelId, base);
+    } catch {
+      return null;
+    }
+    let win: Window | null = null;
+    try {
+      win = window.open(url, 'walkdown-presenter');
+    } catch {
+      win = null;
+    }
+    if (win === null) return null; // popup blocked
+    this._presenterWindow = win;
+    this._joinPresenterChannel(channelId, true);
+    return win;
+  }
+
+  /** Close the presenter window (when still open) and leave the channel. */
+  closePresenter(): void {
+    this._leavePresenterChannel();
+    if (this._presenterWindow !== null && !this._presenterWindow.closed) {
+      this._presenterWindow.close();
+    }
+    this._presenterWindow = null;
+  }
+
+  /**
+   * Join a presenter session opened elsewhere — the presenter
+   * page's deck element calls this with the channel id from its
+   * `?channel=`. A joined element applies remote state and
+   * broadcasts its own navigation, but never answers `hello`:
+   * only the element that opened the presenter owns the deck.
+   * Joining also asks for the deck (`hello`), so the owner
+   * replies with it at once.
+   */
+  joinPresenterChannel(channelId: string): void {
+    this._joinPresenterChannel(channelId, false);
+    this._presenterChannel?.post({ type: 'hello' });
+  }
+
+  /**
+   * Apply a state received from the other window (§6.7): a jump
+   * (no reveal animation, §6.2), and never re-broadcast — that
+   * is what stops the two windows ping-ponging the same state.
+   * The presenter page calls this when a `state` message
+   * arrives; the element calls it for its own channel too.
+   */
+  applyRemoteState(state: WalkState): void {
+    this._applyState(state, { animate: false, jump: true, remote: true });
+  }
+
+  /** Join a presenter channel as owner (opened it) or joiner (was opened by it). */
+  private _joinPresenterChannel(channelId: string, ownsDeck: boolean): void {
+    this._leavePresenterChannel();
+    const name = `walkdown-presenter:${channelId}`;
+    const channel = new PresenterChannel(name);
+    this._presenterOwnsDeck = ownsDeck;
+    channel.onMessage((msg: PresenterMessage) => {
+      if (msg.type === 'hello') {
+        // The presenter window just opened: send it the deck,
+        // the state, and the presentation start time — but only
+        // when this element owns the deck. A joined presenter
+        // window never answers `hello` (it has no deck to give
+        // until the owner sends it).
+        if (this._presenterOwnsDeck && this._deck !== null) {
+          channel.post({
+            type: 'deck',
+            deck: this._deck,
+            deckUrl: this._deckUrl,
+            state: this._state,
+            startedAt: this._presentationStartedAt ?? Date.now(),
+          });
+        }
+      } else if (msg.type === 'state') {
+        this.applyRemoteState(msg.state);
+      } else if (msg.type === 'deck') {
+        // The owner answered this window's `hello`: hand the
+        // deck to the host page (the presenter page loads it
+        // into this element) as an event, so the page never
+        // needs its own channel.
+        this.dispatchEvent(
+          new CustomEvent('presenter-deck', {
+            detail: { deck: msg.deck, deckUrl: msg.deckUrl, state: msg.state, startedAt: msg.startedAt },
+          }),
+        );
+      }
+    });
+    this._presenterChannel = channel;
+    this._presenterChannelName = name;
+  }
+
+  private _leavePresenterChannel(): void {
+    this._presenterChannel?.close();
+    this._presenterChannel = null;
+    this._presenterChannelName = null;
+    this._presenterOwnsDeck = false;
+  }
+
+  /** Broadcast the current state to the presenter channel, when one is open. */
+  private _broadcastState(): void {
+    this._presenterChannel?.post({ type: 'state', state: this._state });
   }
 
   // --- Lifecycle --------------------------------------------------------
@@ -423,6 +569,10 @@ export class WalkdownDeckElement extends HTMLElement {
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
     if (this._idleTimer !== null) clearTimeout(this._idleTimer);
+    // Leaving the page leaves the presenter channel (§6.7):
+    // the presenter window keeps its last state but stops
+    // syncing — the window itself is the user's to close.
+    this._leavePresenterChannel();
   }
 
   // --- Loading ----------------------------------------------------------
@@ -520,7 +670,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this._layout.updateScrollCue();
   }
 
-  private _applyState(next: WalkState, opts: { animate: boolean; jump?: boolean }): void {
+  private _applyState(next: WalkState, opts: { animate: boolean; jump?: boolean; remote?: boolean }): void {
     if (this._deck === null) return;
     const prev = this._state;
     const clamped = clampState(this._deck, next);
@@ -538,6 +688,19 @@ export class WalkdownDeckElement extends HTMLElement {
       // Any navigation dismisses the menu (§6.6) — it is a
       // transient overlay, and the walk has moved on.
       if (this._navMenu.isOpen) this._navMenu.close();
+    }
+    // A local navigation goes to the presenter window too (§6.7):
+    // a remote state (applied from the other window) never
+    // re-broadcasts, so the two windows cannot ping-pong it.
+    // Either way the host page hears about it — the presenter
+    // page listens for `presenter-state` to refresh its side
+    // (the next preview, the notes, the per-screen timer),
+    // which lives outside the element.
+    if (changed) {
+      if (!opts.remote) this._broadcastState();
+      if (this._presenterChannel !== null) {
+        this.dispatchEvent(new CustomEvent('presenter-state', { detail: { state: this._state } }));
+      }
     }
     this._render({ animate: opts.animate, jump: opts.jump ?? false, prev });
     // The fit is fixed per screen from its total content (§7.2):
@@ -579,6 +742,9 @@ export class WalkdownDeckElement extends HTMLElement {
   private _setZoom(zoom: number): void {
     if (zoom === this._state.zoom) return;
     this._state = { ...this._state, zoom };
+    // Zoom is part of the walk state (§1.2): the presenter
+    // window follows it like any navigation (§6.7).
+    this._broadcastState();
     this._render({ animate: false, prev: this._state });
     this._applyLayout();
   }
@@ -999,6 +1165,15 @@ export class WalkdownDeckElement extends HTMLElement {
       case 'Subtract':
         e.preventDefault();
         this.zoomOutStep();
+        break;
+      case 'p':
+      case 'P':
+        // Presenter view (§6.7, issue #162): like Space, only
+        // when the target is not interactive — `p` must type
+        // in an input, not open a window.
+        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          this.openPresenter();
+        }
         break;
       default:
         return;

@@ -53,3 +53,47 @@ describe('demo page', () => {
     expect(html).toContain('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
   });
 });
+
+describe('presenter view button (§6.7, issue #162)', () => {
+  it('the demo page has a Presenter view button wired to openPresenter()', () => {
+    const html = demoPage();
+    expect(html).toContain('<button id="wd-presenter-btn" type="button">Presenter view</button>');
+    expect(html).toContain("deck?.openPresenter()");
+  });
+});
+
+describe('presenter page', () => {
+  function presenterPage(): string {
+    try {
+      return readFileSync(fileURLToPath(new URL('../../../demo/presenter.html', import.meta.url)), 'utf8');
+    } catch {
+      return readFileSync(resolve(process.cwd(), '../../demo/presenter.html'), 'utf8');
+    }
+  }
+
+  it('hosts a deck element for the current screen and joins the channel from ?channel=', () => {
+    const html = presenterPage();
+    expect(html).toContain('<walkdown-deck id="wd-presenter-current"></walkdown-deck>');
+    expect(html).toContain("params.get('channel')");
+    expect(html).toContain('joinPresenterChannel(channelId)');
+    // The deck arrives over the channel, never by fetching a
+    // deck URL itself: no src on the element, no fetch of a .md.
+    expect(html).not.toContain('src="../examples');
+    expect(html).not.toContain('.md');
+  });
+
+  it('shows the next-screen preview, the notes, and both timers', () => {
+    const html = presenterPage();
+    expect(html).toContain('presenterPreviewHtml');
+    expect(html).toContain('renderBlocks(screen.notes)');
+    expect(html).toContain('formatElapsed');
+    expect(html).toContain('wd-presenter-elapsed');
+    expect(html).toContain('wd-presenter-screen-time');
+    expect(html).toContain('wd-presenter-position');
+  });
+
+  it('says how to open it when there is no channel to join', () => {
+    const html = presenterPage();
+    expect(html).toContain('Open the presenter view from a deck');
+  });
+});

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+  <title>Walkdown — presenter view</title>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #FAFAF7; color: #1B1B18;
+      display: flex; flex-direction: column;
+    }
+    .wd-presenter-header {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+      padding: 12px 20px; border-bottom: 1px solid #E5E5DF; background: #FFFFFF;
+    }
+    .wd-presenter-timers { display: flex; gap: 28px; }
+    .wd-presenter-label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #5C5C57; }
+    .wd-presenter-elapsed, .wd-presenter-screen-time { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .wd-presenter-screen-time { color: #5C5C57; }
+    .wd-presenter-position { font-size: 14px; color: #5C5C57; white-space: nowrap; }
+    .wd-presenter-main { flex: 1; display: grid; grid-template-columns: 1fr 360px; min-height: 0; }
+    .wd-presenter-current { min-width: 0; min-height: 0; border-right: 1px solid #E5E5DF; }
+    walkdown-deck { display: block; height: 100%; }
+    .wd-presenter-side { min-height: 0; overflow-y: auto; padding: 16px 20px 24px; display: flex; flex-direction: column; gap: 28px; }
+    .wd-presenter-side h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #5C5C57; margin: 0 0 10px; }
+    .wd-presenter-preview-title { font-size: 16px; margin: 0 0 8px; }
+    .wd-presenter-preview-panel { border: 1px solid #E5E5DF; border-radius: 8px; background: #FFFFFF; padding: 12px 14px; margin-bottom: 8px; font-size: 14px; line-height: 1.45; }
+    .wd-presenter-preview-panel ul { margin: 0; padding-left: 20px; }
+    .wd-presenter-preview-panel p { margin: 0 0 8px; }
+    .wd-presenter-preview-panel pre { overflow-x: auto; font-size: 13px; margin: 0; }
+    .wd-presenter-preview-panel img { max-width: 100%; }
+    .wd-presenter-notes-body { font-size: 16px; line-height: 1.55; }
+    .wd-presenter-notes-body p { margin: 0 0 8px; }
+    .wd-presenter-no-notes, .wd-presenter-end { color: #5C5C57; font-style: italic; }
+    .wd-presenter-waiting { position: fixed; inset: 0; display: grid; place-items: center; background: #FAFAF7; font-size: 16px; color: #5C5C57; padding: 24px; text-align: center; }
+    .wd-presenter-waiting[hidden] { display: none; }
+  </style>
+  <!--
+    Walkdown presenter view (issue #162, spec §6.7). Opened by
+    the deck element's openPresenter() — never linked to
+    directly. The channel id arrives as `?channel=`; the page
+    joins that BroadcastChannel, asks for the deck (`hello`),
+    and the deck window replies with the parsed deck, its URL,
+    the current state, and the presentation start time. The
+    deck element in this page is the live current screen
+    (navigable here too — advancing here updates the deck
+    window); the next screen is a content preview, the notes
+    are the current screen's `notes:`, and the timers count
+    from the deck window's load time.
+
+    The page has no animations of its own, and the deck element
+    inside it respects prefers-reduced-motion exactly as the
+    deck window does (§6.7) — remote states arrive as jumps,
+    never as animated reveals.
+  -->
+  <script type="importmap">
+    {
+      "imports": {
+        "@walkdown/core": "../packages/core/dist/index.js",
+        "@walkdown/renderer": "../packages/renderer/dist/index.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="wd-presenter-header">
+    <div class="wd-presenter-timers">
+      <div><span class="wd-presenter-label">Elapsed</span><span class="wd-presenter-elapsed">0:00</span></div>
+      <div><span class="wd-presenter-label">This screen</span><span class="wd-presenter-screen-time">0:00</span></div>
+    </div>
+    <div class="wd-presenter-position">– / –</div>
+  </header>
+  <main class="wd-presenter-main">
+    <section class="wd-presenter-current" aria-label="Current screen">
+      <walkdown-deck id="wd-presenter-current"></walkdown-deck>
+    </section>
+    <aside class="wd-presenter-side">
+      <section class="wd-presenter-next" aria-label="Next screen">
+        <h2>Next</h2>
+        <div class="wd-presenter-preview"></div>
+      </section>
+      <section class="wd-presenter-notes" aria-label="Speaker notes">
+        <h2>Notes</h2>
+        <div class="wd-presenter-notes-body"><p class="wd-presenter-no-notes">No notes for this screen.</p></div>
+      </section>
+    </aside>
+  </main>
+  <div class="wd-presenter-waiting" hidden><p>Open the presenter view from a deck — press P or the Presenter view button.</p></div>
+  <script type="module">
+    import { renderBlocks } from '@walkdown/core';
+    import { formatElapsed, presenterPreviewHtml } from '@walkdown/renderer';
+    import '@walkdown/renderer';
+
+    const params = new URLSearchParams(location.search);
+    const channelId = params.get('channel');
+    const currentEl = document.querySelector('#wd-presenter-current');
+    const previewEl = document.querySelector('.wd-presenter-preview');
+    const notesEl = document.querySelector('.wd-presenter-notes-body');
+    const elapsedEl = document.querySelector('.wd-presenter-elapsed');
+    const screenTimeEl = document.querySelector('.wd-presenter-screen-time');
+    const positionEl = document.querySelector('.wd-presenter-position');
+    const waitingEl = document.querySelector('.wd-presenter-waiting');
+
+    let deck = null;
+    let startedAt = null;
+    let screenEnteredAt = Date.now();
+    let currentScreen = -1;
+
+    function flatScreens(d) {
+      return d.sections.flatMap((s) => s.screens);
+    }
+
+    function renderSide(state) {
+      if (deck === null) return;
+      const screens = flatScreens(deck);
+      const screen = screens[state.screenIndex];
+      const next = screens[state.screenIndex + 1];
+      previewEl.innerHTML =
+        next !== undefined
+          ? presenterPreviewHtml(next)
+          : '<p class="wd-presenter-end">Last screen — the deck ends here.</p>';
+      notesEl.innerHTML =
+        screen?.notes !== undefined
+          ? renderBlocks(screen.notes)
+          : '<p class="wd-presenter-no-notes">No notes for this screen.</p>';
+      positionEl.textContent = `Screen ${state.screenIndex + 1} of ${screens.length}`;
+      if (state.screenIndex !== currentScreen) {
+        currentScreen = state.screenIndex;
+        screenEnteredAt = Date.now();
+      }
+    }
+
+    function tick() {
+      if (startedAt === null) return;
+      elapsedEl.textContent = formatElapsed(Date.now() - startedAt);
+      screenTimeEl.textContent = formatElapsed(Date.now() - screenEnteredAt);
+    }
+    window.setInterval(tick, 1000);
+
+    currentEl.addEventListener('presenter-deck', (e) => {
+      const { deck: d, deckUrl, state, startedAt: start } = e.detail;
+      deck = d;
+      startedAt = start;
+      waitingEl.hidden = true;
+      currentEl.loadDeck(d, deckUrl);
+      currentEl.applyRemoteState(state);
+      renderSide(state);
+      tick();
+    });
+    currentEl.addEventListener('presenter-state', (e) => {
+      renderSide(e.detail.state);
+    });
+
+    if (channelId === null) {
+      waitingEl.hidden = false;
+    } else {
+      currentEl.joinPresenterChannel(channelId);
+      // No reply within 5s: the deck window is gone (or never
+      // answered) — say so instead of showing an empty presenter.
+      window.setTimeout(() => {
+        if (deck === null) waitingEl.hidden = false;
+      }, 5000);
+    }
+  </script>
+</body>
+</html>

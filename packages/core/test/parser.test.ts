@@ -910,3 +910,55 @@ describe('panel headings cap at h2 (issue #90)', () => {
     expect(html).not.toContain('<h1');
   });
 });
+
+describe('speaker notes (issue #162, §4.4)', () => {
+  it('a notes comment at the top of a screen lands on Screen.notes, verbatim', () => {
+    const deck = parseDeck(
+      '<!-- notes: Welcome the room: this deck explains Walkdown itself. -->\n\n# Hello\n\n- One\n',
+    );
+    const screen = flatScreens(deck)[0];
+    expect(screen?.notes).toBe('Welcome the room: this deck explains Walkdown itself.');
+  });
+
+  it('semicolons and colons inside a note are just text — the note is not a reveal marker', () => {
+    const deck = parseDeck(
+      '<!-- notes: Remind the room: the demo is live; do not click the menu yet. -->\n\n# Hello\n\n- One\n',
+    );
+    const screen = flatScreens(deck)[0];
+    expect(screen?.notes).toBe('Remind the room: the demo is live; do not click the menu yet.');
+    // And it does not flip the screen into step-reveal on its own.
+    expect(screen?.reveal.mode).toBe('all');
+  });
+
+  it('the first notes comment wins; notes sit beside section and reveal markers, in any order', () => {
+    const deck = parseDeck(
+      '<!-- reveal: step -->\n\n<!-- notes: Second note wins? No — the first does. -->\n\n<!-- notes: Ignored, the second. -->\n\n# Hello\n\n- One\n- Two\n',
+    );
+    const screen = flatScreens(deck)[0];
+    expect(screen?.notes).toBe('Second note wins? No — the first does.');
+    expect(screen?.reveal.mode).toBe('step');
+  });
+
+  it('an empty notes comment means no notes', () => {
+    const deck = parseDeck('<!-- notes:   -->\n\n# Hello\n\n- One\n');
+    expect(flatScreens(deck)[0]?.notes).toBeUndefined();
+  });
+
+  it('a notes comment after the content begins is ignored — notes live at the top of the screen', () => {
+    const deck = parseDeck('# Hello\n\n- One\n\n<!-- notes: Too late, this is a panel comment. -->\n\n- Two\n');
+    expect(flatScreens(deck)[0]?.notes).toBeUndefined();
+  });
+
+  it('notes stay on their own screen and never become panels, steps, or deck content', () => {
+    const deck = parseDeck(
+      '<!-- notes: Screen one note. -->\n\n# One\n\n- A\n\n---\n\n# Two\n\n- B\n\n---\n\n<!-- notes: Screen three note. -->\n\n# Three\n\n- C\n',
+    );
+    const screens = flatScreens(deck);
+    expect(screens.map((s) => s.notes)).toEqual(['Screen one note.', undefined, 'Screen three note.']);
+    expect(screens.map((s) => s.panels.length)).toEqual([1, 1, 1]);
+    expect(totalSteps(deck)).toBe(3);
+    const html = screens.flatMap((s) => s.panels.flatMap((p) => p.blocks.map((b) => b.html))).join('');
+    expect(html).not.toContain('Screen one note');
+    expect(html).not.toContain('Screen three note');
+  });
+});

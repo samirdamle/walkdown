@@ -606,6 +606,11 @@ export function parseDeck(text: string): Deck {
     let b = 0;
     let sectionMarker: SectionMarker | undefined;
     let revealMarker: ScreenMarker | undefined;
+    // Speaker notes (issue #162, §4.4): a `notes:` comment at
+    // the top of the screen. The first wins; the text after
+    // `notes:` is the note, verbatim — it is not a reveal
+    // parameter, so semicolons inside it are just text.
+    let notes: string | undefined;
     while (b < markerBlocks.length) {
       const block = markerBlocks[b];
       if (block === undefined) break;
@@ -622,6 +627,11 @@ export function parseDeck(text: string): Deck {
         // At most one reveal marker per screen; the first wins (§4.1).
         if (revealMarker === undefined) {
           revealMarker = parseRevealMarker(inside);
+        }
+      } else if (/^notes\s*:/i.test(inside)) {
+        if (notes === undefined) {
+          const text = inside.replace(/^notes\s*:/i, '').trim();
+          if (text !== '') notes = text;
         }
       }
       // Any other comment is ignored; it does not end the marker scan.
@@ -672,6 +682,7 @@ export function parseDeck(text: string): Deck {
       ...(title !== undefined ? { title } : {}),
       panels,
       reveal,
+      ...(notes !== undefined ? { notes } : {}),
       ...(maxColumns !== undefined ? { maxColumns } : {}),
       // Section `class:` cascades to its screens (§11.3): the
       // Section's classes first, then the screen's own. There is

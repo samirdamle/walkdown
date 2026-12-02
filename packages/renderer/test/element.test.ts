@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/index.js';
+import { PresenterChannel } from '../src/presenter.js';
 import { DEFAULT_CSS } from '../src/styles.js';
 import type { WalkdownDeckElement } from '../src/element.js';
 
@@ -2433,5 +2434,166 @@ describe('screen title is the only <h1> (issue #90)', () => {
     expect(h1s[0]?.textContent).toBe('Screen title');
     expect(panels(el)[0]?.querySelector('h2')?.textContent).toBe('Panel heading');
     expect(screenEl(el).querySelector('.wd-panel h1')).toBeNull();
+  });
+});
+
+describe('presenter view (§6.7, issue #162)', () => {
+  /** In-process BroadcastChannel stand-in (same as presenter.test.ts): same-name instances deliver to each other. */
+  class FakeBroadcastChannel {
+    static instances: FakeBroadcastChannel[] = [];
+    name: string;
+    onmessage: ((e: { data: unknown }) => void) | null = null;
+    closed = false;
+    constructor(name: string) {
+      this.name = name;
+      FakeBroadcastChannel.instances.push(this);
+    }
+    postMessage(data: unknown): void {
+      for (const inst of FakeBroadcastChannel.instances) {
+        if (inst !== this && inst.name === this.name && !inst.closed) inst.onmessage?.({ data });
+      }
+    }
+    close(): void {
+      this.closed = true;
+    }
+  }
+
+  const PRESENTER_PAGE = 'https://example.com/demo/presenter.html';
+  let openSpy: ReturnType<typeof vi.spyOn>;
+  let fakeWindow: { closed: boolean; focus: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    FakeBroadcastChannel.instances = [];
+    vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel);
+    fakeWindow = { closed: false, focus: vi.fn(), close: vi.fn() };
+    openSpy = vi.spyOn(window, 'open').mockReturnValue(fakeWindow as unknown as Window);
+  });
+
+  /** A second channel on the element's presenter channel, collecting what the element posts. */
+  function listenTo(el: WalkdownDeckElement): { received: unknown[]; post: (msg: unknown) => void } {
+    const received: unknown[] = [];
+    const name = el.presenterChannelName as string;
+    const listener = new PresenterChannel(name);
+    listener.onMessage((m) => received.push(m));
+    return {
+      received,
+      post: (msg) => listener.post(msg as never),
+    };
+  }
+
+  it('openPresenter opens presenter.html with a channel id and joins the channel', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const win = el.openPresenter(PRESENTER_PAGE);
+    expect(win).toBe(fakeWindow as unknown as Window);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    const url = openSpy.mock.calls[0]?.[0] as string;
+    expect(url).toMatch(/^https:\/\/example\.com\/demo\/presenter\.html\?channel=/);
+    expect(el.presenterChannelName).toBe(`walkdown-presenter:${new URL(url).searchParams.get('channel')}`);
+    // A second call focuses the same window instead of opening another.
+    expect(el.openPresenter(PRESENTER_PAGE)).toBe(fakeWindow as unknown as Window);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(fakeWindow.focus).toHaveBeenCalledTimes(1);
+  });
+
+  it('openPresenter returns null when the popup is blocked, and the deck is unaffected', () => {
+    openSpy.mockReturnValue(null);
+    const el = createDeck(SAMPLE_DECK);
+    expect(el.openPresenter(PRESENTER_PAGE)).toBeNull();
+    expect(el.presenterChannelName).toBeNull();
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    expect(progressText(el)).toBe('1 / 67');
+  });
+
+  it('local navigation broadcasts a state message to the presenter window', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.openPresenter(PRESENTER_PAGE);
+    const listener = listenTo(el);
+    el.next();
+    expect(el.state).toEqual({ screenIndex: 1, stepIndex: 0, zoom: 0 });
+    expect(listener.received).toEqual([{ type: 'state', state: { screenIndex: 1, stepIndex: 0, zoom: 0 } }]);
+  });
+
+  it('a remote state applies as a jump and is never re-broadcast', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.openPresenter(PRESENTER_PAGE);
+    const listener = listenTo(el);
+    listener.post({ type: 'state', state: { screenIndex: 2, stepIndex: 0, zoom: 0 } });
+    expect(el.state).toEqual({ screenIndex: 2, stepIndex: 0, zoom: 0 });
+    // The listener hears nothing back: the element applied the
+    // state without broadcasting it, so the windows cannot
+    // ping-pong the same state forever.
+    expect(listener.received).toEqual([]);
+    // And the jump never animates: no enter class on the screen.
+    expect(screenEl(el).classList.contains('wd-screen-enter--forward')).toBe(false);
+    expect(screenEl(el).classList.contains('wd-screen-enter--backward')).toBe(false);
+  });
+
+  it('hello is answered with the deck, the state, and the presentation start time', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.openPresenter(PRESENTER_PAGE);
+    const listener = listenTo(el);
+    listener.post({ type: 'hello' });
+    expect(listener.received).toHaveLength(1);
+    const msg = listener.received[0] as { type: string; deck: { title?: string }; state: unknown; startedAt: unknown };
+    expect(msg.type).toBe('deck');
+    expect(msg.deck.title).toBe('Walkdown');
+    expect(msg.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    expect(typeof msg.startedAt).toBe('number');
+  });
+
+  it('a joined element asks for the deck and receives it as a presenter-deck event', () => {
+    const owner = createDeck(SAMPLE_DECK);
+    owner.openPresenter(PRESENTER_PAGE);
+    const channelId = (owner.presenterChannelName as string).replace('walkdown-presenter:', '');
+    const joined = createDeck('# Other\n\n- One\n');
+    const events: unknown[] = [];
+    joined.addEventListener('presenter-deck', (e) => events.push((e as CustomEvent).detail));
+    joined.joinPresenterChannel(channelId);
+    expect(events).toHaveLength(1);
+    const detail = events[0] as { deck: { title?: string }; state: unknown };
+    expect(detail.deck.title).toBe('Walkdown');
+    expect(detail.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    // The presenter page loads the deck from the event, then
+    // applies the state: the joined element now shows the deck.
+    joined.loadDeck(detail.deck as never);
+    joined.applyRemoteState(detail.state as never);
+    expect(joined.screens).toHaveLength(20);
+    expect(joined.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+  });
+
+  it('P opens the presenter view; P on a link does not', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'p');
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    // A link is an interactive target (§6.1, issue #73): `p`
+    // must type there, not open a window.
+    const linked = createDeck('# T\n\n- [Example](https://example.com)\n');
+    const link = panels(linked)[0]?.querySelector('a') as HTMLElement;
+    expect(link).toBeDefined();
+    link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'p', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(openSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('closePresenter closes the window, leaves the channel, and stops broadcasts', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.openPresenter(PRESENTER_PAGE);
+    const listener = listenTo(el);
+    el.closePresenter();
+    expect(fakeWindow.close).toHaveBeenCalledTimes(1);
+    expect(el.presenterChannelName).toBeNull();
+    el.next();
+    expect(listener.received).toEqual([]);
+  });
+
+  it('notes never render in the deck — they live on the model only', () => {
+    const el = createDeck(
+      '<!-- notes: Tell the room this deck is one Markdown file. -->\n\n# Hello\n\n- One\n',
+    );
+    expect(el.screens[0]?.notes).toBe('Tell the room this deck is one Markdown file.');
+    const html = screenEl(el).innerHTML;
+    expect(html).not.toContain('Tell the room');
+    expect(progressText(el)).toBe('1 / 1');
   });
 });
