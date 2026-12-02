@@ -20,6 +20,12 @@
  * Rules the generator enforces (fail loudly, never silently):
  * - The JSON schema must be `walkdown.design-tokens/v1`, `token_count`
  *   must equal the number of tokens, and token names must be unique.
+ * - The JSON `themes` array is the theme list: every colour token
+ *   MUST carry a value for every listed theme, each theme needs a
+ *   scheme ('light' | 'dark') and a status, and the generator emits
+ *   one COLORS entry per theme plus THEMES / THEME_SCHEMES /
+ *   PROPOSAL_THEMES. A theme the JSON lacks is a build failure,
+ *   never a silent fallback to light.
  * - Every preferred formula the derivation table consumes must parse
  *   (plain number, `Nunit`, `A + B`, `min(A, B)`, `×N`). Anything else
  *   throws — a token edit that the code cannot express is a build
@@ -69,6 +75,35 @@ export function loadTokens() {
     seen.add(t.name);
   }
   return json;
+}
+
+/**
+ * Validate the `themes` array from the JSON: non-empty, unique
+ * names, each with a scheme ('light' | 'dark') and a status
+ * ('settled' | 'proposal'). The theme list is the single source
+ * of truth for which themes exist — the parser, the element and
+ * the generator all read it (via the emitted THEMES constant),
+ * never a hand-written list.
+ */
+function validateThemes(themes) {
+  if (!Array.isArray(themes) || themes.length === 0) {
+    throw new Error(`design-tokens.json: 'themes' must be a non-empty array`);
+  }
+  const seen = new Set();
+  for (const t of themes) {
+    if (typeof t.name !== 'string' || t.name === '') {
+      throw new Error(`design-tokens.json: theme without a name`);
+    }
+    if (seen.has(t.name)) throw new Error(`design-tokens.json: duplicate theme ${t.name}`);
+    seen.add(t.name);
+    if (t.scheme !== 'light' && t.scheme !== 'dark') {
+      throw new Error(`design-tokens.json: theme "${t.name}" needs scheme 'light' | 'dark'`);
+    }
+    if (t.status !== 'settled' && t.status !== 'proposal') {
+      throw new Error(`design-tokens.json: theme "${t.name}" needs status 'settled' | 'proposal'`);
+    }
+  }
+  return themes;
 }
 
 function num(value, unit) {
@@ -191,7 +226,7 @@ function metaLine(t) {
  * `status` column is the token's status — Proposal constants carry a
  * `// PROPOSAL` comment in the output (see `emit` below).
  */
-function derive(tokens) {
+function derive(tokens, jsonThemes) {
   const byName = new Map(tokens.map((t) => [t.name, t]));
   const get = (name) => {
     const t = byName.get(name);
@@ -219,33 +254,63 @@ function derive(tokens) {
 
   const colorNames = ['bg', 'panel', 'ink', 'muted', 'border', 'accent', 'thumb'];
   const colorTokens = colorNames.map((key) => get(`--wd-color-${key}`));
+  // The theme list comes from the JSON (`themes`): every colour
+  // token MUST carry a value for every listed theme, and the
+  // generator emits one COLORS entry per theme, in JSON order.
+  // A theme's scheme ('light' | 'dark') is what `color-scheme`
+  // takes — the theme name itself is not a CSS value — so the
+  // generator also emits THEME_SCHEMES. Proposal themes are
+  // marked like Proposal tokens: their COLORS entries carry a
+  // `// PROPOSAL` comment and their names land in
+  // PROPOSAL_THEMES.
+  const themes = validateThemes(jsonThemes);
   for (const t of colorTokens) {
-    if (!t.values || t.values.light === undefined || t.values.dark === undefined) {
-      throw new Error(`${t.name}: colour token needs values.light and values.dark`);
+    for (const theme of themes) {
+      if (!t.values || t.values[theme.name] === undefined) {
+        throw new Error(`${t.name}: colour token needs a value for theme "${theme.name}"`);
+      }
     }
   }
   const colorLines = [];
-  for (const theme of ['light', 'dark']) {
-    colorLines.push(`  ${theme}: {`);
+  for (const theme of themes) {
+    if (theme.status === 'proposal') colorLines.push(`  // PROPOSAL — theme "${theme.name}"`);
+    colorLines.push(`  ${theme.name}: {`);
     for (const t of colorTokens) {
       const key = t.name.replace('--wd-color-', '');
-      const ratio = t.contrast?.[theme];
+      const ratio = t.contrast?.[theme.name];
       // A Proposal colour must never look Settled: its entry
       // carries the marker (the COLORS comment below says so too).
       const proposal = t.status === 'proposal' ? '; PROPOSAL' : '';
       const note = ratio ? ` // ${ratio.ratio} on bg — ${ratio.wcag}${proposal}` : proposal ? ` // PROPOSAL` : '';
-      colorLines.push(`    ${key}: ${jsString(t.values[theme])},${note}`);
+      colorLines.push(`    ${key}: ${jsString(t.values[theme.name])},${note}`);
     }
     colorLines.push(`  },`);
   }
-  const colorsComment = colorTokens.every((t) => t.status === 'settled')
-    ? `--wd-color-* (settled; values.light/dark; contrast ratios in the JSON)`
-    : `--wd-color-* (values.light/dark; contrast ratios in the JSON; Proposal entries marked PROPOSAL)`;
+  const colorsComment = `--wd-color-* (one entry per theme in design-tokens.json 'themes'; contrast ratios in the JSON; Proposal entries marked PROPOSAL)`;
   out.push({
     name: 'COLORS',
     type: 'Record<Theme, ColorSet>',
     value: `{\n${colorLines.join('\n')}\n}`,
     comment: colorsComment,
+  });
+  out.push({
+    name: 'THEMES',
+    type: 'readonly Theme[]',
+    value: `[${themes.map((t) => jsString(t.name)).join(', ')}]`,
+    comment: `Theme names, in design-tokens.json 'themes' order — the single list the parser and the element validate theme names against`,
+  });
+  out.push({
+    name: 'THEME_SCHEMES',
+    type: `Record<Theme, 'light' | 'dark'>`,
+    value: `{\n${themes.map((t) => `  ${t.name}: ${jsString(t.scheme)},`).join('\n')}\n}`,
+    comment: `The CSS color-scheme each theme takes — the theme name itself is not a CSS value (spec §11.2)`,
+  });
+  out.push({
+    name: 'PROPOSAL_THEMES',
+    type: 'readonly Theme[]',
+    value: `[${themes.filter((t) => t.status === 'proposal').map((t) => jsString(t.name)).join(', ')}]`,
+    comment: `Proposal themes — palettes Samir has not settled (issue #164)`,
+    proposal: true,
   });
 
   const scalar = (constName, tokenName, field, parse) => {
@@ -378,7 +443,7 @@ function derive(tokens) {
 }
 
 export function generateTokens(json) {
-  const { tokens, constants } = derive(json.tokens);
+  const { tokens, constants } = derive(json.tokens, json.themes);
   const proposalNames = tokens.filter((t) => t.status === 'proposal').map((t) => t.name);
   const lines = [];
   lines.push(`/**`);
@@ -393,6 +458,8 @@ export function generateTokens(json) {
   lines.push(` * Proposal tokens are marked twice: they appear in PROPOSAL_TOKENS`);
   lines.push(` * below, and every constant they produce carries a \`// PROPOSAL\``);
   lines.push(` * comment. A Proposal value must never look Settled in this file.`);
+  lines.push(` * Proposal themes are listed in PROPOSAL_THEMES below, and`);
+  lines.push(` * their COLORS entries carry a \`// PROPOSAL\` comment.`);
   lines.push(` *`);
   lines.push(` * Tokens the code does not consume as numbers appear in TOKEN_META`);
   lines.push(` * only (no constant is derived from them):`);

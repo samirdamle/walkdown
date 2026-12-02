@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BOLD_CHAR_WIDTH_EM,
   FONT_BODY_MAX_PX,
+  HEADING_FONT_FACTORS,
   HERO_FONT_FACTOR,
   VIDEO_ASPECT_RATIO,
   codeSizePx,
@@ -9,12 +11,13 @@ import {
   estimateScreenHeight,
   fitFontSize,
   fontScaleFactor,
+  longestHeadingWordLength,
   longestWordLength,
   spaceUnitPx,
   titleFactor,
   videoHeightPx,
 } from '../src/layout.js';
-import type { LayoutResult } from '../src/types.js';
+import type { LayoutResult, Panel } from '../src/types.js';
 
 function layout(width: number, height: number, panels: number, chars = 120, zoom = 0, longestWord = 0, maxColumns?: number) {
   return computeLayout({
@@ -492,36 +495,52 @@ describe('hero fit (issue #143)', () => {
     expect(estimate).toBeLessThanOrEqual(900);
   });
 
-  it('the reported hero fits at 46.2px on a 390px phone', () => {
+  it('the reported hero fits at 42.6px on a 390px phone (issues #143, #178)', () => {
     // The sample deck's first screen — "Walkdown" plus
     // "Simple, magical presentation from Markdown" (51 chars,
     // longest word "presentation", 12 chars) — fitted at 80px
     // on develop and clipped ("Walkdo", "Simple, mag /
-    // presentatio / from Marko"). The honest fit is 46.2px:
+    // presentatio / from Marko"). The #143 fit was 46.2px:
     // the longest word caps it (12 chars × 0.5em × 1.15 over
     // a 318.8px content width), and at 46.2px the rendered
-    // 53.1px text fits the 780px available height.
+    // 53.1px text fits the 780px available height. But the
+    // heading still clipped (#178): "Walkdown" is an h2, and
+    // the fit never modelled its size — at 1.25em bold it is
+    // effectively a 10-char word (8 × 1.25) at the 0.65em bold
+    // advance, a 6.5 bound against the body's 6.0, so the
+    // heading binds and the honest fit is 42.6px. At 42.6px
+    // the panel renders at 49px and the h2 at 61.2px, where
+    // "Walkdown" is 303.7px in Inter Bold (4.959em, measured)
+    // and 297.5px in Open Sans Bold (4.858em) — inside the
+    // 318.8px content width either way.
     const hero = computeLayout({
       containerWidth: 390, containerHeight: 844, panelCount: 1,
       contentLengths: [51], reservedBottomPx: 64,
-      isHero: true, longestWordLength: 12,
+      isHero: true, longestWordLength: 12, longestHeadingWordLength: 10,
     });
-    expect(hero.fontBodyPx).toBe(46.2);
-    expect(hero.fontBodyPx * HERO_FONT_FACTOR).toBeCloseTo(53.1, 0);
+    expect(hero.fontBodyPx).toBe(42.6);
+    expect(hero.fontBodyPx * HERO_FONT_FACTOR).toBeCloseTo(49, 0);
+    expect(hero.fontBodyPx * HERO_FONT_FACTOR * HEADING_FONT_FACTORS[2]).toBeCloseTo(61.2, 0);
   });
 
   it('the longest word caps the fit below the height-only size', () => {
     // The same hero without word information fits at 59.7px
     // on height alone — but "presentation" (12 chars) at
     // 59.7px renders 412px wide in a 318.8px line, so it
-    // clips. With the word bound the fit is 46.2px, where
-    // the word is exactly the line width.
+    // clips. With the body word bound the fit is 46.2px,
+    // where the word is exactly the line width — and with
+    // the heading bound ("Walkdown", 8 chars at h2 1.25em =
+    // 10 effective chars at the 0.65em bold advance) it is
+    // 42.6px, where the heading word fits too.
     const base = { containerWidth: 390, containerHeight: 844, panelCount: 1, contentLengths: [51], reservedBottomPx: 64, isHero: true };
     const heightOnly = computeLayout({ ...base, longestWordLength: 0 });
     const wordCapped = computeLayout({ ...base, longestWordLength: 12 });
+    const headingCapped = computeLayout({ ...base, longestWordLength: 12, longestHeadingWordLength: 10 });
     expect(heightOnly.fontBodyPx).toBeCloseTo(59.7, 0);
     expect(wordCapped.fontBodyPx).toBeLessThan(heightOnly.fontBodyPx);
     expect(wordCapped.fontBodyPx).toBe(46.2);
+    expect(headingCapped.fontBodyPx).toBeLessThan(wordCapped.fontBodyPx);
+    expect(headingCapped.fontBodyPx).toBe(42.6);
   });
 
   it('the word cap never takes the fit below the floor', () => {
@@ -542,6 +561,76 @@ describe('hero fit (issue #143)', () => {
     expect(longestWordLength(['one two three', 'four'])).toBe(5);
     expect(longestWordLength([])).toBe(0);
     expect(longestWordLength(['', '   '])).toBe(0);
+  });
+
+  it('the bold advance covers the measured heading fonts (issue #178)', () => {
+    // "Walkdown" at weight 700 measures 0.620 em/char in
+    // Inter Bold and 0.607 in Open Sans Bold (fontTools,
+    // 2026-12-02) — the two fonts a panel heading can render
+    // in. The constant covers both with margin; if a font
+    // change ever pushes the measured average past it, this
+    // test is the tripwire — raise the constant, not the test.
+    expect(BOLD_CHAR_WIDTH_EM).toBe(0.65);
+    expect(BOLD_CHAR_WIDTH_EM).toBeGreaterThanOrEqual(0.62);
+  });
+
+  it('longestHeadingWordLength counts heading words at their rendered size (issue #178)', () => {
+    // A heading block's markdown carries its level; the
+    // rendered level is what the markdown renderer emits
+    // (`#` demotes to h2, §2.3). The effective length is the
+    // longest word times the level's size factor.
+    const headingPanel = (markdown: string, text: string): Panel => ({
+      kind: 'text',
+      blocks: [{ type: 'heading', markdown, html: '', text }],
+      classNames: [],
+      text,
+    });
+    const textPanel = (text: string): Panel => ({
+      kind: 'text',
+      blocks: [{ type: 'paragraph', markdown: text, html: '', text }],
+      classNames: [],
+      text,
+    });
+    expect(longestHeadingWordLength([headingPanel('## Walkdown', 'Walkdown')])).toBe(10);
+    expect(longestHeadingWordLength([headingPanel('# Walkdown', 'Walkdown')])).toBe(10);
+    expect(longestHeadingWordLength([headingPanel('### Presentation', 'Presentation')])).toBe(13.5);
+    expect(
+      longestHeadingWordLength([
+        headingPanel('## Short', 'Short'),
+        headingPanel('### Presentation', 'Presentation'),
+        textPanel('a verylongwordhere indeed'),
+      ]),
+    ).toBe(13.5);
+    expect(longestHeadingWordLength([textPanel('no headings here')])).toBe(0);
+    expect(longestHeadingWordLength([])).toBe(0);
+  });
+
+  it('a heading caps the fit on a generic screen, not just a hero (issue #178)', () => {
+    // Three panels of 120 chars at 1440px fit at 48.7px on
+    // height alone (the §2.2 table row), and the body word
+    // bound (12 chars) would allow 60.8px — so neither binds.
+    // A 12-char h2 word in one panel is 15 effective chars
+    // at the 0.65em bold advance: a 9.75 bound over a 364.7px
+    // content width caps the fit at 37.4px.
+    const base = { containerWidth: 1440, containerHeight: 900, panelCount: 3, contentLengths: [120, 120, 120], longestWordLength: 12 };
+    const noHeading = computeLayout({ ...base });
+    const withHeading = computeLayout({ ...base, longestHeadingWordLength: 15 });
+    expect(noHeading.fontBodyPx).toBeCloseTo(48.7, 0);
+    expect(withHeading.fontBodyPx).toBeLessThan(noHeading.fontBodyPx);
+    expect(withHeading.fontBodyPx).toBe(37.4);
+  });
+
+  it('the heading cap never takes the fit below the floor (issue #178)', () => {
+    // A 40-char h2 word is 50 effective chars — the bound
+    // caps at ~8.5px, below the 14px floor. The floor wins
+    // (§7.3): the screen scrolls rather than shrinking below
+    // it, like any other overflow at the floor.
+    const fit = computeLayout({
+      containerWidth: 390, containerHeight: 844, panelCount: 1,
+      contentLengths: [40], reservedBottomPx: 64,
+      isHero: true, longestWordLength: 12, longestHeadingWordLength: 50,
+    });
+    expect(fit.fontBodyPx).toBe(14);
   });
 
   it('characters-per-line counts the content width inside the panel padding', () => {

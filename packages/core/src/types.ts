@@ -9,7 +9,8 @@ export type RevealEffect = 'fade-in' | 'slide-in' | 'zoom-in' | 'stack' | 'none'
 export type RevealMode = 'step' | 'all';
 /** The direction a `stack` front card flies when dismissed (§4.2). Ignored by every other effect. */
 export type RevealDirection = 'left' | 'right' | 'up' | 'down';
-export type Theme = 'light' | 'dark';
+/** A built-in theme (issue #164): the names in design-tokens.json `themes`. The generator emits one COLORS entry per theme, and the typecheck fails if this union and the JSON disagree. */
+export type Theme = 'light' | 'dark' | 'ocean' | 'forest' | 'sunset';
 export type PanelKind = 'text' | 'image' | 'code' | 'quote' | 'video';
 
 /** A fully resolved reveal setting for one screen (spec §4.3). */
@@ -196,6 +197,16 @@ export interface LayoutInput {
    * size. Default 0 (no word bound).
    */
   longestWordLength?: number;
+  /**
+   * Longest heading word on the screen, in effective body
+   * characters (from `longestHeadingWordLength`, issue
+   * #178): the longest heading word's length times its
+   * rendered level's size factor. It caps the fit alongside
+   * `longestWordLength`, at the bold advance — headings
+   * render bold, so a heading word bounded at the body
+   * average clips. Default 0 (no headings on the screen).
+   */
+  longestHeadingWordLength?: number;
 }
 
 /** Output of the layout engine: CSS variables + column count (§7.2). */

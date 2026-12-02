@@ -1,4 +1,4 @@
-export { parseDeck, isEmptyDeck, parseDuration, parseColumns } from './parser.js';
+export { parseDeck, isEmptyDeck, parseDuration, parseColumns, parseTheme } from './parser.js';
 export {
   stepsForScreen,
   flatScreens,
@@ -28,6 +28,9 @@ export {
   estimateScreenHeight,
   fontScaleFactor,
   longestWordLength,
+  longestHeadingWordLength,
+  HEADING_FONT_FACTORS,
+  BOLD_CHAR_WIDTH_EM,
   videoHeightPx,
   VIDEO_ASPECT_RATIO,
   HERO_FONT_FACTOR,
@@ -40,6 +43,9 @@ export type { VideoEmbed } from './video.js';
 export {
   themeVars,
   COLORS,
+  THEMES,
+  THEME_SCHEMES,
+  PROPOSAL_THEMES,
   FONT_FLOOR_PX,
   ZOOM_STEP,
   ZOOM_MIN_STEPS,

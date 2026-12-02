@@ -78,7 +78,7 @@ import {
   SPACE_VW,
 } from './tokens.js';
 import { zoomFactor } from './model.js';
-import type { LayoutInput, LayoutResult } from './types.js';
+import type { LayoutInput, LayoutResult, Panel } from './types.js';
 
 /** Re-exported so the public import path is unchanged (the constant now lives in tokens.generated.ts, from `--wd-font-body` max, Proposal). */
 export { FONT_BODY_MAX_PX };
@@ -103,6 +103,44 @@ export function fontScaleFactor(rootFontSizePx: number): number {
 
 /** Average glyph width, in em — the estimation constant (§7.4). */
 const AVG_CHAR_WIDTH_EM = 0.5;
+
+/**
+ * Average glyph width of BOLD text, in em — the estimation
+ * constant for heading words (issue #178). Headings render
+ * bold, and bold advances are wider than the 0.5em body
+ * average: measured 2026-12-02 with fontTools on the word
+ * "Walkdown" at weight 700 — Inter Bold 4.959em (0.620
+ * em/char), Open Sans Bold 4.858em (0.607 em/char), the two
+ * fonts a panel heading can render in (the renderer default
+ * is Inter; the sample deck overrides the title family to
+ * Open Sans). 0.65 covers both with margin. Regular-weight
+ * mixed-case text measures 0.506–0.510 em/char in both fonts,
+ * so the 0.5em body average stands.
+ */
+export const BOLD_CHAR_WIDTH_EM = 0.65;
+
+/**
+ * Panel-heading sizes, as factors of the panel's font size
+ * (issue #178). The renderer's stylesheet sets these exact
+ * factors in em — the sizes are explicit, never the browser's
+ * default — and the fit reads them here, so the two agree
+ * (pinned by a renderer test). h2 is 1.25, not the 1.5em UA
+ * default the hero used to inherit: at 1.5 the hero's body
+ * collapsed to 35.5px on a phone to fit the heading word,
+ * while 1.25 keeps the body at 42.6px for the same absolute
+ * heading size — the word's width fixes the heading's size,
+ * the ratio only trades body against heading. h1 never occurs
+ * in a panel (`#` demotes to h2, §2.3) but is listed so the
+ * scale is complete.
+ */
+export const HEADING_FONT_FACTORS: Readonly<Record<number, number>> = {
+  1: 1.5,
+  2: 1.25,
+  3: 1.125,
+  4: 1,
+  5: 0.875,
+  6: 0.75,
+};
 
 /**
  * The hero panel's rendered size is 1.15× the fitted body
@@ -131,6 +169,40 @@ export function longestWordLength(texts: string[]): number {
   for (const text of texts) {
     for (const word of text.split(/\s+/)) {
       if (word.length > longest) longest = word.length;
+    }
+  }
+  return longest;
+}
+
+/**
+ * Longest heading word on the screen, in EFFECTIVE body
+ * characters (issue #178): for each heading block, the
+ * longest word's length times the rendered heading level's
+ * size factor — the size the word actually renders at,
+ * relative to body text. The rendered level is the level the
+ * markdown renderer emits (`#` demotes to h2, §2.3), read
+ * from the block's markdown; a block with no `#` prefix
+ * cannot occur (the parser only makes heading blocks from
+ * `#`-led lines) and falls back to h2. The caller multiplies
+ * by `BOLD_CHAR_WIDTH_EM`, not the 0.5em body average —
+ * headings render bold, and the fit's word bound must use
+ * the bold advance, or a bold heading word clips even when
+ * the bound says it fits (the hero's "Walkdown" did exactly
+ * that at 46.2px: 8 chars × 1.5em × 0.5em said 319px, the
+ * real bold word is ~390px). Panels with no headings return
+ * 0 — the body word bound covers them.
+ */
+export function longestHeadingWordLength(panels: Panel[]): number {
+  let longest = 0;
+  for (const panel of panels) {
+    for (const block of panel.blocks) {
+      if (block.type !== 'heading') continue;
+      const level = /^#{1,6}/.exec(block.markdown)?.[0].length ?? 2;
+      const factor = HEADING_FONT_FACTORS[Math.max(2, level)] ?? 1;
+      for (const word of block.text.split(/\s+/)) {
+        const effective = word.length * factor;
+        if (effective > longest) longest = effective;
+      }
     }
   }
   return longest;
@@ -247,6 +319,19 @@ export interface FitFontSizeInput {
    * (no word bound — the caller has no word information).
    */
   longestWordLength?: number;
+  /**
+   * Longest HEADING word on the screen, in effective body
+   * characters (from `longestHeadingWordLength`, issue
+   * #178): the longest heading word's length times its
+   * rendered level's size factor. It caps the fit alongside
+   * `longestWordLength`, but at the BOLD advance
+   * (`BOLD_CHAR_WIDTH_EM`): headings render bold, and a
+   * heading word is wider per character than body text, so
+   * bounding it at the 0.5em body average clips it — the
+   * hero's "Walkdown" (8 chars, h2) is effectively a 10-char
+   * body word at the bold advance. Default 0 (no headings).
+   */
+  longestHeadingWordLength?: number;
 }
 
 /**
@@ -275,18 +360,26 @@ export function fitFontSize(input: FitFontSizeInput): number {
   // body size whose RENDERED size fits, not one that clips
   // once the 1.15× applies.
   const heroFactor = input.heroFactor ?? 1;
-  // The longest-word bound (issue #143): the longest word,
-  // at the fitted size times the hero factor, must fit one
-  // line of the panel's content width (column width minus
-  // both paddings). A word cannot wrap, so without this the
-  // fit can return a size that clips a single long word even
-  // when the total height fits. The bound never takes the fit
-  // below the floor: a word longer than the line at the floor
-  // degrades like any other overflow — the floor wins and the
-  // screen scrolls (§7.3).
+  // The longest-word bound (issue #143, extended by #178):
+  // the longest word, at the fitted size times the hero
+  // factor, must fit one line of the panel's content width
+  // (column width minus both paddings). A word cannot wrap,
+  // so without this the fit can return a size that clips a
+  // single long word even when the total height fits. The
+  // bound is the WIDER of the body word (at the 0.5em body
+  // average) and the heading word (at the 0.65em bold
+  // average, on its effective length — word length times its
+  // level's size factor): a bold heading word is wider per
+  // character, and bounding it at the body average is what
+  // clipped the hero's "Walkdown" at 46.2px. The bound never
+  // takes the fit below the floor: a word longer than the
+  // line at the floor degrades like any other overflow —
+  // the floor wins and the screen scrolls (§7.3).
   const wordLength = input.longestWordLength ?? 0;
+  const headingLength = input.longestHeadingWordLength ?? 0;
   const contentWidth = Math.max(1, input.columnWidth - 2 * input.padPanelPx);
-  const wordCeiling = wordLength > 0 ? contentWidth / (wordLength * AVG_CHAR_WIDTH_EM * heroFactor) : ceiling;
+  const wordBound = Math.max(wordLength * AVG_CHAR_WIDTH_EM, headingLength * BOLD_CHAR_WIDTH_EM);
+  const wordCeiling = wordBound > 0 ? contentWidth / (wordBound * heroFactor) : ceiling;
   const effectiveCeiling = Math.min(ceiling, wordCeiling);
   const fits = (f: number): boolean =>
     estimateScreenHeight({ ...input, fontBodyPx: f * heroFactor }) <= height;
@@ -521,6 +614,7 @@ export function computeLayout(input: LayoutInput): LayoutResult {
     fontCeilingPx: ceilingPx,
     heroFactor,
     longestWordLength: input.longestWordLength ?? 0,
+    longestHeadingWordLength: input.longestHeadingWordLength ?? 0,
   });
   const fontBodyPx = floor1(applyZoom(fitBodyPx));
 

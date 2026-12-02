@@ -10,6 +10,8 @@
  * Proposal tokens are marked twice: they appear in PROPOSAL_TOKENS
  * below, and every constant they produce carries a `// PROPOSAL`
  * comment. A Proposal value must never look Settled in this file.
+ * Proposal themes are listed in PROPOSAL_THEMES below, and
+ * their COLORS entries carry a `// PROPOSAL` comment.
  *
  * Tokens the code does not consume as numbers appear in TOKEN_META
  * only (no constant is derived from them):
@@ -105,7 +107,7 @@ export const FONT_FAMILY_BODY = "Inter, system-ui, -apple-system, \"Segoe UI\", 
 export const FONT_FAMILY_TITLE = "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif";
 // --wd-font-family-code (settled; preferred)
 export const FONT_FAMILY_CODE = "ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace";
-// --wd-color-* (values.light/dark; contrast ratios in the JSON; Proposal entries marked PROPOSAL)
+// --wd-color-* (one entry per theme in design-tokens.json 'themes'; contrast ratios in the JSON; Proposal entries marked PROPOSAL)
 export const COLORS: Record<Theme, ColorSet> = {
   light: {
     bg: "#FAFAF7",
@@ -125,7 +127,49 @@ export const COLORS: Record<Theme, ColorSet> = {
     accent: "#7FC8B8", // 9.2:1 on bg — AAA
     thumb: "#7A7A7A", // 4.1:1 on bg — non-text ≥3:1; PROPOSAL
   },
+  // PROPOSAL — theme "ocean"
+  ocean: {
+    bg: "#F2F7F5",
+    panel: "#FFFFFF",
+    ink: "#1B1B18", // 15.9:1 on bg — AAA
+    muted: "#4F5B57", // 6.5:1 on bg — AA
+    border: "#D8E3DE",
+    accent: "#2E7D6B", // 4.6:1 on bg — AA
+    thumb: "#7A7A7A", // 4.0:1 on bg — non-text ≥3:1; PROPOSAL
+  },
+  // PROPOSAL — theme "forest"
+  forest: {
+    bg: "#F3F7F0",
+    panel: "#FFFFFF",
+    ink: "#1B1B18", // 15.9:1 on bg — AAA
+    muted: "#51584A", // 6.8:1 on bg — AA
+    border: "#DCE3D2",
+    accent: "#2E7D32", // 4.7:1 on bg — AA
+    thumb: "#7A7A7A", // 4.0:1 on bg — non-text ≥3:1; PROPOSAL
+  },
+  // PROPOSAL — theme "sunset"
+  sunset: {
+    bg: "#FBF4EC",
+    panel: "#FFFFFF",
+    ink: "#1B1B18", // 15.8:1 on bg — AAA
+    muted: "#5D5347", // 6.9:1 on bg — AA
+    border: "#EADFCE",
+    accent: "#92400E", // 6.5:1 on bg — AA
+    thumb: "#7A7A7A", // 3.9:1 on bg — non-text ≥3:1; PROPOSAL
+  },
 };
+// Theme names, in design-tokens.json 'themes' order — the single list the parser and the element validate theme names against
+export const THEMES: readonly Theme[] = ["light", "dark", "ocean", "forest", "sunset"];
+// The CSS color-scheme each theme takes — the theme name itself is not a CSS value (spec §11.2)
+export const THEME_SCHEMES: Record<Theme, 'light' | 'dark'> = {
+  light: "light",
+  dark: "dark",
+  ocean: "light",
+  forest: "light",
+  sunset: "light",
+};
+// PROPOSAL — Proposal themes — palettes Samir has not settled (issue #164)
+export const PROPOSAL_THEMES: readonly Theme[] = ["ocean", "forest", "sunset"];
 // --wd-font-floor (settled; min)
 export const FONT_FLOOR_PX = 14;
 // --wd-zoom-step (settled; preferred)

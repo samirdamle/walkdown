@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isEmptyDeck, parseColumns, parseDeck } from '../src/parser.js';
+import { isEmptyDeck, parseColumns, parseDeck, parseTheme } from '../src/parser.js';
 import { flatScreens, totalSteps } from '../src/model.js';
 
 describe('frontmatter', () => {
@@ -29,6 +29,28 @@ stylesheets:
     expect(screen?.reveal.mode).toBe('step');
     expect(screen?.reveal.effect).toBe('slide-in');
     expect(screen?.reveal.durationMs).toBe(500);
+  });
+
+  it('parses every built-in theme; an unknown theme is ignored, never an error (issue #164)', () => {
+    // The three new themes resolve, each to its own palette name.
+    for (const theme of ['ocean', 'forest', 'sunset'] as const) {
+      const deck = parseDeck(`---\ntheme: ${theme}\n---\n\n# T\n\n- One\n`);
+      expect(deck.theme).toBe(theme);
+    }
+    // Case-insensitive, like the other frontmatter enums — and
+    // quoted values work too (stripQuotes).
+    expect(parseTheme('OCEAN')).toBe('ocean');
+    expect(parseTheme('"sunset"')).toBe('sunset');
+    expect(parseTheme('light')).toBe('light');
+    expect(parseTheme('dark')).toBe('dark');
+    // Unknown values fall back to the default: no error, no
+    // half-parsed theme (§3.3).
+    expect(parseTheme('midnight')).toBeUndefined();
+    expect(parseTheme('')).toBeUndefined();
+    const deck = parseDeck(`---\ntheme: midnight\n---\n\n# T\n\n- One\n`);
+    expect(deck.theme).toBe('light');
+    // No frontmatter at all: the default theme.
+    expect(parseDeck('# T\n\n- One\n').theme).toBe('light');
   });
 
   it('frontmatter title wins over the first heading', () => {

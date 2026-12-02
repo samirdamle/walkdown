@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { COLORS, HERO_FONT_FACTOR, VIDEO_ASPECT_RATIO, controlSizePx, NAV_MENU_MAX_HEIGHT_CSS, SPACE_MIN_PX, themeVars } from '@walkdown/core';
+import { COLORS, HEADING_FONT_FACTORS, HERO_FONT_FACTOR, VIDEO_ASPECT_RATIO, controlSizePx, NAV_MENU_MAX_HEIGHT_CSS, SPACE_MIN_PX, themeVars } from '@walkdown/core';
 import type { Theme } from '@walkdown/core';
 import { DEFAULT_CSS, themeVarsCss } from '../src/styles.js';
 
@@ -39,6 +39,31 @@ describe('generated token values in the stylesheet', () => {
     const m = /\.wd-screen--hero \.wd-panel \{[^}]*font-size: calc\(var\(--wd-font-body\) \* ([0-9.]+)\);/.exec(DEFAULT_CSS);
     expect(m).not.toBeNull();
     expect(Number(m![1])).toBe(HERO_FONT_FACTOR);
+  });
+
+  it('the panel heading sizes match HEADING_FONT_FACTORS (issue #178)', () => {
+    // Headings inside panels have explicit sizes — never the
+    // browser's default — and the fit in the core accounts
+    // for exactly these factors. Parse each level's size out
+    // of the shipped CSS and assert it agrees with the
+    // constant, so a change to either side without the other
+    // fails here instead of shipping a fit that clips (the
+    // hero's "Walkdown" did exactly that: the CSS said
+    // nothing, the browser said 1.5em, and the fit said
+    // 46.2px). h2 is 1.25em, not the 1.5em UA default: at
+    // 1.5 the hero's body collapsed to 35.5px on a phone to
+    // fit the heading word, while 1.25 keeps it at 42.6px
+    // for the same absolute heading size.
+    expect(HEADING_FONT_FACTORS).toEqual({ 1: 1.5, 2: 1.25, 3: 1.125, 4: 1, 5: 0.875, 6: 0.75 });
+    for (const [level, factor] of Object.entries(HEADING_FONT_FACTORS)) {
+      const m = new RegExp(`\\.wd-panel h${level} \\{ font-size: ([0-9.]+)em; \\}`).exec(DEFAULT_CSS);
+      expect(m).not.toBeNull();
+      expect(Number(m![1])).toBe(factor);
+    }
+    // Headings balance when they wrap (Modern Web Guidance,
+    // typography): a two-line heading balances instead of
+    // stranding a single word on the last line.
+    expect(DEFAULT_CSS).toContain('text-wrap: balance;');
   });
 
   it('the TS control-size function matches the CSS clamp at every width', () => {
@@ -278,6 +303,35 @@ describe('theme vars in a stylesheet layer (issue #75)', () => {
     expect(themeVarsCss('dark')).not.toContain('color-scheme: light');
     for (const theme of ['light', 'dark'] as const) {
       expect(themeVarsCss(theme).split('color-scheme:').length - 1).toBe(1);
+    }
+  });
+
+  it('the built-in themes each get their own layer, with color-scheme from the theme scheme (issue #164)', () => {
+    // A theme name is not a CSS value: ocean, forest and sunset
+    // are light schemes, so their layer declares
+    // color-scheme: light — the UA surfaces match the scheme,
+    // not the name. The fallbacks are the theme's own palette.
+    const palettes = {
+      ocean: { bg: '#F2F7F5', accent: '#2E7D6B' },
+      forest: { bg: '#F3F7F0', accent: '#2E7D32' },
+      sunset: { bg: '#FBF4EC', accent: '#92400E' },
+    } as const;
+    for (const [theme, { bg, accent }] of Object.entries(palettes)) {
+      const css = themeVarsCss(theme as Theme);
+      expect(css).toContain(`--_wd-color-bg: var(--wd-color-bg, ${bg});`);
+      expect(css).toContain(`--_wd-color-accent: var(--wd-color-accent, ${accent});`);
+      expect(css).toContain('.wd-deck {\n  color-scheme: light;\n}');
+      expect(css).not.toContain('color-scheme: dark');
+      expect(css.split('color-scheme:').length - 1).toBe(1);
+    }
+    // And the alias-per-var property holds for every theme, not
+    // just light and dark: one private alias per theme var, with
+    // the theme value as its fallback.
+    for (const theme of ['ocean', 'forest', 'sunset'] as const) {
+      const css = themeVarsCss(theme);
+      for (const [name, value] of Object.entries(themeVars(theme))) {
+        expect(css).toContain(`--_${name.slice(2)}: var(${name}, ${value});`);
+      }
     }
   });
 

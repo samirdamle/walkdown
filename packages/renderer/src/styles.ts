@@ -49,6 +49,7 @@ import {
   STACK_SCALE_STEP,
   STACK_SHADE_STEP,
   STACK_VISIBLE_BEHIND,
+  THEME_SCHEMES,
   themeVars,
 } from '@walkdown/core';
 import type { Theme } from '@walkdown/core';
@@ -80,11 +81,12 @@ import { STACK_DISMISS_DISTANCE, STACK_DISMISS_ROTATE_DEG } from './stack.js';
  * comes from `themeVars()`, so the token-generation drift test
  * still guards them. The layer's one other declaration,
  * `color-scheme` on `.wd-deck` (spec §11.2, issue #85), takes
- * the theme name itself as its value — `light` or `dark` — so
- * the browser themes the UA surfaces inside the deck
- * (scrollbars, form controls, canvas) to match the theme the
- * deck chose. The layer is replaced on a theme change, so the
- * value tracks the theme; this is NOT automatic
+ * the theme's scheme from THEME_SCHEMES — `light` or `dark`,
+ * never the theme name itself (a theme name is not a CSS
+ * value) — so the browser themes the UA surfaces inside the
+ * deck (scrollbars, form controls, canvas) to match the theme
+ * the deck chose. The layer is replaced on a theme change, so
+ * the value tracks the theme; this is NOT automatic
  * `prefers-color-scheme` switching, which stays a deliberate
  * v0.1 non-goal.
  */
@@ -92,7 +94,7 @@ export function themeVarsCss(theme: Theme): string {
   const aliases = Object.entries(themeVars(theme))
     .map(([name, value]) => `  --_${name.slice(2)}: var(${name}, ${value});`)
     .join('\n');
-  return `/* Theme defaults for "${theme}" — generated from themeVars(); the renderer replaces this layer on a theme change. */\n.wd-deck, .wd-deck * {\n${aliases}\n}\n.wd-deck {\n  color-scheme: ${theme};\n}`;
+  return `/* Theme defaults for "${theme}" — generated from themeVars(); the renderer replaces this layer on a theme change. */\n.wd-deck, .wd-deck * {\n${aliases}\n}\n.wd-deck {\n  color-scheme: ${THEME_SCHEMES[theme]};\n}`;
 }
 
 export const DEFAULT_CSS = `
@@ -449,11 +451,31 @@ export const DEFAULT_CSS = `
   object-fit: contain;
 }
 .wd-panel a { color: var(--_wd-color-accent); }
-.wd-panel h1, .wd-panel h2, .wd-panel h3, .wd-panel h4 {
+/* Panel headings have EXPLICIT sizes (issue #178) — never
+   the browser's default. Before this, the rule set no
+   font-size, so an h2 fell back to the UA default 1.5em and
+   the fit (which only knew body-sized text) let its word
+   clip: the hero's "Walkdown" rendered at 1.5 x 1.15 x body
+   and overflowed its panel on a phone. The sizes below are
+   the fit's HEADING_FONT_FACTORS in em, so the fit can
+   reason about heading words instead of guessing them — a
+   change to either side without the other fails the pin
+   test in styles.test.ts. Headings also get text-wrap:
+   balance (Modern Web Guidance, typography): a heading
+   that wraps to two lines balances instead of stranding a
+   single word on the last line. */
+.wd-panel h1, .wd-panel h2, .wd-panel h3, .wd-panel h4, .wd-panel h5, .wd-panel h6 {
   font-family: var(--_wd-font-family-title);
   line-height: var(--wd-line-height-title);
   margin: 0 0 0.5em;
+  text-wrap: balance;
 }
+.wd-panel h1 { font-size: 1.5em; }
+.wd-panel h2 { font-size: 1.25em; }
+.wd-panel h3 { font-size: 1.125em; }
+.wd-panel h4 { font-size: 1em; }
+.wd-panel h5 { font-size: 0.875em; }
+.wd-panel h6 { font-size: 0.75em; }
 
 /* Hidden panels take no space and are not focusable (§5). */
 .wd-panel[hidden] { display: none; }
@@ -615,12 +637,13 @@ export const DEFAULT_CSS = `
 
 /* Dark screens re-theme the panels (issue #111): on a screen
    carrying the .dark class, the panels — and everything inside
-   them — use the dark theme. The deck's theme is light, so the
-   theme-layer aliases resolve light and the panel background
-   stayed light while the text inherited the screen's dark ink
-   (the deck's own .dark rule): near-white on white, unreadable
-   — step 44 / 54, screen 12 "Make it move". F3 re-themed the
-   label and cue with literals; the panels were missed.
+   them — use the dark theme. The deck's theme is a light
+   scheme, so the theme-layer aliases resolve light and the
+   panel background stayed light while the text inherited the
+   screen's dark ink (the deck's own .dark rule): near-white
+   on white, unreadable — step 44 / 54, screen 12 "Make it
+   move". F3 re-themed the label and cue with literals; the
+   panels were missed.
    The fix redefines the private aliases under
    .wd-screen.dark .wd-panel, so the whole panel subtree goes
    dark in one move: the panel background and border, the

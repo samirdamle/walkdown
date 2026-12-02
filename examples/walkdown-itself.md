@@ -1,7 +1,7 @@
 ---
 title: Walkdown
 author: Samir Damle
-theme: light
+theme: ocean
 defaults:
   reveal: step
   effect: fade-in
@@ -230,14 +230,22 @@ defaults:
 
 - This screen wears its own theme: a dark blue background, light sea green headings, Georgia type — set by one class and a few lines of CSS.
 - The class sits on the screen marker; the CSS sets the theme variables on that screen only. Everything inside it follows; nothing outside it changes.
-- The next screen is back to the default theme. A class styles one screen; the deck stays itself.
+- The next screen is back to the deck's theme. A class styles one screen; the deck stays itself.
 
 ---
 
 # Back to default
 
-- This screen carries no class, so it renders in the default theme — same deck, same stylesheet, no overrides.
+- This screen carries no class, so it renders in the deck's theme — same deck, same stylesheet, no overrides.
 - The custom theme never leaks: it lives on one screen's class, and only there.
+
+---
+
+# Built-in themes
+
+- `theme: ocean` — this deck: a pale sea-foam background with the ocean-green accent. The theme you are looking at.
+- `theme: forest` — a pale leaf background with a forest-green accent. Same ink, same white panels, a different mood.
+- `theme: sunset` — a pale peach background with a terracotta accent. One frontmatter line picks the whole palette; a `class:` on a screen still wins over the theme, like the showcase screen before this one.
 
 ```css
 /* Open Sans is this deck's default font — deck-scoped, not the

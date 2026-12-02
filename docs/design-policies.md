@@ -96,6 +96,7 @@ container or the panel count changes.
 | ---- | ------------------- | --- | --- |
 | Screen title | `clamp(24px, 3.2vw + 10px, 120px)` × title factor | 24px | 120px |
 | Panel body | content-fit: largest size that fits the screen's total content (§2.2), less the bottom-controls reserve | 14px **[Settled]** | 80px **[Settled]** |
+| Panel heading (h1–h6) | `1.5 / 1.25 / 1.125 / 1 / 0.875 / 0.75 × panel size` — explicit, never the browser's default (issue #178) | — | — |
 | Panel code | `0.85 × fitted body size` | 14px | — (inherits the body's 80px ceiling) |
 | Caption / small text | `14px` (fixed — the floor raise makes its min and max coincide, so the old `0.85vw + 7px` preferred term can never apply) | 14px | 14px |
 
@@ -105,6 +106,22 @@ getting unreadably small on a phone; the ceiling stops it getting
 absurdly large on a wide monitor. A linear `vw` term (rather than
 a stepped breakpoint scale) is what makes the growth feel
 continuous — the reader never sees type jump.
+
+**Panel headings are explicit sizes (issue #178).** Before this
+the stylesheet set no size for headings in panels, so an h2
+fell back to the browser's default 1.5em — a size the fit
+never knew about — and the hero's "Walkdown" clipped on a
+phone at a 46.2px body fit. The scale above is deliberate:
+h2 at 1.25em, not the 1.5em default — at 1.5 the hero's body
+collapsed to 35.5px on a phone to fit the heading word, while
+1.25 keeps it at 42.6px for the same absolute heading size
+(the word's width fixes the heading's size; the ratio only
+trades body against heading). Headings render bold, so the
+fit bounds heading words at a 0.65em bold advance (measured:
+Inter Bold 0.620, Open Sans Bold 0.607 em/char), not the 0.5em
+body average — see §2.2. The factors live in the core as
+`HEADING_FONT_FACTORS` and in the stylesheet in em, pinned to
+agree by a test.
 
 **The 14px floor [Settled].** No text anywhere renders below
 14px — that is the settled absolute floor (Samir's decision
@@ -180,7 +197,17 @@ estimated at its rendered 1.15× size against the 720px hero
 box; and the longest unbreakable word on the screen caps the
 fit, so a single long word cannot clip — a fit that ignored
 any of the three returned the 80px ceiling for the first
-screen on a phone and clipped it.
+screen on a phone and clipped it. The longest HEADING word
+caps it too, at the bold advance (issue #178): a heading
+renders bold at its level's explicit size (h2 1.25em), so its
+word is wider per character than body text — the hero's
+"Walkdown" (8 chars at h2) binds at 42.6px on a 390px phone,
+where the body word alone ("presentation", 12 chars) would
+allow 46.2px. At 42.6px the h2 renders at 61.2px and the word
+is 303.7px in Inter Bold (297.5px in Open Sans Bold) inside
+the 318.8px content width. At 768×800 the hero fits at 78.8px
+and at 1440×900 at the 80px ceiling — the heading binds only
+on the phone, where the line is shortest.
 The fit runs on the TOTAL content of all panels on the screen
 and is fixed for the screen — revealing another panel never
 changes the type size; the grid, and every visible panel's
@@ -740,6 +767,17 @@ of truth, and `tokens.test.ts` proves the two agree. The
 conversion step should be able to take this table almost
 as-is — a row that cannot be turned into a check is a row that
 needs rewriting, not a row to skip.
+
+Colour tokens (`--wd-color-*`) are not rows in this table:
+each carries one value per theme, and the values live in
+`policies/design-tokens.json` (source of truth) and
+`policies/README.md` (the palette, with contrast ratios).
+The theme list is `light` and `dark` (settled) plus `ocean`,
+`forest` and `sunset` — three light-scheme palettes, PROPOSAL
+(issue #164; Samir has not settled them). A theme composes
+with `class:` overrides: a class still wins over the theme
+for its screen, and `class: dark` always means the dark
+palette, whatever the deck theme is (spec §2.1, §11.2, §11.3).
 
 **Enforcement kinds used below:**
 
