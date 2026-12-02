@@ -650,6 +650,10 @@ export class WalkdownDeckElement extends HTMLElement {
     this.nextBtn.disabled = empty;
     if (empty) {
       this.screenEl.style.display = 'none';
+      // No screen is showing, so no screen colour to follow: clear
+      // the deck background synced by _syncDeckBackground (issue
+      // #159) and let the deck fall back to its theme background.
+      this.deckEl.style.background = '';
       this.progressBarEl.style.width = '0%';
       this.progressTextEl.textContent = '';
       this.progressDescEl.textContent = '';
@@ -721,6 +725,15 @@ export class WalkdownDeckElement extends HTMLElement {
     this.screenEl.classList.remove(...this._lastScreenClasses);
     this._lastScreenClasses = screen.classNames;
     for (const c of screen.classNames) this.screenEl.classList.add(c);
+    // Deck background follows the screen (issue #159): the screen's
+    // enter animation fades it in from transparent over 200ms, so
+    // the deck behind it shows through — and the deck's theme
+    // background is light, which is the white flash on a dark
+    // screen. Painting the deck the screen's own colour on every
+    // screen change makes the bleed-through match the incoming
+    // screen. Step changes keep the same screen (and its
+    // background), so only a screen change re-syncs.
+    if (screenChanged) this._syncDeckBackground();
     if (screenChanged) this.screenEl.scrollTop = 0;
     else this.screenEl.scrollTop = scrollTop;
 
@@ -786,6 +799,25 @@ export class WalkdownDeckElement extends HTMLElement {
     this.deckEl.classList.toggle('wd-deck--end', facts.isAtEnd(this._state));
     this._navMenu.sync(deck, facts, facts.sectionIndexOfScreen(this._state.screenIndex));
     this._updateScrollCue();
+  }
+
+  /**
+   * Paints the deck background the current screen's colour
+   * (issue #159). The screen's enter animation fades it in from
+   * transparent over 200ms, and the deck behind it shows through
+   * — the deck's light theme background, which is the white flash
+   * on a dark screen. The screen's own background is painted by
+   * the deck's CSS (the `.dark` rule, the showcase rule, any
+   * custom screen class), so the computed background is the one
+   * source of truth for what the screen actually looks like — the
+   * renderer never guesses the colour from the class name. A
+   * screen with no painted background (light screens) computes
+   * to transparent: the inline background is cleared so the deck
+   * falls back to its theme background.
+   */
+  private _syncDeckBackground(): void {
+    const bg = getComputedStyle(this.screenEl).backgroundColor;
+    this.deckEl.style.background = bg !== '' && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)' ? bg : '';
   }
 
   /** Generation counter for stack choreography: a newer step bumps it, making an older animation's completion a no-op. */
