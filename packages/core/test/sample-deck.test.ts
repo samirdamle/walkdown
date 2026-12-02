@@ -25,6 +25,13 @@ describe('examples/walkdown-itself.md', () => {
     expect(totalSteps(deck)).toBe(67);
   });
 
+  it('the hero screen carries speaker notes; no other screen does (issue #162)', () => {
+    expect(screens[0]?.notes).toBe(
+      'Welcome the room: this deck explains Walkdown itself. The whole deck is one Markdown file — this screen is its first line.',
+    );
+    expect(screens.slice(1).map((s) => s.notes)).toEqual(Array(19).fill(undefined));
+  });
+
   it('has the right panel counts per screen', () => {
     expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 3, 3, 4, 4, 3, 3, 3, 3, 2, 3, 2]);
   });

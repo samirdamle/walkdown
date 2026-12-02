@@ -33,6 +33,13 @@ inline CSS block with classes (§2.8, §11). They were out of scope in
 the first draft; Samir moved them in deliberately, with the scoping
 and degradation rules in §11.
 
+Scope change (2026-12-02, issue #162): presenter mode, speaker
+notes, and timers are IN scope — a `notes:` comment per screen
+(§4.4) and a presenter view in a second window (§6.7). They were
+out of scope in the first draft; the presenter workflow is the
+first presenting feature (brief §12), and it arrives with the
+sync and timing rules in §6.7.
+
 ## 1. Model
 
 ### 1.1 Structure
@@ -54,6 +61,7 @@ Deck
      └─ screens: Screen[]              // one or more
          ├─ title?: string
          ├─ classNames: string[]       // its Section's `class:` (§2.4), then its own on the reveal marker (§4.2, §11.3)
+         ├─ notes?: string             // speaker notes (§4.4) — never rendered in the deck
          ├─ panels: Panel[]            // one or more
          │   ├─ kind: 'text' | 'image' | 'code' | 'quote'
          │   ├─ content: <parsed Markdown AST>
@@ -276,8 +284,10 @@ as a sub-list, with the renderer's standard nested-list styling.
 
 ### 2.7 What the parser MUST NOT do in v0.1
 
-- Speaker notes, presenter mode, timers: not parsed, not an error
-  if present as plain Markdown — they are just content.
+- Speaker notes ARE parsed (§4.4): a `notes:` comment at the top
+  of a screen lands on `Screen.notes` and is shown only in the
+  presenter view (§6.7) — never in the deck. Presenter mode and
+  timers are renderer features (§6.7), not parser features.
 - Per-panel layout directives (`layout: 2-col`, `size: large`):
   not supported. The engine decides layout; the author decides
   content and order.
@@ -608,6 +618,33 @@ step -->`: one panel per step, `fade-in`, `300ms`, document
 order, direction `left` (irrelevant unless the effect is
 `stack`).
 
+### 4.4 Speaker notes
+
+A screen MAY carry speaker notes: author text (Markdown) for the
+presenter, shown only in the presenter view (§6.7) and never in
+the deck itself.
+
+```
+<!-- notes: Welcome the room: this deck explains Walkdown itself. -->
+```
+
+- **Form:** an HTML comment at the top of a screen (before its
+  first panel), alongside the section and reveal markers — `notes:`
+  followed by the note text. The text is taken verbatim, so
+  semicolons and colons inside a note are just text: a note is
+  NOT a reveal marker, and it does not split on `;` (§4.1).
+- **One per screen:** the first `notes:` comment wins; a second
+  is ignored. A `notes:` comment anywhere else in a screen —
+  after the title, or between panels — is ignored.
+- **Empty:** a `notes:` comment with no text means no notes
+  (`Screen.notes` is absent).
+- **Model:** the note lands on `Screen.notes` (§1.1) as raw
+  Markdown; the presenter view renders it. Notes never become
+  panels, never change the step count, and never appear in the
+  deck's rendered HTML — a fixture deck with notes MUST parse
+  to the same panels and steps as the same deck without them
+  (§9).
+
 ## 5. Steps and reveal (runtime)
 
 - Step *k* of a `step` screen shows the first *k* + 1 panels in
@@ -673,6 +710,7 @@ Scroll and advance are separate inputs by design (settled, brief
 | `End` | End — last step of the last screen |
 | Click the step count | Open the navigation menu (§6.6) |
 | `+` / `-` | Zoom type in / out (§7.3) |
+| `P` | Open the presenter view in a second window (§6.7) — only when focus is not on a control (button, link, input, …), like Space (§6.1, issue #73) |
 
 - The deck host is a delegating tab stop, not a bare one: the
   shadow root is attached with `delegatesFocus: true`, so
@@ -858,6 +896,61 @@ through it — the way Start and End are reached on screen.
   pointerdown, before the pointerup that must see it still open).
   Revisit only when anchor positioning is Baseline widely available
   and the repo can test top-layer behaviour in a real browser.
+
+### 6.7 Presenter view
+
+The presenter view is a second window for laptop-to-projector
+presenting: the current screen (live, navigable), the next screen
+as a preview, the current screen's speaker notes (§4.4), and two
+timers — elapsed time and time on the current screen. It is the
+first presenting feature (brief §12); it turns the deck from a
+viewer into a presentation tool.
+
+- **Opening:** `P` (§6.1) or the host page's Presenter view
+  control (the demo page has a button; `openPresenter()` is the
+  element API) opens a second window on `presenter.html` beside
+  the host page. Opening reuses the open presenter window
+  (focusing it) instead of opening a second one. When the popup
+  is blocked, `openPresenter()` returns null and the deck is
+  unaffected. The presenter view needs a loaded deck: opening
+  it on an empty deck shows the presenter page's waiting
+  message, not an empty deck.
+- **Layout:** the current screen is a live `<walkdown-deck>`
+  element — the same element, the same rendering, the same
+  keyboard and tap navigation — so what the presenter sees is
+  what the room sees, one step behind or ahead only by the
+  state. The next screen is a content preview (its title and
+  every panel, rendered from the model), not a second live deck.
+  The notes are the current screen's `notes:` (§4.4), rendered
+  as Markdown; a screen with no notes says so. The position
+  reads "Screen N of M".
+- **Sync:** the two windows share state over a `BroadcastChannel`
+  (one channel per presenter session, so two decks presenting at
+  once never share a channel). The deck window answers the
+  presenter's `hello` with the parsed deck, the deck's URL
+  (stylesheet resolution, §11.4), the current state, and the
+  presentation start time. Either window may navigate: a local
+  navigation broadcasts the new state, and the other window
+  applies it as a jump — no reveal animation (§6.2) — and never
+  re-broadcasts it, so the two windows cannot ping-pong the same
+  state. Zoom is part of the state (§1.2) and syncs like any
+  navigation.
+- **Timers:** elapsed time counts from when the deck loaded in
+  the deck window (a new deck is a new presentation), not from
+  when the presenter window opened. Time on the current screen
+  resets on every screen change. Both tick once a second and
+  read `m:ss` (`h:mm:ss` past an hour).
+- **Reduced motion:** the presenter window respects
+  `prefers-reduced-motion` exactly as the deck window does —
+  the deck element inside it is the same element with the same
+  rules, and remote states arrive as jumps, never as animated
+  reveals. The presenter page's own chrome has no animations.
+- **Failure:** the presenter page never fetches the deck
+  itself — it receives the parsed model over the channel — so a
+  deck window that closes (or never answers `hello`) leaves the
+  presenter page showing its waiting message, not a stale deck.
+  Closing the deck window's element leaves the channel; the
+  presenter window keeps its last state.
 
 ## 7. Responsive layout
 
@@ -1199,6 +1292,10 @@ A renderer conforms to this spec when, for every fixture deck:
   theme and never produces a blank deck (§11.4), and deck CSS
   stays scoped to the deck container and never hides a panel
   (§11.2);
+- the presenter view (§6.7) shows the current screen, the
+  next-screen preview, the current screen's notes, and both
+  timers, and stays in sync with the deck window in both
+  directions; notes never appear in the deck itself (§4.4).
 - the no-JS render is a readable linear document.
 
 Fixture decks (to be written in Phase 2, against this spec):

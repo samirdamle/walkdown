@@ -15,6 +15,8 @@ stylesheets:
 
 <!-- reveal: all; class: hero -->
 
+<!-- notes: Welcome the room: this deck explains Walkdown itself. The whole deck is one Markdown file — this screen is its first line. -->
+
 # Walkdown
 
 ## Walkdown
