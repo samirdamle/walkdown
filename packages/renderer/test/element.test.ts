@@ -110,14 +110,14 @@ afterEach(() => {
 });
 
 describe('<walkdown-deck> with the sample deck', () => {
-  it('renders 20 screens / 67 steps, starting at the hero', () => {
+  it('renders 20 screens / 68 steps, starting at the hero', () => {
     const el = createDeck(SAMPLE_DECK);
     expect(el.screens).toHaveLength(20);
-    expect(el.stepsTotal).toBe(67);
+    expect(el.stepsTotal).toBe(68);
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('Walkdown');
     expect(screenEl(el).classList.contains('wd-screen--hero')).toBe(true);
-    expect(progressText(el)).toBe('1 / 67');
+    expect(progressText(el)).toBe('1 / 68');
   });
 
   it('the smallest deck screen is not hero-centred (3 panels, code block full width)', () => {
@@ -327,7 +327,7 @@ describe('<walkdown-deck> with the sample deck', () => {
     el.prev();
     expect(el.state.screenIndex).toBe(0);
     expect(el.state.stepIndex).toBe(0);
-    for (let i = 0; i < 66; i++) el.next();
+    for (let i = 0; i < 67; i++) el.next();
     expect(el.state.screenIndex).toBe(19);
     expect(el.state.stepIndex).toBe(1); // last screen has 2 panels, both stepped
     el.next();
@@ -428,7 +428,7 @@ describe('Start over button and zoom-in effect', () => {
     restart.click();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(true);
-    expect(progressText(el)).toBe('1 / 67');
+    expect(progressText(el)).toBe('1 / 68');
   });
 
   it('the Start over button is a native keyboard-operable button', () => {
@@ -777,7 +777,7 @@ describe('scroll cue position (§7.4, issue #64)', () => {
 
   it('away from the end the deck is not marked at-end, so the cue sits at the reserve', () => {
     const el = createDeck(SAMPLE_DECK);
-    expect(progressText(el)).toBe('1 / 67');
+    expect(progressText(el)).toBe('1 / 68');
     expect(deckEl(el).classList.contains('wd-deck--end')).toBe(false);
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(true);
   });
@@ -1624,9 +1624,9 @@ describe('step-count indicator name (§6.6, issue #82)', () => {
     const btn = indicator(el);
     // No aria-label: the name comes from the button's content, so it
     // is exactly the visible text — a voice-control user saying
-    // "click 1 / 67" matches it (WCAG 2.5.3 Label in Name).
+    // "click 1 / 68" matches it (WCAG 2.5.3 Label in Name).
     expect(btn.hasAttribute('aria-label')).toBe(false);
-    expect(btn.textContent).toBe('1 / 67');
+    expect(btn.textContent).toBe('1 / 68');
     // jsdom does not compute accessible names, so the name is pinned
     // at the mechanism level: no label override + content IS the
     // visible text. The computed name itself wants a live check
@@ -1634,17 +1634,17 @@ describe('step-count indicator name (§6.6, issue #82)', () => {
     expect(btn.getAttribute('aria-describedby')).toBe('wd-progress-desc');
     const desc = description(el);
     expect(desc.classList.contains('wd-visually-hidden')).toBe(true);
-    expect(desc.textContent).toBe('Step 1 of 67. Activate to jump to a screen.');
+    expect(desc.textContent).toBe('Step 1 of 68. Activate to jump to a screen.');
   });
 
   it('the description follows the step as the deck walks', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'ArrowRight');
-    expect(progressText(el)).toBe('2 / 67');
-    expect(description(el).textContent).toBe('Step 2 of 67. Activate to jump to a screen.');
+    expect(progressText(el)).toBe('2 / 68');
+    expect(description(el).textContent).toBe('Step 2 of 68. Activate to jump to a screen.');
     el.jumpTo(14);
-    expect(progressText(el)).toBe('52 / 67');
-    expect(description(el).textContent).toBe('Step 52 of 67. Activate to jump to a screen.');
+    expect(progressText(el)).toBe('52 / 68');
+    expect(description(el).textContent).toBe('Step 52 of 68. Activate to jump to a screen.');
   });
 
   it('an empty deck clears the count and the description', () => {
@@ -1818,7 +1818,7 @@ describe('bottom clearance is scrollable (issue #38)', () => {
   // padding-based bottom clearance let the last panel scroll
   // only as far as the container's bottom edge — underneath
   // the overlaid controls, as Samir's screenshot showed
-  // ("Lists inside panels", step 18/67). The clearance must
+  // ("Lists inside panels", step 18/68). The clearance must
   // therefore be an in-flow flex item (a trailing spacer), not
   // container padding. jsdom has no layout, so the mechanism
   // is pinned on the shipped CSS text and the clearance is
@@ -2501,7 +2501,7 @@ describe('presenter view (§6.7, issue #162)', () => {
     expect(el.openPresenter(PRESENTER_PAGE)).toBeNull();
     expect(el.presenterChannelName).toBeNull();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
-    expect(progressText(el)).toBe('1 / 67');
+    expect(progressText(el)).toBe('1 / 68');
   });
 
   it('local navigation broadcasts a state message to the presenter window', () => {
@@ -2595,5 +2595,60 @@ describe('presenter view (§6.7, issue #162)', () => {
     const html = screenEl(el).innerHTML;
     expect(html).not.toContain('Tell the room');
     expect(progressText(el)).toBe('1 / 1');
+  });
+});
+
+describe('video panels (issue #163)', () => {
+  it('the video screen renders a YouTube iframe and a local video player', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(17);
+    const ps = panels(el);
+    expect(ps).toHaveLength(3);
+    // The YouTube panel: a privacy-enhanced embed, lazy, titled.
+    expect(ps[0]?.classList.contains('wd-panel--video')).toBe(true);
+    const iframe = ps[0]?.querySelector('iframe');
+    expect(iframe?.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/jNQXAC9IVRw');
+    expect(iframe?.getAttribute('title')).toBe('YouTube video');
+    expect(iframe?.getAttribute('loading')).toBe('lazy');
+    expect(iframe?.hasAttribute('allowfullscreen')).toBe(true);
+    // The local clip panel: native controls, lazy metadata.
+    expect(ps[1]?.classList.contains('wd-panel--video')).toBe(true);
+    const video = ps[1]?.querySelector('video');
+    expect(video?.getAttribute('src')).toBe('./videos/walkdown-sample.mp4');
+    expect(video?.hasAttribute('controls')).toBe(true);
+    expect(video?.getAttribute('preload')).toBe('metadata');
+    expect(video?.getAttribute('loading')).toBe('lazy');
+    expect(video?.hasAttribute('playsinline')).toBe(true);
+    expect(video?.getAttribute('width')).toBe('1280');
+    expect(video?.getAttribute('height')).toBe('720');
+    // The text panel is a text panel, and the reveal order is
+    // YouTube first: at step 0 only it shows.
+    expect(ps[2]?.classList.contains('wd-panel--text')).toBe(true);
+    expect(panelVisible(el, 0)).toBe(true);
+    expect(panelVisible(el, 1)).toBe(false);
+    expect(panelVisible(el, 2)).toBe(false);
+  });
+
+  it('the fit reserves the video panels’ fixed height (the wiring)', () => {
+    // At 390×844 the two fixed video rows bind the fit — without
+    // the video height the fit would believe the panels are
+    // empty lines and the players would overflow. The comparison
+    // deck is the same screen with the two players replaced by
+    // one-character text panels: if the renderer forgot to pass
+    // `videoPanels`, the two decks would fit the same.
+    const el = createDeck(SAMPLE_DECK);
+    el.setContainerSize(390, 844);
+    el.jumpTo(17);
+    const videoBody = parseFloat(varOf(el, '--wd-font-body'));
+    const textOnly = SAMPLE_DECK.replace(
+      '<!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw -->',
+      '- x',
+    ).replace('<!-- video: ./videos/walkdown-sample.mp4 -->', '- x');
+    const el2 = createDeck(textOnly);
+    el2.setContainerSize(390, 844);
+    el2.jumpTo(17);
+    const textBody = parseFloat(varOf(el2, '--wd-font-body'));
+    expect(videoBody).toBeLessThan(textBody);
+    expect(textBody - videoBody).toBeGreaterThan(5);
   });
 });

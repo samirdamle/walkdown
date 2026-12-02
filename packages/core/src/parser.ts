@@ -16,9 +16,10 @@
  *   → steps derived (§1.3, see model.ts)
  *   → Deck model (§1.1)
  */
-import { plainText, renderBlocks } from './markdown.js';
+import { escapeHtml, isSafeLinkUrl, plainText, renderBlocks } from './markdown.js';
 import { parseMarkerParams, parseMarkerSegment, splitMarkerSegments } from './marker.js';
 import { scanBlocks, type ScannedBlock } from './scan.js';
+import { classifyVideoUrl, videoEmbedHtml } from './video.js';
 import type {
   Block,
   Deck,
@@ -338,6 +339,7 @@ function makeBlock(type: Block['type'], markdown: string): Block {
 }
 
 function panelKindFor(lines: string[], blockType: Block['type']): PanelKind {
+  if (blockType === 'video') return 'video';
   if (blockType === 'code') return 'code';
   if (blockType === 'quote') return 'quote';
   if (blockType === 'image') return 'image';
@@ -365,6 +367,34 @@ function panelKindFor(lines: string[], blockType: Block['type']): PanelKind {
  * when its lines share one indent (the scanner guarantees that),
  * so a per-line indent check and a per-block check agree.
  */
+/**
+ * A `video:` marker line (issue #163): an allowlisted URL becomes
+ * a video panel (one `video` block, no text — its height is fixed
+ * by the fit, not by text); any other URL becomes a text panel
+ * with the URL as a link — never an embed — and the link
+ * allowlist still applies, so a `javascript:` URL renders as
+ * plain text, not a live link (§3.2, issue #83). An empty URL is
+ * a malformed marker: null, ignored (§3.3). The URL is the first
+ * whitespace-separated token after `video:`; anything after it
+ * is ignored (the marker's contract is "URL only").
+ */
+function videoMarkerBlocks(line: string, url: string): Block[] | null {
+  if (url === '') return null;
+  const embed = classifyVideoUrl(url);
+  if (embed !== null) {
+    return [{ type: 'video', markdown: line, html: videoEmbedHtml(embed), text: '' }];
+  }
+  const shown = escapeHtml(url);
+  return [
+    {
+      type: 'paragraph',
+      markdown: url,
+      html: isSafeLinkUrl(url) ? `<p><a href="${shown}">${shown}</a></p>` : `<p>${shown}</p>`,
+      text: url,
+    },
+  ];
+}
+
 function parsePanels(lines: string[]): Panel[] {
   const blocks = scanBlocks(lines);
   const panels: Panel[] = [];
@@ -433,8 +463,18 @@ function parsePanels(lines: string[]): Panel[] {
     }
     if (block.type === 'comment') {
       // A `reveal:` comment here is a per-panel marker (§4.1);
-      // any other HTML comment is ignored.
+      // a `video:` comment here is a video panel (§2.5, issue
+      // #163) — it goes through `push`, so a per-panel reveal
+      // marker immediately before it still applies; any other
+      // HTML comment is ignored.
       const inside = (block.inside ?? '').trim();
+      if (/^video\s*:/i.test(inside)) {
+        const url = inside.slice('video'.length).replace(/^:\s*/, '').trim();
+        const blocks = videoMarkerBlocks((block.lines[0] ?? '').trim(), url);
+        if (blocks !== null) push(blocks, block.lines);
+        b++;
+        continue;
+      }
       if (/^reveal\s*:/i.test(inside)) {
         const marker = parseRevealMarker(inside);
         if (marker !== undefined) {
@@ -633,6 +673,12 @@ export function parseDeck(text: string): Deck {
           const text = inside.replace(/^notes\s*:/i, '').trim();
           if (text !== '') notes = text;
         }
+      } else if (/^video\s*:/i.test(inside)) {
+        // A `video:` marker is content, not a screen marker
+        // (§2.5, issue #163): it ends the marker scan, so a
+        // video marker as the first line of a screen still
+        // becomes its panel instead of being skipped.
+        break;
       }
       // Any other comment is ignored; it does not end the marker scan.
       b++;

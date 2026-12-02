@@ -269,6 +269,10 @@ Panels are the top-level blocks of a screen, in document order.
   containing only a blockquote is a `quote` panel; anything else
   is a `text` panel. A panel's kind is a hint to the layout
   engine and renderer, not a separate layout mode.
+- A `<!-- video: <url> -->` line on its own is a video panel
+  (§3.2): the URL becomes a player — a YouTube/Vimeo URL an
+  `<iframe>`, a local .mp4/.webm a `<video>`. A non-allowlisted
+  URL is a text panel with the URL as a link, never an embed.
 - A list item MAY contain inline Markdown (bold, italic, code,
   links) and at most one block element (one paragraph, one image,
   or one code block) in v0.1. Further blocks inside one item are
@@ -291,11 +295,12 @@ as a sub-list, with the renderer's standard nested-list styling.
 - Per-panel layout directives (`layout: 2-col`, `size: large`):
   not supported. The engine decides layout; the author decides
   content and order.
-- HTML embeds (other than the `section:` and `reveal:` comment
-  markers defined here), plugins: not supported by the spec. A
-  renderer MAY pass through raw HTML at its own risk; the spec
-  does not bless it and a second renderer is not required to
-  match it. Custom CSS classes ARE supported — via `class:` /
+- HTML embeds (other than the `section:`, `reveal:`, and `video:`
+  comment markers defined here), plugins: not supported by the
+  spec. A renderer MAY pass through raw HTML at its own risk; the
+  spec does not bless it and a second renderer is not required to
+  match it. Video embeds ARE supported — via the `video:` marker
+  (§3.2), not via raw HTML. Custom CSS classes ARE supported — via `class:` /
   `panel-class:` (§2.4, §4.2) and the inline CSS block (§2.8).
   Per-panel classes on a single card are deferred to v0.2 (§11.3).
 - Tables, footnotes, and math: if the Markdown parser supports
@@ -393,6 +398,26 @@ pair in the source is not rewritten into emphasis:
 `![alt](https://example.com/a_b_c.png)` renders with the full
 source intact (issue #128).
 
+A video marker is a `<!-- video: <url> -->` comment line on its
+own (§2.5, issue #163): the URL becomes a player. A YouTube URL
+(`youtube.com/watch`, `youtu.be`, `/embed/`, `/v/`, `/shorts/`)
+or a Vimeo URL (`vimeo.com`, `player.vimeo.com/video/`) renders
+an `<iframe>` to the privacy-enhanced embed
+(`youtube-nocookie.com`, `player.vimeo.com`); a local relative
+path to an `.mp4` or `.webm` renders a `<video>` element with
+native controls. The allowlist is https only, and only those
+hosts and those local paths: any other URL — an http video URL,
+a remote .mp4, a non-video host — MUST render as a text panel
+with the URL as a link, never an embed (the link allowlist above
+still applies, so a `javascript:` URL renders as plain text).
+The player is 16:9 at full panel width, capped at the image
+max-height (`min(45vh, 420px)`), and loads lazily — the iframe
+and the `<video>` carry `loading="lazy"`, the `<video>` also
+`preload="metadata"`, so nothing downloads until the screen is
+showing and the reader presses play. The URL is the first
+whitespace-separated token after `video:`; anything after it is
+ignored.
+
 ### 3.3 Error tolerance
 
 Walkdown is a reader's tool: a deck with a mistake in it MUST
@@ -404,6 +429,9 @@ still render as far as possible.
   values) is ignored for that marker only, with the defaults of
   §4.3 applying. The rest of the deck parses normally. A malformed
   `defaults:` map in frontmatter is ignored for the bad key only.
+  A `video:` marker with an empty URL is ignored (§3.2); a
+  `video:` marker with a non-allowlisted URL is not an error —
+  it renders as a text panel with the URL as a link.
 - A ```css block that is not the last block in the file is
   ignored as a stylesheet (§2.8). `@import` and external `url()`
   inside the inline block are ignored (§2.8). A stylesheet that
@@ -1003,7 +1031,14 @@ lengths, container size) → CSS variables + column count. It MUST:
    panel is estimated at its rendered 1.15× size against the
    720px hero box; and the longest unbreakable word on the
    screen caps the fit, so a single long word cannot clip —
-   the cap never takes the fit below the floor. Code is not
+   the cap never takes the fit below the floor. A video panel
+   counts at its fixed player height — 16:9 at full panel
+   width, capped at the image max-height (`min(45vh, 420px)`)
+   — not at its (empty) text length, so the player never
+   overflows the screen it was fitted for. On a stack screen
+   the fit sizes type from the text panels only (rule 8): the
+   pile stretches and scrolls, so a video card's fixed height
+   is handled by the pile, not the fit. Code is not
    fitted separately: it renders at
    0.85 × the fitted body size (§7.3), and the measurement
    pass shrinks it in lockstep with the body, so code never
