@@ -101,25 +101,44 @@ export function classifyVideoUrl(url: string): VideoEmbed | null {
 }
 
 /**
+ * The poster for a local clip (§2.5, issue #181): `<name>-poster.jpg`
+ * beside the clip — the clip's title card, so the player shows it
+ * instead of a black box before first play. Derived from the src
+ * the same way the browser resolves it (query and fragment stripped,
+ * as in the extension check above), so it works wherever the clip
+ * does. A deck with no poster file is fine: a failed poster fetch
+ * is silent and the player falls back to the black box. Only local
+ * clips get one — an iframe embed brings its own thumbnail.
+ */
+function posterForLocal(src: string): string {
+  const path = src.split(/[?#]/)[0] ?? '';
+  return path.replace(/\.(mp4|webm)$/i, '-poster.jpg');
+}
+
+/**
  * The player markup for an embed. The iframe carries `loading="lazy"`
  * (it loads only when the screen is showing) and a `title` (an
  * iframe without one is an accessibility failure); the `<video>`
  * carries `controls`, `preload="metadata"` and `loading="lazy"`
  * (nothing downloads until the reader presses play — the
  * `lazy-load-video-and-audio` guide: "Pair `loading=\"lazy\"` with
- * `preload=\"metadata\"`"), `playsinline` (iOS), and explicit
- * 16:9 `width`/`height` attributes (the same guide: "Always set
- * explicit `width` and `height` attributes on `<video>` elements" —
- * without them an unloaded video is 300×150 and the layout shifts).
+ * `preload=\"metadata\"`"), `playsinline` (iOS), a `poster` (the
+ * guide: the poster fetch is deferred with the player until it
+ * approaches the viewport, so the title card shows instead of a
+ * black box — issue #181), and explicit 16:9 `width`/`height`
+ * attributes (the same guide: "Always set explicit `width` and
+ * `height` attributes on `<video>` elements" — without them an
+ * unloaded video is 300×150 and the layout shifts).
  * The src is HTML-escaped: it sits in an attribute.
  */
 export function videoEmbedHtml(embed: VideoEmbed): string {
   const src = escapeHtml(embed.src);
   const title = escapeHtml(embed.title);
   if (embed.kind === 'local') {
+    const poster = escapeHtml(posterForLocal(embed.src));
     return (
       `<div class="wd-video"><video controls preload="metadata" loading="lazy" playsinline ` +
-      `width="1280" height="720" src="${src}" title="${title}"></video></div>`
+      `width="1280" height="720" poster="${poster}" src="${src}" title="${title}"></video></div>`
     );
   }
   return (

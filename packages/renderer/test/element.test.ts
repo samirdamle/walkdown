@@ -2120,6 +2120,20 @@ describe('Space activates the focused control (§6.1, issue #73)', () => {
     expect(el.state.stepIndex).toBe(0);
   });
 
+  it('Space on a focused video does not go Next (issue #181)', () => {
+    // A focused video's Space toggles play natively; the deck
+    // must not preventDefault it away or advance on it.
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(17);
+    el.next(); // reveal the local video panel (step 1)
+    const video = screenEl(el).querySelector('video');
+    expect(video).not.toBeNull();
+    video!.focus();
+    const ev = spaceOn(video!);
+    expect(ev.defaultPrevented).toBe(false);
+    expect(el.state).toMatchObject({ screenIndex: 17, stepIndex: 1 });
+  });
+
   it('Space on the screen region and on the host still goes Next', () => {
     const el = createDeck(SAMPLE_DECK);
     const screen = screenEl(el);
@@ -2752,12 +2766,38 @@ describe('video panels (issue #163)', () => {
     expect(video?.hasAttribute('playsinline')).toBe(true);
     expect(video?.getAttribute('width')).toBe('1280');
     expect(video?.getAttribute('height')).toBe('720');
+    // The poster is the clip's title card, not a black box (issue #181).
+    expect(video?.getAttribute('poster')).toBe('./videos/walkdown-sample-poster.jpg');
     // The text panel is a text panel, and the reveal order is
     // YouTube first: at step 0 only it shows.
     expect(ps[2]?.classList.contains('wd-panel--text')).toBe(true);
     expect(panelVisible(el, 0)).toBe(true);
     expect(panelVisible(el, 1)).toBe(false);
     expect(panelVisible(el, 2)).toBe(false);
+  });
+
+  it('a tap on the local video does not navigate, and a tap elsewhere still does (issue #181)', () => {
+    // Samir's report: tapping the clip's play button advanced the
+    // deck instead of playing. The play button sits at the
+    // screen's horizontal centre, so an unguarded tap lands in
+    // the right half and reads as "next".
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(17);
+    el.next(); // reveal the local video panel (step 1)
+    const video = screenEl(el).querySelector('video') as HTMLElement;
+    expect(video).not.toBeNull();
+    video.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, clientX: 700, clientY: 300 }));
+    video.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, clientX: 700, clientY: 300 }));
+    expect(el.state).toMatchObject({ screenIndex: 17, stepIndex: 1 });
+    // A drag starting on the video (a scrub) does not navigate either.
+    video.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, clientX: 400, clientY: 300 }));
+    video.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true, clientX: 300, clientY: 300 }));
+    video.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, clientX: 300, clientY: 300 }));
+    expect(el.state).toMatchObject({ screenIndex: 17, stepIndex: 1 });
+    // But a plain tap on the screen still advances to the text panel.
+    pointer(el, 'pointerdown', 700);
+    pointer(el, 'pointerup', 700);
+    expect(el.state).toMatchObject({ screenIndex: 17, stepIndex: 2 });
   });
 
   it('the fit reserves the video panels’ fixed height (the wiring)', () => {
