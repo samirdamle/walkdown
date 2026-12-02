@@ -946,6 +946,71 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     expect(screen.classList.contains('wd-screen--measuring')).toBe(false);
   });
 
+  it('the measurement pass shrinks a panel that overflows while the screen does not (issue #178)', () => {
+    const el = createDeck('# Short\n\n- One short bullet.\n');
+    const screen = screenEl(el);
+    const panel = panels(el)[0] as HTMLElement;
+    // The screen fits — vertically and horizontally — but
+    // the panel does not: a word wider than the card spills
+    // past it while staying inside the viewport (the grid is
+    // minmax(0, 1fr) and the panel is min-width: 0, so the
+    // panel never pushes the screen wide), and the old pass
+    // only checked the screen, so it never shrank — the
+    // hero's "Walkdown" spilling off its card did exactly
+    // that. Pretend the panel overflows while the body is
+    // above 50px, then fits — the pass stops mid-way instead
+    // of running to the floor.
+    Object.defineProperty(screen, 'scrollHeight', { value: 400, configurable: true });
+    Object.defineProperty(screen, 'clientHeight', { value: 600, configurable: true });
+    Object.defineProperty(screen, 'scrollWidth', { value: 300, configurable: true });
+    Object.defineProperty(screen, 'clientWidth', { value: 600, configurable: true });
+    Object.defineProperty(panel, 'scrollWidth', {
+      get() {
+        const body = parseFloat(varOf(el, '--wd-font-body')) || 80;
+        return body > 50 ? 2000 : 300;
+      },
+      configurable: true,
+    });
+    Object.defineProperty(panel, 'clientWidth', { value: 300, configurable: true });
+    Object.defineProperty(screen, 'scrollTop', { value: 0, configurable: true });
+    el.setContainerSize(1440, 900);
+    // Body shrinks 80 → 50 one pixel at a time on the panel
+    // overflow alone; code follows at 0.85×.
+    expect(varOf(el, '--wd-font-body')).toBe('50px');
+    expect(varOf(el, '--wd-font-code')).toBe('42.5px');
+    expect(screen.classList.contains('wd-screen--measuring')).toBe(false);
+  });
+
+  it('the sample deck hero fits its heading at 42.6px on a 390px phone (issue #178)', () => {
+    // The live defect, on the real deck: the hero's h2
+    // "Walkdown" (8 chars at 1.25em bold) is the binding
+    // word, not "presentation" (12 chars at body size) —
+    // 10 effective chars at the 0.65em bold advance beats
+    // 12 at 0.5em. At 42.6px the panel renders at 49px and
+    // the h2 at 61.2px, where "Walkdown" is 303.7px in Inter
+    // Bold and 297.5px in Open Sans Bold — inside the
+    // 318.8px content width either way.
+    const el = createDeck(SAMPLE_DECK);
+    el.setContainerSize(390, 844);
+    expect(varOf(el, '--wd-font-body')).toBe('42.6px');
+    expect(progressText(el)).toBe('1 / 71');
+  });
+
+  it('a heading caps the fit on a generic screen, not just a hero (issue #178)', () => {
+    // Three panels at 1440px. Without the heading the fit
+    // is 45.6px — the 16-char body word bounds it. With the
+    // same 16-char word as an h2, it is 20 effective chars
+    // at the bold advance and the fit is 28.1px.
+    const withHeading = createDeck(
+      '# Mixed\n\n## A verylongwordhere\n\nSome body text here.\n\n- Second panel here.\n\n- Third panel here.\n',
+    );
+    expect(varOf(withHeading, '--wd-font-body')).toBe('28.1px');
+    const withoutHeading = createDeck(
+      '# Mixed\n\nA verylongwordhere\n\nSome body text here.\n\n- Second panel here.\n\n- Third panel here.\n',
+    );
+    expect(varOf(withoutHeading, '--wd-font-body')).toBe('45.6px');
+  });
+
   it('the layout re-runs when the webfonts settle (issue #143)', async () => {
     // The first layout can run before Inter (display=swap)
     // loads, so the fit and the measurement pass run against
@@ -1167,9 +1232,14 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
     // The chevron SVG sizes off the same clamp (issue #145):
     // 0.4x the button, constant across screens — the old
     // 1.25em glyph sizing (100px in a 44px button on the hero
-    // screen) is gone.
+    // screen) is gone. The assertion is scoped to the button
+    // rule: `font-size: 1.25em` now legitimately lives on
+    // `.wd-panel h2` (issue #178), so a whole-stylesheet
+    // absence check would be wrong.
     expect(css).toContain('width: calc(var(--wd-control-size) * 0.4);');
-    expect(css).not.toContain('font-size: 1.25em;');
+    const buttonRule = /\.wd-controls button \{[^}]*\}/.exec(css);
+    expect(buttonRule).not.toBeNull();
+    expect(buttonRule![0]).not.toContain('font-size');
     expect(css).not.toContain('font-size: 20px;');
     expect(css).not.toContain('width: 40px;');
     expect(css).not.toContain('height: 40px;');

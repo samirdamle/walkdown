@@ -451,11 +451,31 @@ export const DEFAULT_CSS = `
   object-fit: contain;
 }
 .wd-panel a { color: var(--_wd-color-accent); }
-.wd-panel h1, .wd-panel h2, .wd-panel h3, .wd-panel h4 {
+/* Panel headings have EXPLICIT sizes (issue #178) — never
+   the browser's default. Before this, the rule set no
+   font-size, so an h2 fell back to the UA default 1.5em and
+   the fit (which only knew body-sized text) let its word
+   clip: the hero's "Walkdown" rendered at 1.5 x 1.15 x body
+   and overflowed its panel on a phone. The sizes below are
+   the fit's HEADING_FONT_FACTORS in em, so the fit can
+   reason about heading words instead of guessing them — a
+   change to either side without the other fails the pin
+   test in styles.test.ts. Headings also get text-wrap:
+   balance (Modern Web Guidance, typography): a heading
+   that wraps to two lines balances instead of stranding a
+   single word on the last line. */
+.wd-panel h1, .wd-panel h2, .wd-panel h3, .wd-panel h4, .wd-panel h5, .wd-panel h6 {
   font-family: var(--_wd-font-family-title);
   line-height: var(--wd-line-height-title);
   margin: 0 0 0.5em;
+  text-wrap: balance;
 }
+.wd-panel h1 { font-size: 1.5em; }
+.wd-panel h2 { font-size: 1.25em; }
+.wd-panel h3 { font-size: 1.125em; }
+.wd-panel h4 { font-size: 1em; }
+.wd-panel h5 { font-size: 0.875em; }
+.wd-panel h6 { font-size: 0.75em; }
 
 /* Hidden panels take no space and are not focusable (§5). */
 .wd-panel[hidden] { display: none; }

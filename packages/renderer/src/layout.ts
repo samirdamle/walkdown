@@ -7,7 +7,7 @@
  * only tells it the current facts and state; the fitted
  * body size lives here, never in the element.
  */
-import { bottomReservePx, codeSizePx, computeLayout, controlsHeightFallbackPx, FONT_FLOOR_PX, fontScaleFactor, longestWordLength } from '@walkdown/core';
+import { bottomReservePx, codeSizePx, computeLayout, controlsHeightFallbackPx, FONT_FLOOR_PX, fontScaleFactor, longestHeadingWordLength, longestWordLength } from '@walkdown/core';
 import type { WalkState } from '@walkdown/core';
 import type { DeckFacts } from './facts.js';
 import { isStackScreen } from './stack.js';
@@ -148,9 +148,15 @@ export class LayoutController {
       // evaluates the estimate at the multiplied size and
       // caps it so the longest word fits one line (issue
       // #143) — otherwise the hero fits at the ceiling and
-      // clips, as the first screen did on a phone.
+      // clips, as the first screen did on a phone. The
+      // longest HEADING word caps it too, at the bold advance
+      // (issue #178): a heading renders bold at its level's
+      // explicit size, so its word is wider per character
+      // than body text — the hero's "Walkdown" (h2) is the
+      // binding word, not "presentation".
       isHero: screen.panels.length === 1,
       longestWordLength: longestWordLength(screen.panels.map((p) => p.text)),
+      longestHeadingWordLength: longestHeadingWordLength(screen.panels),
     });
     for (const [k, v] of Object.entries(result.vars)) this._deckEl.style.setProperty(k, v);
     this._fittedBodyPx = result.fontBodyPx;
@@ -182,6 +188,17 @@ export class LayoutController {
    * body at 0.85×, so the pass re-derives it from the shrunken
    * body on every step — otherwise code would end up larger
    * than the body it sits in.
+   * The pass checks each PANEL's overflow too, not just the
+   * screen's (issue #178): a word spilling past its card
+   * stays inside the viewport — the grid is minmax(0, 1fr)
+   * and the panel is min-width: 0, so the panel never pushes
+   * the screen wide — and the screen-only check never fires.
+   * The panel's own scrollWidth sees it: a word past the
+   * card's edge is the panel overflowing, and the pass
+   * shrinks until the word is back inside the card. That is
+   * what the screen-only pass missed on the hero: the word
+   * spilled off the white card but stayed (just) inside the
+   * viewport, so the screen reported no overflow at all.
    * This pass only ever shrinks — growing is the fit's job, on
    * the next layout pass (resize, screen change, zoom change,
    * webfont load — never a step change). The floor is the
@@ -219,11 +236,22 @@ export class LayoutController {
       // computed from the fitted size — the old constant 24
       // only covered the 32px ceiling at small roots.
       const maxSteps = Math.ceil(size - floorPx) + 1;
-      while (
-        size > floorPx &&
-        (el.scrollHeight > el.clientHeight + 4 || el.scrollWidth > el.clientWidth + 4) &&
-        guard < maxSteps
-      ) {
+      // Overflow is the screen's OR any panel's (issue #178
+      // — see the doc comment above): a panel's scrollWidth
+      // counts its own overflowing content, so a word past
+      // the card's edge is visible here even when the screen
+      // itself reports no overflow. Hidden panels take layout
+      // space under `wd-screen--measuring`, so they are
+      // measured too; dismissed stack cards are display: none
+      // during the pass and contribute nothing.
+      const overflows = (): boolean => {
+        if (el.scrollHeight > el.clientHeight + 4 || el.scrollWidth > el.clientWidth + 4) return true;
+        for (const panel of Array.from(el.querySelectorAll('.wd-panel'))) {
+          if (panel.scrollWidth > panel.clientWidth + 4) return true;
+        }
+        return false;
+      };
+      while (size > floorPx && overflows() && guard < maxSteps) {
         size = Math.max(floorPx, size - 1);
         this._deckEl.style.setProperty('--wd-font-body', `${size}px`);
         this._deckEl.style.setProperty('--wd-font-code', `${codeSizePx(size, scale)}px`);

@@ -1047,15 +1047,25 @@ lengths, container size) → CSS variables + column count. It MUST:
    computed once per screen from the total text of all its
    panels, between the 14px floor in §7.3 and the 80px
    ceiling), then measure real overflow of the full content
-   after rendering — vertical or horizontal — and shrink
-   further if the estimate was optimistic. The estimate MUST
+   after rendering — vertical or horizontal, of the screen
+   AND of each panel — and shrink further if the estimate
+   was optimistic. A word spilling past its card does not
+   widen the screen (the grid is minmax(0, 1fr), the panel
+   min-width: 0), so a screen-only check never sees it
+   (issue #178): the pass MUST check each panel's own
+   overflow too. The estimate MUST
    be honest about the rendered size (issue #143):
    characters-per-line counts the content width inside the
    panel padding, not the full column width; a hero screen's
    panel is estimated at its rendered 1.15× size against the
    720px hero box; and the longest unbreakable word on the
    screen caps the fit, so a single long word cannot clip —
-   the cap never takes the fit below the floor. A video panel
+   the cap never takes the fit below the floor. The longest
+   HEADING word caps it too, at the bold advance (issue
+   #178): headings in panels have explicit sizes (h2 1.25em,
+   §2.1) and render bold, so a heading word is wider per
+   character than body text and bounding it at the body
+   average clips it. A video panel
    counts at its fixed player height — 16:9 at full panel
    width, capped at the image max-height (`min(45vh, 420px)`)
    — not at its (empty) text length, so the player never
