@@ -70,6 +70,7 @@ import type { Deck, Panel, Screen, Theme, WalkState } from '@walkdown/core';
 import { animatePanelIn } from './effects.js';
 import { DeckFacts } from './facts.js';
 import { PointerTracker, isInteractiveTarget } from './gestures.js';
+import { ShortcutHelp } from './help.js';
 import { LayoutController } from './layout.js';
 import { NavMenu } from './nav-menu.js';
 import { OverviewGrid } from './overview.js';
@@ -130,6 +131,8 @@ export class WalkdownDeckElement extends HTMLElement {
   private navMenuEl!: HTMLDivElement;
   /** The overview grid (`overview.ts`). */
   private overviewEl!: HTMLDivElement;
+  /** The shortcut help overlay (`help.ts`). */
+  private helpEl!: HTMLDivElement;
   private scrollCueEl!: HTMLDivElement;
   private controlsEl!: HTMLDivElement;
   /** The jump-by-number indicator (§6.11, issue #172). */
@@ -162,6 +165,8 @@ export class WalkdownDeckElement extends HTMLElement {
   private _navMenu!: NavMenu;
   /** Overview grid (`overview.ts`). */
   private _overview!: OverviewGrid;
+  /** Shortcut help overlay (`help.ts`). */
+  private _help!: ShortcutHelp;
   /** Swipe/tap state machine (`gestures.ts`). */
   private _tracker = new PointerTracker();
   private _resizeObserver: ResizeObserver | null = null;
@@ -236,6 +241,7 @@ export class WalkdownDeckElement extends HTMLElement {
         <div class="wd-empty" hidden><p>This deck is empty.</p></div>
         <div class="wd-blank" aria-hidden="true" hidden></div>
         <div class="wd-overview" role="dialog" aria-modal="true" aria-label="Overview" hidden><div class="wd-overview-grid"></div></div>
+        <div class="wd-help" role="dialog" aria-modal="true" aria-labelledby="wd-help-title" tabindex="-1" hidden><h2 id="wd-help-title" class="wd-help-title">Keyboard shortcuts</h2><dl class="wd-help-list"></dl></div>
       </div>`;
     this.deckEl = this.shadow.querySelector('.wd-deck') as HTMLDivElement;
     this.screenEl = this.shadow.querySelector('.wd-screen') as HTMLDivElement;
@@ -257,6 +263,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this.emptyEl = this.shadow.querySelector('.wd-empty') as HTMLDivElement;
     this.blankEl = this.shadow.querySelector('.wd-blank') as HTMLDivElement;
     this.overviewEl = this.shadow.querySelector('.wd-overview') as HTMLDivElement;
+    this.helpEl = this.shadow.querySelector('.wd-help') as HTMLDivElement;
     this.themeStyleEl = this.shadow.querySelector('#wd-theme') as HTMLStyleElement;
     this.externalStyleEl = this.shadow.querySelector('#wd-external') as HTMLStyleElement;
     this.inlineStyleEl = this.shadow.querySelector('#wd-inline') as HTMLStyleElement;
@@ -285,6 +292,19 @@ export class WalkdownDeckElement extends HTMLElement {
       this.screenEl,
       {
         onJump: (screenIndex) => this.jumpTo(screenIndex, 'forward'),
+        onOpen: () => this._armIdleTimer(),
+        onClose: () => this._armIdleTimer(),
+      },
+    );
+    // The help list is built once here, from the shortcut
+    // table — it is deck-independent, like the menu and the
+    // overview, and survives a deck load (§6.12).
+    this._help = new ShortcutHelp(
+      this.helpEl,
+      this.helpEl.querySelector('.wd-help-list') as HTMLDListElement,
+      this.deckEl,
+      this.screenEl,
+      {
         onOpen: () => this._armIdleTimer(),
         onClose: () => this._armIdleTimer(),
       },
@@ -484,6 +504,11 @@ export class WalkdownDeckElement extends HTMLElement {
     // interaction-pause's 2.5s resume would otherwise walk
     // the deck out from under the grid.
     if (this._overview.isOpen) return undefined;
+    // Shortcut help open (§6.12): the presenter is reading
+    // the shortcut list, and the deck must not advance
+    // underneath them — the same gate as the overview, for
+    // the same reason.
+    if (this._help.isOpen) return undefined;
     if (prefersReducedMotion()) return undefined;
     try {
       if (document.hidden) return undefined;
@@ -622,6 +647,12 @@ export class WalkdownDeckElement extends HTMLElement {
       // the blank owns the screen (the presenter wants the
       // deck hidden, not a grid hidden under a blank).
       if (this._overview.isOpen) this._overview.close(false);
+      // Closing the help first (§6.12): a help list hidden
+      // under the blank would be invisible and unreachable —
+      // the same rule as the overview above. close(false):
+      // the blank owns the screen now, and the help's focus
+      // return is skipped the same way the overview's is.
+      if (this._help.isOpen) this._help.close(false);
       this._clearPendingJump();
       this._clearAutoAdvanceTimers();
     }
@@ -662,6 +693,11 @@ export class WalkdownDeckElement extends HTMLElement {
     if (open === this._overview.isOpen) return;
     if (open) {
       if (this._navMenu.isOpen) this._navMenu.close();
+      // Opening the grid closes the help first (§6.12): one
+      // overlay at a time — the same rule as the menu above.
+      // close(false): the grid's open() moves focus to the
+      // current tile, so the help's focus return is skipped.
+      if (this._help.isOpen) this._help.close(false);
       this._clearPendingJump();
       this._clearAutoAdvanceTimers();
       this._overview.open();
@@ -679,6 +715,47 @@ export class WalkdownDeckElement extends HTMLElement {
   /** Arrow/Home/End/PageUp/PageDown/Enter/Space inside the grid are the grid's own navigation (§6.10). */
   private _onOverviewKeyDown = (e: KeyboardEvent): void => {
     this._overview.handleKeyDown(e);
+  };
+
+  // --- Shortcut help (§6.12, issue #173) ------------------------------
+
+  /**
+   * Open or close the shortcut help overlay. Opening closes
+   * the menu and the overview first (one overlay at a time —
+   * the #171 precedent), clears a pending jump number
+   * (digits are swallowed while the help is open, §6.11, so
+   * no jump can start under it), and clears the auto-advance
+   * countdown at once (the deck must not advance underneath
+   * a presenter reading the list — the gate in
+   * `_autoAdvanceDelayMs` also keeps the resume timer from
+   * firing while open). Closing re-arms auto-advance with a
+   * fresh delay from the current screen. A no-op when the
+   * state does not change. The help survives a navigation:
+   * its content is deck-independent (§6.12), so unlike the
+   * overview (§6.10) there is no stale highlight to close
+   * for.
+   */
+  private _setHelp(open: boolean): void {
+    if (open === this._help.isOpen) return;
+    if (open) {
+      if (this._navMenu.isOpen) this._navMenu.close();
+      if (this._overview.isOpen) this._overview.close(false);
+      this._clearPendingJump();
+      this._clearAutoAdvanceTimers();
+      this._help.open();
+    } else {
+      this._help.close();
+      this._armAutoAdvance();
+    }
+  }
+
+  /**
+   * A click anywhere on the help overlay closes it (§6.12):
+   * the list is static text, so there is nothing to click
+   * into — the overlay is its own backdrop.
+   */
+  private _onHelpClick = (): void => {
+    this._setHelp(false);
   };
 
   // --- Jump by number (§6.11, issue #172) ------------------------------
@@ -899,6 +976,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this.navMenuEl.addEventListener('keydown', this._onNavMenuKeyDown);
     this.overviewEl.addEventListener('click', this._onOverviewClick);
     this.overviewEl.addEventListener('keydown', this._onOverviewKeyDown);
+    this.helpEl.addEventListener('click', this._onHelpClick);
     this.blankEl.addEventListener('click', this._onBlankClick);
     this.restartBtn.addEventListener('click', this._onRestartClick);
     document.addEventListener('pointerdown', this._onDocumentPointerDown);
@@ -955,6 +1033,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this.navMenuEl.removeEventListener('keydown', this._onNavMenuKeyDown);
     this.overviewEl.removeEventListener('click', this._onOverviewClick);
     this.overviewEl.removeEventListener('keydown', this._onOverviewKeyDown);
+    this.helpEl.removeEventListener('click', this._onHelpClick);
     this.blankEl.removeEventListener('click', this._onBlankClick);
     this.restartBtn.removeEventListener('click', this._onRestartClick);
     document.removeEventListener('pointerdown', this._onDocumentPointerDown);
@@ -1552,6 +1631,7 @@ export class WalkdownDeckElement extends HTMLElement {
   private _onDocumentFocusIn = (e: FocusEvent): void => {
     this._navMenu.handleFocusIn(e);
     this._overview.handleFocusIn(e);
+    this._help.handleFocusIn(e);
   };
 
   // --- Input ------------------------------------------------------------
@@ -1696,6 +1776,38 @@ export class WalkdownDeckElement extends HTMLElement {
       // invisible, and the grid owns the deck's keys while
       // it is open. `/` is prevented here so Firefox's
       // quick-find never opens under the grid.
+      e.preventDefault();
+      return;
+    }
+    // While the shortcut help is open (§6.12, issue #173),
+    // the help owns the keys (the overview's pattern, §6.10):
+    // Escape and `?` close it; B/W close it AND blank (the
+    // #171 rule); Tab leaves and the focusin handler closes
+    // it; everything else is swallowed, so no arrow walks
+    // the deck while the presenter reads the list — and the
+    // list itself is static text, so there is nothing else
+    // to do in it. B/W are scoped to non-interactive
+    // targets (issue #73), like B/W themselves.
+    if (this._help.isOpen) {
+      if (e.key === 'Escape' || e.key === '?') {
+        e.preventDefault();
+        this._setHelp(false);
+        return;
+      }
+      if (e.key === 'b' || e.key === 'B' || e.key === 'w' || e.key === 'W') {
+        // Close the help AND blank (§6.12): the presenter
+        // wants the deck hidden, not a list hidden under a
+        // blank — the same rule as the overview above.
+        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          this._setBlank(e.key.toLowerCase() === 'b' ? 'black' : 'white');
+        }
+        return;
+      }
+      if (e.key === 'Tab') {
+        // Let Tab move focus normally; the focusin handler
+        // closes the help as focus leaves it.
+        return;
+      }
       e.preventDefault();
       return;
     }
@@ -1879,6 +1991,21 @@ export class WalkdownDeckElement extends HTMLElement {
         // deck there is nothing to overview.
         if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
           this._setOverview(true);
+        }
+        break;
+      case '?':
+        // Shortcut help (§6.12, issue #173): like Space and
+        // `p`, only when the target is not interactive — `?`
+        // must type in an input, not open the help. `e.key`
+        // is `?` for Shift+/ on US layouts; `/` without
+        // Shift opens the menu (the case above). With no
+        // deck there is nothing to help with. Opening closes
+        // the menu and the overview first (one overlay at a
+        // time, §6.12); `?` while blanked or grid-open is
+        // swallowed by those branches above, so reaching
+        // here means no overlay owns the keys.
+        if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          this._setHelp(true);
         }
         break;
       case 'b':

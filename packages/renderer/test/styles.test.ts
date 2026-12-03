@@ -408,8 +408,10 @@ describe('idle auto-hide (§6.5, issue #77)', () => {
     // overview-open guard (§6.10, issue #171) keeps it over
     // the grid for the same reason: the user is picking a
     // screen, and the cursor must stay visible over the tiles.
+    // The help-open guard (§6.12, issue #173) keeps it over
+    // the list for the same reason: the user is reading it.
     expect(DEFAULT_CSS).toContain(
-      '.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open) { cursor: none; }',
+      '.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open):not(.wd-deck--help-open) { cursor: none; }',
     );
   });
 });
@@ -912,10 +914,62 @@ describe('overview grid (§6.10, issue #171)', () => {
     const current = ruleBlock('.wd-overview-tile--current {');
     expect(current).toContain('color-mix(in srgb, var(--_wd-color-accent) 20%, var(--_wd-color-panel))');
     expect(current).not.toContain('border-left');
-    // The idle cursor stays visible over the grid (§6.10).
-    expect(DEFAULT_CSS).toContain('.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open) { cursor: none; }');
+    // The idle cursor stays visible over the grid (§6.10) —
+    // and over the help (§6.12), for the same reason.
+    expect(DEFAULT_CSS).toContain('.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open):not(.wd-deck--help-open) { cursor: none; }');
     // An empty deck hides the grid with the rest of the chrome.
     expect(DEFAULT_CSS).toContain('.wd-deck--empty .wd-overview,');
+  });
+});
+
+describe('shortcut help (§6.12, issue #173)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the help is a full-deck overlay above the overview, the blank, the menu and the controls', () => {
+    // z-index 7 sits above the overview (6), the blank (5),
+    // the menu (4) and the controls (3); inset: 0 is the
+    // whole deck box. The two never coexist (opening one
+    // closes the other), so the order is a belt under the
+    // precedence rule, not a visible stack. The list scrolls
+    // within itself and contains overscroll, like the grid.
+    const help = ruleBlock('.wd-help {');
+    expect(help).toContain('position: absolute;');
+    expect(help).toContain('inset: 0;');
+    expect(help).toContain('z-index: 7;');
+    expect(help).toContain('overflow-y: auto;');
+    expect(help).toContain('overscroll-behavior: contain;');
+    expect(help).toContain('background: var(--_wd-color-bg);');
+    expect(DEFAULT_CSS).toContain('.wd-help[hidden] { display: none; }');
+    // The title reads one step larger than the rows, centred;
+    // the list is a centred column, 32em at most.
+    const title = ruleBlock('.wd-help-title {');
+    expect(title).toContain('font-family: var(--_wd-font-family-title);');
+    expect(title).toContain('text-align: center;');
+    const list = ruleBlock('.wd-help-list {');
+    expect(list).toContain('max-width: 32em;');
+    expect(list).toContain('margin: 0 auto;');
+    // Rows are a key column sized to the widest label and an
+    // action column; the key reads as a keycap at menu size.
+    const row = ruleBlock('.wd-help-row {');
+    expect(row).toContain('display: grid;');
+    expect(row).toContain('grid-template-columns: max-content 1fr;');
+    const kbd = ruleBlock('.wd-help-key kbd {');
+    expect(kbd).toContain('background: var(--_wd-color-panel);');
+    expect(kbd).toContain('border: 1px solid var(--_wd-color-border);');
+    expect(kbd).toContain('white-space: nowrap;');
+    // The action has no definition-list indent.
+    const action = ruleBlock('.wd-help-action {');
+    expect(action).toContain('margin: 0;');
+    // The container is the focus target, so it carries the
+    // accent focus ring, like a tile.
+    const focus = ruleBlock('.wd-help:focus-visible {');
+    expect(focus).toContain('outline: 2px solid var(--_wd-color-accent);');
+    // An empty deck hides the help with the rest of the chrome.
+    expect(DEFAULT_CSS).toContain('.wd-deck--empty .wd-help,');
   });
 });
 
@@ -931,7 +985,7 @@ describe('jump by number (§6.11, issue #172)', () => {
     // bottom edge sits half a space above the top of the
     // controls bar, so it clears the band at every width.
     // z-index 4 sits above the controls (3), below the blank
-    // (5) and the overview (6). pointer-events: none, so a tap
+    // (5), the overview (6) and the help (7). pointer-events: none, so a tap
     // on it still navigates. The accent border marks it as
     // live input, not a readout — the pill's text is muted.
     const jump = ruleBlock('.wd-jump {');

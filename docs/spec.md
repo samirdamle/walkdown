@@ -880,8 +880,10 @@ Scroll and advance are separate inputs by design (settled, brief
 | `B` | Blank the screen to black (§6.9) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | `W` | Blank the screen to white (§6.9) — same scoping as `B` |
 | `O` | Open the overview grid (§6.10) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
+| `?` | Open the shortcut help overlay (§6.12) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | Digits `0`–`9` | Type a screen number to jump to (§6.11) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | `Enter` | Confirm the pending jump number (§6.11) — jumps to that screen's first step; with no pending number, does nothing |
+| `Escape` | Close the topmost overlay — menu, overview or help — un-blank the screen, or cancel a pending jump number (§6.6, §6.9, §6.10, §6.11, §6.12) |
 | Pause / Resume button (in the controls, only on auto-advance decks) | Pause or resume the auto-advance countdown (§6.8) |
 
 - The deck host is a delegating tab stop, not a bare one: the
@@ -1316,8 +1318,7 @@ off — blanking never changes the state.
   fit a content-less blackout. Tab un-blanks first, so focus
   never moves invisibly under the blank.
 - **Shortcut help:** `B` / `W` are documented here and in
-  §6.1; the data-driven shortcut table of issue #173 will
-  pick them up when it lands.
+  §6.1; the shortcut table (§6.12) lists them.
 
 ### 6.10 Overview grid
 
@@ -1415,8 +1416,7 @@ to a screen visually — so the grid is the visual jump.
   risk breaking the keyboard jump path; focusin-close is
   the containment, as for the menu (§6.6).
 - **Shortcut help:** `O` is documented here and in §6.1;
-  the data-driven shortcut table of issue #173 will pick
-  it up when it lands.
+  the shortcut table (§6.12) lists it.
 
 ### 6.11 Jump by number
 
@@ -1476,8 +1476,113 @@ means paging through or opening the menu.
   own (`goTo` with `jump: true`), so
   `prefers-reduced-motion` changes nothing.
 - **Shortcut help:** digits and Enter are documented here
-  and in §6.1; the data-driven shortcut table of issue
-  #173 will pick them up when it lands.
+  and in §6.1; the shortcut table (§6.12) lists them.
+
+### 6.12 Shortcut help
+
+Walkdown has many keyboard shortcuts (§6.1) and nowhere to
+learn them — Reveal.js shows them all with `?`. The deck
+answers `?` with a static list of every shortcut (issue
+#173).
+
+- **Keys:** `?` (Shift+/ on US layouts; `/` without Shift
+  opens the menu, §6.6) opens the overlay; `Escape` or `?`
+  again closes it. `?` is scoped to non-interactive targets
+  (issue #73, §6.1): `?` typed in an input must not open the
+  help. With no deck there is nothing to help with.
+- **The list is one table:** `SHORTCUTS` in
+  `packages/renderer/src/shortcuts.ts` — one row per shortcut
+  (`keys`, the label as shown, the action as shown) — is the
+  single source for the help list. The overlay renders its
+  rows from the table, in table order, as a definition list:
+  the key in a `<kbd>`, the action in plain text. The key
+  handling itself keeps its switch (`_onKeyDown`): each case
+  carries its own scoping and state (the blank/overview/
+  pending-jump branches, Escape's context-dependent action),
+  so full unification into a dispatch table would be a big
+  refactor for no user gain — the contract is the drift test
+  instead (`test/shortcuts.test.ts`): the table's key union
+  must equal exactly the key set `_onKeyDown` handles, so a
+  binding added to the handler without a table row (or a row
+  without a binding) fails the suite.
+- **Inclusion rule:** the table lists exactly the keys
+  `_onKeyDown` handles, plus their shifted variants — arrows,
+  Space, PageUp/Down, Home/End, +/-, Escape, `/`, B, W, O,
+  digits+Enter, and P, which today opens the presenter view
+  (until issue #190 rebinds it to Pause — #190's job is a
+  one-row change here, the P row's action, not a new table).
+  NOT listed: Tab (browser focus movement, not a deck
+  shortcut), the auto-advance Pause/Resume button (a button,
+  not a key — there is no keyboard shortcut for pause until
+  #190), mouse/touch gestures (click halves, swipe — not
+  keyboard shortcuts).
+- **Escape's row describes its context-dependent behaviour**
+  (close the menu, overview or help; un-blank the screen;
+  cancel a pending number), not a single flat action — the
+  list says what the key does where it is pressed, and the
+  help's own Escape closes only the help.
+- **Overlay precedence:** one overlay at a time. Opening the
+  help closes the menu first (the #171 precedent: opening an
+  overlay closes the menu — `?` from the menu opens the
+  help) and clears a pending jump number (digits are
+  swallowed while the help is open, §6.11, so no jump can
+  start under it). `?` is swallowed while the overview is
+  open or blanked: the open overlay owns the keys (§6.9,
+  §6.10). B/W close the help AND blank (the #171 rule: B/W
+  close the grid AND blank — the same rule here). Escape
+  closes only the help and does nothing else. Every other
+  key is swallowed while the help is open — arrows, Space,
+  PageUp/Down, Home/End, zoom, presenter, menu, overview,
+  digits — no key walks the deck or opens another overlay
+  while the presenter reads the list.
+- **Focus:** opening moves focus into the overlay (its
+  container, `tabindex="-1"` — the list is static text, so
+  there is no close element to focus); closing returns focus
+  to the screen region (the menu's focus pattern, §6.6). Tab
+  leaving the overlay closes it via focusin (the overview's
+  containment pattern, §6.10): the overlay owns the focus
+  while open, so focus moving anywhere outside it — another
+  deck element or outside the deck — closes it. A click
+  anywhere on the overlay closes it: the list is static text,
+  so the overlay is its own backdrop.
+- **Auto-advance:** opening the help clears the countdown at
+  once, and a gate in `_autoAdvanceDelayMs` (help open →
+  undefined, like the blank and overview gates) keeps the
+  resume timer from re-arming underneath it — the deck must
+  not advance underneath a presenter reading the list.
+  Closing re-arms with a fresh delay from the current screen.
+  The help survives a navigation and a deck load: its content
+  is deck-independent, so unlike the overview (§6.10) there
+  is no stale highlight to close for.
+- **Structure:** a `role="dialog"` with `aria-modal="true"`
+  and `aria-labelledby` to its heading, `tabindex="-1"`, the
+  deck's last child at z-index 7 (above the overview's 6, the
+  blank's 5, the menu's 4, the controls' 3), the idle cursor
+  guard extended so the cursor stays visible over it (§6.5),
+  hidden with the rest of the chrome on an empty deck.
+- **Accessibility:** the help is a deck-scoped overlay, not
+  a page modal — it is a `div` with `role="dialog"`,
+  `aria-modal="true"` and `aria-labelledby="wd-help-title"`,
+  NOT a native `<dialog>`: the top layer would escape the
+  deck box for embedded decks, and it is inconsistent with
+  the menu / blank / overview custom-div overlays. The dialog
+  is named, initial focus lands on the container, Escape
+  closes it, focus returns to the screen region on close, a
+  click anywhere on it closes it, and the container carries
+  `overscroll-behavior: contain` (the dialog guide's
+  applicable rules). The list itself is a definition list
+  (`<dl>`), the key in a `<kbd>` — a name/value list, not a
+  list of buttons. The guide's `inert` rule for custom
+  overlays was checked and deliberately not applied: the
+  component cannot inert the host page, and making the deck
+  inert would blur focus out of it and risk breaking the
+  keyboard un-help path; focusin-close is the containment,
+  as for the menu (§6.6) and the overview (§6.10). The
+  `role="status"` live region of the jump pill (§6.11) is
+  untouched: a pending number is cleared when the help
+  opens, so the two never speak at once.
+- **Reduced motion:** the help has no animation of its own,
+  so `prefers-reduced-motion` changes nothing.
 
 ## 7. Responsive layout
 

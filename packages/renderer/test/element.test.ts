@@ -2866,6 +2866,10 @@ describe('blank screen (§6.9, issue #170)', () => {
     return el.shadowRoot?.querySelector('.wd-nav-menu') as HTMLDivElement;
   }
 
+  function overviewEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-overview') as HTMLElement;
+  }
+
   /** The auto-advance deck from the §6.8 tests: 3 screens, 6 steps, 2s delay. */
   const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
 
@@ -3067,11 +3071,13 @@ describe('blank screen (§6.9, issue #170)', () => {
     // After the controls and the menu — so it paints over
     // them (z-index 5 over 4 over 3), and the screen-enter
     // animation (on the screen element) never moves it. The
-    // overview grid (§6.10, issue #171) is the deck's last
-    // child now, above the blank at z-index 6.
+    // shortcut help (§6.12, issue #173) is the deck's last
+    // child now, above the overview at z-index 7 (the
+    // overview, z-index 6, sits above the blank, z-index 5).
     const children = [...deckEl(el).children];
     expect(children.indexOf(blankEl(el))).toBeGreaterThan(children.indexOf(navMenu(el)));
-    expect(deckEl(el).lastElementChild?.classList.contains('wd-overview')).toBe(true);
+    expect(children.indexOf(overviewEl(el))).toBeGreaterThan(children.indexOf(blankEl(el)));
+    expect(deckEl(el).lastElementChild?.classList.contains('wd-help')).toBe(true);
     expect(blankEl(el).getAttribute('aria-hidden')).toBe('true');
   });
 });
@@ -3363,6 +3369,292 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(tiles(el)).toHaveLength(2);
     expect(tileTitle(el, 0)).toBe('New');
     expect(shadowActive(el)).toBe(tiles(el)[0]);
+  });
+});
+
+describe('shortcut help (§6.12, issue #173)', () => {
+  // jsdom pins the overlay at DOM-structure + CSS-text level
+  // and the state machine with fake timers — it cannot render
+  // paint, so whether the list reads clearly on a real phone
+  // and desktop is a live check.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function helpEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-help') as HTMLElement;
+  }
+  function helpRows(el: WalkdownDeckElement): HTMLElement[] {
+    return [...(el.shadowRoot?.querySelectorAll('.wd-help-row') as NodeListOf<HTMLElement>)];
+  }
+  function helpRow(el: WalkdownDeckElement, i: number): { key: string; action: string } {
+    const row = helpRows(el)[i];
+    return {
+      key: row?.querySelector('.wd-help-key kbd')?.textContent ?? '',
+      action: row?.querySelector('.wd-help-action')?.textContent ?? '',
+    };
+  }
+  function shadowActive(el: WalkdownDeckElement): Element | null {
+    return el.shadowRoot?.activeElement ?? null;
+  }
+  function focusIn(target: Element): void {
+    // jsdom's .focus() does not dispatch focusin, so dispatch the
+    // composed event the browser delivers (the menu's pattern).
+    target.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true, composed: true }));
+  }
+  function navMenu(el: WalkdownDeckElement): HTMLDivElement {
+    return el.shadowRoot?.querySelector('.wd-nav-menu') as HTMLDivElement;
+  }
+  function overview(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-overview') as HTMLElement;
+  }
+  function blankEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-blank') as HTMLElement;
+  }
+  function jumpEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-jump') as HTMLElement;
+  }
+
+  /** The auto-advance deck from the §6.8 tests: 3 screens, 6 steps, 2s delay. */
+  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
+
+  function aaDeck(): WalkdownDeckElement {
+    if (!vi.isFakeTimers()) vi.useFakeTimers();
+    return createDeck(AA_DECK);
+  }
+
+  it('? opens an overlay listing every keyboard shortcut, and does not move the deck', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const help = helpEl(el);
+    expect(help.hidden).toBe(true);
+    expect(help.getAttribute('role')).toBe('dialog');
+    expect(help.getAttribute('aria-modal')).toBe('true');
+    expect(help.getAttribute('aria-labelledby')).toBe('wd-help-title');
+    expect(help.querySelector('#wd-help-title')?.textContent).toBe('Keyboard shortcuts');
+    expect(help.getAttribute('tabindex')).toBe('-1');
+    key(el, '?');
+    expect(help.hidden).toBe(false);
+    // One row per shortcut-table row (15), in table order.
+    expect(helpRows(el)).toHaveLength(15);
+    expect(helpRow(el, 0)).toEqual({ key: '→ / Space / PgDn', action: 'Next step' });
+    expect(helpRow(el, 1)).toEqual({ key: '← / PgUp', action: 'Previous step' });
+    expect(helpRow(el, 2)).toEqual({ key: '↑ / ↓', action: 'Scroll within the screen' });
+    expect(helpRow(el, 3)).toEqual({ key: 'Home', action: 'First screen' });
+    expect(helpRow(el, 4)).toEqual({ key: 'End', action: 'Last screen' });
+    expect(helpRow(el, 5)).toEqual({ key: '0–9, then Enter', action: 'Jump to a screen by number' });
+    expect(helpRow(el, 6)).toEqual({ key: '/', action: 'Open the navigation menu' });
+    expect(helpRow(el, 7)).toEqual({ key: 'O', action: 'Open the overview grid' });
+    expect(helpRow(el, 8)).toEqual({ key: '?', action: 'Open or close this shortcut help' });
+    expect(helpRow(el, 9)).toEqual({ key: 'B', action: 'Blank the screen to black' });
+    expect(helpRow(el, 10)).toEqual({ key: 'W', action: 'Blank the screen to white' });
+    expect(helpRow(el, 11)).toEqual({ key: 'P', action: 'Open the presenter view' });
+    expect(helpRow(el, 12)).toEqual({ key: '+ / =', action: 'Zoom in' });
+    expect(helpRow(el, 13)).toEqual({ key: '- / _', action: 'Zoom out' });
+    expect(helpRow(el, 14)).toEqual({
+      key: 'Esc',
+      action: 'Close the menu, overview or help; un-blank the screen; cancel a pending number',
+    });
+    // Opening the help does not change the deck state.
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+  });
+
+  it('Escape and ? close the help', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    key(el, 'Escape');
+    expect(helpEl(el).hidden).toBe(true);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(true);
+  });
+
+  it('? does nothing on an interactive target', () => {
+    // A link is an interactive target (§6.1, issue #73): ?
+    // must type there, not open the help — same rule as
+    // Space, `p` and `/`.
+    const el = createDeck('# T\n\n- [Example](https://example.com)\n');
+    const link = panels(el)[0]?.querySelector('a') as HTMLElement;
+    expect(link).toBeDefined();
+    link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: '?', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(helpEl(el).hidden).toBe(true);
+  });
+
+  it('? does nothing with no deck', () => {
+    const el = document.createElement('walkdown-deck') as WalkdownDeckElement;
+    el.setContainerSize(1440, 900);
+    document.body.appendChild(el);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(true);
+  });
+
+  it('opening moves focus into the overlay and closing returns it to the screen region', () => {
+    const el = createDeck(SAMPLE_DECK);
+    // Focus the screen region first, so there is a "where it
+    // was" to return to. (jsdom does not implement
+    // delegatesFocus, so the host focus is placed directly —
+    // the delegation itself is pinned in the §6.1 test.)
+    screenEl(el).focus();
+    expect(shadowActive(el)).toBe(screenEl(el));
+    key(el, '?');
+    expect(shadowActive(el)).toBe(helpEl(el));
+    key(el, 'Escape');
+    expect(helpEl(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(screenEl(el));
+  });
+
+  it('focus leaving the overlay closes it via focusin; focus inside it does not', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    // Focus staying inside the overlay (on the container
+    // itself) leaves the help open.
+    focusIn(helpEl(el));
+    expect(helpEl(el).hidden).toBe(false);
+    // Focus moving to another deck element (the screen region)
+    // closes it — the overlay owns the focus while open, the
+    // same containment as the grid (§6.10).
+    focusIn(screenEl(el));
+    expect(helpEl(el).hidden).toBe(true);
+    // And focus moving outside the deck (Tab out) closes it
+    // too — the help must not stay up behind the user's back.
+    key(el, '?');
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    focusIn(outside);
+    expect(helpEl(el).hidden).toBe(true);
+  });
+
+  it('a click anywhere on the overlay closes it without navigating', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.next();
+    el.next();
+    const before = el.state;
+    key(el, '?');
+    helpEl(el).dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(helpEl(el).hidden).toBe(true);
+    expect(el.state).toEqual(before);
+  });
+
+  it('? opens the help from the menu (closing it); ? is swallowed while the overview is open or blanked', () => {
+    const el = createDeck(SAMPLE_DECK);
+    // Menu open: ? opens the help and closes the menu (the
+    // #171 precedent — opening an overlay closes the menu,
+    // like O from the menu).
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(false);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    expect(navMenu(el).hidden).toBe(true);
+    key(el, 'Escape');
+    // Overview open: ? is swallowed (the grid owns the keys).
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(true);
+    expect(overview(el).hidden).toBe(false);
+    key(el, 'Escape');
+    // Blanked: ? is swallowed (the blank owns the keys).
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(true);
+    expect(el.blank).toBe('black');
+    key(el, 'Escape');
+    expect(el.blank).toBeNull();
+  });
+
+  it('B/W close the help AND blank; Escape closes only the help', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.next();
+    const before = el.state;
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    // B closes the help and blanks — and does not navigate.
+    key(el, 'b');
+    expect(helpEl(el).hidden).toBe(true);
+    expect(el.blank).toBe('black');
+    expect(el.state).toEqual(before);
+    // W switches the colour, still blanked.
+    key(el, 'w');
+    expect(el.blank).toBe('white');
+    // Escape un-blanks; the help stays closed.
+    key(el, 'Escape');
+    expect(el.blank).toBeNull();
+    expect(helpEl(el).hidden).toBe(true);
+    // And Escape while the help is open closes only the help:
+    // the deck does not move.
+    key(el, '?');
+    key(el, 'Escape');
+    expect(helpEl(el).hidden).toBe(true);
+    expect(el.state).toEqual(before);
+    expect(el.blank).toBeNull();
+  });
+
+  it('walk keys do not move the deck while the help is open', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const before = el.state;
+    key(el, '?');
+    key(el, 'ArrowRight');
+    key(el, 'ArrowDown');
+    key(el, ' ');
+    key(el, 'PageDown');
+    key(el, 'Home');
+    key(el, 'o');
+    key(el, '/');
+    expect(el.state).toEqual(before);
+    expect(helpEl(el).hidden).toBe(false);
+    expect(overview(el).hidden).toBe(true);
+    expect(navMenu(el).hidden).toBe(true);
+    key(el, 'Escape');
+  });
+
+  it('a pending jump number is cleared when help opens, and digits are swallowed while it is open', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '2');
+    expect(jumpEl(el).hidden).toBe(false);
+    expect(jumpEl(el).textContent).toBe('2');
+    // `?` cancels the pending number (a cancelling key
+    // behaves normally, §6.11) and opens the help.
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    expect(jumpEl(el).hidden).toBe(true);
+    // Digits do not start a jump under the help.
+    key(el, '3');
+    expect(jumpEl(el).hidden).toBe(true);
+    expect(helpEl(el).hidden).toBe(false);
+    key(el, 'Escape');
+  });
+
+  it('auto-advance is suppressed while open and resumes with a fresh delay on close', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(1500);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    // Past the 2s countdown and past the 2.5s resume interval:
+    // nothing advances under the help.
+    vi.advanceTimersByTime(5000);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    key(el, 'Escape');
+    expect(helpEl(el).hidden).toBe(true);
+    // A fresh delay from the close, not the remainder.
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 1, zoom: 0 });
+  });
+
+  it('the help survives a deck load, its list unchanged', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '?');
+    expect(helpRows(el)).toHaveLength(15);
+    el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
+    expect(helpEl(el).hidden).toBe(false);
+    expect(helpRows(el)).toHaveLength(15);
+    expect(helpRow(el, 11)).toEqual({ key: 'P', action: 'Open the presenter view' });
   });
 });
 
