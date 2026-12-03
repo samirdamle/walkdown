@@ -16,6 +16,7 @@
  *   → steps derived (§1.3, see model.ts)
  *   → Deck model (§1.1)
  */
+import { parseBackground } from './background.js';
 import { escapeHtml, isSafeLinkUrl, plainText, renderBlocks } from './markdown.js';
 import { parseMarkerParams, parseMarkerSegment, splitMarkerSegments } from './marker.js';
 import { scanBlocks, type ScannedBlock } from './scan.js';
@@ -31,6 +32,7 @@ import type {
   RevealEffect,
   RevealMode,
   Screen,
+  ScreenBackground,
   Section,
   Theme,
 } from './types.js';
@@ -317,6 +319,8 @@ interface ScreenMarker {
   panelClassNames: string[];
   /** Author column maximum for this screen (issue #154), 1–4. */
   columns?: number;
+  /** Screen background (issue #166, §4.2): a colour or an image. */
+  background?: ScreenBackground;
 }
 
 function parseRevealMarker(inside: string): ScreenMarker | undefined {
@@ -356,6 +360,12 @@ function parseRevealMarker(inside: string): ScreenMarker | undefined {
       marker.classNames = validClassNames(value);
     } else if (key === 'panel-class') {
       marker.panelClassNames = validClassNames(value);
+    } else if (key === 'background') {
+      // A styling setting, not a reveal parameter (§4.2): like
+      // `class:`, it never changes the mode. A value that cannot
+      // be a background is ignored (§3.3), never an error.
+      const bg = parseBackground(value);
+      if (bg !== null) marker.background = bg;
     }
     // Unknown keys are ignored, never an error (§4.2).
   }
@@ -823,6 +833,7 @@ export function parseDeck(text: string): Deck {
       reveal,
       ...(notes !== undefined ? { notes } : {}),
       ...(maxColumns !== undefined ? { maxColumns } : {}),
+      ...(revealMarker?.background !== undefined ? { background: revealMarker.background } : {}),
       // Section `class:` cascades to its screens (§11.3): the
       // Section's classes first, then the screen's own. There is
       // no section element in the renderer, so the screens are

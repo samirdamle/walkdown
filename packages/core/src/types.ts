@@ -13,6 +13,19 @@ export type RevealDirection = 'left' | 'right' | 'up' | 'down';
 export type Theme = 'light' | 'dark' | 'ocean' | 'forest' | 'sunset';
 export type PanelKind = 'text' | 'image' | 'code' | 'quote' | 'video';
 
+/**
+ * A screen background (issue #166, §4.2): the `background:` value
+ * in a screen marker, classified by `parseBackground` — either a
+ * CSS colour or an image URL. The renderer paints it on the screen
+ * element, behind the panels.
+ */
+export interface ScreenBackground {
+  /** 'color' — a CSS colour value; 'image' — a URL/path to an image. */
+  kind: 'color' | 'image';
+  /** The value verbatim as authored (colour or image URL). */
+  value: string;
+}
+
 /** A fully resolved reveal setting for one screen (spec §4.3). */
 export interface Reveal {
   /** 'all' = everything visible on arrival (1 step); 'step' = one panel per step. */
@@ -75,6 +88,13 @@ export interface Screen {
   reveal: Reveal;
   /** Class names from the reveal marker's `class:` (§4.2). */
   classNames: string[];
+  /**
+   * Screen background (issue #166, §4.2): the `background:` value
+   * in the screen marker, classified as a colour or an image.
+   * Painted on the screen element behind the panels; absent = no
+   * background (the screen is transparent over the deck).
+   */
+  background?: ScreenBackground;
   /**
    * Speaker notes for this screen (issue #162, §4.4): author
    * text (Markdown), from a `notes:` comment at the top of the

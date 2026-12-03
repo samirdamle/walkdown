@@ -892,6 +892,11 @@ export class WalkdownDeckElement extends HTMLElement {
     this.screenEl.classList.remove(...this._lastScreenClasses);
     this._lastScreenClasses = screen.classNames;
     for (const c of screen.classNames) this.screenEl.classList.add(c);
+    // Screen background (§2.5, issue #166): painted on the screen
+    // element before the deck sync reads it — the sync's computed
+    // style must see the incoming screen's background, not the
+    // outgoing one.
+    this._applyScreenBackground(screen);
     // Deck background follows the screen (issue #159): the screen's
     // enter animation fades it in from transparent over 200ms, so
     // the deck behind it shows through — and the deck's theme
@@ -969,6 +974,44 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   /**
+   * Paints a screen's `background:` (issue #166, §4.2) on the
+   * screen element, behind the panels: a colour as
+   * `background-color`, an image as a full-bleed cover, centred.
+   * All five properties are set together and cleared together —
+   * the element is reused across screens, so a leftover image or
+   * colour would show on the next screen. The background is
+   * behind the content, never part of the layout: the fit never
+   * sees it (§7.2). The image URL is author-supplied, so it is
+   * escaped for the quoted CSS `url()` string — a quote in the
+   * value cannot break out of it.
+   */
+  private _applyScreenBackground(screen: Screen): void {
+    const bg = screen.background;
+    if (bg === undefined) {
+      this.screenEl.style.backgroundColor = '';
+      this.screenEl.style.backgroundImage = '';
+      this.screenEl.style.backgroundSize = '';
+      this.screenEl.style.backgroundPosition = '';
+      this.screenEl.style.backgroundRepeat = '';
+      return;
+    }
+    if (bg.kind === 'color') {
+      this.screenEl.style.backgroundColor = bg.value;
+      this.screenEl.style.backgroundImage = '';
+      this.screenEl.style.backgroundSize = '';
+      this.screenEl.style.backgroundPosition = '';
+      this.screenEl.style.backgroundRepeat = '';
+      return;
+    }
+    const url = bg.value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    this.screenEl.style.backgroundImage = `url("${url}")`;
+    this.screenEl.style.backgroundSize = 'cover';
+    this.screenEl.style.backgroundPosition = 'center';
+    this.screenEl.style.backgroundRepeat = 'no-repeat';
+    this.screenEl.style.backgroundColor = '';
+  }
+
+  /**
    * Paints the deck background the current screen's colour
    * (issue #159). The screen's enter animation fades it in from
    * transparent over 200ms, and the deck behind it shows through
@@ -981,9 +1024,39 @@ export class WalkdownDeckElement extends HTMLElement {
    * screen with no painted background (light screens) computes
    * to transparent: the inline background is cleared so the deck
    * falls back to its theme background.
+   *
+   * An image background (issue #166) has a transparent computed
+   * background-colour, so the colour path would fall back to the
+   * theme background and the flash would return on a dark image.
+   * When the screen carries a computed background-image, the deck
+   * is painted with the SAME image (cover, centred): during the
+   * fade the deck behind the semi-transparent screen shows the
+   * identical image, so the bleed-through matches the incoming
+   * screen instead of flashing. The deck and the screen are the
+   * same box and a screen change starts unscrolled, so the two
+   * paintings align exactly while both are visible; once the fade
+   * finishes the opaque screen hides the deck's copy, and leaving
+   * the screen clears it again.
    */
   private _syncDeckBackground(): void {
-    const bg = getComputedStyle(this.screenEl).backgroundColor;
+    const cs = getComputedStyle(this.screenEl);
+    // A stubbed computed style may carry no background-image at
+    // all (the #159 tests stub only backgroundColor): treat a
+    // missing value as no image, never as one.
+    const image = cs.backgroundImage ?? '';
+    if (image !== '' && image !== 'none') {
+      this.deckEl.style.backgroundImage = image;
+      this.deckEl.style.backgroundSize = 'cover';
+      this.deckEl.style.backgroundPosition = 'center';
+      this.deckEl.style.backgroundRepeat = 'no-repeat';
+      this.deckEl.style.backgroundColor = '';
+      return;
+    }
+    this.deckEl.style.backgroundImage = '';
+    this.deckEl.style.backgroundSize = '';
+    this.deckEl.style.backgroundPosition = '';
+    this.deckEl.style.backgroundRepeat = '';
+    const bg = cs.backgroundColor;
     this.deckEl.style.background = bg !== '' && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)' ? bg : '';
   }
 

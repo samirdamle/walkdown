@@ -13,7 +13,7 @@ stylesheets:
 
 <!-- section: Intro -->
 
-<!-- reveal: all; class: hero -->
+<!-- reveal: all; class: hero; background: ./images/title-bg.svg -->
 
 <!-- notes: Welcome the room: this deck explains Walkdown itself. The whole deck is one Markdown file — this screen is its first line. -->
 

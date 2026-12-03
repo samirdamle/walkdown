@@ -269,6 +269,76 @@ describe('<walkdown-deck> with the sample deck', () => {
     expect(screenEl(el).classList.contains('wd-screen-enter--forward')).toBe(true);
   });
 
+  it('paints a background image on the screen element, full-bleed cover centred (issue #166)', () => {
+    const el = createDeck('<!-- reveal: step; background: ./images/title-bg.svg -->\n\n# T\n\n- One\n');
+    const style = screenEl(el).style;
+    expect(style.backgroundImage).toContain('title-bg.svg');
+    expect(style.backgroundSize).toBe('cover');
+    expect(style.backgroundPosition).toBe('center');
+    expect(style.backgroundRepeat).toBe('no-repeat');
+  });
+
+  it('paints a background colour on the screen element (issue #166)', () => {
+    const el = createDeck('<!-- reveal: step; background: #0B2545 -->\n\n# T\n\n- One\n');
+    expect(screenEl(el).style.backgroundColor).toBe('rgb(11, 37, 69)');
+    expect(screenEl(el).style.backgroundImage).toBe('');
+  });
+
+  it('clears the background when leaving a background screen for a plain one (issue #166)', () => {
+    const el = createDeck(
+      '<!-- reveal: step; background: ./images/title-bg.svg -->\n\n# First\n\n- One\n\n---\n\n# Second\n\n- Two\n',
+    );
+    expect(screenEl(el).style.backgroundImage).toContain('title-bg.svg');
+    el.jumpTo(1);
+    expect(screenEl(el).style.backgroundImage).toBe('');
+    expect(screenEl(el).style.backgroundColor).toBe('');
+    expect(screenEl(el).style.backgroundSize).toBe('');
+  });
+
+  it('paints the deck with the screen’s background image on entry, and clears it on exit (issue #166, #159)', () => {
+    const el = createDeck(
+      '<!-- reveal: step; background: ./images/title-bg.svg -->\n\n# First\n\n- One\n\n---\n\n# Second\n\n- Two\n',
+    );
+    // jsdom does not load the image, so the computed background
+    // is stubbed the way the #159 tests stub the colour: the
+    // image the sync reads is what a real browser returns for
+    // the screen carrying this background.
+    const real = window.getComputedStyle.bind(window);
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((elt, pseudo) => {
+      if (elt === screenEl(el)) {
+        return {
+          backgroundImage: 'url("./images/title-bg.svg")',
+          backgroundColor: 'rgba(0, 0, 0, 0)',
+        } as CSSStyleDeclaration;
+      }
+      return real(elt, pseudo);
+    });
+    // Re-enter the first screen so the sync runs with the stub.
+    el.jumpTo(1);
+    el.jumpTo(0);
+    expect(deckEl(el).style.backgroundImage).toContain('title-bg.svg');
+    expect(deckEl(el).style.backgroundSize).toBe('cover');
+    expect(deckEl(el).style.backgroundPosition).toBe('center');
+    // The second screen has no background: its computed style
+    // is transparent with no image, so the deck's copy clears.
+    spy.mockImplementation((elt, pseudo) => {
+      if (elt === screenEl(el)) {
+        return { backgroundImage: 'none', backgroundColor: 'rgba(0, 0, 0, 0)' } as CSSStyleDeclaration;
+      }
+      return real(elt, pseudo);
+    });
+    el.jumpTo(1);
+    expect(deckEl(el).style.backgroundImage).toBe('');
+    expect(deckEl(el).style.background).toBe('');
+  });
+
+  it('a background does not change the fit (issue #166)', () => {
+    const withBg = createDeck('<!-- reveal: step; background: #0B2545 -->\n\n# Title\n\n- One two three four five\n- Six seven eight nine ten\n');
+    const withoutBg = createDeck('<!-- reveal: step -->\n\n# Title\n\n- One two three four five\n- Six seven eight nine ten\n');
+    expect(varOf(withBg, '--wd-font-body')).toBe(varOf(withoutBg, '--wd-font-body'));
+    expect(varOf(withBg, '--wd-font-body')).not.toBe('');
+  });
+
   it('the showcase theme reaches the Shadow DOM as the deck stylesheet, sanitised (issue #155)', () => {
     const el = createDeck(SAMPLE_DECK);
     // _applyDeckStyles runs fire-and-forget, but the inline style

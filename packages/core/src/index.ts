@@ -40,6 +40,7 @@ export { bottomReservePx, CONTROLS_HEIGHT_FALLBACK_PX, controlsHeightFallbackPx,
 export { renderInline, renderBlocks, plainText, isSafeLinkUrl } from './markdown.js';
 export { classifyVideoUrl, videoEmbedHtml } from './video.js';
 export type { VideoEmbed } from './video.js';
+export { parseBackground } from './background.js';
 export {
   themeVars,
   COLORS,
@@ -70,6 +71,7 @@ export type {
   RevealEffect,
   RevealMode,
   Screen,
+  ScreenBackground,
   Section,
   Theme,
   WalkState,
