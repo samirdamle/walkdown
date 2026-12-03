@@ -844,8 +844,10 @@ export const DEFAULT_CSS = `
    while the menu is open: the menu is not idle (the timer
    never idles under it), and the guard below keeps the cursor
    over the menu even if the class combination ever occurs.
-   A no-op on touch, which has no cursor. */
-.wd-deck--idle:not(.wd-deck--nav-open) { cursor: none; }
+   The same holds for the overview grid (§6.10): the user is
+   picking a screen, and the cursor must stay visible over
+   the tiles. A no-op on touch, which has no cursor. */
+.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open) { cursor: none; }
 /* While the menu is open the controls stay visible (§6.6): the
    menu is anchored to them, and hiding them would strand it —
    including focus returning to the indicator on close. */
@@ -933,6 +935,81 @@ export const DEFAULT_CSS = `
 }
 .wd-blank[hidden] { display: none; }
 
+/* --- Overview grid (§6.10, issue #171): a bird's-eye grid of
+   the deck's screens, one tile per screen, for jumping to a
+   screen you can picture. A full-deck overlay — screen,
+   panels, nav bar, menu, end note all sit under it. z-index 6
+   sits above the blank (5), the menu (4) and the controls (3);
+   the deck is position: relative with overflow hidden, so
+   inset: 0 is exactly the deck box. The grid scrolls within
+   itself (overscroll-behavior: contain keeps a scroll at the
+   grid's edge from walking the page under it), so many screens
+   never push it past the deck. Tiles are title tiles: screen
+   number, title, Section — no live mini-renders (see
+   overview.ts), so opening the grid is one DOM build. --- */
+.wd-overview {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--_wd-color-bg);
+  padding: var(--wd-space-screen-y) var(--wd-space-screen-x);
+}
+.wd-overview[hidden] { display: none; }
+.wd-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--wd-space);
+}
+/* Tiles are native buttons and finger targets, not captions:
+   the title reads at clamp(1rem, 1.2vw + 0.625rem, 1.25rem)
+   — the menu's item size — and a tile is at least 6rem tall,
+   so a title reads at a glance. The number and Section are
+   the small size, muted. The title is bold on the current
+   screen's tile only. */
+.wd-overview-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--wd-space) * 0.25);
+  min-height: 6rem;
+  text-align: left;
+  font-family: var(--_wd-font-family-body);
+  color: var(--_wd-color-ink);
+  background: var(--_wd-color-panel);
+  border: 1px solid var(--_wd-color-border);
+  border-radius: var(--wd-radius-panel);
+  padding: var(--wd-space);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wd-overview-tile:hover { border-color: var(--_wd-color-accent); }
+.wd-overview-tile:focus-visible {
+  outline: 2px solid var(--_wd-color-accent);
+  outline-offset: 2px;
+}
+.wd-overview-tile-number {
+  font-size: var(--wd-font-small);
+  color: var(--_wd-color-muted);
+}
+.wd-overview-tile-title {
+  font-size: clamp(1rem, 1.2vw + 0.625rem, 1.25rem);
+  line-height: 1.4;
+}
+.wd-overview-tile-section {
+  font-size: var(--wd-font-small);
+  color: var(--_wd-color-muted);
+}
+.wd-overview-tile--current {
+  /* Background highlight only — no left border. The tint
+     mixes the theme accent with the panel colour, so it
+     follows the theme: the menu's current-item treatment
+     (§6.6). Font-weight stays bold, on the title only. */
+  background: color-mix(in srgb, var(--_wd-color-accent) 20%, var(--_wd-color-panel));
+}
+.wd-overview-tile--current .wd-overview-tile-title { font-weight: 700; }
+
 /* --- End state (§6.2): a subtle indication, not a dead end.
    The note sits above the controls band, at the bottom
    reserve (--wd-reserve-bottom): controls height is the button
@@ -995,6 +1072,7 @@ export const DEFAULT_CSS = `
 .wd-deck--empty .wd-progress,
 .wd-deck--empty .wd-controls,
 .wd-deck--empty .wd-nav-menu,
+.wd-deck--empty .wd-overview,
 .wd-deck--empty .wd-scroll-cue,
 .wd-deck--empty .wd-end-note {
   display: none;

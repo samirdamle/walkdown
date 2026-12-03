@@ -879,6 +879,7 @@ Scroll and advance are separate inputs by design (settled, brief
 | `P` | Open the presenter view in a second window (§6.7) — only when focus is not on a control (button, link, input, media player, …), like Space (§6.1, issue #73) |
 | `B` | Blank the screen to black (§6.9) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | `W` | Blank the screen to white (§6.9) — same scoping as `B` |
+| `O` | Open the overview grid (§6.10) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | Pause / Resume button (in the controls, only on auto-advance decks) | Pause or resume the auto-advance countdown (§6.8) |
 
 - The deck host is a delegating tab stop, not a bare one: the
@@ -1242,6 +1243,13 @@ auto-advance: 10
   it underneath, so a deck blanked longer than the 2.5s idle
   interval still does not advance. Un-blanking re-arms with
   a fresh delay from the current screen.
+- **The overview pauses it (§6.10):** while the grid is open
+  the countdown never fires — opening clears it at once,
+  and the delay gate keeps the resume timer from re-arming
+  it underneath, so a deck left open on the grid longer than
+  the 2.5s idle interval still does not advance underneath a
+  presenter quietly picking a screen. Closing the grid
+  re-arms with a fresh delay from the current screen.
 - **The demo deck MUST NOT auto-advance:** a walking demo
   that runs away from the reader is hostile. Auto-advance is
   proven by tests and by the example above, not by a change
@@ -1308,6 +1316,105 @@ off — blanking never changes the state.
 - **Shortcut help:** `B` / `W` are documented here and in
   §6.1; the data-driven shortcut table of issue #173 will
   pick them up when it lands.
+
+### 6.10 Overview grid
+
+The bird's-eye grid of Reveal.js (issue #171): `O` opens a
+grid of all screens to jump to one you can picture. The
+section menu (§6.6) is text-only — there is no way to jump
+to a screen visually — so the grid is the visual jump.
+
+- **Keys:** `O` toggles the overview (§6.1); Escape closes
+  it (`O` toggles it too). While the grid is open, the
+  deck's navigation keys belong to the grid (the menu's
+  pattern, §6.6): arrows move the tile selection, Enter
+  jumps, Home / End jump to the first / last tile,
+  PageUp / PageDown move one visible page, Space jumps
+  like Enter. The deck underneath does not move — an arrow
+  while the grid is open never navigates the deck.
+- **Tile content:** title tiles, not live mini-renders. Each
+  tile shows the screen number, the screen title, and the
+  Section label. A screen without a title takes its first
+  non-empty panel's plain text, truncated to 80 characters
+  with an ellipsis; a screen with no text at all (a
+  video-only screen) takes `Screen N`. Live mini-renders
+  were rejected: 22 render passes (or scaled clones) on
+  every open, against the fit, with static snapshots of
+  video panels, timers and stack piles to keep inert —
+  while the titles are what a presenter navigates by, and
+  every demo screen has one. Mini-renders are a possible
+  follow-up, not built here.
+- **Jump semantics:** a jump goes to the screen's FIRST
+  step (step 0) — the grid jumps between screens, not
+  steps. The deck state is unchanged until a jump: opening
+  the grid never moves the walk. Jumping to the current
+  screen just closes the grid.
+- **Focus:** opening moves focus into the grid, onto the
+  current screen's tile; closing returns focus to the
+  screen region. Escape closes and returns focus. Tab
+  leaves the grid, and the grid closes as focus lands
+  outside it (the menu's rule, §6.6). A click on a tile
+  jumps; a click anywhere that is not a tile (the
+  backdrop) closes the grid without jumping.
+- **Keyboard model (spatial):** the grid is a 2D spatial
+  widget, so the keys move by visual position —
+  Left / Right stay inside the visual row (they do NOT
+  cross a row boundary: at a row's end there is no
+  candidate, so the key is not prevented and the grid
+  scrolls natively), Up / Down move one visual row (the
+  live column count, from the grid's own geometry at
+  keypress time, never a cached assumption), PageUp /
+  PageDown move one visible page (columns × visible rows).
+  Selection is a roving tabindex (the selected tile `0`,
+  the rest `-1`); a focused tile scrolls into view.
+  Modifier keys are never intercepted.
+- **Scoping:** `O` is scoped to non-interactive targets
+  (issue #73, §6.1): it MUST type in an input, link or
+  other interactive target, not open the grid.
+- **Overlay precedence:** one overlay at a time. Opening
+  the grid closes the section menu if it is open (the
+  blanking precedent, §6.9). `O` while blanked is
+  swallowed — the grid cannot open under the blank.
+  `B` / `W` while the grid is open close the grid AND
+  blank (the presenter wants the deck hidden, not a grid
+  hidden under a blank). Escape while the grid is open
+  closes the grid and does nothing else. Any navigation
+  from anywhere else (presenter, timer, deep link) closes
+  the grid — the walk has moved on, and the highlight
+  would be stale. The grid survives a deck load (the
+  menu's rule): its tiles rebuild for the new deck.
+- **Auto-advance pauses (§6.8):** opening the grid clears
+  the countdown at once, and the delay gate keeps the
+  resume timer from re-arming it underneath. Closing the
+  grid re-arms with a fresh delay from the current screen.
+- **Reduced motion:** the grid has no enter animation, so
+  `prefers-reduced-motion` changes nothing.
+- **Accessibility:** the grid is a deck-scoped overlay, not
+  a page modal — it is a `div` with `role="dialog"`,
+  `aria-modal="true"` and `aria-label="Overview"`, NOT a
+  native `<dialog>`: the top layer would escape the deck
+  box for embedded decks, and it is inconsistent with the
+  menu / blank custom-div overlays. The dialog is named,
+  initial focus lands on the current tile, Escape closes
+  it, focus returns on close, a backdrop click closes it,
+  and the container carries `overscroll-behavior: contain`
+  (the dialog guide's applicable rules). Tiles are native
+  `<button>`s with roving tabindex; the current screen's
+  tile carries `aria-current="true"` and a background
+  highlight (the menu's current-item treatment, §6.6).
+  There is NO `role="grid"`: no honest row structure
+  exists for a responsive auto-fill grid — row wrappers
+  would assert a false structure. A tile's accessible name
+  is its visible text (number + title + Section), so the
+  Label in Name rule holds. The guide's `inert` rule for
+  custom overlays was checked and deliberately not
+  applied: the component cannot inert the host page, and
+  making the deck inert would blur focus out of it and
+  risk breaking the keyboard jump path; focusin-close is
+  the containment, as for the menu (§6.6).
+- **Shortcut help:** `O` is documented here and in §6.1;
+  the data-driven shortcut table of issue #173 will pick
+  it up when it lands.
 
 ## 7. Responsive layout
 
