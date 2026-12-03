@@ -2240,13 +2240,16 @@ describe('Space activates the focused control (§6.1, issue #73)', () => {
   });
 });
 
-describe('idle auto-hide (§6.5, issue #77)', () => {
+describe('idle auto-hide (§6.5, issue #77) and hidden by default (issue #169)', () => {
   // jsdom has no layout and does not compute shadow-DOM
   // stylesheet rules, so the not-focusable half is pinned on the
   // shipped CSS text (styles.test.ts) and these tests pin the
-  // class + timer behaviour the CSS keys off: the controls go
-  // idle after 2.5s, and keyboard / focus / pointer activity
-  // brings them back and re-arms the timer.
+  // class + timer behaviour the CSS keys off. Under `auto` (the
+  // default, issue #169) the deck starts idle — the bar is
+  // hidden from the first paint — and pointer activity shows
+  // it again; under `controls: always` it starts visible and
+  // behaves as before (auto-hide after 2.5s idle on desktop,
+  // never on touch).
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -2256,21 +2259,89 @@ describe('idle auto-hide (§6.5, issue #77)', () => {
     return createDeck(SAMPLE_DECK);
   }
 
+  /** A deck with `controls: always` in frontmatter — today's behaviour. */
+  function alwaysDeck(): WalkdownDeckElement {
+    vi.useFakeTimers();
+    return createDeck(`---\ncontrols: always\n---\n\n# A\n\n- One\n- Two\n- Three\n`);
+  }
+
+  /** A deck with auto-advance, for the Pause-control test. */
+  function aaIdleDeck(): WalkdownDeckElement {
+    vi.useFakeTimers();
+    return createDeck(`---\nauto-advance: 10\n---\n\n# A\n\n- One\n- Two\n`);
+  }
+
+  /** Pretend the primary pointer is coarse (touch); returns a restore function. */
+  function stubCoarsePointer(): () => void {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    return () => {
+      window.matchMedia = origMatchMedia;
+    };
+  }
+
   function prevBtn(el: WalkdownDeckElement): HTMLButtonElement {
     return el.shadowRoot?.querySelector('.wd-prev') as HTMLButtonElement;
+  }
+
+  function controlsEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-controls') as HTMLElement;
+  }
+
+  function autoAdvanceBtn(el: WalkdownDeckElement): HTMLButtonElement {
+    return el.shadowRoot?.querySelector('.wd-auto-advance') as HTMLButtonElement;
+  }
+
+  function navMenu(el: WalkdownDeckElement): HTMLDivElement {
+    return el.shadowRoot?.querySelector('.wd-nav-menu') as HTMLDivElement;
+  }
+
+  function indicator(el: WalkdownDeckElement): HTMLButtonElement {
+    return el.shadowRoot?.querySelector('.wd-progress-text') as HTMLButtonElement;
+  }
+
+  function shadowActive(el: WalkdownDeckElement): Element | null {
+    return el.shadowRoot?.activeElement ?? null;
   }
 
   function isIdle(el: WalkdownDeckElement): boolean {
     return deckEl(el).classList.contains('wd-deck--idle');
   }
 
-  it('controls hide after 2.5s idle', () => {
+  it('the bar is hidden on load under auto (the default)', () => {
     const el = idleDeck();
+    expect(isIdle(el)).toBe(true);
+    expect(deckEl(el).classList.contains('wd-deck--controls-always')).toBe(false);
+  });
+
+  it('pointer move shows it; it hides again 2.5s after the last pointer activity', () => {
+    const el = idleDeck();
+    el.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true }));
     expect(isIdle(el)).toBe(false);
     vi.advanceTimersByTime(2499);
     expect(isIdle(el)).toBe(false);
     vi.advanceTimersByTime(1);
     expect(isIdle(el)).toBe(true);
+  });
+
+  it('a tap shows it and still navigates', () => {
+    const el = idleDeck();
+    expect(el.state.screenIndex).toBe(0);
+    pointer(el, 'pointerdown', 700);
+    expect(isIdle(el)).toBe(false);
+    pointer(el, 'pointerup', 700);
+    // The hero has one step, so the tap walks to screen 2.
+    expect(el.state.screenIndex).toBe(1);
+    expect(isIdle(el)).toBe(false);
   });
 
   it('Tab re-shows the controls and re-arms the timer', () => {
@@ -2284,15 +2355,43 @@ describe('idle auto-hide (§6.5, issue #77)', () => {
     expect(isIdle(el)).toBe(true);
   });
 
-  it('an unhandled key re-arms the timer too', () => {
-    // Tab is not the only key the old code dropped: _onKeyDown
-    // returned early on the default branch before arming, so
-    // any key the switch ignores also left an idle deck hidden.
+  it('an unhandled key does not re-arm the timer', () => {
+    // The re-arm split (issue #169): only Tab and focus
+    // re-arm. Issue #77's fix armed on every key, which the
+    // old test pinned — but a key the switch ignores is
+    // neither Tab nor navigation, so it leaves an idle deck
+    // hidden, exactly like a navigation key.
     const el = idleDeck();
-    vi.advanceTimersByTime(2500);
     expect(isIdle(el)).toBe(true);
     key(el, 'a');
-    expect(isIdle(el)).toBe(false);
+    expect(isIdle(el)).toBe(true);
+    expect(el.state.stepIndex).toBe(0);
+  });
+
+  it('arrow keys navigate without showing the bar', () => {
+    const el = idleDeck();
+    key(el, 'ArrowRight');
+    // The hero has one step, so the walk lands on screen 2.
+    expect(el.state.screenIndex).toBe(1);
+    expect(isIdle(el)).toBe(true);
+    key(el, 'ArrowLeft');
+    expect(el.state.screenIndex).toBe(0);
+    expect(isIdle(el)).toBe(true);
+  });
+
+  it('Space, PageDown and Home navigate without showing the bar', () => {
+    const el = idleDeck();
+    key(el, ' ');
+    expect(el.state.screenIndex).toBe(1);
+    expect(isIdle(el)).toBe(true);
+    key(el, 'PageDown');
+    // Screen 2 ("Your first deck") has three steps, so
+    // PageDown advances a step within it, not to screen 3.
+    expect(el.state).toEqual({ screenIndex: 1, stepIndex: 1, zoom: 0 });
+    expect(isIdle(el)).toBe(true);
+    key(el, 'Home');
+    expect(el.state.screenIndex).toBe(0);
+    expect(isIdle(el)).toBe(true);
   });
 
   it('focus entering the deck re-arms the timer', () => {
@@ -2307,14 +2406,6 @@ describe('idle auto-hide (§6.5, issue #77)', () => {
     expect(isIdle(el)).toBe(false);
   });
 
-  it('pointer move still re-arms the timer', () => {
-    const el = idleDeck();
-    vi.advanceTimersByTime(2500);
-    expect(isIdle(el)).toBe(true);
-    el.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true }));
-    expect(isIdle(el)).toBe(false);
-  });
-
   it('the bottom reserve is unchanged while idle', () => {
     // Hiding changes opacity and visibility, never height: the
     // reserve the fit guarantees (§7.2) must be identical
@@ -2325,6 +2416,121 @@ describe('idle auto-hide (§6.5, issue #77)', () => {
     vi.advanceTimersByTime(2500);
     expect(isIdle(el)).toBe(true);
     expect(varOf(el, '--wd-reserve-bottom')).toBe(before);
+  });
+
+  it('controls: always keeps the bar visible on load and auto-hides after idle on desktop', () => {
+    const el = alwaysDeck();
+    expect(isIdle(el)).toBe(false);
+    expect(deckEl(el).classList.contains('wd-deck--controls-always')).toBe(true);
+    vi.advanceTimersByTime(2499);
+    expect(isIdle(el)).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(isIdle(el)).toBe(true);
+  });
+
+  it('controls: always never auto-hides on touch', () => {
+    const restore = stubCoarsePointer();
+    try {
+      const el = alwaysDeck();
+      expect(isIdle(el)).toBe(false);
+      vi.advanceTimersByTime(5000);
+      expect(isIdle(el)).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it('under auto the bar hides on touch after idle too', () => {
+    const restore = stubCoarsePointer();
+    try {
+      const el = idleDeck();
+      expect(isIdle(el)).toBe(true);
+      pointer(el, 'pointerdown', 700);
+      expect(isIdle(el)).toBe(false);
+      vi.advanceTimersByTime(2500);
+      expect(isIdle(el)).toBe(true);
+    } finally {
+      restore();
+    }
+  });
+
+  it('/ opens the section menu from a hidden bar', () => {
+    const el = idleDeck();
+    expect(isIdle(el)).toBe(true);
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(false);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('true');
+    expect(deckEl(el).classList.contains('wd-deck--nav-open')).toBe(true);
+    // Keyboard open enters the menu (menu guide): focus lands
+    // on the current Section's item, and the bar shows.
+    expect(shadowActive(el)).not.toBeNull();
+    expect((shadowActive(el) as HTMLElement).classList.contains('wd-nav-menu-item')).toBe(true);
+    expect(isIdle(el)).toBe(false);
+  });
+
+  it('/ on a link does not open the menu', () => {
+    // A link is an interactive target (§6.1, issue #73): `/`
+    // must type there, not open the menu — same rule as Space
+    // and `p`.
+    const el = createDeck('# T\n\n- [Example](https://example.com)\n');
+    vi.useFakeTimers();
+    const link = panels(el)[0]?.querySelector('a') as HTMLElement;
+    expect(link).toBeDefined();
+    link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: '/', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(navMenu(el).hidden).toBe(true);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('Escape closes the menu and the bar returns to hidden after the idle interval', () => {
+    const el = idleDeck();
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(false);
+    key(el, 'Escape');
+    expect(navMenu(el).hidden).toBe(true);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
+    // Focus returns to the indicator (§6.6), and closing
+    // re-arms the timer: the bar stays visible for the
+    // interval, it does not snap hidden.
+    expect(shadowActive(el)).toBe(indicator(el));
+    expect(isIdle(el)).toBe(false);
+    vi.advanceTimersByTime(2499);
+    expect(isIdle(el)).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(isIdle(el)).toBe(true);
+  });
+
+  it('the menu open never idles', () => {
+    const el = idleDeck();
+    indicator(el).click();
+    expect(navMenu(el).hidden).toBe(false);
+    // The timer fires, but the deck is not idle while its
+    // menu is open (§6.6) — the cursor must stay visible over
+    // it, and the bar must not hide under it.
+    vi.advanceTimersByTime(2500);
+    expect(isIdle(el)).toBe(false);
+    key(el, 'Escape');
+    vi.advanceTimersByTime(2500);
+    expect(isIdle(el)).toBe(true);
+  });
+
+  it('the Pause control hides with the bar', () => {
+    // The auto-advance Pause / Resume button (§6.8) is part
+    // of the nav bar unit: it lives inside .wd-controls, so
+    // the idle rule hides it with the rest of the row. The
+    // consequence is stated in the PR: a kiosk deck with its
+    // bar hidden gives no visible pause control — any pointer
+    // activity (or Tab) reveals the bar and the control
+    // with it. No new keyboard shortcut for pause is added
+    // here; that would be scope creep.
+    const el = aaIdleDeck();
+    expect(controlsEl(el).contains(autoAdvanceBtn(el))).toBe(true);
+    expect(autoAdvanceBtn(el).hidden).toBe(false);
+    expect(isIdle(el)).toBe(true);
+    el.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true }));
+    expect(isIdle(el)).toBe(false);
+    expect(autoAdvanceBtn(el).hidden).toBe(false);
   });
 });
 

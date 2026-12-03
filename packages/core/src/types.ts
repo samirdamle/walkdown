@@ -11,6 +11,8 @@ export type RevealMode = 'step' | 'all';
 export type RevealDirection = 'left' | 'right' | 'up' | 'down';
 /** A built-in theme (issue #164): the names in design-tokens.json `themes`. The generator emits one COLORS entry per theme, and the typecheck fails if this union and the JSON disagree. */
 export type Theme = 'light' | 'dark' | 'ocean' | 'forest' | 'sunset';
+/** How the bottom nav bar behaves (issue #169, §6.5): `auto` hides it by default and shows it on pointer activity; `always` keeps today's behaviour (visible, auto-hide after idle on desktop, never on touch). */
+export type ControlsMode = 'auto' | 'always';
 export type PanelKind = 'text' | 'image' | 'code' | 'quote' | 'video';
 
 /**
@@ -135,6 +137,8 @@ export interface Deck {
   title?: string;
   author?: string;
   theme: Theme;
+  /** Nav-bar behaviour from frontmatter `controls:` (issue #169, §6.5): `auto` (the default) hides the bar from the first paint; `always` keeps today's behaviour. Resolved at parse time; the renderer MUST NOT re-resolve it. */
+  controls: ControlsMode;
   /** External stylesheets from frontmatter (§2.1), in load order. The parser records them; the renderer fetches them (§11.4). */
   stylesheets: string[];
   /** Inline CSS block (§2.8), '' when the deck has none. */

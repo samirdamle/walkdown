@@ -72,6 +72,8 @@ describe('examples/walkdown-itself.md', () => {
     expect(deck.title).toBe('Walkdown');
     expect(deck.author).toBe('Samir Damle');
     expect(deck.theme).toBe('ocean');
+    // No `controls:` in the deck: the demo runs on the default.
+    expect(deck.controls).toBe('auto');
     expect(deck.stylesheets).toEqual([
       'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;700&display=swap',
       './walkdown-theme.css',
