@@ -880,6 +880,8 @@ Scroll and advance are separate inputs by design (settled, brief
 | `B` | Blank the screen to black (§6.9) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | `W` | Blank the screen to white (§6.9) — same scoping as `B` |
 | `O` | Open the overview grid (§6.10) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
+| Digits `0`–`9` | Type a screen number to jump to (§6.11) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
+| `Enter` | Confirm the pending jump number (§6.11) — jumps to that screen's first step; with no pending number, does nothing |
 | Pause / Resume button (in the controls, only on auto-advance decks) | Pause or resume the auto-advance countdown (§6.8) |
 
 - The deck host is a delegating tab stop, not a bare one: the
@@ -1415,6 +1417,67 @@ to a screen visually — so the grid is the visual jump.
 - **Shortcut help:** `O` is documented here and in §6.1;
   the data-driven shortcut table of issue #173 will pick
   it up when it lands.
+
+### 6.11 Jump by number
+
+PowerPoint's fast way to a screen (issue #172): type its
+number, press Enter. Walkdown has Home / End and the
+section menu, but no number jump — getting to screen 14
+means paging through or opening the menu.
+
+- **Keys:** digits accumulate a screen number (1-based,
+  like the pill); Enter jumps to that screen's first step;
+  Escape cancels without jumping; any other key cancels
+  and behaves normally (§6.1). There is no timeout: the
+  pending number stays until Enter, Escape, or a
+  cancelling key.
+- **Feedback:** the pending number shows in a small pill
+  of its own (`.wd-jump`), bottom-centred above the
+  controls band — NOT in the progress pill: the bar hides
+  by default (§6.5), so a pending number in the pill would
+  be invisible exactly while the presenter is typing it,
+  and revealing the bar on a digit would re-hide after the
+  2.5s idle interval while the number is still pending.
+  The indicator is `role="status"` (the polite live
+  region, §8 of the accessibility guide): a screen reader
+  announces the digits as they are typed, at the next
+  graceful break. It is not a control and never a tab
+  stop; taps pass through it (`pointer-events: none`), so
+  a tap on it still navigates.
+- **Bounds:** clamp, PowerPoint-like — a number past the
+  last screen lands on the last screen, and "0" lands on
+  the first. A leading zero is just a zero ("05" is 5).
+- **Cancel semantics:** a cancelling key behaves normally
+  — an arrow navigates, B blanks, O opens the overview.
+  Unlike the blank screen (§6.9), where a resume key
+  dismisses WITHOUT navigating: the pending number is a
+  prefix, not a mode, so the key that cancels it is the
+  key the presenter meant.
+- **Scoping:** digits — and Enter as the confirm — are
+  scoped to non-interactive targets (issue #73, §6.1):
+  digits typed in an input must not start a jump. Enter
+  on a control activates the control instead, and the
+  pending number stays — Escape cancels it. A digit with
+  a modifier (Ctrl+1 switches browser tabs) is the
+  browser's key, not the deck's: it neither starts, nor
+  extends, nor cancels a jump.
+- **Jump semantics:** the jump reuses `goTo` and goes to
+  the screen's FIRST step (like the overview jump,
+  §6.10). The pending number clears on jump. Auto-advance
+  re-arms from the new screen like any other navigation
+  (§6.8).
+- **Overlay precedence:** one overlay at a time. Opening
+  the section menu, the overview grid, or the blank
+  clears a pending number; digits are swallowed while the
+  menu, the overview, or the blank is open (the menu's and
+  the overview's own key handling, §6.6 / §6.10; the blank
+  swallows everything but its resume keys, §6.9).
+- **Reduced motion:** the jump has no animation of its
+  own (`goTo` with `jump: true`), so
+  `prefers-reduced-motion` changes nothing.
+- **Shortcut help:** digits and Enter are documented here
+  and in §6.1; the data-driven shortcut table of issue
+  #173 will pick them up when it lands.
 
 ## 7. Responsive layout
 

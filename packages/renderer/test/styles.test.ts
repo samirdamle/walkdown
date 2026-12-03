@@ -918,3 +918,37 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(DEFAULT_CSS).toContain('.wd-deck--empty .wd-overview,');
   });
 });
+
+describe('jump by number (§6.11, issue #172)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the indicator is a pill above the controls band, outside the controls', () => {
+    // Bottom-centred at the reserve, like the end note: its
+    // bottom edge sits half a space above the top of the
+    // controls bar, so it clears the band at every width.
+    // z-index 4 sits above the controls (3), below the blank
+    // (5) and the overview (6). pointer-events: none, so a tap
+    // on it still navigates. The accent border marks it as
+    // live input, not a readout — the pill's text is muted.
+    const jump = ruleBlock('.wd-jump {');
+    expect(jump).toContain('position: absolute;');
+    expect(jump).toContain('left: 50%;');
+    expect(jump).toContain('bottom: var(--wd-reserve-bottom);');
+    expect(jump).toContain('transform: translateX(-50%);');
+    expect(jump).toContain('z-index: 4;');
+    expect(jump).toContain('pointer-events: none;');
+    expect(jump).toContain('background: var(--_wd-color-panel);');
+    expect(jump).toContain('border: 1px solid var(--_wd-color-accent);');
+    expect(jump).toContain('border-radius: 999px;');
+    expect(jump).toContain('color: var(--_wd-color-ink);');
+    // The hidden attribute really hides it: the display rule
+    // on .wd-jump would otherwise outrank the UA [hidden] rule.
+    expect(DEFAULT_CSS).toContain('.wd-jump[hidden] { display: none; }');
+    // An empty deck hides it with the rest of the chrome.
+    expect(DEFAULT_CSS).toContain('.wd-deck--empty .wd-jump {');
+  });
+});

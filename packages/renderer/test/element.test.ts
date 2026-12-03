@@ -3366,6 +3366,271 @@ describe('overview grid (§6.10, issue #171)', () => {
   });
 });
 
+describe('jump by number (§6.11, issue #172)', () => {
+  // jsdom pins the pending-number state machine and the
+  // indicator at DOM-structure + CSS-text level — it cannot
+  // render paint, so whether the indicator reads clearly
+  // while typing on a real phone and desktop is a live check.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function jumpEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-jump') as HTMLElement;
+  }
+
+  function navMenu(el: WalkdownDeckElement): HTMLDivElement {
+    return el.shadowRoot?.querySelector('.wd-nav-menu') as HTMLDivElement;
+  }
+
+  function overview(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-overview') as HTMLElement;
+  }
+
+  /** A small deck with known steps: 3 screens, 6 steps. */
+  const JUMP_DECK = `<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
+
+  /** The auto-advance deck from the §6.8 tests: 3 screens, 6 steps, 2s delay. */
+  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
+
+  function aaDeck(): WalkdownDeckElement {
+    if (!vi.isFakeTimers()) vi.useFakeTimers();
+    return createDeck(AA_DECK);
+  }
+
+  function typeDigits(el: WalkdownDeckElement, digits: string): void {
+    for (const d of digits) key(el, d);
+  }
+
+  it('typing digits shows the pending number; Enter jumps to that screen first step', () => {
+    const el = createDeck(JUMP_DECK);
+    // Mid-screen first: two steps into screen One (step 2).
+    el.next();
+    el.next();
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 2, zoom: 0 });
+    typeDigits(el, '2');
+    expect(el.pendingJump).toBe('2');
+    expect(jumpEl(el).hidden).toBe(false);
+    expect(jumpEl(el).textContent).toBe('2');
+    expect(jumpEl(el).getAttribute('role')).toBe('status');
+    key(el, 'Enter');
+    // The jump goes to screen Two's FIRST step, not its last.
+    expect(el.state.screenIndex).toBe(1);
+    expect(el.state.stepIndex).toBe(0);
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    expect(jumpEl(el).textContent).toBe('');
+  });
+
+  it('multiple digits accumulate; the jump uses the whole number', () => {
+    const el = createDeck(SAMPLE_DECK);
+    typeDigits(el, '14');
+    expect(el.pendingJump).toBe('14');
+    expect(jumpEl(el).textContent).toBe('14');
+    key(el, 'Enter');
+    expect(el.state.screenIndex).toBe(13);
+    expect(el.state.stepIndex).toBe(0);
+    expect(el.pendingJump).toBeNull();
+  });
+
+  it('Escape cancels without jumping', () => {
+    const el = createDeck(JUMP_DECK);
+    el.next();
+    el.next();
+    const before = el.state;
+    typeDigits(el, '2');
+    expect(el.pendingJump).toBe('2');
+    key(el, 'Escape');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    expect(el.state).toEqual(before);
+  });
+
+  it('a non-digit key cancels AND behaves normally', () => {
+    const el = createDeck(JUMP_DECK);
+    el.next();
+    el.next();
+    typeDigits(el, '2');
+    // An arrow cancels the pending number and navigates — the
+    // key the presenter meant. Unlike the blank screen (§6.9),
+    // where a resume key dismisses WITHOUT navigating: the
+    // pending number is a prefix, not a mode.
+    key(el, 'ArrowRight');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    expect(el.state.screenIndex).toBe(1);
+    expect(el.state.stepIndex).toBe(0);
+    // A non-navigation key behaves normally too: B blanks.
+    typeDigits(el, '3');
+    key(el, 'b');
+    expect(el.pendingJump).toBeNull();
+    expect(el.blank).toBe('black');
+  });
+
+  it('the pending number is visible while the nav bar is hidden', () => {
+    const el = createDeck(SAMPLE_DECK);
+    // The deck starts idle under `auto` (§6.5, issue #169):
+    // the bar is hidden from the first paint.
+    expect(deckEl(el).classList.contains('wd-deck--idle')).toBe(true);
+    key(el, '1');
+    expect(el.pendingJump).toBe('1');
+    expect(jumpEl(el).hidden).toBe(false);
+    expect(jumpEl(el).textContent).toBe('1');
+    // The indicator lives OUTSIDE .wd-controls, so the idle
+    // hide cannot take it with the bar — and typing a digit
+    // does not reveal the bar either.
+    expect(jumpEl(el).closest('.wd-controls')).toBeNull();
+    expect(deckEl(el).classList.contains('wd-deck--idle')).toBe(true);
+  });
+
+  it('digits do nothing on an interactive target; Enter there does not jump', () => {
+    // A link is an interactive target (§6.1, issue #73):
+    // digits must type there, not start a jump — same rule as
+    // Space, `p` and `/`.
+    const el = createDeck('# T\n\n- [Example](https://example.com)\n');
+    const link = panels(el)[0]?.querySelector('a') as HTMLElement;
+    expect(link).toBeDefined();
+    const onLink = (keyName: string): void => {
+      link.dispatchEvent(
+        new window.KeyboardEvent('keydown', { key: keyName, bubbles: true, composed: true, cancelable: true }),
+      );
+    };
+    onLink('1');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    // A pending number set from the screen region survives a
+    // digit on the link — the digit is the link's keystroke,
+    // not the deck's — and Enter on the link activates the
+    // link instead of jumping: the pending number stays, and
+    // Escape cancels it.
+    key(el, '1');
+    expect(el.pendingJump).toBe('1');
+    onLink('4');
+    expect(el.pendingJump).toBe('1');
+    expect(jumpEl(el).textContent).toBe('1');
+    const before = el.state;
+    onLink('Enter');
+    expect(el.pendingJump).toBe('1');
+    expect(el.state).toEqual(before);
+    key(el, 'Escape');
+    expect(el.pendingJump).toBeNull();
+  });
+
+  it('a digit with a modifier is the browser\'s key, not a jump', () => {
+    // Ctrl+1 switches browser tabs: it must neither start a
+    // jump nor extend (or cancel) a pending number.
+    const el = createDeck(SAMPLE_DECK);
+    const modifiedDigit = (keyName: string): void => {
+      el.dispatchEvent(
+        new window.KeyboardEvent('keydown', { key: keyName, ctrlKey: true, bubbles: true, composed: true, cancelable: true }),
+      );
+    };
+    modifiedDigit('1');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    key(el, '1');
+    expect(el.pendingJump).toBe('1');
+    modifiedDigit('4');
+    expect(el.pendingJump).toBe('1');
+    expect(jumpEl(el).textContent).toBe('1');
+    key(el, 'Enter');
+    expect(el.state.screenIndex).toBe(0);
+  });
+
+  it('out-of-range numbers clamp to the last screen, and 0 clamps to the first', () => {
+    const el = createDeck(SAMPLE_DECK);
+    typeDigits(el, '99');
+    key(el, 'Enter');
+    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.stepIndex).toBe(0);
+    typeDigits(el, '0');
+    key(el, 'Enter');
+    expect(el.state.screenIndex).toBe(0);
+    expect(el.state.stepIndex).toBe(0);
+  });
+
+  it('leading zeros parse as the number', () => {
+    const el = createDeck(SAMPLE_DECK);
+    typeDigits(el, '05');
+    expect(jumpEl(el).textContent).toBe('05');
+    key(el, 'Enter');
+    expect(el.state.screenIndex).toBe(4);
+    expect(el.state.stepIndex).toBe(0);
+  });
+
+  it('Enter with no pending number does nothing', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const before = el.state;
+    key(el, 'Enter');
+    expect(el.state).toEqual(before);
+    expect(el.pendingJump).toBeNull();
+  });
+
+  it('opening an overlay clears the pending number', () => {
+    const el = createDeck(SAMPLE_DECK);
+    typeDigits(el, '1');
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(false);
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    key(el, 'Escape');
+    typeDigits(el, '1');
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    key(el, 'Escape');
+    typeDigits(el, '1');
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+  });
+
+  it('digits are swallowed while an overlay is open', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(false);
+    key(el, '1');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    key(el, 'Escape');
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    key(el, '1');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    key(el, 'Escape');
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    key(el, '1');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+  });
+
+  it('a new deck clears the pending number', () => {
+    const el = createDeck(SAMPLE_DECK);
+    typeDigits(el, '1');
+    expect(el.pendingJump).toBe('1');
+    el.markdown = '# New\n\n- One\n';
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+  });
+
+  it('the jump re-arms auto-advance from the new screen', () => {
+    const el = aaDeck();
+    typeDigits(el, '2');
+    key(el, 'Enter');
+    expect(el.state.screenIndex).toBe(1);
+    expect(el.state.stepIndex).toBe(0);
+    // The countdown re-arms from screen Two (2s): one step
+    // after 2s, not from the old screen's timer.
+    vi.advanceTimersByTime(2000);
+    expect(el.state.screenIndex).toBe(1);
+    expect(el.state.stepIndex).toBe(1);
+  });
+});
+
 describe('panel re-render preserves focus (§5, issue #79)', () => {
   const LINKS_DECK = `<!-- reveal: step -->
 
