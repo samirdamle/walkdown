@@ -54,11 +54,17 @@ describe('demo page', () => {
   });
 });
 
-describe('presenter view button (§6.7, issue #162)', () => {
-  it('the demo page has a Presenter view button wired to openPresenter()', () => {
+describe('presenter view button (§6.7, issue #162; removed, issue #190)', () => {
+  it('the demo page has no Presenter view button (removed, issue #190)', () => {
+    // The button was the demo chrome's way to open the presenter
+    // window; Samir parked the presenter view for now (issue
+    // #190), so the button, its CSS rule and its click wiring
+    // are gone. `P` still opens the presenter until #190 rebinds
+    // it to Pause — that rebind is a later PR, not this one.
     const html = demoPage();
-    expect(html).toContain('<button id="wd-presenter-btn" type="button">Presenter view</button>');
-    expect(html).toContain("deck?.openPresenter()");
+    expect(html).not.toContain('wd-presenter-btn');
+    expect(html).not.toContain('Presenter view');
+    expect(html).not.toContain('openPresenter()');
   });
 });
 
