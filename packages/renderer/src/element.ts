@@ -43,8 +43,9 @@
  *
  * The element is the orchestrator; each job lives in its own
  * module: `facts.ts` (derived deck facts), `nav-menu.ts` (the
- * §6.6 menu), `layout.ts` (layout + the font-fit measurement
- * pass), `gestures.ts` (swipe/tap), `effects.ts` (enter
+ * §6.6 menu), `overview.ts` (the §6.10 overview grid),
+ * `layout.ts` (layout + the font-fit measurement pass),
+ * `gestures.ts` (swipe/tap), `effects.ts` (enter
  * animations), `scroll.ts` (reveal auto-scroll), `render.ts`
  * (panel markup).
  */
@@ -71,6 +72,7 @@ import { DeckFacts } from './facts.js';
 import { PointerTracker, isInteractiveTarget } from './gestures.js';
 import { LayoutController } from './layout.js';
 import { NavMenu } from './nav-menu.js';
+import { OverviewGrid } from './overview.js';
 import { PresenterChannel, newPresenterChannelId, presenterPageUrl } from './presenter.js';
 import type { PresenterMessage } from './presenter.js';
 import { panelsHtml } from './render.js';
@@ -126,6 +128,8 @@ export class WalkdownDeckElement extends HTMLElement {
   private nextBtn!: HTMLButtonElement;
   private autoAdvanceBtn!: HTMLButtonElement;
   private navMenuEl!: HTMLDivElement;
+  /** The overview grid (`overview.ts`). */
+  private overviewEl!: HTMLDivElement;
   private scrollCueEl!: HTMLDivElement;
   private controlsEl!: HTMLDivElement;
   private endNoteEl!: HTMLDivElement;
@@ -154,6 +158,8 @@ export class WalkdownDeckElement extends HTMLElement {
   private _layout!: LayoutController;
   /** Section-jump menu (`nav-menu.ts`). */
   private _navMenu!: NavMenu;
+  /** Overview grid (`overview.ts`). */
+  private _overview!: OverviewGrid;
   /** Swipe/tap state machine (`gestures.ts`). */
   private _tracker = new PointerTracker();
   private _resizeObserver: ResizeObserver | null = null;
@@ -218,6 +224,7 @@ export class WalkdownDeckElement extends HTMLElement {
         </div>
         <div class="wd-empty" hidden><p>This deck is empty.</p></div>
         <div class="wd-blank" aria-hidden="true" hidden></div>
+        <div class="wd-overview" role="dialog" aria-modal="true" aria-label="Overview" hidden><div class="wd-overview-grid"></div></div>
       </div>`;
     this.deckEl = this.shadow.querySelector('.wd-deck') as HTMLDivElement;
     this.screenEl = this.shadow.querySelector('.wd-screen') as HTMLDivElement;
@@ -237,6 +244,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this.restartBtn = this.shadow.querySelector('.wd-restart') as HTMLButtonElement;
     this.emptyEl = this.shadow.querySelector('.wd-empty') as HTMLDivElement;
     this.blankEl = this.shadow.querySelector('.wd-blank') as HTMLDivElement;
+    this.overviewEl = this.shadow.querySelector('.wd-overview') as HTMLDivElement;
     this.themeStyleEl = this.shadow.querySelector('#wd-theme') as HTMLStyleElement;
     this.externalStyleEl = this.shadow.querySelector('#wd-external') as HTMLStyleElement;
     this.inlineStyleEl = this.shadow.querySelector('#wd-inline') as HTMLStyleElement;
@@ -252,6 +260,17 @@ export class WalkdownDeckElement extends HTMLElement {
       onOpen: () => this._armIdleTimer(),
       onClose: () => this._armIdleTimer(),
     });
+    this._overview = new OverviewGrid(
+      this.overviewEl,
+      this.overviewEl.querySelector('.wd-overview-grid') as HTMLDivElement,
+      this.deckEl,
+      this.screenEl,
+      {
+        onJump: (screenIndex) => this.jumpTo(screenIndex, 'forward'),
+        onOpen: () => this._armIdleTimer(),
+        onClose: () => this._armIdleTimer(),
+      },
+    );
   }
 
   // --- Public API -------------------------------------------------------
@@ -433,6 +452,12 @@ export class WalkdownDeckElement extends HTMLElement {
     // through _armAutoAdvance, so this one gate keeps both the
     // countdown and the resume from firing while blanked.
     if (this._blank !== null) return undefined;
+    // Overview open (§6.10): the deck must not advance
+    // underneath a presenter who is quietly picking a screen —
+    // the same gate as the blank, for the same reason. The
+    // interaction-pause's 2.5s resume would otherwise walk
+    // the deck out from under the grid.
+    if (this._overview.isOpen) return undefined;
     if (prefersReducedMotion()) return undefined;
     try {
       if (document.hidden) return undefined;
@@ -563,6 +588,12 @@ export class WalkdownDeckElement extends HTMLElement {
     this._blank = next;
     if (next !== null) {
       if (this._navMenu.isOpen) this._navMenu.close();
+      // Blanking from an open overview (§6.10): the blank
+      // covers everything, so an open grid underneath would
+      // be invisible and unreachable — close it first, and
+      // the blank owns the screen (the presenter wants the
+      // deck hidden, not a grid hidden under a blank).
+      if (this._overview.isOpen) this._overview.close(false);
       this._clearAutoAdvanceTimers();
     }
     this._updateBlankOverlay();
@@ -582,6 +613,40 @@ export class WalkdownDeckElement extends HTMLElement {
    */
   private _onBlankClick = (): void => {
     this._setBlank(null);
+  };
+
+  // --- Overview grid (§6.10, issue #171) --------------------------------
+
+  /**
+   * Open or close the overview grid. Opening closes the menu
+   * first (the blanking precedent, §6.9 — one overlay at a
+   * time) and clears the auto-advance countdown at once (the
+   * deck must not advance underneath a presenter picking a
+   * screen — the gate in `_autoAdvanceDelayMs` also keeps the
+   * resume timer from firing while open). Closing re-arms
+   * auto-advance with a fresh delay from the current screen.
+   * A no-op when the state does not change.
+   */
+  private _setOverview(open: boolean): void {
+    if (open === this._overview.isOpen) return;
+    if (open) {
+      if (this._navMenu.isOpen) this._navMenu.close();
+      this._clearAutoAdvanceTimers();
+      this._overview.open();
+    } else {
+      this._overview.close();
+      this._armAutoAdvance();
+    }
+  }
+
+  /** A tile click jumps (§6.10); a click on the backdrop closes the grid. */
+  private _onOverviewClick = (e: MouseEvent): void => {
+    this._overview.handleTileClick(e);
+  };
+
+  /** Arrow/Home/End/PageUp/PageDown/Enter/Space inside the grid are the grid's own navigation (§6.10). */
+  private _onOverviewKeyDown = (e: KeyboardEvent): void => {
+    this._overview.handleKeyDown(e);
   };
 
   // --- Presenter view (§6.7, issue #162) --------------------------------
@@ -757,6 +822,8 @@ export class WalkdownDeckElement extends HTMLElement {
     this.progressTextEl.addEventListener('click', this._onProgressClick);
     this.navMenuEl.addEventListener('click', this._onNavMenuClick);
     this.navMenuEl.addEventListener('keydown', this._onNavMenuKeyDown);
+    this.overviewEl.addEventListener('click', this._onOverviewClick);
+    this.overviewEl.addEventListener('keydown', this._onOverviewKeyDown);
     this.blankEl.addEventListener('click', this._onBlankClick);
     this.restartBtn.addEventListener('click', this._onRestartClick);
     document.addEventListener('pointerdown', this._onDocumentPointerDown);
@@ -811,6 +878,8 @@ export class WalkdownDeckElement extends HTMLElement {
     this.progressTextEl.removeEventListener('click', this._onProgressClick);
     this.navMenuEl.removeEventListener('click', this._onNavMenuClick);
     this.navMenuEl.removeEventListener('keydown', this._onNavMenuKeyDown);
+    this.overviewEl.removeEventListener('click', this._onOverviewClick);
+    this.overviewEl.removeEventListener('keydown', this._onOverviewKeyDown);
     this.blankEl.removeEventListener('click', this._onBlankClick);
     this.restartBtn.removeEventListener('click', this._onRestartClick);
     document.removeEventListener('pointerdown', this._onDocumentPointerDown);
@@ -943,6 +1012,10 @@ export class WalkdownDeckElement extends HTMLElement {
       // Any navigation dismisses the menu (§6.6) — it is a
       // transient overlay, and the walk has moved on.
       if (this._navMenu.isOpen) this._navMenu.close();
+      // And the overview (§6.10): a navigation from anywhere
+      // else (presenter, timer, deep link) moves the walk on,
+      // and the grid's highlight would be stale.
+      if (this._overview.isOpen) this._overview.close();
     }
     // A local navigation goes to the presenter window too (§6.7):
     // a remote state (applied from the other window) never
@@ -1087,6 +1160,8 @@ export class WalkdownDeckElement extends HTMLElement {
       this.deckEl.classList.toggle('wd-deck--end', false);
       this._navMenu.close(false);
       this._navMenu.sync(null, null, -1);
+      this._overview.close(false);
+      this._overview.sync(null, null, -1);
       this.scrollCueEl.classList.remove('wd-scroll-cue--visible');
       return;
     }
@@ -1233,6 +1308,7 @@ export class WalkdownDeckElement extends HTMLElement {
     // lift the centred cue text would sit on the Start over button.
     this.deckEl.classList.toggle('wd-deck--end', facts.isAtEnd(this._state));
     this._navMenu.sync(deck, facts, facts.sectionIndexOfScreen(this._state.screenIndex));
+    this._overview.sync(deck, facts, this._state.screenIndex);
     this._updateScrollCue();
   }
 
@@ -1400,6 +1476,7 @@ export class WalkdownDeckElement extends HTMLElement {
   /** Focus landing outside the menu (and outside the indicator) closes it (§6.6). */
   private _onDocumentFocusIn = (e: FocusEvent): void => {
     this._navMenu.handleFocusIn(e);
+    this._overview.handleFocusIn(e);
   };
 
   // --- Input ------------------------------------------------------------
@@ -1480,6 +1557,71 @@ export class WalkdownDeckElement extends HTMLElement {
         this._setBlank(null);
         return;
       }
+      return;
+    }
+    // While the overview grid is open (§6.10, issue #171),
+    // the deck's navigation keys belong to the grid (the
+    // menu's pattern, §6.6): Escape and O close it; B/W close
+    // it and blank; arrows, Home/End, PageUp/PageDown, Enter
+    // and Space are the grid's own navigation — the grid's
+    // keydown listener on the overview element handles them
+    // when focus is on a tile and stops the event, but a key
+    // pressed with focus outside the grid (e.g. on the screen
+    // region) would otherwise reach this handler and walk
+    // the deck. Route those keys to the grid here instead.
+    // Tab is left alone: it leaves the grid, and the focusin
+    // handler closes it (§6.10). The resume keys' default
+    // action is prevented here only when they cannot navigate
+    // the grid (no candidate) — the grid's handler prevents
+    // its own keys, so a prevented key never walks twice.
+    if (this._overview.isOpen) {
+      if (e.key === 'Escape' || e.key === 'o' || e.key === 'O') {
+        e.preventDefault();
+        this._setOverview(false);
+        return;
+      }
+      if (e.key === 'b' || e.key === 'B' || e.key === 'w' || e.key === 'W') {
+        // Close the grid AND blank (§6.10): the presenter
+        // wants the deck hidden, not a grid hidden under a
+        // blank. Scoped to non-interactive targets (issue
+        // #73), like B/W themselves. _setBlank closes the
+        // grid first; the colour is the key's.
+        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          this._setBlank(e.key.toLowerCase() === 'b' ? 'black' : 'white');
+        }
+        return;
+      }
+      if (
+        e.key === 'ArrowRight' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'ArrowUp' ||
+        e.key === 'ArrowDown' ||
+        e.key === 'Home' ||
+        e.key === 'End' ||
+        e.key === 'PageUp' ||
+        e.key === 'PageDown' ||
+        e.key === ' ' ||
+        e.key === 'Enter'
+      ) {
+        // The grid's handler decides: a move or a jump
+        // consumes the key; no candidate leaves it alone
+        // (the grid scrolls natively instead). The grid's
+        // own listener already handled keys with focus on a
+        // tile — this is the focus-outside path.
+        this._overview.handleKeyDown(e);
+        return;
+      }
+      if (e.key === 'Tab') {
+        // Let Tab move focus normally; the focusin handler
+        // closes the grid as focus leaves it.
+        return;
+      }
+      // Everything else is swallowed: zoom, presenter, menu,
+      // `/` — opening a menu under the grid would be
+      // invisible, and the grid owns the deck's keys while
+      // it is open. `/` is prevented here so Firefox's
+      // quick-find never opens under the grid.
+      e.preventDefault();
       return;
     }
     // While the navigation menu is open, ArrowUp/ArrowDown/Home/End belong
@@ -1580,6 +1722,16 @@ export class WalkdownDeckElement extends HTMLElement {
         if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
           e.preventDefault();
           this._navMenu.open();
+        }
+        break;
+      case 'o':
+      case 'O':
+        // Overview grid (§6.10, issue #171): like Space and
+        // `p`, only when the target is not interactive — `o`
+        // must type in an input, not open the grid. With no
+        // deck there is nothing to overview.
+        if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          this._setOverview(true);
         }
         break;
       case 'b':
@@ -1729,6 +1881,10 @@ export class WalkdownDeckElement extends HTMLElement {
       // the menu re-arms (onClose), so idle still arrives after
       // the interval.
       if (this._navMenu.isOpen) return;
+      // The overview open is not idle either (§6.10): the user
+      // is picking a screen, and the cursor must stay visible
+      // over the grid. Closing the grid re-arms (onClose).
+      if (this._overview.isOpen) return;
       this.deckEl.classList.add('wd-deck--idle');
       // Hiding the controls re-checks the fit too (§7.2).
       this._applyLayout();

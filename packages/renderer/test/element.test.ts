@@ -3064,11 +3064,305 @@ describe('blank screen (§6.9, issue #170)', () => {
 
   it('the overlay covers the nav bar (DOM structure)', () => {
     const el = createDeck(SAMPLE_DECK);
-    // Last child of the deck, after the controls and the menu
-    // — so it paints over them, and the screen-enter animation
-    // (on the screen element) never moves it.
-    expect(deckEl(el).lastElementChild).toBe(blankEl(el));
+    // After the controls and the menu — so it paints over
+    // them (z-index 5 over 4 over 3), and the screen-enter
+    // animation (on the screen element) never moves it. The
+    // overview grid (§6.10, issue #171) is the deck's last
+    // child now, above the blank at z-index 6.
+    const children = [...deckEl(el).children];
+    expect(children.indexOf(blankEl(el))).toBeGreaterThan(children.indexOf(navMenu(el)));
+    expect(deckEl(el).lastElementChild?.classList.contains('wd-overview')).toBe(true);
     expect(blankEl(el).getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('overview grid (§6.10, issue #171)', () => {
+  // jsdom pins the grid at DOM-structure + CSS-text level and
+  // the state machine with fake timers — it cannot render
+  // paint, so whether the grid reads at a glance (tile
+  // content recognisable, layout clean) is a live check.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function overview(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-overview') as HTMLElement;
+  }
+  function tiles(el: WalkdownDeckElement): HTMLButtonElement[] {
+    return [...(el.shadowRoot?.querySelectorAll('.wd-overview-tile') as NodeListOf<HTMLButtonElement>)];
+  }
+  function tileTitle(el: WalkdownDeckElement, i: number): string {
+    return tiles(el)[i]?.querySelector('.wd-overview-tile-title')?.textContent ?? '';
+  }
+  function tileSection(el: WalkdownDeckElement, i: number): string {
+    return tiles(el)[i]?.querySelector('.wd-overview-tile-section')?.textContent ?? '';
+  }
+  function shadowActive(el: WalkdownDeckElement): Element | null {
+    return el.shadowRoot?.activeElement ?? null;
+  }
+  function focusIn(target: Element): void {
+    // jsdom's .focus() does not dispatch focusin, so dispatch the
+    // composed event the browser delivers (the menu's pattern).
+    target.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true, composed: true }));
+  }
+  // Dispatch a keydown on the focused tile (or the grid itself),
+  // composed so the event crosses the shadow boundary to the
+  // host's walk handler — exactly like a real keypress.
+  function gridKey(el: WalkdownDeckElement, keyName: string): void {
+    const target = shadowActive(el) ?? overview(el);
+    target.dispatchEvent(new window.KeyboardEvent('keydown', { key: keyName, bubbles: true, composed: true, cancelable: true }));
+  }
+  function navMenu(el: WalkdownDeckElement): HTMLDivElement {
+    return el.shadowRoot?.querySelector('.wd-nav-menu') as HTMLDivElement;
+  }
+  function blankEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-blank') as HTMLElement;
+  }
+
+  /** The auto-advance deck from the §6.8 tests: 3 screens, 6 steps, 2s delay. */
+  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
+
+  function aaDeck(): WalkdownDeckElement {
+    if (!vi.isFakeTimers()) vi.useFakeTimers();
+    return createDeck(AA_DECK);
+  }
+
+  it('O opens a grid of title tiles — one per screen, current highlighted — and does not move the deck', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const ov = overview(el);
+    expect(ov.hidden).toBe(true);
+    expect(ov.getAttribute('role')).toBe('dialog');
+    expect(ov.getAttribute('aria-modal')).toBe('true');
+    expect(ov.getAttribute('aria-label')).toBe('Overview');
+    key(el, 'o');
+    expect(ov.hidden).toBe(false);
+    expect(tiles(el)).toHaveLength(22);
+    expect(tileTitle(el, 0)).toBe('Walkdown');
+    expect(tileTitle(el, 3)).toBe('Bullets become panels');
+    expect(tileTitle(el, 17)).toBe('A video, right here');
+    expect(tileTitle(el, 21)).toBe('One panel, standing out');
+    expect(tileSection(el, 0)).toBe('Intro');
+    expect(tileSection(el, 9)).toBe('Customize');
+    expect(tileSection(el, 15)).toBe('Examples');
+    // The number is the screen's 1-based position.
+    expect(tiles(el)[0]?.querySelector('.wd-overview-tile-number')?.textContent).toBe('1');
+    expect(tiles(el)[21]?.querySelector('.wd-overview-tile-number')?.textContent).toBe('22');
+    // The current screen's tile is highlighted, and only it.
+    expect(tiles(el)[0]?.classList.contains('wd-overview-tile--current')).toBe(true);
+    expect(tiles(el)[0]?.getAttribute('aria-current')).toBe('true');
+    expect(tiles(el)[1]?.classList.contains('wd-overview-tile--current')).toBe(false);
+    expect(tiles(el)[1]?.getAttribute('aria-current')).toBeNull();
+    // Opening the grid does not change the deck state.
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+  });
+
+  it('Escape and O close the grid', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    key(el, 'Escape');
+    expect(overview(el).hidden).toBe(true);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(true);
+  });
+
+  it('clicking a tile jumps to that screen\'s first step and closes the grid', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(1);
+    el.next();
+    expect(el.state).toEqual({ screenIndex: 1, stepIndex: 1, zoom: 0 });
+    key(el, 'o');
+    tiles(el)[5]?.click();
+    expect(el.state).toEqual({ screenIndex: 5, stepIndex: 0, zoom: 0 });
+    expect(overview(el).hidden).toBe(true);
+    // A jump to the current screen just closes the grid.
+    key(el, 'o');
+    tiles(el)[5]?.click();
+    expect(el.state).toEqual({ screenIndex: 5, stepIndex: 0, zoom: 0 });
+    expect(overview(el).hidden).toBe(true);
+  });
+
+  it('a click on the backdrop closes the grid without jumping', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(4);
+    key(el, 'o');
+    overview(el).dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(overview(el).hidden).toBe(true);
+    expect(el.state).toEqual({ screenIndex: 4, stepIndex: 0, zoom: 0 });
+  });
+
+  it('arrow keys move the selection by visual position and Enter jumps', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    // Opening focuses the current screen's tile.
+    expect(shadowActive(el)).toBe(tiles(el)[0]);
+    // jsdom has no layout, so the grid falls back to 4 columns:
+    // Down moves one visual row (+4), Right stays in the row.
+    gridKey(el, 'ArrowDown');
+    expect(shadowActive(el)).toBe(tiles(el)[4]);
+    gridKey(el, 'ArrowRight');
+    expect(shadowActive(el)).toBe(tiles(el)[5]);
+    gridKey(el, 'ArrowUp');
+    expect(shadowActive(el)).toBe(tiles(el)[1]);
+    gridKey(el, 'ArrowLeft');
+    expect(shadowActive(el)).toBe(tiles(el)[0]);
+    // Left/Right do not cross a row boundary: tile 3 is the
+    // last in its row, so Right has no candidate and the
+    // selection stays put (the grid scrolls natively instead).
+    gridKey(el, 'ArrowRight');
+    gridKey(el, 'ArrowRight');
+    gridKey(el, 'ArrowRight');
+    expect(shadowActive(el)).toBe(tiles(el)[3]);
+    gridKey(el, 'ArrowRight');
+    expect(shadowActive(el)).toBe(tiles(el)[3]);
+    // Home/End jump to the first/last tile.
+    gridKey(el, 'End');
+    expect(shadowActive(el)).toBe(tiles(el)[21]);
+    gridKey(el, 'Home');
+    expect(shadowActive(el)).toBe(tiles(el)[0]);
+    // PageDown/PageUp move one visible page (4 columns × 2
+    // fallback rows = 8 tiles).
+    gridKey(el, 'PageDown');
+    expect(shadowActive(el)).toBe(tiles(el)[8]);
+    gridKey(el, 'PageUp');
+    expect(shadowActive(el)).toBe(tiles(el)[0]);
+    // Enter jumps to the selected tile's screen.
+    gridKey(el, 'ArrowDown');
+    gridKey(el, 'Enter');
+    expect(el.state).toEqual({ screenIndex: 4, stepIndex: 0, zoom: 0 });
+    expect(overview(el).hidden).toBe(true);
+  });
+
+  it('Space jumps like Enter', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    gridKey(el, 'ArrowDown');
+    gridKey(el, ' ');
+    expect(el.state).toEqual({ screenIndex: 4, stepIndex: 0, zoom: 0 });
+    expect(overview(el).hidden).toBe(true);
+  });
+
+  it('arrow keys while open do not navigate the deck', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(2);
+    key(el, 'o');
+    const before = el.state;
+    gridKey(el, 'ArrowDown');
+    gridKey(el, 'ArrowRight');
+    expect(el.state).toEqual(before);
+    // The same holds for a key dispatched on the host (focus
+    // outside the grid): it routes to the grid, not the walk.
+    key(el, 'ArrowDown');
+    expect(el.state).toEqual(before);
+    expect(shadowActive(el)).toBe(tiles(el)[11]);
+  });
+
+  it('focus moves into the grid on open and back to the screen on close', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(5);
+    key(el, 'o');
+    expect(shadowActive(el)).toBe(tiles(el)[5]);
+    key(el, 'Escape');
+    expect(shadowActive(el)).toBe(screenEl(el));
+  });
+
+  it('Tab leaves the grid and the grid closes', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    const nextBtn = el.shadowRoot?.querySelector('.wd-next') as HTMLElement;
+    focusIn(nextBtn);
+    expect(overview(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(screenEl(el));
+  });
+
+  it('O does nothing while focus is on a link', () => {
+    const el = createDeck('# T\n\n- [Example](https://example.com)\n');
+    const link = panels(el)[0]?.querySelector('a') as HTMLElement;
+    expect(link).toBeDefined();
+    link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'o', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(overview(el).hidden).toBe(true);
+  });
+
+  it('auto-advance is suppressed while open and resumes with a fresh delay on close', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(1500);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    // Past the 2s countdown and past the 2.5s resume interval:
+    // nothing advances under the grid.
+    vi.advanceTimersByTime(5000);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    key(el, 'Escape');
+    expect(overview(el).hidden).toBe(true);
+    // A fresh delay from the close, not the remainder.
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 1, zoom: 0 });
+  });
+
+  it('opening the grid closes the menu; O is swallowed while blanked', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(false);
+    key(el, 'o');
+    expect(navMenu(el).hidden).toBe(true);
+    expect(overview(el).hidden).toBe(false);
+    // O while blanked: the grid cannot open under the blank.
+    key(el, 'Escape');
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(true);
+    expect(el.blank).toBe('black');
+    key(el, 'Escape');
+    expect(el.blank).toBeNull();
+  });
+
+  it('B/W while open close the grid and blank', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    key(el, 'b');
+    expect(overview(el).hidden).toBe(true);
+    expect(el.blank).toBe('black');
+    // Escape while open closes only the grid — never the menu
+    // or the blank underneath (there is nothing under it).
+    key(el, 'Escape');
+    expect(el.blank).toBeNull();
+    key(el, 'o');
+    key(el, 'w');
+    expect(overview(el).hidden).toBe(true);
+    expect(el.blank).toBe('white');
+  });
+
+  it('tile titles fall back to the first panel text, then the screen number', () => {
+    const long = 'A'.repeat(100);
+    const el = createDeck(`# One\n\n- Alpha\n\n---\n\n- ${long}\n\n---\n\n<!-- video: ./videos/walkdown-sample.mp4 -->\n`);
+    key(el, 'o');
+    expect(tiles(el)).toHaveLength(3);
+    expect(tileTitle(el, 0)).toBe('One');
+    // An untitled screen takes its first panel's text,
+    // truncated to 80 characters with an ellipsis.
+    expect(tileTitle(el, 1)).toBe(`${'A'.repeat(79)}…`);
+    // A video-only screen has no text at all: the number.
+    expect(tileTitle(el, 2)).toBe('Screen 3');
+  });
+
+  it('the grid survives a deck load, rebuilt for the new deck', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    expect(tiles(el)).toHaveLength(22);
+    el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
+    expect(overview(el).hidden).toBe(false);
+    expect(tiles(el)).toHaveLength(2);
+    expect(tileTitle(el, 0)).toBe('New');
+    expect(shadowActive(el)).toBe(tiles(el)[0]);
   });
 });
 

@@ -404,8 +404,13 @@ describe('idle auto-hide (§6.5, issue #77)', () => {
   it('the idle deck hides the mouse cursor, but not over the open menu', () => {
     // The cursor hides with the bar (§6.5, issue #169) — the
     // same idle state, the same clean screen. The nav-open
-    // guard keeps it over the menu: the menu is not idle.
-    expect(DEFAULT_CSS).toContain('.wd-deck--idle:not(.wd-deck--nav-open) { cursor: none; }');
+    // guard keeps it over the menu: the menu is not idle. The
+    // overview-open guard (§6.10, issue #171) keeps it over
+    // the grid for the same reason: the user is picking a
+    // screen, and the cursor must stay visible over the tiles.
+    expect(DEFAULT_CSS).toContain(
+      '.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open) { cursor: none; }',
+    );
   });
 });
 
@@ -608,16 +613,23 @@ describe('double-tap zoom on the chrome buttons (issue #144)', () => {
     // buttons had no touch-action, so the browser's
     // double-tap-to-zoom applied. manipulation disables it
     // while keeping pinch zoom and panning — the viewport meta
-    // stays untouched (no user-scalable=no).
-    for (const selector of ['.wd-controls button {', '.wd-nav-menu-item {', '.wd-end-note button {']) {
+    // stays untouched (no user-scalable=no). The overview
+    // tiles (§6.10, issue #171) are buttons too: a double-tap
+    // on a tile must jump, not zoom.
+    for (const selector of [
+      '.wd-controls button {',
+      '.wd-nav-menu-item {',
+      '.wd-end-note button {',
+      '.wd-overview-tile {',
+    ]) {
       const start = DEFAULT_CSS.indexOf(selector);
       expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
       const block = DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
       expect(block).toContain('touch-action: manipulation;');
     }
-    // Exactly three declarations — one per button rule — and
+    // Exactly four declarations — one per button rule — and
     // the screen's pan-y is still the only other touch-action.
-    expect(DEFAULT_CSS.split('touch-action: manipulation;').length - 1).toBe(3);
+    expect(DEFAULT_CSS.split('touch-action: manipulation;').length - 1).toBe(4);
     expect(DEFAULT_CSS.split('touch-action: pan-y;').length - 1).toBe(1);
   });
 });
@@ -863,5 +875,46 @@ describe('blank screen overlay (§6.9, issue #170)', () => {
     // on .wd-blank outranks the UA [hidden] rule, but the
     // explicit rule pins it anyway.
     expect(DEFAULT_CSS).toContain('.wd-blank[hidden] { display: none; }');
+  });
+});
+
+describe('overview grid (§6.10, issue #171)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the grid is a full-deck overlay above the blank, the menu and the controls', () => {
+    // z-index 6 sits above the blank (5), the menu (4) and the
+    // controls (3); inset: 0 is the whole deck box. The grid
+    // scrolls within itself and contains overscroll, so many
+    // screens never push it past the deck.
+    const grid = ruleBlock('.wd-overview {');
+    expect(grid).toContain('position: absolute;');
+    expect(grid).toContain('inset: 0;');
+    expect(grid).toContain('z-index: 6;');
+    expect(grid).toContain('overflow-y: auto;');
+    expect(grid).toContain('overscroll-behavior: contain;');
+    expect(DEFAULT_CSS).toContain('.wd-overview[hidden] { display: none; }');
+    const tiles = ruleBlock('.wd-overview-grid {');
+    expect(tiles).toContain('display: grid;');
+    expect(tiles).toContain('grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));');
+    // Tiles are finger targets: panel background, border and
+    // radius, at least 6rem tall, menu-size type.
+    const tile = ruleBlock('.wd-overview-tile {');
+    expect(tile).toContain('min-height: 6rem;');
+    expect(tile).toContain('background: var(--_wd-color-panel);');
+    expect(tile).toContain('border-radius: var(--wd-radius-panel);');
+    expect(tile).toContain('touch-action: manipulation;');
+    // The current tile is a background highlight only, like
+    // the menu's current item — no left border.
+    const current = ruleBlock('.wd-overview-tile--current {');
+    expect(current).toContain('color-mix(in srgb, var(--_wd-color-accent) 20%, var(--_wd-color-panel))');
+    expect(current).not.toContain('border-left');
+    // The idle cursor stays visible over the grid (§6.10).
+    expect(DEFAULT_CSS).toContain('.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open) { cursor: none; }');
+    // An empty deck hides the grid with the rest of the chrome.
+    expect(DEFAULT_CSS).toContain('.wd-deck--empty .wd-overview,');
   });
 });
