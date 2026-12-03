@@ -251,6 +251,60 @@ function validClassNames(value: string | undefined): string[] {
   return value.split(/\s+/).filter((t) => /^-?[_a-zA-Z][_a-zA-Z0-9-]*$/.test(t));
 }
 
+/**
+ * A per-panel class marker (§4.2, issue #165): the inside text
+ * of a `<!-- class: ... -->` comment, read through the shared
+ * marker grammar — `class:` is the only key honoured, any other
+ * key is ignored, and a later `class:` wins over an earlier one.
+ * The value is space-separated class names, validated the same
+ * way as the screen marker's `class:` / `panel-class:`.
+ */
+function parsePanelClassMarker(inside: string): string[] {
+  const params = parseMarkerParams(inside);
+  return validClassNames(params.values.get('class'));
+}
+
+/**
+ * Pull `<!-- class: ... -->` comments off a panel's own lines
+ * (§4.2, issue #165) — the inline form, e.g. a bullet ending
+ * in `<!-- class: highlight -->`. Returns the lines with those
+ * comments removed (so the marker never reaches the rendered
+ * text or the layout estimate) and the classes they carried, in
+ * order. A comment inside a backtick code span is NOT a marker:
+ * it is displayed text, so it stays — the guard counts the
+ * backticks before the comment, and an odd count means the
+ * comment sits inside a code span (the same single-backtick
+ * code-span model `plainText` uses).
+ */
+function extractInlineClassComments(lines: string[]): { lines: string[]; classNames: string[] } {
+  const classNames: string[] = [];
+  const cleaned = lines.map((line) => {
+    let out = '';
+    let rest = line;
+    for (;;) {
+      const open = rest.indexOf('<!--');
+      if (open === -1) return out + rest;
+      const close = rest.indexOf('-->', open + 4);
+      if (close === -1) return out + rest;
+      const before = rest.slice(0, open);
+      const inside = rest.slice(open + 4, close).trim();
+      // Odd backticks anywhere before the comment = inside a
+      // code span (count over the whole line so far, not just
+      // this segment — an earlier segment may hold the opening
+      // backtick).
+      const backticks = ((out + before).match(/`/g) ?? []).length;
+      if (backticks % 2 === 1 || !/^class\s*:/i.test(inside)) {
+        out += rest.slice(0, close + 3);
+      } else {
+        classNames.push(...parsePanelClassMarker(inside));
+        out += before;
+      }
+      rest = rest.slice(close + 3);
+    }
+  });
+  return { lines: cleaned.map((l) => l.trimEnd()), classNames };
+}
+
 interface ScreenMarker {
   mode?: RevealMode;
   /** True when the marker sets any reveal parameter (mode/effect/duration/direction/sequence) — then the mode is 'step' unless a bare value says otherwise (§4.1). */
@@ -415,18 +469,28 @@ function parsePanels(lines: string[]): Panel[] {
    */
   let pendingEffect: RevealEffect | undefined;
   let pendingDurationMs: number | undefined;
+  /**
+   * Per-panel classes (§4.2, issue #165): a `class:` comment —
+   * on its own line immediately before a panel, or inline on
+   * the panel's own lines (a bullet's lines) — sets that
+   * panel's own classes. Consumed by the next panel pushed,
+   * then cleared; the screen-level `panel-class:` is merged in
+   * front of them afterwards, in parseDeck.
+   */
+  let pendingClassNames: string[] = [];
   const push = (blocks: Block[], kindLines: string[]) => {
     const text = blocks.map((b) => b.text).join('\n');
     panels.push({
       kind: panelKindFor(kindLines, blocks[0]?.type ?? 'paragraph'),
       blocks,
-      classNames: [],
+      classNames: [...new Set(pendingClassNames)],
       ...(pendingEffect !== undefined ? { effect: pendingEffect } : {}),
       ...(pendingDurationMs !== undefined ? { durationMs: pendingDurationMs } : {}),
       text,
     });
     pendingEffect = undefined;
     pendingDurationMs = undefined;
+    pendingClassNames = [];
   };
 
   /**
@@ -472,8 +536,11 @@ function parsePanels(lines: string[]): Panel[] {
       // A `reveal:` comment here is a per-panel marker (§4.1);
       // a `video:` comment here is a video panel (§2.5, issue
       // #163) — it goes through `push`, so a per-panel reveal
-      // marker immediately before it still applies; any other
-      // HTML comment is ignored.
+      // marker immediately before it still applies; a `class:`
+      // comment here is a per-panel class marker (§4.2, issue
+      // #165) — it goes through `push` the same way, so it can
+      // sit before any panel kind, including a video panel.
+      // Any other HTML comment is ignored.
       const inside = (block.inside ?? '').trim();
       if (/^video\s*:/i.test(inside)) {
         const url = inside.slice('video'.length).replace(/^:\s*/, '').trim();
@@ -481,6 +548,12 @@ function parsePanels(lines: string[]): Panel[] {
         if (blocks !== null) push(blocks, block.lines);
         b++;
         continue;
+      }
+      if (/^class\s*:/i.test(inside)) {
+        // Classes are additive: two class comments before one
+        // panel combine (deduped in `push`); a later comment
+        // does not erase an earlier one.
+        pendingClassNames = [...pendingClassNames, ...parsePanelClassMarker(inside)];
       }
       if (/^reveal\s*:/i.test(inside)) {
         const marker = parseRevealMarker(inside);
@@ -556,7 +629,14 @@ function parsePanels(lines: string[]): Panel[] {
       }
       // Dedent: the item's content was indented under its marker.
       const dedented = itemLines.map((l) => l.replace(/^  /, ''));
-      const markdown = dedented.join('\n');
+      // Inline per-panel classes (§4.2, issue #165): a
+      // `<!-- class: ... -->` comment on the bullet's own lines
+      // sets this panel's classes, and is stripped before the
+      // block is made — so the marker never reaches the rendered
+      // text or the layout estimate.
+      const { lines: cleanLines, classNames: inlineClasses } = extractInlineClassComments(dedented);
+      pendingClassNames = [...pendingClassNames, ...inlineClasses];
+      const markdown = cleanLines.join('\n');
       push([makeBlock('list', markdown)], itemLines);
       continue;
     }
@@ -730,7 +810,13 @@ export function parseDeck(text: string): Deck {
     // Screen carries no field then, and the layout defaults.
     const maxColumns = revealMarker?.columns ?? currentParams.columns ?? frontmatter.columns;
     const panelClassNames = revealMarker?.panelClassNames ?? [];
-    for (const panel of panels) panel.classNames = [...panelClassNames];
+    // A panel's own classes (§4.2, issue #165) compose with
+    // the screen's `panel-class:` — the screen's first, the
+    // panel's own after, both on the element. On a property
+    // both classes set, the panel's own class wins by the
+    // authoring rule in §4.2 (per-panel rules are defined after
+    // screen panel-class rules, at equal specificity).
+    for (const panel of panels) panel.classNames = [...panelClassNames, ...panel.classNames];
     const screen: Screen = {
       ...(title !== undefined ? { title } : {}),
       panels,

@@ -68,7 +68,7 @@ Deck
          │   ├─ kind: 'text' | 'image' | 'code' | 'quote'
          │   ├─ content: <parsed Markdown AST>
          │   ├─ reveal: 'on-arrival' | 'step'
-         │   └─ classNames: string[]   // `panel-class:` on the screen marker (§4.2)
+         │   └─ classNames: string[]   // `panel-class:` on the screen marker, then the panel's own `class:` (§4.2)
          └─ reveal: Reveal             // screen-level reveal settings (§4),
                                         // fully resolved by the defaults cascade (§4.3)
 ```
@@ -326,7 +326,7 @@ as a sub-list, with the renderer's standard nested-list styling.
   match it. Video embeds ARE supported — via the `video:` marker
   (§3.2), not via raw HTML. Custom CSS classes ARE supported — via `class:` /
   `panel-class:` (§2.4, §4.2) and the inline CSS block (§2.8).
-  Per-panel classes on a single card are deferred to v0.2 (§11.3).
+  Per-panel classes on a single card use the `class:` comment (§4.2).
 - Tables, footnotes, and math: if the Markdown parser supports
   them, they render as content *inside* a panel. Layout does not
   special-case them in v0.1.
@@ -529,6 +529,12 @@ Rules:
   for the first panel goes after the screen title. A panel with
   no marker inherits the screen's effect and duration.
 
+  A panel's own classes are NOT part of a reveal marker: a
+  `class:` key inside a panel marker is ignored, like the other
+  screen-level keys above. Per-panel classes have their own
+  comment, `<!-- class: ... -->` (§4.2) — on the panel's own
+  lines, or on its own line immediately before the panel.
+
 ### 4.2 Parameters
 
 | Parameter | Values | Default |
@@ -615,6 +621,32 @@ Rules:
   not a valid CSS class name MUST be ignored. `sequence` takes
   commas inside its value; `class` and `panel-class` take spaces,
   never commas.
+- A panel's own class (§11.3, issue #165) puts class names on
+  one panel only: `<!-- class: highlight -->`, either inline at
+  the end of the bullet's own lines (`- point <!-- class:
+  highlight -->`) or on its own line immediately before the
+  panel (the same position as a per-panel reveal marker, §4.1).
+  The two forms are the same marker: a class comment on a
+  bullet's lines, and a class comment on its own line before
+  any panel kind — paragraph, image, code, quote, or video.
+  The marker is stripped before the panel is rendered, so it
+  never reaches the panel's text or HTML. A `class:` comment
+  inside a backtick code span is displayed text, not a marker.
+  Unlike a `video:` marker, which creates a panel and MUST
+  stand on its own line, a `class:` marker annotates the panel
+  it rides on — that is why the inline form exists for classes
+  and not for videos. A class comment before the screen title
+  is swallowed by the marker scan, like a panel reveal marker
+  (§4.1): a class for the first panel goes after the title.
+  The panel element carries the screen's `panel-class:` first,
+  then the panel's own classes, both applied. On a property
+  both classes set, the panel's own class wins: deck
+  stylesheets MUST define per-panel class rules after screen
+  `panel-class:` rules, at equal specificity, so the later
+  rule wins — the specialization-override pattern (a general
+  rule, then a more specific one). A class on one panel MUST
+  NOT change its neighbours: the class lands on exactly that
+  panel's element and nowhere else.
 - Unknown keys MUST be ignored, never an error — this is how
   the grammar extends without breaking old decks.
 
@@ -659,9 +691,11 @@ Rules:
 - `panel-class` does not participate in this cascade (§4.2).
   `class` DOES cascade, but separately from reveal: a screen
   carries its Section's `class:` followed by its own (§4.2,
-  §11.3). The class cascade never changes mode, sequence,
-  effect, or duration — it only decides which classes the
-  screen element carries.
+  §11.3). A panel's own `class:` composes with the screen's
+  `panel-class:` — both land on the panel element, the screen's
+  first, the panel's own after (§4.2). The class cascade never
+  changes mode, sequence, effect, or duration — it only decides
+  which classes the screen and panel elements carry.
 - The parser MUST resolve the cascade at parse time (§3.1):
   `Screen.reveal` in the model (§1.1) is fully computed, and
   the renderer MUST NOT re-resolve defaults. A fixture deck
@@ -1414,10 +1448,12 @@ questions in brief §15 are settled and MUST NOT be re-asked.
 4. **Progress indicator form:** dots or a thin progress bar
    in v0.1 (§6.5)? Renderer decision at Phase 3; either
    satisfies the spec.
-5. **Per-panel classes:** deferred to v0.2 (§11.3). v0.1 has
-   no syntax for a class on a single card; `panel-class:`
-   applies to every panel on a screen. The v0.2 syntax is
-   undecided and MUST NOT be invented in v0.1.
+5. **Per-panel classes:** settled 2026-12-02 (issue #165) —
+   a class on a single card uses the `<!-- class: ... -->`
+   comment, inline on the bullet's lines or on its own line
+   immediately before the panel (§4.2). `panel-class:`
+   still applies to every panel on a screen; the panel's own
+   class composes after it and wins on a conflict.
 
 Settled 2026-11-24, removed from the open list above: reveal-marker
 properties are separated by `;` and commas are used only inside
@@ -1497,7 +1533,9 @@ error.
   A section's `class:` (§2.4) is therefore carried by each of
   its screens — a screen element carries its Section's classes
   followed by its own `class:` (§4.2) — and every panel on a
-  screen carries that screen's `panel-class:` (§4.2).
+  screen carries that screen's `panel-class:` (§4.2), followed
+  by the panel's own `class:` where it has one (§4.2, issue
+  #165).
 - Deck CSS MUST be scoped to the deck container. The
   reference renderer MUST use Shadow DOM for the deck
   (it is Web Components — settled, brief §15.1); a renderer
@@ -1520,8 +1558,10 @@ error.
   themselves pass through — they cannot hide a panel without
   the binding — and deck CSS MAY still animate anything that
   is not a screen or a panel.
-- Per-panel classes (a class on one specific card) are
-  deferred to v0.2 (§10.5). v0.1 has no syntax for them.
+- A panel's own class (§4.2, issue #165) lands on exactly
+  that panel's element — the screen's `panel-class:` first,
+  the panel's own after — and on no other panel. A class on
+  one panel MUST NOT change its neighbours.
 
 ### 11.4 External stylesheet — loading
 

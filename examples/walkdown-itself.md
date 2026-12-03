@@ -247,6 +247,16 @@ defaults:
 - `theme: forest` — a pale leaf background with a forest-green accent. Same ink, same white panels, a different mood.
 - `theme: sunset` — a pale peach background with a terracotta accent. One frontmatter line picks the whole palette; a `class:` on a screen still wins over the theme, like the showcase screen before this one.
 
+---
+
+<!-- reveal: step; panel-class: dimmed -->
+
+# One panel, standing out
+
+- Every panel on this screen is dimmed: the screen marker says `panel-class: dimmed`, and the class lands on all three cards.
+- This one carries its own class — `class: highlight` on the bullet itself — and wins: it is bright, with an accent edge, while its neighbours stay dim. <!-- class: highlight -->
+- A per-panel class never leaks: the panels around it are unchanged — the class lives on this card only.
+
 ```css
 /* Open Sans is this deck's default font — deck-scoped, not the
    renderer default (the renderer stays on its system stack).
@@ -292,5 +302,20 @@ defaults:
 .wd-screen.showcase .wd-title,
 .wd-screen.showcase .wd-panel h2 {
   color: lightseagreen;
+}
+
+/* Per-panel classes (§4.2, issue #165): the screen dims every
+   panel with `panel-class: dimmed`, and one panel's own
+   `class: highlight` brings it back. The highlight rule comes
+   after the dim rule, so on a property they both set — opacity
+   here — the panel's own class wins (equal specificity, later
+   wins: the specialization-override pattern). */
+.wd-panel.dimmed {
+  opacity: 0.45;
+}
+.wd-panel.highlight {
+  opacity: 1;
+  border-color: var(--wd-color-accent);
+  box-shadow: 0 0 clamp(8px, 1vw + 4px, 16px) rgb(0 0 0 / 0.06), 0 0 0 2px var(--wd-color-accent);
 }
 ```
