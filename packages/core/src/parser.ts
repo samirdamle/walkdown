@@ -64,6 +64,8 @@ interface Frontmatter {
   defaults: DeckDefaults;
   /** Author column maximum for the whole deck (issue #154), 1–4; top-level key, NOT part of `defaults:`. */
   columns?: number;
+  /** Auto-advance delay for the whole deck in ms (issue #167, §6.8), 0 = off; top-level key, NOT part of `defaults:`. */
+  autoAdvanceMs?: number;
   stylesheets: string[];
 }
 
@@ -107,6 +109,32 @@ function parseDirection(value: string): RevealDirection | undefined {
 export function parseTheme(value: string): Theme | undefined {
   const t = stripQuotes(value).toLowerCase();
   return (THEMES as readonly string[]).includes(t) ? (t as Theme) : undefined;
+}
+
+/**
+ * Auto-advance ceiling (issue #167): a delay longer than an
+ * hour is not a kiosk cadence, and `setTimeout` overflows past
+ * 2^31-1 ms (~24.8 days) and fires at once — so the parsed
+ * value clamps into 0–1h instead of ever overflowing.
+ */
+export const AUTO_ADVANCE_MAX_MS = 3_600_000;
+
+/**
+ * Parse an `auto-advance:` value (§6.8, issue #167) to
+ * milliseconds: a plain number of seconds, optionally with an
+ * `s` suffix (`10`, `10s`, `2.5`); `off` (or `0`) means
+ * explicitly off for this screen. Undefined when malformed —
+ * a non-number, a negative, or anything with another unit —
+ * never an error (§3.3). Out-of-range seconds clamp into
+ * 0–3600s, like durations clamp into 0–2000ms.
+ */
+export function parseAutoAdvance(value: string): number | undefined {
+  const v = value.trim().toLowerCase();
+  if (v === 'off') return 0;
+  const m = /^(\d+(?:\.\d+)?)\s*s?$/.exec(v);
+  if (!m) return undefined;
+  const ms = Number(m[1]) * 1000;
+  return Math.min(AUTO_ADVANCE_MAX_MS, Math.max(0, ms));
 }
 
 /** Author column range (issue #154): a deck may ask for 1–4 columns as a maximum; the default cap is 3 (§7.2). */
@@ -160,6 +188,7 @@ function parseFrontmatter(lines: string[]): { frontmatter: Frontmatter; rest: st
         const t = parseTheme(value);
         if (t !== undefined) fm.theme = t;
       } else if (key === 'columns') fm.columns = parseColumns(value);
+      else if (key === 'auto-advance') fm.autoAdvanceMs = parseAutoAdvance(value);
       else if (key === 'defaults' && value.trim() === '') section = 'defaults';
       else if (key === 'stylesheets' && value.trim() === '') section = 'stylesheets';
       else section = 'root';
@@ -321,6 +350,8 @@ interface ScreenMarker {
   columns?: number;
   /** Screen background (issue #166, §4.2): a colour or an image. */
   background?: ScreenBackground;
+  /** Auto-advance delay for this screen in ms (issue #167, §6.8): 0 = off for this screen, overriding a deck default. */
+  autoAdvanceMs?: number;
 }
 
 function parseRevealMarker(inside: string): ScreenMarker | undefined {
@@ -366,6 +397,11 @@ function parseRevealMarker(inside: string): ScreenMarker | undefined {
       // be a background is ignored (§3.3), never an error.
       const bg = parseBackground(value);
       if (bg !== null) marker.background = bg;
+    } else if (key === 'auto-advance') {
+      // A behaviour setting, not a reveal parameter (§6.8):
+      // like `columns:`, it never changes the mode. A malformed
+      // value is ignored (§3.3), never an error.
+      marker.autoAdvanceMs = parseAutoAdvance(value);
     }
     // Unknown keys are ignored, never an error (§4.2).
   }
@@ -819,6 +855,16 @@ export function parseDeck(text: string): Deck {
     // Absent everywhere = the token default cap (3); the
     // Screen carries no field then, and the layout defaults.
     const maxColumns = revealMarker?.columns ?? currentParams.columns ?? frontmatter.columns;
+    // Auto-advance (issue #167, §6.8): the screen marker wins
+    // over the deck frontmatter, per property like the reveal
+    // cascade (§4.3) — a screen that sets only `auto-advance`
+    // overrides only that. 0 means this screen is off, even
+    // when the deck has a default; absent everywhere = the
+    // deck never advances on its own. The parser resolves it
+    // at parse time like the reveal settings: `Screen.
+    // autoAdvanceMs` carries the resolved value, and the
+    // renderer MUST NOT re-resolve it.
+    const autoAdvanceMs = revealMarker?.autoAdvanceMs ?? frontmatter.autoAdvanceMs;
     const panelClassNames = revealMarker?.panelClassNames ?? [];
     // A panel's own classes (§4.2, issue #165) compose with
     // the screen's `panel-class:` — the screen's first, the
@@ -834,6 +880,7 @@ export function parseDeck(text: string): Deck {
       ...(notes !== undefined ? { notes } : {}),
       ...(maxColumns !== undefined ? { maxColumns } : {}),
       ...(revealMarker?.background !== undefined ? { background: revealMarker.background } : {}),
+      ...(autoAdvanceMs !== undefined ? { autoAdvanceMs } : {}),
       // Section `class:` cascades to its screens (§11.3): the
       // Section's classes first, then the screen's own. There is
       // no section element in the renderer, so the screens are

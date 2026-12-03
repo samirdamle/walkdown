@@ -683,3 +683,37 @@ describe('video player (issue #163)', () => {
     expect(DEFAULT_CSS).toContain('.wd-panel--video .wd-video video {\n  object-fit: contain;\n}');
   });
 });
+
+describe('auto-advance pause control (§6.8, issue #167)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the pause button parks left of Next without disturbing the three-slot row', () => {
+    // Absolutely positioned, so the space-between row (Prev /
+    // progress / Next) keeps its layout and the pill stays
+    // centred — the button is out of flow, not a fourth child.
+    const button = ruleBlock('.wd-controls button.wd-auto-advance {');
+    expect(button).toContain('position: absolute;');
+    expect(button).toContain('right: calc(var(--wd-space-screen-x) + var(--wd-control-size) + var(--wd-space));');
+    expect(button).toContain('top: 50%;');
+    expect(button).toContain('transform: translateY(-50%);');
+    // Its icon sizes off the button like the chevrons: 0.4x
+    // the control size, constant across screens.
+    const svg = ruleBlock('.wd-auto-advance svg {');
+    expect(svg).toContain('width: calc(var(--wd-control-size) * 0.4);');
+    expect(svg).toContain('height: calc(var(--wd-control-size) * 0.4);');
+    expect(svg).toContain('flex: none;');
+  });
+
+  it('the hidden attribute really hides it (author display:flex beats the UA rule)', () => {
+    // The base .wd-controls button rule sets display:flex,
+    // which outranks the UA [hidden] display:none — without
+    // this explicit rule the pause button would show on every
+    // deck, auto-advance or not.
+    const hidden = ruleBlock('.wd-controls button[hidden] {');
+    expect(hidden).toContain('display: none;');
+  });
+});

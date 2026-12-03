@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isEmptyDeck, parseColumns, parseDeck, parseTheme } from '../src/parser.js';
+import { isEmptyDeck, parseAutoAdvance, parseColumns, parseDeck, parseTheme } from '../src/parser.js';
 import { flatScreens, totalSteps } from '../src/model.js';
 
 describe('frontmatter', () => {
@@ -636,6 +636,81 @@ describe('author columns (issue #154)', () => {
     // from a marker (§4.1).
     const deck = parseDeck(`# A\n\n<!-- reveal: columns: 1 -->\n\n- One\n- Two\n`);
     expect(flatScreens(deck)[0]?.maxColumns).toBeUndefined();
+  });
+});
+
+describe('auto-advance (issue #167, §6.8)', () => {
+  it('parseAutoAdvance: seconds, with or without the s suffix', () => {
+    expect(parseAutoAdvance('10')).toBe(10_000);
+    expect(parseAutoAdvance('10s')).toBe(10_000);
+    expect(parseAutoAdvance('2.5')).toBe(2_500);
+    expect(parseAutoAdvance(' 10 ')).toBe(10_000);
+    expect(parseAutoAdvance('10 s')).toBe(10_000);
+    expect(parseAutoAdvance('OFF')).toBe(0);
+    expect(parseAutoAdvance('off')).toBe(0);
+    expect(parseAutoAdvance('0')).toBe(0);
+    expect(parseAutoAdvance('0s')).toBe(0);
+  });
+
+  it('parseAutoAdvance: clamps above one hour, rejects the rest', () => {
+    expect(parseAutoAdvance('3600')).toBe(3_600_000);
+    expect(parseAutoAdvance('7200')).toBe(3_600_000);
+    expect(parseAutoAdvance('-5')).toBeUndefined();
+    expect(parseAutoAdvance('ten')).toBeUndefined();
+    expect(parseAutoAdvance('')).toBeUndefined();
+    expect(parseAutoAdvance('10m')).toBeUndefined();
+    expect(parseAutoAdvance('1h')).toBeUndefined();
+  });
+
+  it('frontmatter auto-advance: resolves as the deck default', () => {
+    const deck = parseDeck(`---\nauto-advance: 10\n---\n\n# A\n\n- One\n- Two\n\n---\n\n# B\n\n- Three\n`);
+    expect(flatScreens(deck).map((s) => s.autoAdvanceMs)).toEqual([10_000, 10_000]);
+  });
+
+  it('resolves per property: screen wins over deck, off turns it off', () => {
+    const deck = parseDeck(
+      `---\nauto-advance: 10\n---\n\n# A\n\n- One\n\n---\n\n<!-- reveal: step; auto-advance: 30 -->\n\n# B\n\n- Two\n\n---\n\n<!-- reveal: step; auto-advance: off -->\n\n# C\n\n- Three\n\n---\n\n<!-- reveal: step; auto-advance: 0 -->\n\n# D\n\n- Four\n`,
+    );
+    // A: the deck default. B: the screen's 30 beats it. C and
+    // D: a screen that says off (or 0) is off, even when the
+    // deck has a default — 0 is a value, not an absence.
+    expect(flatScreens(deck).map((s) => s.autoAdvanceMs)).toEqual([10_000, 30_000, 0, 0]);
+  });
+
+  it('no auto-advance anywhere leaves autoAdvanceMs absent', () => {
+    const deck = parseDeck(`# A\n\n- One\n- Two\n`);
+    expect(flatScreens(deck)[0]?.autoAdvanceMs).toBeUndefined();
+  });
+
+  it('auto-advance: alone in a screen marker does not flip the mode to step', () => {
+    // `auto-advance` is a behaviour setting, not a reveal
+    // parameter (§6.8): like `columns:`, it must not make a
+    // screen step-reveal on its own.
+    const deck = parseDeck(`<!-- reveal: auto-advance: 10 -->\n\n# A\n\n- One\n- Two\n`);
+    const screen = flatScreens(deck)[0];
+    expect(screen?.autoAdvanceMs).toBe(10_000);
+    expect(screen?.reveal.mode).toBe('all');
+  });
+
+  it('malformed values are ignored, never an error (§3.3)', () => {
+    const deck = parseDeck(`---\nauto-advance: soon\n---\n\n# A\n\n- One\n`);
+    expect(flatScreens(deck)[0]?.autoAdvanceMs).toBeUndefined();
+    // A malformed screen value falls through to the deck
+    // default — it is ignored, not a zero.
+    const deck2 = parseDeck(
+      `---\nauto-advance: 10\n---\n\n<!-- reveal: step; auto-advance: soon -->\n\n# A\n\n- One\n`,
+    );
+    expect(flatScreens(deck2)[0]?.autoAdvanceMs).toBe(10_000);
+  });
+
+  it('auto-advance: inside defaults: is ignored (it is a top-level key)', () => {
+    const deck = parseDeck(`---\ndefaults:\n  auto-advance: 10\n---\n\n# A\n\n- One\n`);
+    expect(flatScreens(deck)[0]?.autoAdvanceMs).toBeUndefined();
+  });
+
+  it('auto-advance: in a panel marker is ignored (screen-level only)', () => {
+    const deck = parseDeck(`# A\n\n<!-- reveal: auto-advance: 10 -->\n\n- One\n- Two\n`);
+    expect(flatScreens(deck)[0]?.autoAdvanceMs).toBeUndefined();
   });
 });
 
