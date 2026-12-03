@@ -2326,6 +2326,321 @@ describe('idle auto-hide (§6.5, issue #77)', () => {
   });
 });
 
+describe('auto-advance (§6.8, issue #167)', () => {
+  // jsdom + fake timers pin the timer logic — the countdown,
+  // the reset, the pause and its resume — not real-time
+  // playback on a kiosk. The real 10s cadence on a lobby
+  // display is a live check.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** In-process BroadcastChannel stand-in (same as the presenter tests): same-name instances deliver to each other. */
+  class FakeBroadcastChannel {
+    static instances: FakeBroadcastChannel[] = [];
+    name: string;
+    onmessage: ((e: { data: unknown }) => void) | null = null;
+    closed = false;
+    constructor(name: string) {
+      this.name = name;
+      FakeBroadcastChannel.instances.push(this);
+    }
+    postMessage(data: unknown): void {
+      for (const inst of FakeBroadcastChannel.instances) {
+        if (inst !== this && inst.name === this.name && !inst.closed) inst.onmessage?.({ data });
+      }
+    }
+    close(): void {
+      this.closed = true;
+    }
+  }
+
+  const PRESENTER_PAGE = 'https://example.com/demo/presenter.html';
+  let openSpy: ReturnType<typeof vi.spyOn>;
+  let fakeWindow: { closed: boolean; focus: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    FakeBroadcastChannel.instances = [];
+    vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel);
+    fakeWindow = { closed: false, focus: vi.fn(), close: vi.fn() };
+    openSpy = vi.spyOn(window, 'open').mockReturnValue(fakeWindow as unknown as Window);
+  });
+
+  // Three screens, six steps: 3 + 2 + 1. The deck default is
+  // 2s; individual screens override it in the override test.
+  const AA_DECK = `---
+auto-advance: 2
+---
+
+<!-- reveal: step -->
+
+# One
+
+- Alpha
+- Beta
+- Gamma
+
+---
+
+<!-- reveal: step -->
+
+# Two
+
+- Delta
+- Epsilon
+
+---
+
+# Three
+
+- Zeta
+`;
+
+  function aaDeck(markdown = AA_DECK): WalkdownDeckElement {
+    // A test that builds two decks must not install the fakes
+    // twice — the second deck's timers start at the current
+    // fake time, which is what those tests want.
+    if (!vi.isFakeTimers()) vi.useFakeTimers();
+    return createDeck(markdown);
+  }
+
+  function autoAdvanceBtn(el: WalkdownDeckElement): HTMLButtonElement {
+    return el.shadowRoot?.querySelector('.wd-auto-advance') as HTMLButtonElement;
+  }
+
+  it('advances one step after the deck delay', () => {
+    const el = aaDeck();
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 1, zoom: 0 });
+  });
+
+  it('advances one step at a time, across screens', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(2000);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 1, zoom: 0 });
+    vi.advanceTimersByTime(2000);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 2, zoom: 0 });
+    vi.advanceTimersByTime(2000);
+    expect(el.state).toEqual({ screenIndex: 1, stepIndex: 0, zoom: 0 });
+  });
+
+  it('manual navigation resets the timer', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(1500);
+    el.next();
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 1, zoom: 0 });
+    // The old countdown is gone: 2s from the manual step, not
+    // 500ms from the load.
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(el.state.stepIndex).toBe(2);
+  });
+
+  it('a keyboard navigation resets the timer too', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(1500);
+    key(el, 'ArrowRight');
+    expect(el.state.stepIndex).toBe(1);
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(el.state.stepIndex).toBe(2);
+  });
+
+  it('pointer activity pauses, and it resumes after the idle interval', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(1500);
+    // A pointer move is activity, not navigation: the countdown
+    // pauses at once, and resumes 2.5s later with a fresh delay.
+    el.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true }));
+    vi.advanceTimersByTime(2000);
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(500);
+    // The resume fired at 1500 + 2500: a fresh 2s countdown.
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(el.state.stepIndex).toBe(1);
+  });
+
+  it('a wheel turn pauses the countdown', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(1500);
+    screenEl(el).dispatchEvent(new window.WheelEvent('wheel', { bubbles: true }));
+    vi.advanceTimersByTime(2000);
+    expect(el.state.stepIndex).toBe(0);
+  });
+
+  it('stops at the last step and never loops', () => {
+    const el = aaDeck();
+    // Five advances cover all six steps.
+    vi.advanceTimersByTime(2000 * 5);
+    expect(el.state).toEqual({ screenIndex: 2, stepIndex: 0, zoom: 0 });
+    vi.advanceTimersByTime(60_000);
+    expect(el.state).toEqual({ screenIndex: 2, stepIndex: 0, zoom: 0 });
+    // A deck jumped straight to the end never arms at all.
+    const el2 = aaDeck();
+    el2.jumpTo(2);
+    vi.advanceTimersByTime(60_000);
+    expect(el2.state).toEqual({ screenIndex: 2, stepIndex: 0, zoom: 0 });
+  });
+
+  it('per-screen override wins, and a screen can turn it off', () => {
+    const deck = `---
+auto-advance: 2
+---
+
+<!-- reveal: step -->
+
+# One
+
+- Alpha
+- Beta
+
+---
+
+<!-- reveal: step; auto-advance: 1 -->
+
+# Two
+
+- Delta
+- Epsilon
+
+---
+
+<!-- reveal: step; auto-advance: off -->
+
+# Three
+
+- Zeta
+- Eta
+`;
+    const el = aaDeck(deck);
+    // Screen 1: the deck default, 2s.
+    vi.advanceTimersByTime(2000);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 1, zoom: 0 });
+    vi.advanceTimersByTime(2000);
+    expect(el.state).toEqual({ screenIndex: 1, stepIndex: 0, zoom: 0 });
+    // Screen 2: its own 1s.
+    vi.advanceTimersByTime(999);
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(el.state).toEqual({ screenIndex: 1, stepIndex: 1, zoom: 0 });
+    vi.advanceTimersByTime(1000);
+    expect(el.state).toEqual({ screenIndex: 2, stepIndex: 0, zoom: 0 });
+    // Screen 3: off — the countdown never fires again.
+    vi.advanceTimersByTime(60_000);
+    expect(el.state).toEqual({ screenIndex: 2, stepIndex: 0, zoom: 0 });
+  });
+
+  it('the pause control shows only on auto-advance decks, and latches', () => {
+    const el = aaDeck();
+    const btn = autoAdvanceBtn(el);
+    expect(btn.hidden).toBe(false);
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    // Latched pause: the countdown stops and stays stopped.
+    btn.click();
+    expect(btn.getAttribute('aria-label')).toBe('Resume auto-advance');
+    vi.advanceTimersByTime(60_000);
+    expect(el.state.stepIndex).toBe(0);
+    // Manual navigation while latched moves but does not re-arm.
+    el.next();
+    expect(el.state.stepIndex).toBe(1);
+    vi.advanceTimersByTime(60_000);
+    expect(el.state.stepIndex).toBe(1);
+    // Play re-arms with a fresh delay from the current screen.
+    btn.click();
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    vi.advanceTimersByTime(2000);
+    expect(el.state.stepIndex).toBe(2);
+    // A deck without auto-advance has no control at all.
+    const plain = aaDeck(`# A\n\n- One\n`);
+    expect(autoAdvanceBtn(plain).hidden).toBe(true);
+  });
+
+  it('reduced motion disables it, and hides the control', () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    try {
+      const el = aaDeck();
+      expect(autoAdvanceBtn(el).hidden).toBe(true);
+      vi.advanceTimersByTime(60_000);
+      expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
+  });
+
+  it('a hidden tab pauses; becoming visible re-arms with a fresh delay', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(1500);
+    try {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new window.Event('visibilitychange'));
+      vi.advanceTimersByTime(60_000);
+      expect(el.state.stepIndex).toBe(0);
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+      document.dispatchEvent(new window.Event('visibilitychange'));
+      vi.advanceTimersByTime(1999);
+      expect(el.state.stepIndex).toBe(0);
+      vi.advanceTimersByTime(1);
+      expect(el.state.stepIndex).toBe(1);
+    } finally {
+      // Remove the own property: the prototype getter (false
+      // in jsdom) takes over again for the tests after this one.
+      delete (document as unknown as Record<string, unknown>).hidden;
+    }
+  });
+
+  it('a joined presenter window never advances; the owner keeps its countdown', () => {
+    const joined = aaDeck();
+    joined.joinPresenterChannel('test-channel');
+    expect(autoAdvanceBtn(joined).hidden).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(joined.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    // The owner window — the one that opened the presenter —
+    // keeps advancing: joining is not the owner's behaviour.
+    const owner = aaDeck();
+    owner.openPresenter(PRESENTER_PAGE);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(2000);
+    expect(owner.state.stepIndex).toBe(1);
+  });
+
+  it('a presenter navigation resets the countdown', () => {
+    const el = aaDeck();
+    el.openPresenter(PRESENTER_PAGE);
+    vi.advanceTimersByTime(1500);
+    // A state from the other window is a navigation (§6.7):
+    // the countdown restarts from the new state.
+    el.applyRemoteState({ screenIndex: 0, stepIndex: 1, zoom: 0 });
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(el.state.stepIndex).toBe(2);
+  });
+
+  it('the shipped demo deck does not configure auto-advance', () => {
+    const el = createDeck(SAMPLE_DECK);
+    expect(el.deck?.sections.every((s) => s.screens.every((screen) => screen.autoAdvanceMs === undefined))).toBe(true);
+    expect(autoAdvanceBtn(el).hidden).toBe(true);
+  });
+});
+
 describe('panel re-render preserves focus (§5, issue #79)', () => {
   const LINKS_DECK = `<!-- reveal: step -->
 

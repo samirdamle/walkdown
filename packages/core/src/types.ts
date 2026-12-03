@@ -103,6 +103,16 @@ export interface Screen {
    */
   notes?: string;
   /**
+   * Auto-advance delay for this screen in ms (issue #167,
+   * §6.8): resolved at parse time — the screen marker's
+   * `auto-advance:` wins over the deck frontmatter's, per
+   * property like the reveal cascade (§4.3). 0 means this
+   * screen never advances on its own, even when the deck has
+   * a default. Absent = no auto-advance anywhere. The
+   * renderer MUST NOT re-resolve it.
+   */
+  autoAdvanceMs?: number;
+  /**
    * Author-specified maximum column count (issue #154): the
    * cap the layout uses instead of the token default (3) — a
    * maximum, not an exact count, so a narrow container still

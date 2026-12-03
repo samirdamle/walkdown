@@ -733,6 +733,31 @@ export const DEFAULT_CSS = `
   height: calc(var(--wd-control-size) * 0.4);
   flex: none;
 }
+/* The auto-advance pause control (§6.8, issue #167): a round
+   button like the chevrons, parked left of Next — absolutely
+   positioned, so the three-slot controls row (Prev / progress
+   / Next) keeps its space-between layout and the pill stays
+   centred. Its icon is the same 0.4x fraction, and it inherits
+   the base button's touch-action and flex centring. It exists
+   only on decks that configure auto-advance — hidden
+   otherwise, so the shipped demo never shows it. */
+.wd-controls button.wd-auto-advance {
+  position: absolute;
+  right: calc(var(--wd-space-screen-x) + var(--wd-control-size) + var(--wd-space));
+  top: 50%;
+  transform: translateY(-50%);
+}
+.wd-auto-advance svg {
+  width: calc(var(--wd-control-size) * 0.4);
+  height: calc(var(--wd-control-size) * 0.4);
+  flex: none;
+}
+/* The hidden attribute loses to the flex display above — the UA
+   hidden rule is display:none, but the author display:flex
+   on .wd-controls button outranks it — so hide it
+   explicitly. Without this the pause button would show on
+   every deck. */
+.wd-controls button[hidden] { display: none; }
 .wd-controls button:hover { border-color: var(--_wd-color-accent); }
 .wd-controls button:disabled { opacity: 0.35; cursor: default; }
 .wd-controls button:focus-visible {

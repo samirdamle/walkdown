@@ -152,6 +152,7 @@ only in v0.1. Known keys:
 | `author` | string | unset |
 | `theme` | `light` \| `dark` \| `ocean` \| `forest` \| `sunset` | `light` |
 | `columns` | integer 1–4 | `3` (the token default cap, §7.2) |
+| `auto-advance` | seconds (number, optional `s` suffix) or `off` | none (the deck never advances on its own) |
 | `defaults` | map: `reveal` (`step` \| `all`), `effect`, `duration`, `direction` | no deck defaults (spec §4.3) |
 | `stylesheets` | list of strings (URLs / paths) | empty (no external stylesheet) |
 
@@ -200,6 +201,16 @@ stylesheets:
   override it per Section or per screen; a malformed value
   MUST be ignored and an out-of-range integer MUST clamp
   into 1–4 (`0` → 1, `9` → 4).
+
+- `auto-advance` is the deck-level auto-advance delay (§6.8):
+  the number of seconds between steps, e.g. `10` or `10s`.
+  It is a top-level key, NOT part of `defaults:` (an
+  `auto-advance` key inside `defaults:` MUST be ignored). A
+  screen marker's `auto-advance:` (§4.2) may override it per
+  screen — screen wins over deck, per property. `off` (or `0`)
+  means off for that screen even when the deck has a default.
+  A malformed value MUST be ignored and a delay above one
+  hour MUST clamp into 0–3600s (§3.3).
 
 - `defaults` is the deck-level reveal default (§4.3). It holds
   only `reveal`, `effect`, `duration`, and `direction` —
@@ -550,6 +561,7 @@ Rules:
 | `class` | space-separated class names, e.g. `hero dark` | none |
 | `panel-class` | space-separated class names, applied to every panel on this screen | none |
 | `background` | a CSS colour or an image URL, e.g. `#0B2545` or `./images/title.jpg` | none |
+| `auto-advance` | seconds (number, optional `s` suffix) or `off` | none |
 
 - `sequence` lists the order panels reveal in. It MUST contain
   each panel index exactly once to be valid; an invalid sequence
@@ -650,6 +662,20 @@ Rules:
   (§8, issue #159) paints the deck with the same image while
   the screen fades in, so the bleed-through matches the
   incoming screen.
+- `auto-advance` sets the delay between steps for this screen
+  (§6.8): a number of seconds, with an optional `s` suffix
+  (`10`, `10s`, `2.5`). It overrides the deck frontmatter
+  default (§2.1) per property — a screen that sets only
+  `auto-advance` overrides only that. `off` (or `0`) means
+  this screen never advances on its own, even when the deck
+  has a default. A malformed value MUST be ignored (the deck
+  default applies) and a delay above one hour MUST clamp into
+  0–3600s, never an error (§3.3). It is a behaviour setting,
+  not a reveal setting: it never changes mode, sequence,
+  effect, or duration — and, like `columns:`, a marker with
+  only `auto-advance:` does not flip the mode to `step`
+  (§4.1). It is screen-level only: it does not cascade from
+  Sections and is not part of `defaults:`.
 - A panel's own class (§11.3, issue #165) puts class names on
   one panel only: `<!-- class: highlight -->`, either inline at
   the end of the bullet's own lines (`- point <!-- class:
@@ -717,6 +743,16 @@ Rules:
   reveal settings: `Screen.maxColumns` in the model (§1.1)
   carries the resolved value (absent = the default cap of 3),
   and the renderer MUST NOT re-resolve it.
+- `auto-advance` cascades the same way, per property, but
+  with only two levels (§6.8): frontmatter `auto-advance:`
+  (§2.1) is the deck default, a screen marker's
+  `auto-advance:` (§4.1) the screen's — screen wins over
+  deck. There is no Section level and no `defaults:` level.
+  The parser MUST resolve it at parse time like the reveal
+  settings: `Screen.autoAdvanceMs` in the model (§1.1)
+  carries the resolved value in milliseconds (0 = this screen
+  is off, absent = no auto-advance anywhere), and the
+  renderer MUST NOT re-resolve it.
 - `panel-class` does not participate in this cascade (§4.2).
   `class` DOES cascade, but separately from reveal: a screen
   carries its Section's `class:` followed by its own (§4.2,
@@ -830,6 +866,7 @@ Scroll and advance are separate inputs by design (settled, brief
 | Click the step count | Open the navigation menu (§6.6) |
 | `+` / `-` | Zoom type in / out (§7.3) |
 | `P` | Open the presenter view in a second window (§6.7) — only when focus is not on a control (button, link, input, media player, …), like Space (§6.1, issue #73) |
+| Pause / Resume button (in the controls, only on auto-advance decks) | Pause or resume the auto-advance countdown (§6.8) |
 
 - The deck host is a delegating tab stop, not a bare one: the
   shadow root is attached with `delegatesFocus: true`, so
@@ -919,7 +956,10 @@ Let the current state be `(s, k)` — screen *s*, step *k* — with
 
 - On-screen controls are minimal: Previous / Next chevrons,
   a progress indicator, and Start / End in the navigation
-  menu (§6.6) — not four loud buttons.
+  menu (§6.6) — not four loud buttons. The one exception is
+  the auto-advance Pause / Resume control (§6.8): it appears
+  only on decks that configure auto-advance, parked left of
+  Next so the three-slot row keeps its layout.
 - Controls auto-hide on idle on desktop and reappear on
   pointer move; they MUST NOT auto-hide on touch, where
   there is no hover to bring them back.
@@ -1074,6 +1114,90 @@ viewer into a presentation tool.
   presenter page showing its waiting message, not a stale deck.
   Closing the deck window's element leaves the channel; the
   presenter window keeps its last state.
+
+### 6.8 Auto-advance
+
+For kiosk and lobby displays, a deck MAY advance on its own
+(issue #167): after a delay the renderer advances one step,
+then re-arms for the next — until the last step, where it
+stops and never loops. Looping is out of scope for v0.1.
+
+```yaml
+---
+auto-advance: 10
+---
+```
+
+- **Syntax:** `auto-advance: <seconds>` in frontmatter (§2.1,
+  the deck default) and/or in the screen marker (§4.2, the
+  per-screen override). Seconds are a number with an optional
+  `s` suffix (`10`, `10s`, `2.5`); `off` (or `0`) turns a
+  screen off even when the deck has a default. The parser
+  resolves it at parse time onto `Screen.autoAdvanceMs`
+  (milliseconds; 0 = this screen is off, absent = no
+  auto-advance anywhere) — screen wins over deck, per
+  property (§4.3). A malformed value MUST be ignored and a
+  delay above one hour MUST clamp into 0–3600s, never an
+  error (§3.3).
+- **One step at a time:** the timer advances one STEP, not
+  one screen — a stepped screen reveals panel by panel at
+  the cadence, exactly as if the reader pressed Next each
+  time. Each firing re-arms with the new screen's delay, so
+  a screen with a longer delay slows the walk there and a
+  screen with `off` holds it.
+- **Manual navigation resets the timer:** Next, Previous, a
+  tap, a key, a swipe, or a presenter navigation (§6.7) is a
+  fresh delay from the new state — the countdown never
+  inherits time already spent on the old screen.
+- **User interaction pauses:** any activity — a key, focus
+  entering the deck, a pointer move, a press, a wheel turn —
+  clears the countdown at once, and a resume timer re-arms
+  it with a fresh delay after the deck's idle interval
+  (2.5s, §6.5) with no further activity. A tap that only
+  reads pauses briefly; it does not stop the kiosk. The
+  resume uses its own timer, not the idle timer's: the idle
+  timer never runs on coarse pointers (touch never idles),
+  but a touched kiosk must still resume.
+- **A visible Pause / Resume control:** a deck that
+  configures auto-advance shows a Pause button in the
+  controls (§6.5), next to the content it stops (WCAG 2.2.2
+  Pause, Stop, Hide — the motion guide: auto-running content
+  needs a visible control to pause it, and
+  `prefers-reduced-motion` does not replace the control).
+  The pause is latched: it wins over the resume timer and
+  over manual navigation — navigating while paused moves
+  but does not re-arm — until Play is pressed, which re-arms
+  with a fresh delay. The button's label changes between
+  "Pause auto-advance" and "Resume auto-advance"; it carries
+  no `aria-pressed` (the motion guide: a pressed "Play"
+  would be announced). It is disabled at the last step,
+  where there is nothing to advance to, and hidden on decks
+  without auto-advance.
+- **Reduced motion: absolute off.** Under
+  `prefers-reduced-motion` auto-advance never runs — the
+  countdown is never armed and the control is hidden. There
+  is no author override: the preference is a user
+  accessibility setting, not a deck styling choice. The
+  renderer reuses the same detection that disables the
+  animations (§8).
+- **A hidden tab pauses:** the countdown clears when the tab
+  hides (throttled timers would fire late anyway) and re-arms
+  with a fresh delay when it becomes visible again.
+- **The presenter window never runs it:** an element that
+  joined a presenter channel as the non-owner (§6.7) is a
+  control surface, not a display — it never advances on its
+  own, and its control is hidden. The owner window keeps its
+  countdown, and a navigation from either window resets it
+  (it is a navigation, §6.2).
+- **It stops at the end:** at the last step of the last
+  screen there is nothing to arm — the deck stops, it never
+  loops, and the Start over control (§6.2) is the way back.
+  A future blank screen (issue #170) MUST pause
+  auto-advance while blanked; that feature is not built here.
+- **The demo deck MUST NOT auto-advance:** a walking demo
+  that runs away from the reader is hostile. Auto-advance is
+  proven by tests and by the example above, not by a change
+  to the shipped demo deck.
 
 ## 7. Responsive layout
 
