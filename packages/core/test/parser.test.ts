@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isEmptyDeck, parseAutoAdvance, parseColumns, parseDeck, parseTheme } from '../src/parser.js';
+import { isEmptyDeck, parseAutoAdvance, parseColumns, parseControls, parseDeck, parseTheme } from '../src/parser.js';
 import { flatScreens, totalSteps } from '../src/model.js';
 
 describe('frontmatter', () => {
@@ -711,6 +711,39 @@ describe('auto-advance (issue #167, §6.8)', () => {
   it('auto-advance: in a panel marker is ignored (screen-level only)', () => {
     const deck = parseDeck(`# A\n\n<!-- reveal: auto-advance: 10 -->\n\n- One\n- Two\n`);
     expect(flatScreens(deck)[0]?.autoAdvanceMs).toBeUndefined();
+  });
+});
+
+describe('controls (issue #169, §6.5)', () => {
+  it('parseControls: auto and always; case and quotes forgiven', () => {
+    expect(parseControls('auto')).toBe('auto');
+    expect(parseControls('always')).toBe('always');
+    expect(parseControls('Always')).toBe('always');
+    expect(parseControls('"always"')).toBe('always');
+    expect(parseControls(' always ')).toBe('always');
+    expect(parseControls('sometimes')).toBeUndefined();
+    expect(parseControls('')).toBeUndefined();
+    expect(parseControls('on')).toBeUndefined();
+  });
+
+  it('frontmatter controls: always resolves onto the deck', () => {
+    const deck = parseDeck(`---\ncontrols: always\n---\n\n# A\n\n- One\n`);
+    expect(deck.controls).toBe('always');
+  });
+
+  it('frontmatter controls: auto, and absent, both resolve to auto (the default)', () => {
+    expect(parseDeck(`---\ncontrols: auto\n---\n\n# A\n\n- One\n`).controls).toBe('auto');
+    expect(parseDeck(`# A\n\n- One\n`).controls).toBe('auto');
+  });
+
+  it('a malformed controls: value is ignored, never an error (§3.3)', () => {
+    const deck = parseDeck(`---\ncontrols: sometimes\n---\n\n# A\n\n- One\n`);
+    expect(deck.controls).toBe('auto');
+  });
+
+  it('controls: inside defaults: is ignored (it is a top-level key)', () => {
+    const deck = parseDeck(`---\ndefaults:\n  controls: always\n---\n\n# A\n\n- One\n`);
+    expect(deck.controls).toBe('auto');
   });
 });
 

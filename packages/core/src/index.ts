@@ -1,4 +1,4 @@
-export { parseDeck, isEmptyDeck, parseDuration, parseColumns, parseTheme, parseAutoAdvance } from './parser.js';
+export { parseDeck, isEmptyDeck, parseDuration, parseColumns, parseTheme, parseAutoAdvance, parseControls } from './parser.js';
 export {
   stepsForScreen,
   flatScreens,
@@ -61,6 +61,7 @@ export {
 export type {
   Block,
   BlockType,
+  ControlsMode,
   Deck,
   LayoutInput,
   LayoutResult,

@@ -389,10 +389,23 @@ describe('idle auto-hide (§6.5, issue #77)', () => {
   it('the menu-open and touch overrides keep the controls visible and focusable', () => {
     // Either override must restore both properties: opacity
     // alone would leave the controls opaque but unfocusable
-    // while the menu is open, or on touch.
+    // while the menu is open, or on touch. The touch override
+    // is mode-scoped (issue #169): it applies only under
+    // `controls: always`, via the deck class — under `auto`
+    // a tap is the show trigger, so the idle timer runs on
+    // touch too and there is no exemption to keep.
     expect(DEFAULT_CSS).toContain('.wd-deck--nav-open .wd-controls { opacity: 1; visibility: visible; }');
-    expect(DEFAULT_CSS).toContain('.wd-deck--idle .wd-controls { opacity: 1; visibility: visible; }');
+    expect(DEFAULT_CSS).toContain(
+      '.wd-deck--controls-always.wd-deck--idle .wd-controls { opacity: 1; visibility: visible; }',
+    );
     expect(DEFAULT_CSS.split('visibility: visible;').length - 1).toBe(2);
+  });
+
+  it('the idle deck hides the mouse cursor, but not over the open menu', () => {
+    // The cursor hides with the bar (§6.5, issue #169) — the
+    // same idle state, the same clean screen. The nav-open
+    // guard keeps it over the menu: the menu is not idle.
+    expect(DEFAULT_CSS).toContain('.wd-deck--idle:not(.wd-deck--nav-open) { cursor: none; }');
   });
 });
 

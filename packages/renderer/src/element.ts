@@ -141,6 +141,14 @@ export class WalkdownDeckElement extends HTMLElement {
   private _state: WalkState = startState();
   private _deckUrl: string | undefined;
   private _themeOverride: Theme | null = null;
+  /**
+   * Nav-bar mode from the deck frontmatter (§6.5, issue #169):
+   * `always` keeps today's behaviour (visible, auto-hide after
+   * idle on desktop, never on touch); `auto` (the default)
+   * hides the bar from the first paint. Set in `loadDeck`;
+   * false until a deck loads, so an empty deck starts idle.
+   */
+  private _controlsAlways = false;
   /** Layout + font-fit measurement pass (`layout.ts`). */
   private _layout!: LayoutController;
   /** Section-jump menu (`nav-menu.ts`). */
@@ -232,6 +240,7 @@ export class WalkdownDeckElement extends HTMLElement {
       onLast: () => this.goToEnd(),
       onJump: (screenIndex) => this.jumpTo(screenIndex, 'forward'),
       onOpen: () => this._armIdleTimer(),
+      onClose: () => this._armIdleTimer(),
     });
   }
 
@@ -308,6 +317,10 @@ export class WalkdownDeckElement extends HTMLElement {
     this._facts = deck === null ? null : new DeckFacts(deck);
     this._deckUrl = deckUrl;
     this._stylesLoaded = false;
+    // Nav-bar mode comes from the deck (§6.5, issue #169):
+    // a new deck is a new presentation, so its mode applies
+    // at once, including the starting idle state below.
+    this._controlsAlways = deck?.controls === 'always';
     // A new deck is a new presentation: the elapsed timer
     // (§6.7) counts from here, not from when the presenter
     // window happens to open.
@@ -327,6 +340,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this._applyLayout();
     this._updateScrollCue();
     this._armAutoAdvance();
+    this._applyInitialIdleState();
   }
 
   /**
@@ -707,7 +721,7 @@ export class WalkdownDeckElement extends HTMLElement {
         if (this.isConnected) this._applyLayout();
       });
     }
-    this._armIdleTimer();
+    this._applyInitialIdleState();
     if (this._deck !== null) {
       this._render({ animate: false });
       this._applyLayout();
@@ -1340,15 +1354,15 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   private _onKeyDown = (e: KeyboardEvent): void => {
-    // Every key re-arms the idle timer (§6.5, issue #77) — Tab
-    // included, and keys the switch below ignores. It used to sit
-    // after the switch, so the `default` branch returned early
-    // and a keyboard user tabbing through an idle deck never
-    // brought the controls back. Re-arming first also means the
-    // controls are back before the key's own navigation runs.
-    // It stays first even when the menu guard below swallows the
-    // key: the keypress still counts as activity.
-    this._armIdleTimer();
+    // Only Tab re-arms the idle timer (§6.5, issue #169): a
+    // keyboard user tabbing through an idle deck brings the
+    // controls back (issue #77). Navigation keys (arrows,
+    // Space, PageUp/Down, Home/End, +/-) walk the deck without
+    // showing the bar — the deck stays clean while presenting —
+    // and keys the switch ignores do not re-arm either. The
+    // re-arm stays first so the controls are back before any
+    // focus the key causes lands.
+    if (e.key === 'Tab') this._armIdleTimer();
     // A key is user activity (§6.8): it pauses the countdown —
     // the navigation it performs (if any) re-arms it from the
     // new state, so this pause only matters for keys that do
@@ -1441,6 +1455,19 @@ export class WalkdownDeckElement extends HTMLElement {
           this.openPresenter();
         }
         break;
+      case '/':
+        // `/` opens the section menu (§6.6, issue #169): like
+        // Space and `p`, only when the target is not
+        // interactive — `/` must type in an input, not open
+        // the menu. preventDefault also stops Firefox's
+        // quick-find, which `/` opens otherwise. Opening from
+        // a hidden bar shows it (the menu-open rule, §6.5);
+        // closing returns it to idle (onClose re-arms).
+        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          e.preventDefault();
+          this._navMenu.open();
+        }
+        break;
       default:
         return;
     }
@@ -1514,7 +1541,39 @@ export class WalkdownDeckElement extends HTMLElement {
     this._pauseAutoAdvance();
   };
 
-  /** Controls auto-hide on idle on desktop (§6.5); never on touch. */
+  /**
+   * The deck's starting idle state (§6.5, issue #169), from
+   * the frontmatter mode: under `auto` (the default) the deck
+   * starts idle — the bar is hidden from the first paint, on
+   * desktop and touch. Under `controls: always` it starts
+   * visible, today's behaviour. Called on connect and on every
+   * deck load (a new deck is a new presentation). The deck
+   * class carries the mode so the coarse-pointer exemption in
+   * the stylesheet is mode-scoped, not global.
+   */
+  private _applyInitialIdleState(): void {
+    this.deckEl.classList.toggle('wd-deck--controls-always', this._controlsAlways);
+    if (this._controlsAlways) {
+      this._armIdleTimer();
+    } else {
+      if (this._idleTimer !== null) {
+        clearTimeout(this._idleTimer);
+        this._idleTimer = null;
+      }
+      this.deckEl.classList.add('wd-deck--idle');
+    }
+  }
+
+  /** Whether the primary pointer is coarse (touch) — guarded for environments without matchMedia. */
+  private _isCoarsePointer(): boolean {
+    try {
+      return window.matchMedia('(pointer: coarse)').matches;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Controls auto-hide on idle (§6.5); under `auto` the timer runs on all pointers, touch included. */
   private _armIdleTimer(): void {
     if (this._idleTimer !== null) clearTimeout(this._idleTimer);
     // Showing the controls again re-checks the fit (§7.2) — but
@@ -1525,14 +1584,20 @@ export class WalkdownDeckElement extends HTMLElement {
     const wasIdle = this.deckEl.classList.contains('wd-deck--idle');
     this.deckEl.classList.remove('wd-deck--idle');
     if (wasIdle) this._applyLayout();
-    let coarse = false;
-    try {
-      coarse = window.matchMedia('(pointer: coarse)').matches;
-    } catch {
-      coarse = false;
-    }
-    if (coarse) return;
+    // `controls: always` keeps today's behaviour: on touch the
+    // bar never auto-hides — there is no hover to bring it
+    // back. Under `auto` (the default) a tap is a show trigger,
+    // so the exemption goes away and the timer runs on all
+    // pointers.
+    if (this._controlsAlways && this._isCoarsePointer()) return;
     this._idleTimer = setTimeout(() => {
+      this._idleTimer = null;
+      // The menu open is not idle (§6.6): the user is reading
+      // the menu, and the cursor must stay visible over it — so
+      // the deck never idles while the menu is open. Closing
+      // the menu re-arms (onClose), so idle still arrives after
+      // the interval.
+      if (this._navMenu.isOpen) return;
       this.deckEl.classList.add('wd-deck--idle');
       // Hiding the controls re-checks the fit too (§7.2).
       this._applyLayout();
@@ -1540,6 +1605,11 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   private _onPointerDown = (e: PointerEvent): void => {
+    // A press shows the bar (§6.5, issue #169): on touch a tap
+    // is the show trigger — without this the bar would never
+    // come back on a phone, where no pointermove precedes the
+    // tap. The tap still navigates (read in `_onPointerUp`).
+    this._armIdleTimer();
     // A press is user activity (§6.8): pause the countdown.
     // A tap that navigates re-arms it from the new state via
     // `_applyState`; a press that only drags or selects

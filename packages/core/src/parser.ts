@@ -24,6 +24,7 @@ import { THEMES } from './tokens.js';
 import { classifyVideoUrl, videoEmbedHtml } from './video.js';
 import type {
   Block,
+  ControlsMode,
   Deck,
   Panel,
   PanelKind,
@@ -61,6 +62,8 @@ interface Frontmatter {
   title?: string;
   author?: string;
   theme: Theme;
+  /** Nav-bar behaviour for the whole deck (issue #169, §6.5): `auto` (the default) or `always`; top-level key, NOT part of `defaults:`. */
+  controls: ControlsMode;
   defaults: DeckDefaults;
   /** Author column maximum for the whole deck (issue #154), 1–4; top-level key, NOT part of `defaults:`. */
   columns?: number;
@@ -71,6 +74,7 @@ interface Frontmatter {
 
 const EMPTY_FRONTMATTER: Frontmatter = {
   theme: 'light',
+  controls: 'auto',
   defaults: {},
   stylesheets: [],
 };
@@ -109,6 +113,12 @@ function parseDirection(value: string): RevealDirection | undefined {
 export function parseTheme(value: string): Theme | undefined {
   const t = stripQuotes(value).toLowerCase();
   return (THEMES as readonly string[]).includes(t) ? (t as Theme) : undefined;
+}
+
+/** A `controls:` value is `auto` or `always` (issue #169, §6.5); anything else is ignored, never an error (§3.3). Quoted values and case are forgiven, like `theme:`. */
+export function parseControls(value: string): ControlsMode | undefined {
+  const c = stripQuotes(value).toLowerCase();
+  return c === 'auto' || c === 'always' ? c : undefined;
 }
 
 /**
@@ -165,7 +175,7 @@ function parseFrontmatter(lines: string[]): { frontmatter: Frontmatter; rest: st
     }
   }
   if (close === -1) return { frontmatter: { ...EMPTY_FRONTMATTER }, rest: lines };
-  const fm: Frontmatter = { theme: 'light', defaults: {}, stylesheets: [] };
+  const fm: Frontmatter = { theme: 'light', controls: 'auto', defaults: {}, stylesheets: [] };
   const body = lines.slice(1, close);
   let section: 'root' | 'defaults' | 'stylesheets' = 'root';
   for (const raw of body) {
@@ -187,6 +197,9 @@ function parseFrontmatter(lines: string[]): { frontmatter: Frontmatter; rest: st
       else if (key === 'theme') {
         const t = parseTheme(value);
         if (t !== undefined) fm.theme = t;
+      } else if (key === 'controls') {
+        const c = parseControls(value);
+        if (c !== undefined) fm.controls = c;
       } else if (key === 'columns') fm.columns = parseColumns(value);
       else if (key === 'auto-advance') fm.autoAdvanceMs = parseAutoAdvance(value);
       else if (key === 'defaults' && value.trim() === '') section = 'defaults';
@@ -897,6 +910,7 @@ export function parseDeck(text: string): Deck {
       : {}),
     ...(frontmatter.author !== undefined ? { author: frontmatter.author } : {}),
     theme: frontmatter.theme,
+    controls: frontmatter.controls,
     stylesheets: frontmatter.stylesheets,
     styles,
     sections,

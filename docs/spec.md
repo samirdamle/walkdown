@@ -153,6 +153,7 @@ only in v0.1. Known keys:
 | `theme` | `light` \| `dark` \| `ocean` \| `forest` \| `sunset` | `light` |
 | `columns` | integer 1–4 | `3` (the token default cap, §7.2) |
 | `auto-advance` | seconds (number, optional `s` suffix) or `off` | none (the deck never advances on its own) |
+| `controls` | `auto` \| `always` | `auto` |
 | `defaults` | map: `reveal` (`step` \| `all`), `effect`, `duration`, `direction` | no deck defaults (spec §4.3) |
 | `stylesheets` | list of strings (URLs / paths) | empty (no external stylesheet) |
 
@@ -211,6 +212,15 @@ stylesheets:
   means off for that screen even when the deck has a default.
   A malformed value MUST be ignored and a delay above one
   hour MUST clamp into 0–3600s (§3.3).
+
+- `controls` is the nav-bar behaviour (§6.5): `auto` (the
+  default) hides the bar from the first paint and shows it on
+  pointer activity; `always` keeps the old behaviour — visible
+  on load, auto-hide after idle on desktop, never auto-hide on
+  touch. It is a top-level key, NOT part of `defaults:` (a
+  `controls` key inside `defaults:` MUST be ignored). A
+  malformed value MUST be ignored (§3.3) and the default
+  `auto` applies.
 
 - `defaults` is the deck-level reveal default (§4.3). It holds
   only `reveal`, `effect`, `duration`, and `direction` —
@@ -864,6 +874,7 @@ Scroll and advance are separate inputs by design (settled, brief
 | `Home` | Start — first step of the first screen |
 | `End` | End — last step of the last screen |
 | Click the step count | Open the navigation menu (§6.6) |
+| `/` | Open the navigation menu (§6.6) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | `+` / `-` | Zoom type in / out (§7.3) |
 | `P` | Open the presenter view in a second window (§6.7) — only when focus is not on a control (button, link, input, media player, …), like Space (§6.1, issue #73) |
 | Pause / Resume button (in the controls, only on auto-advance decks) | Pause or resume the auto-advance countdown (§6.8) |
@@ -960,9 +971,18 @@ Let the current state be `(s, k)` — screen *s*, step *k* — with
   the auto-advance Pause / Resume control (§6.8): it appears
   only on decks that configure auto-advance, parked left of
   Next so the three-slot row keeps its layout.
-- Controls auto-hide on idle on desktop and reappear on
-  pointer move; they MUST NOT auto-hide on touch, where
-  there is no hover to bring them back.
+- Controls auto-hide on idle (§6.5, issue #169): the nav bar
+  — Previous / Next plus the N-of-M pill, one unit — is
+  hidden by default: the deck starts idle (`wd-deck--idle`
+  on load), on desktop and on touch. Pointer activity shows
+  it — a mouse move, or a tap / pointerdown on the screen —
+  and it hides again 2.5s after the last pointer activity.
+  The idle timer runs on all pointers: the old reason for
+  exempting touch ("no hover to bring them back") no longer
+  holds, because a tap is now a show trigger.
+- Frontmatter `controls: always` (§2.1) keeps the old
+  behaviour: visible on load, auto-hide after idle on
+  desktop, never auto-hide on touch. The default is `auto`.
 - While idle-hidden the controls MUST NOT be focusable:
   they are `visibility: hidden` — not merely transparent —
   so Tab skips them and no invisible focus ring can land on
@@ -970,9 +990,24 @@ Let the current state be `(s, k)` — screen *s*, step *k* — with
   flips only after the fade completes), and the controls
   keep their height while hidden, so the bottom reserve
   (§7.2) is unchanged.
-- Keyboard use re-shows the controls: any keypress
-  (including Tab) and any focus entering the deck re-arms
-  the idle timer.
+- Keyboard use re-shows the controls only through Tab and
+  focus: Tab, and any focus entering the deck, re-arms the
+  idle timer (issue #77 — a keyboard user tabbing through an
+  idle deck brings the controls back). Navigation keys
+  (arrows, Space, PageUp/Down, Home/End, +/-) MUST NOT show
+  the bar: the deck stays clean while presenting.
+- While the deck is idle the mouse cursor hides too
+  (`cursor: none` on `.wd-deck--idle`) — the same idle state,
+  the same goal, a clean screen while presenting. The cursor
+  MUST NOT hide over the open menu: the menu is not idle
+  (§6.6), and the deck never goes idle while the menu is open.
+- The auto-advance Pause / Resume control (§6.8) is part of
+  the nav bar unit: it hides with the bar. The consequence is
+  plain — a kiosk deck auto-advancing with its bar hidden
+  gives no visible pause control — and the remedy is the
+  same as the bar's: any pointer activity (or Tab) reveals
+  the bar and the control with it. There is no keyboard
+  shortcut for pause in v0.1.
 - The progress indicator shows steps, not screens (§1.3):
   dots or a thin progress bar in v0.1. A full grid overview
   is v0.2.
@@ -984,7 +1019,10 @@ opens a menu that jumps across the deck without stepping
 through it — the way Start and End are reached on screen.
 
 - **Trigger:** clicking (or tapping) the indicator toggles
-  the menu; clicking it again closes it. The trigger is a
+  the menu; clicking it again closes it. `/` opens it from
+  the keyboard (§6.1) — only when focus is not on a
+  control, so `/` still types in an input. Opening from a
+  hidden bar shows the bar (§6.5). The trigger is a
   real `<button>` with `aria-haspopup="menu"` and
   `aria-expanded` reflecting the menu's state.
 - **Accessible name (WCAG 2.5.3 Label in Name, issue #82):**
@@ -1046,7 +1084,10 @@ through it — the way Start and End are reached on screen.
   closes. Focusing an item scrolls it into view, so the
   menu's own scroll is reachable by keyboard.
 - **Idle:** while the menu is open the controls MUST NOT
-  auto-hide (§6.5) — the menu is anchored to them.
+  auto-hide (§6.5) — the menu is anchored to them. The deck
+  never goes idle while the menu is open, and closing the
+  menu re-arms the idle timer, so the bar hides again after
+  the interval instead of sticking visible.
 - **Popover API (issue #92, decided — see ADR-0001):** the menu MUST
   NOT use the Popover API (`popover="auto"`). It stays a plain
   absolutely-positioned element inside `.wd-deck`, anchored to the

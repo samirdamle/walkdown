@@ -817,20 +817,35 @@ export const DEFAULT_CSS = `
   white-space: nowrap !important;
 }
 
-/* Controls auto-hide on idle on desktop (§6.5); never on touch, where there is no hover to bring them back.
-   visibility: hidden — not opacity alone — so the buttons leave
-   the tab order while idle: a keyboard user can never land on
-   an invisible control. The visibility flips only after the
-   300ms fade, so the fade still plays; hiding changes neither
-   the controls' height nor the bottom reserve (§7.2). */
+/* Controls auto-hide on idle (§6.5, issue #169): hidden by
+   default, shown on pointer activity, hidden again after the
+   idle interval — on desktop and on touch, where a tap is the
+   show trigger. visibility: hidden — not opacity alone — so
+   the buttons leave the tab order while idle: a keyboard user
+   can never land on an invisible control. The visibility flips
+   only after the 300ms fade, so the fade still plays; hiding
+   changes neither the controls' height nor the bottom reserve
+   (§7.2). */
 .wd-deck--idle .wd-controls {
   opacity: 0;
   visibility: hidden;
   transition: opacity 300ms ease-out, visibility 0s 300ms;
 }
+/* controls: always keeps today's behaviour: on touch the bar
+   never auto-hides — there is no hover to bring it back — so
+   the coarse-pointer exemption survives, scoped to that mode
+   by the deck class. Under auto there is no such rule: the
+   idle timer runs on all pointers. */
 @media (pointer: coarse) {
-  .wd-deck--idle .wd-controls { opacity: 1; visibility: visible; }
+  .wd-deck--controls-always.wd-deck--idle .wd-controls { opacity: 1; visibility: visible; }
 }
+/* While idle the mouse cursor hides too (§6.5): the same idle
+   state, the same goal — a clean screen while presenting. Not
+   while the menu is open: the menu is not idle (the timer
+   never idles under it), and the guard below keeps the cursor
+   over the menu even if the class combination ever occurs.
+   A no-op on touch, which has no cursor. */
+.wd-deck--idle:not(.wd-deck--nav-open) { cursor: none; }
 /* While the menu is open the controls stay visible (§6.6): the
    menu is anchored to them, and hiding them would strand it —
    including focus returning to the indicator on close. */

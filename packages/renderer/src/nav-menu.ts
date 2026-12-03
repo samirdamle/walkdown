@@ -45,6 +45,8 @@ export interface NavMenuCallbacks {
   onJump(screenIndex: number): void;
   /** The menu opened — the element re-arms its idle timer. */
   onOpen(): void;
+  /** The menu closed — the element re-arms its idle timer, so the bar hides again after the interval (§6.5, issue #169). */
+  onClose(): void;
 }
 
 export class NavMenu {
@@ -110,6 +112,9 @@ export class NavMenu {
     this._open = false;
     this.sync(this._syncDeck, null, this._syncSectionIndex);
     if (focusTrigger) this._triggerEl.focus();
+    // Closing is activity: the bar stays visible for the idle
+    // interval, then hides again — it never sticks visible.
+    this._callbacks.onClose();
   }
 
   toggle(): void {
