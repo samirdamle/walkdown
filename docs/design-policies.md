@@ -725,6 +725,7 @@ MUST ignore them if they appear in a `class:` list.
 | Navigation controls | `.wd-nav` | Controls container | No | Yes |
 | Previous / Next buttons | `.wd-nav-prev`, `.wd-nav-next` | Chevron buttons | No | Yes |
 | Auto-advance Pause / Resume | `.wd-auto-advance` | Pause / Resume control, shown only on auto-advance decks (spec §6.8, issue #167) | No — renderer state | Yes |
+| Blank screen overlay | `.wd-blank`, `.wd-blank--white` | Full-screen black / white layer over the whole deck while blanked (spec §6.9, issue #170) | No — renderer state | Yes |
 | Start / End controls | `.wd-nav-start`, `.wd-nav-end` | Start / End (in the navigation menu, spec §6.6) | No | Yes |
 | Navigation menu | `.wd-nav-menu`, `.wd-nav-menu-item`, `.wd-nav-menu-item--current` | Jump menu above the controls: First screen, Sections, Last screen (spec §6.6) | No | Yes |
 | Zoom controls | `.wd-zoom`, `.wd-zoom-in`, `.wd-zoom-out` | Zoom buttons | No | Yes |

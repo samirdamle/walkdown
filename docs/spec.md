@@ -877,6 +877,8 @@ Scroll and advance are separate inputs by design (settled, brief
 | `/` | Open the navigation menu (§6.6) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | `+` / `-` | Zoom type in / out (§7.3) |
 | `P` | Open the presenter view in a second window (§6.7) — only when focus is not on a control (button, link, input, media player, …), like Space (§6.1, issue #73) |
+| `B` | Blank the screen to black (§6.9) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
+| `W` | Blank the screen to white (§6.9) — same scoping as `B` |
 | Pause / Resume button (in the controls, only on auto-advance decks) | Pause or resume the auto-advance countdown (§6.8) |
 
 - The deck host is a delegating tab stop, not a bare one: the
@@ -1233,12 +1235,78 @@ auto-advance: 10
 - **It stops at the end:** at the last step of the last
   screen there is nothing to arm — the deck stops, it never
   loops, and the Start over control (§6.2) is the way back.
-  A future blank screen (issue #170) MUST pause
-  auto-advance while blanked; that feature is not built here.
+- **Blanking pauses it (§6.9):** while the screen is blanked
+  the countdown never fires — blanking clears it at once,
+  and the delay gate keeps the resume timer from re-arming
+  it underneath, so a deck blanked longer than the 2.5s idle
+  interval still does not advance. Un-blanking re-arms with
+  a fresh delay from the current screen.
 - **The demo deck MUST NOT auto-advance:** a walking demo
   that runs away from the reader is hostile. Auto-advance is
   proven by tests and by the example above, not by a change
   to the shipped demo deck.
+
+### 6.9 Blank screen
+
+The standard "pause attention" tool in PowerPoint, Keynote
+and Reveal.js (issue #170): `B` blanks the screen to black,
+`W` to white, and the deck returns exactly where it left
+off — blanking never changes the state.
+
+- **Keys:** `B` toggles a full-screen black overlay, `W` a
+  full-screen white one (§6.1). The overlay covers
+  everything — screen, panels, nav bar, menu, end note — a
+  plain layer, no animation. Pressing the same key again
+  dismisses it; pressing the other key switches colour
+  (black → white or white → black) instead of dismissing.
+- **Resume:** Escape, any navigation key (`ArrowRight` /
+  `ArrowLeft` / `ArrowUp` / `ArrowDown`, Space, `PageUp` /
+  `PageDown`, `Home` / `End`), Tab, or a click on the overlay
+  dismisses the blank. A navigation keypress dismisses ONLY
+  — it does not move: the first press un-blanks, a second
+  press walks. A click un-blanks only, it does not navigate
+  (the tap-to-navigate handler never sees it — the overlay
+  covers the screen).
+- **Scoping:** `B` / `W` are scoped to non-interactive
+  targets (issue #73, §6.1): they MUST type in an input,
+  link or other interactive target, not blank the screen.
+  The resume keys are not scoped — a blanked deck is not a
+  place to type.
+- **Menu precedence:** blanking closes the section menu if
+  it is open (an open menu under the overlay would be
+  invisible and unreachable); Escape while blanked
+  un-blanks and does nothing else. The menu cannot open
+  while blanked, and zoom / presenter keys do nothing while
+  blanked either.
+- **Auto-advance pauses (§6.8):** blanking clears the
+  countdown at once, and the delay gate keeps the resume
+  timer from re-arming it underneath. Un-blanking re-arms
+  with a fresh delay from the current screen.
+- **Presenter view is untouched (§6.7):** blanking is local
+  to the deck window — the presenter window keeps showing
+  the current screen, which is the point: the audience sees
+  black, the presenter still sees where they are.
+  Presenter blank sync is a possible follow-up, not built
+  here.
+- **Reduced motion:** blanking is not motion — it is an
+  instant layer, not an animation — so
+  `prefers-reduced-motion` changes nothing.
+- **Accessibility:** the overlay is a plain decorative layer
+  (`aria-hidden="true"`), no animation, no AT semantics of
+  its own; the underlying deck content stays in the DOM
+  as-is. Blanking is a visual blackout, not an AT blackout
+  — a screen reader can still read the deck while it is
+  blanked, which is what a presenter using one needs. The
+  accessibility guide's `inert` rule for custom overlays was
+  checked and deliberately not applied: making the focused
+  screen region inert would blur focus out of the deck and
+  risk breaking the keyboard un-blank path, and the guide's
+  scenario (an overlay with contents to navigate) does not
+  fit a content-less blackout. Tab un-blanks first, so focus
+  never moves invisibly under the blank.
+- **Shortcut help:** `B` / `W` are documented here and in
+  §6.1; the data-driven shortcut table of issue #173 will
+  pick them up when it lands.
 
 ## 7. Responsive layout
 

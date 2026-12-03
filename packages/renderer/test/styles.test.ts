@@ -838,3 +838,30 @@ describe('slide-in travel (issue #168)', () => {
     expect(screenEm * hero1440).toBe(120);
   });
 });
+
+describe('blank screen overlay (§6.9, issue #170)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the overlay is a plain full-screen layer above the menu and the controls', () => {
+    // z-index 5 sits above the nav menu (4) and the controls
+    // (3); inset: 0 is the whole deck box, and there is no
+    // animation — blanking is instant.
+    const blank = ruleBlock('.wd-blank {');
+    expect(blank).toContain('position: absolute;');
+    expect(blank).toContain('inset: 0;');
+    expect(blank).toContain('z-index: 5;');
+    expect(blank).toContain('background: #000;');
+    expect(blank).not.toContain('animation');
+    expect(blank).not.toContain('transition');
+    const white = ruleBlock('.wd-blank--white {');
+    expect(white).toContain('background: #fff;');
+    // The hidden attribute really hides it: no display rule
+    // on .wd-blank outranks the UA [hidden] rule, but the
+    // explicit rule pins it anyway.
+    expect(DEFAULT_CSS).toContain('.wd-blank[hidden] { display: none; }');
+  });
+});
