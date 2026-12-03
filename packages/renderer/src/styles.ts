@@ -846,8 +846,10 @@ export const DEFAULT_CSS = `
    over the menu even if the class combination ever occurs.
    The same holds for the overview grid (§6.10): the user is
    picking a screen, and the cursor must stay visible over
-   the tiles. A no-op on touch, which has no cursor. */
-.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open) { cursor: none; }
+   the tiles — and for the shortcut help (§6.12): the user
+   is reading the list, and the cursor must stay visible
+   over it. A no-op on touch, which has no cursor. */
+.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open):not(.wd-deck--help-open) { cursor: none; }
 /* While the menu is open the controls stay visible (§6.6): the
    menu is anchored to them, and hiding them would strand it —
    including focus returning to the indicator on close. */
@@ -1010,6 +1012,71 @@ export const DEFAULT_CSS = `
 }
 .wd-overview-tile--current .wd-overview-tile-title { font-weight: 700; }
 
+/* --- Shortcut help (§6.12, issue #173): a static list of
+   every keyboard shortcut, in a centred column over the
+   whole deck — the overview's full-deck overlay shape
+   (position absolute, inset 0, overscroll-behavior
+   contain), one z-index above it (7 over 6): the two never
+   coexist (opening one closes the other), so the order is
+   a belt under the precedence rule, not a visible stack.
+   The list is a definition list: the key in a kbd, the
+   action in plain text. Rows read at the menu's item size;
+   the title reads one step larger, centred. The container
+   is the focus target (tabindex -1 in the markup), so it
+   carries the accent focus ring, like a tile. --- */
+.wd-help {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--_wd-color-bg);
+  padding: var(--wd-space-screen-y) var(--wd-space-screen-x);
+}
+.wd-help[hidden] { display: none; }
+.wd-help-title {
+  font-family: var(--_wd-font-family-title);
+  font-size: clamp(1.25rem, 2vw + 0.5rem, 1.75rem);
+  line-height: 1.2;
+  text-align: center;
+  margin: 0 0 var(--wd-space);
+}
+.wd-help-list {
+  max-width: 32em;
+  margin: 0 auto;
+}
+.wd-help-row {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--wd-space);
+  align-items: baseline;
+  padding: calc(var(--wd-space) * 0.5) 0;
+  border-bottom: 1px solid var(--_wd-color-border);
+}
+.wd-help-row:last-child { border-bottom: none; }
+.wd-help-key {
+  font-family: var(--_wd-font-family-code);
+  font-size: clamp(1rem, 1.2vw + 0.625rem, 1.25rem);
+  line-height: 1.4;
+}
+.wd-help-key kbd {
+  font: inherit;
+  background: var(--_wd-color-panel);
+  border: 1px solid var(--_wd-color-border);
+  border-radius: calc(var(--wd-radius-panel) * 0.5);
+  padding: 0 calc(var(--wd-space) * 0.5);
+  white-space: nowrap;
+}
+.wd-help-action {
+  margin: 0;
+  font-size: clamp(1rem, 1.2vw + 0.625rem, 1.25rem);
+  line-height: 1.4;
+}
+.wd-help:focus-visible {
+  outline: 2px solid var(--_wd-color-accent);
+  outline-offset: -2px;
+}
+
 /* --- End state (§6.2): a subtle indication, not a dead end.
    The note sits above the controls band, at the bottom
    reserve (--wd-reserve-bottom): controls height is the button
@@ -1111,6 +1178,7 @@ export const DEFAULT_CSS = `
 .wd-deck--empty .wd-controls,
 .wd-deck--empty .wd-nav-menu,
 .wd-deck--empty .wd-overview,
+.wd-deck--empty .wd-help,
 .wd-deck--empty .wd-scroll-cue,
 .wd-deck--empty .wd-end-note,
 .wd-deck--empty .wd-jump {
