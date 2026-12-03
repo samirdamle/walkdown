@@ -1293,11 +1293,13 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
   });
 
   it('enter-animation travel is em-based (C4)', () => {
+    // Issue #168 doubled the travel (panels 1em -> 2em, screens
+    // 0.75em -> 1.5em); the em basis and the no-px rule are unchanged.
     expect(DEFAULT_CSS).toContain('translateY(0.5em)');
-    expect(DEFAULT_CSS).toContain('translateX(1em)');
-    expect(DEFAULT_CSS).toContain('translateX(-1em)');
-    expect(DEFAULT_CSS).toContain('translateX(0.75em)');
-    expect(DEFAULT_CSS).toContain('translateX(-0.75em)');
+    expect(DEFAULT_CSS).toContain('translateX(2em)');
+    expect(DEFAULT_CSS).toContain('translateX(-2em)');
+    expect(DEFAULT_CSS).toContain('translateX(1.5em)');
+    expect(DEFAULT_CSS).toContain('translateX(-1.5em)');
     expect(DEFAULT_CSS).not.toContain('translateY(10px)');
     expect(DEFAULT_CSS).not.toContain('translateX(24px)');
     expect(DEFAULT_CSS).not.toContain('translateX(-24px)');

@@ -515,17 +515,22 @@ export const DEFAULT_CSS = `
 /* --- Enter animations (§8): transform + opacity only.
    Travel is in em of the fitted body size, so a slide covers
    the same proportion of the screen on a phone and a desktop
-   instead of feeling large on one and negligible on the other. --- */
+   instead of feeling large on one and negligible on the other.
+   Panels travel 2em, screens 1.5em (issue #168): at the 14px
+   floor that is 28px / 21px, at the 80px ceiling 160px / 120px
+   (184px on a hero panel, whose type is 1.15x body) — doubled
+   from 1em / 0.75em, which read as a drift rather than a slide
+   on dense screens. --- */
 @keyframes wd-fade-in {
   from { opacity: 0; transform: translateY(0.5em); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes wd-slide-in-forward {
-  from { opacity: 0; transform: translateX(1em); }
+  from { opacity: 0; transform: translateX(2em); }
   to { opacity: 1; transform: translateX(0); }
 }
 @keyframes wd-slide-in-backward {
-  from { opacity: 0; transform: translateX(-1em); }
+  from { opacity: 0; transform: translateX(-2em); }
   to { opacity: 1; transform: translateX(0); }
 }
 @keyframes wd-zoom-in {
@@ -533,11 +538,11 @@ export const DEFAULT_CSS = `
   to { opacity: 1; transform: scale(1); }
 }
 @keyframes wd-screen-in-forward {
-  from { opacity: 0; transform: translateX(0.75em); }
+  from { opacity: 0; transform: translateX(1.5em); }
   to { opacity: 1; transform: translateX(0); }
 }
 @keyframes wd-screen-in-backward {
-  from { opacity: 0; transform: translateX(-0.75em); }
+  from { opacity: 0; transform: translateX(-1.5em); }
   to { opacity: 1; transform: translateX(0); }
 }
 

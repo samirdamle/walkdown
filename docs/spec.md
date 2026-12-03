@@ -1473,7 +1473,14 @@ cannot be met, go one rung down.
   One motion language for the whole deck.
 - **Enter (`slide-in`):** the panel slides in from the right
   on a forward step, from the left on a backward step, with a
-  short fade. Distance: ~24px.
+  short fade. Distance: 2em of the fitted body size (issue
+  #168) — 28px at the 14px floor, 160px at the 80px ceiling
+  (184px on a hero panel, whose type is 1.15x body) — so the
+  slide reads at every size. The screen itself enters with
+  the same direction at 1.5em (21px at the floor, 120px at
+  the ceiling). Durations and easing are unchanged: the panel
+  uses the reveal duration (default 300ms), the screen 200ms,
+  both ease-out.
 - **Enter (`zoom-in`):** the panel grows from slightly smaller
   (scale ~0.92) with a fade. Transform + opacity only, like
   the other effects.

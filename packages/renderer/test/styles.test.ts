@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { COLORS, HEADING_FONT_FACTORS, HERO_FONT_FACTOR, VIDEO_ASPECT_RATIO, controlSizePx, NAV_MENU_MAX_HEIGHT_CSS, SPACE_MIN_PX, themeVars } from '@walkdown/core';
+import { COLORS, HEADING_FONT_FACTORS, HERO_FONT_FACTOR, VIDEO_ASPECT_RATIO, bottomReservePx, computeLayout, controlsHeightFallbackPx, controlSizePx, longestHeadingWordLength, longestWordLength, NAV_MENU_MAX_HEIGHT_CSS, parseDeck, SPACE_MIN_PX, themeVars } from '@walkdown/core';
 import type { Theme } from '@walkdown/core';
 import { DEFAULT_CSS, themeVarsCss } from '../src/styles.js';
 
@@ -146,6 +146,18 @@ function themeFile(): string {
     );
   } catch {
     return readFileSync(resolve(process.cwd(), '../../examples/walkdown-theme.css'), 'utf8');
+  }
+}
+
+/** Read the sample deck. Same fallback pattern as themeFile above. */
+function deckFile(): string {
+  try {
+    return readFileSync(
+      fileURLToPath(new URL('../../../examples/walkdown-itself.md', import.meta.url)),
+      'utf8',
+    );
+  } catch {
+    return readFileSync(resolve(process.cwd(), '../../examples/walkdown-itself.md'), 'utf8');
   }
 }
 
@@ -715,5 +727,101 @@ describe('auto-advance pause control (§6.8, issue #167)', () => {
     // deck, auto-advance or not.
     const hidden = ruleBlock('.wd-controls button[hidden] {');
     expect(hidden).toContain('display: none;');
+  });
+});
+
+describe('slide-in travel (issue #168)', () => {
+  /** Extract the travel (in em) out of a keyframe's from-rule, so a
+      change to the shipped CSS fails here instead of shipping a
+      slide stronger or weaker than the spec (§8) claims. */
+  function travelEm(keyframe: string): number {
+    const m = new RegExp(
+      `@keyframes ${keyframe} \\{\\s*from \\{ opacity: 0; transform: translateX\\((-?[0-9.]+)em\\); \\}`,
+    ).exec(DEFAULT_CSS);
+    expect(m, `${keyframe} exists`).not.toBeNull();
+    return Number(m![1]);
+  }
+
+  it('panel slide-in travels 2em, screens 1.5em (doubled from 1em / 0.75em)', () => {
+    expect(travelEm('wd-slide-in-forward')).toBe(2);
+    expect(travelEm('wd-slide-in-backward')).toBe(-2);
+    expect(travelEm('wd-screen-in-forward')).toBe(1.5);
+    expect(travelEm('wd-screen-in-backward')).toBe(-1.5);
+  });
+
+  it('durations and easing are unchanged', () => {
+    expect(DEFAULT_CSS).toContain(
+      '.wd-panel.wd-enter--slide-in-forward { animation: wd-slide-in-forward var(--wd-anim-duration, 300ms) ease-out; }',
+    );
+    expect(DEFAULT_CSS).toContain(
+      '.wd-panel.wd-enter--slide-in-backward { animation: wd-slide-in-backward var(--wd-anim-duration, 300ms) ease-out; }',
+    );
+    expect(DEFAULT_CSS).toContain(
+      '.wd-screen.wd-screen-enter--forward { animation: wd-screen-in-forward 200ms ease-out; }',
+    );
+    expect(DEFAULT_CSS).toContain(
+      '.wd-screen.wd-screen-enter--backward { animation: wd-screen-in-backward 200ms ease-out; }',
+    );
+  });
+
+  it('fade-in and zoom-in are unchanged', () => {
+    expect(DEFAULT_CSS).toContain('@keyframes wd-fade-in {');
+    expect(DEFAULT_CSS).toContain('from { opacity: 0; transform: translateY(0.5em); }');
+    expect(DEFAULT_CSS).toContain('@keyframes wd-zoom-in {');
+    expect(DEFAULT_CSS).toContain('from { opacity: 0; transform: scale(0.92); }');
+  });
+
+  it('reduced motion still cancels every enter animation', () => {
+    const start = DEFAULT_CSS.indexOf('@media (prefers-reduced-motion: reduce)');
+    expect(start).toBeGreaterThanOrEqual(0);
+    const reduced = DEFAULT_CSS.slice(start);
+    expect(reduced).toContain('animation: none;');
+    expect(reduced).toContain('.wd-panel[class*="wd-enter"]');
+    expect(reduced).toContain('.wd-screen[class*="wd-screen-enter"]');
+  });
+
+  it('computed px travel at the standard sizes (real fit on the demo deck)', () => {
+    // The travel in px is the keyframe em value times the fitted
+    // body size — so pin it against the real fit, not arithmetic:
+    // the hero at 390px fits at 42.6px (panel type 49.0px), the
+    // densest screen sits at the 14px floor, and the hero at
+    // 1440px fits at the 80px ceiling (panel type 92px).
+    const deck = parseDeck(deckFile());
+    const screens = deck.sections.flatMap((s) => s.screens);
+    const fit = (index: number, width: number, height: number): number => {
+      const screen = screens[index]!;
+      return computeLayout({
+        containerWidth: width,
+        containerHeight: height,
+        panelCount: screen.panels.length,
+        contentLengths: screen.panels.map((p) => p.text.length),
+        isStack: screen.reveal.effect === 'stack',
+        maxColumns: screen.maxColumns,
+        reservedBottomPx: bottomReservePx(controlsHeightFallbackPx(width), width),
+        zoom: 0,
+        rootFontSizePx: 16,
+        videoPanels: screen.panels.map((p) => p.kind === 'video'),
+        isHero: screen.panels.length === 1,
+        longestWordLength: longestWordLength(screen.panels.map((p) => p.text)),
+        longestHeadingWordLength: longestHeadingWordLength(screen.panels),
+      }).fontBodyPx;
+    };
+    const panelEm = travelEm('wd-slide-in-forward');
+    const screenEm = travelEm('wd-screen-in-forward');
+    // Hero, 390x844: body 42.6, panel type 49.0.
+    const hero390 = fit(0, 390, 844);
+    expect(hero390).toBeCloseTo(42.6, 1);
+    expect(panelEm * hero390 * HERO_FONT_FACTOR).toBeCloseTo(98, 1);
+    expect(screenEm * hero390).toBeCloseTo(63.9, 1);
+    // Densest screen, 390x844: body at the 14px floor.
+    const dense390 = fit(6, 390, 844);
+    expect(dense390).toBe(14);
+    expect(panelEm * dense390).toBe(28);
+    expect(screenEm * dense390).toBe(21);
+    // Hero, 1440x900: body at the 80px ceiling, panel type 92.
+    const hero1440 = fit(0, 1440, 900);
+    expect(hero1440).toBe(80);
+    expect(panelEm * hero1440 * HERO_FONT_FACTOR).toBe(184);
+    expect(screenEm * hero1440).toBe(120);
   });
 });
