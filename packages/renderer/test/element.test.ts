@@ -2849,6 +2849,229 @@ auto-advance: 2
   });
 });
 
+describe('blank screen (§6.9, issue #170)', () => {
+  // jsdom pins the overlay at DOM-structure + CSS-text level
+  // and the state machine with fake timers — it cannot render
+  // paint, so the felt experience (a clean black/white
+  // full-screen blank, no flash on un-blank) is a live check.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function blankEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-blank') as HTMLElement;
+  }
+
+  function navMenu(el: WalkdownDeckElement): HTMLDivElement {
+    return el.shadowRoot?.querySelector('.wd-nav-menu') as HTMLDivElement;
+  }
+
+  /** The auto-advance deck from the §6.8 tests: 3 screens, 6 steps, 2s delay. */
+  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
+
+  function aaDeck(): WalkdownDeckElement {
+    if (!vi.isFakeTimers()) vi.useFakeTimers();
+    return createDeck(AA_DECK);
+  }
+
+  it('B blanks to black, W blanks to white', () => {
+    const el = createDeck(SAMPLE_DECK);
+    expect(el.blank).toBeNull();
+    expect(blankEl(el).hidden).toBe(true);
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    expect(blankEl(el).hidden).toBe(false);
+    expect(blankEl(el).classList.contains('wd-blank--white')).toBe(false);
+    expect(blankEl(el).getAttribute('aria-hidden')).toBe('true');
+    key(el, 'w');
+    expect(el.blank).toBe('white');
+    expect(blankEl(el).hidden).toBe(false);
+    expect(blankEl(el).classList.contains('wd-blank--white')).toBe(true);
+  });
+
+  it('the same key dismisses, the other key switches colour', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    key(el, 'b');
+    expect(el.blank).toBeNull();
+    expect(blankEl(el).hidden).toBe(true);
+    key(el, 'w');
+    expect(el.blank).toBe('white');
+    // The other key switches colour instead of dismissing:
+    // the overlay stays up, now black.
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    expect(blankEl(el).hidden).toBe(false);
+    key(el, 'w');
+    expect(el.blank).toBe('white');
+    key(el, 'w');
+    expect(el.blank).toBeNull();
+  });
+
+  it('Escape dismisses, and blanking closes the open menu first', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(false);
+    // Blanking closes the menu: an open menu under the overlay
+    // would be invisible and unreachable.
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    expect(navMenu(el).hidden).toBe(true);
+    key(el, 'Escape');
+    expect(el.blank).toBeNull();
+    expect(navMenu(el).hidden).toBe(true);
+  });
+
+  it('a navigation key dismisses without navigating', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.next();
+    el.next();
+    const before = el.state;
+    key(el, 'b');
+    expect(el.state).toEqual(before);
+    // The first press un-blanks only.
+    key(el, 'ArrowRight');
+    expect(el.blank).toBeNull();
+    expect(el.state).toEqual(before);
+    // The second press walks.
+    key(el, 'ArrowRight');
+    expect(el.state).not.toEqual(before);
+    // Space and Home behave the same: dismiss only.
+    const mid = el.state;
+    key(el, 'w');
+    key(el, ' ');
+    expect(el.blank).toBeNull();
+    expect(el.state).toEqual(mid);
+    key(el, 'b');
+    key(el, 'Home');
+    expect(el.blank).toBeNull();
+    expect(el.state).toEqual(mid);
+  });
+
+  it('a click on the overlay dismisses without navigating', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.next();
+    el.next();
+    const before = el.state;
+    key(el, 'b');
+    blankEl(el).dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(el.blank).toBeNull();
+    expect(el.state).toEqual(before);
+  });
+
+  it('B/W do nothing on an interactive target, blanked or not', () => {
+    // A link is an interactive target (§6.1, issue #73): B/W
+    // must type there, not blank or un-blank — same rule as
+    // Space, `p` and `/`.
+    const el = createDeck('# T\n\n- [Example](https://example.com)\n');
+    const link = panels(el)[0]?.querySelector('a') as HTMLElement;
+    expect(link).toBeDefined();
+    link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'b', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(el.blank).toBeNull();
+    link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'w', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(el.blank).toBeNull();
+    // And while blanked, B on the link leaves the blank on.
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'b', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(el.blank).toBe('black');
+  });
+
+  it('blanking never changes the screen/step', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.next();
+    el.next();
+    const before = el.state;
+    key(el, 'b');
+    expect(el.state).toEqual(before);
+    key(el, 'w');
+    expect(el.state).toEqual(before);
+    key(el, 'Escape');
+    expect(el.state).toEqual(before);
+  });
+
+  it('Tab un-blanks', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    key(el, 'Tab');
+    expect(el.blank).toBeNull();
+  });
+
+  it('other keys are swallowed while blanked', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'b');
+    const before = el.state;
+    // Zoom would change the state if it fired.
+    key(el, '+');
+    expect(el.state).toEqual(before);
+    expect(el.blank).toBe('black');
+    // The menu cannot open under the overlay.
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(true);
+    expect(el.blank).toBe('black');
+  });
+
+  it('B does nothing with no deck', () => {
+    const el = document.createElement('walkdown-deck') as WalkdownDeckElement;
+    el.setContainerSize(1440, 900);
+    document.body.appendChild(el);
+    key(el, 'b');
+    expect(el.blank).toBeNull();
+    expect(blankEl(el).hidden).toBe(true);
+    key(el, 'w');
+    expect(el.blank).toBeNull();
+  });
+
+  it('a new deck clears the blank', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    el.markdown = '# Other\n\n- One\n';
+    expect(el.blank).toBeNull();
+    expect(blankEl(el).hidden).toBe(true);
+  });
+
+  it('auto-advance pauses while blanked and resumes on un-blank', () => {
+    const el = aaDeck();
+    // Partway through the 2s countdown.
+    vi.advanceTimersByTime(1500);
+    expect(el.state.stepIndex).toBe(0);
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    // Ten seconds blanked: no advance — not at the 2s delay,
+    // and not at the 2.5s resume interval either. The
+    // countdown is cleared at once, and the delay gate keeps
+    // the resume timer from firing underneath.
+    vi.advanceTimersByTime(10_000);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    // Un-blanking re-arms with a fresh delay from the current
+    // screen: 2s, not the time already spent.
+    key(el, 'b');
+    expect(el.blank).toBeNull();
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(el.state.stepIndex).toBe(1);
+  });
+
+  it('the overlay covers the nav bar (DOM structure)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    // Last child of the deck, after the controls and the menu
+    // — so it paints over them, and the screen-enter animation
+    // (on the screen element) never moves it.
+    expect(deckEl(el).lastElementChild).toBe(blankEl(el));
+    expect(blankEl(el).getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
 describe('panel re-render preserves focus (§5, issue #79)', () => {
   const LINKS_DECK = `<!-- reveal: step -->
 

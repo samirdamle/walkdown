@@ -915,6 +915,24 @@ export const DEFAULT_CSS = `
   font-weight: 700;
 }
 
+/* --- Blank screen (§6.9, issue #170): a plain full-screen layer
+   over the whole deck — screen, panels, nav bar, menu, end
+   note. z-index 5 sits above the menu (4) and the controls (3);
+   the deck is position: relative with overflow hidden, so
+   inset: 0 is exactly the deck box. No animation: blanking is
+   instant, like PowerPoint and Keynote. The layer is
+   aria-hidden (decorative) and carries no focus of its own. --- */
+.wd-blank {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #000;
+}
+.wd-blank--white {
+  background: #fff;
+}
+.wd-blank[hidden] { display: none; }
+
 /* --- End state (§6.2): a subtle indication, not a dead end.
    The note sits above the controls band, at the bottom
    reserve (--wd-reserve-bottom): controls height is the button

@@ -131,6 +131,7 @@ export class WalkdownDeckElement extends HTMLElement {
   private endNoteEl!: HTMLDivElement;
   private restartBtn!: HTMLButtonElement;
   private emptyEl!: HTMLDivElement;
+  private blankEl!: HTMLDivElement;
   private themeStyleEl!: HTMLStyleElement;
   private externalStyleEl!: HTMLStyleElement;
   private inlineStyleEl!: HTMLStyleElement;
@@ -167,6 +168,13 @@ export class WalkdownDeckElement extends HTMLElement {
   private _autoAdvanceTimer: ReturnType<typeof setTimeout> | null = null;
   private _autoAdvanceResumeTimer: ReturnType<typeof setTimeout> | null = null;
   private _autoAdvancePaused = false;
+  /**
+   * Blank screen (§6.9, issue #170): 'black' | 'white' while the
+   * deck is blanked, null otherwise. Blanking never changes the
+   * walk state — it only covers the deck — so un-blanking
+   * returns to the exact screen/step.
+   */
+  private _blank: 'black' | 'white' | null = null;
   private _stylesLoaded = false;
   private _srcLoading: string | null = null;
   /** Presenter view (§6.7, issue #162): the open window and its sync channel, null when no presenter is open. */
@@ -209,6 +217,7 @@ export class WalkdownDeckElement extends HTMLElement {
           <button class="wd-auto-advance" type="button" aria-label="Pause auto-advance" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg></button>
         </div>
         <div class="wd-empty" hidden><p>This deck is empty.</p></div>
+        <div class="wd-blank" aria-hidden="true" hidden></div>
       </div>`;
     this.deckEl = this.shadow.querySelector('.wd-deck') as HTMLDivElement;
     this.screenEl = this.shadow.querySelector('.wd-screen') as HTMLDivElement;
@@ -227,6 +236,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this.endNoteEl = this.shadow.querySelector('.wd-end-note') as HTMLDivElement;
     this.restartBtn = this.shadow.querySelector('.wd-restart') as HTMLButtonElement;
     this.emptyEl = this.shadow.querySelector('.wd-empty') as HTMLDivElement;
+    this.blankEl = this.shadow.querySelector('.wd-blank') as HTMLDivElement;
     this.themeStyleEl = this.shadow.querySelector('#wd-theme') as HTMLStyleElement;
     this.externalStyleEl = this.shadow.querySelector('#wd-external') as HTMLStyleElement;
     this.inlineStyleEl = this.shadow.querySelector('#wd-inline') as HTMLStyleElement;
@@ -301,6 +311,11 @@ export class WalkdownDeckElement extends HTMLElement {
     return { ...this._state };
   }
 
+  /** Blank state (§6.9, issue #170): 'black' | 'white' while blanked, null otherwise. */
+  get blank(): 'black' | 'white' | null {
+    return this._blank;
+  }
+
   /** Total steps in the deck (the progress indicator counts these, §1.3). */
   get stepsTotal(): number {
     return this._facts === null ? 0 : this._facts.totalSteps;
@@ -333,6 +348,9 @@ export class WalkdownDeckElement extends HTMLElement {
     // A new deck is a new presentation: a latched pause from the
     // previous deck does not carry over (§6.8).
     this._autoAdvancePaused = false;
+    // A new deck is a new presentation: a blank from the
+    // previous deck does not carry over (§6.9).
+    this._setBlank(null);
     this._applyThemeVars();
     this._applyDeckStyles();
     this._render({ animate: false });
@@ -410,6 +428,11 @@ export class WalkdownDeckElement extends HTMLElement {
   private _autoAdvanceDelayMs(): number | undefined {
     if (this._deck === null || this._facts === null) return undefined;
     if (this._presenterChannel !== null && !this._presenterOwnsDeck) return undefined;
+    // Blanked (§6.9): the deck must not advance underneath a
+    // blacked-out screen. The resume timer's re-arm goes
+    // through _armAutoAdvance, so this one gate keeps both the
+    // countdown and the resume from firing while blanked.
+    if (this._blank !== null) return undefined;
     if (prefersReducedMotion()) return undefined;
     try {
       if (document.hidden) return undefined;
@@ -521,6 +544,45 @@ export class WalkdownDeckElement extends HTMLElement {
     );
     this.autoAdvanceBtn.innerHTML = this._autoAdvancePaused ? AUTO_ADVANCE_PLAY_SVG : AUTO_ADVANCE_PAUSE_SVG;
   }
+
+  // --- Blank screen (§6.9, issue #170) --------------------------------
+
+  /**
+   * Set the blank state. Blanking closes the menu (the overlay
+   * covers everything, so an open menu underneath would be
+   * invisible and unreachable) and clears the auto-advance
+   * countdown at once (the deck must not advance underneath a
+   * blacked-out screen — the delay gate in
+   * `_autoAdvanceDelayMs` also keeps the resume timer from
+   * firing while blanked). Un-blanking re-arms auto-advance
+   * with a fresh delay from the current screen. A no-op when
+   * the state does not change.
+   */
+  private _setBlank(next: 'black' | 'white' | null): void {
+    if (next === this._blank) return;
+    this._blank = next;
+    if (next !== null) {
+      if (this._navMenu.isOpen) this._navMenu.close();
+      this._clearAutoAdvanceTimers();
+    }
+    this._updateBlankOverlay();
+    if (next === null) this._armAutoAdvance();
+  }
+
+  /** Show or hide the overlay for the current blank state. */
+  private _updateBlankOverlay(): void {
+    this.blankEl.hidden = this._blank === null;
+    this.blankEl.classList.toggle('wd-blank--white', this._blank === 'white');
+  }
+
+  /**
+   * A click on the overlay un-blanks — and does not navigate
+   * (§6.9): the overlay covers the screen, so the
+   * tap-to-navigate handler never sees it.
+   */
+  private _onBlankClick = (): void => {
+    this._setBlank(null);
+  };
 
   // --- Presenter view (§6.7, issue #162) --------------------------------
 
@@ -695,6 +757,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this.progressTextEl.addEventListener('click', this._onProgressClick);
     this.navMenuEl.addEventListener('click', this._onNavMenuClick);
     this.navMenuEl.addEventListener('keydown', this._onNavMenuKeyDown);
+    this.blankEl.addEventListener('click', this._onBlankClick);
     this.restartBtn.addEventListener('click', this._onRestartClick);
     document.addEventListener('pointerdown', this._onDocumentPointerDown);
     document.addEventListener('focusin', this._onDocumentFocusIn);
@@ -748,6 +811,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this.progressTextEl.removeEventListener('click', this._onProgressClick);
     this.navMenuEl.removeEventListener('click', this._onNavMenuClick);
     this.navMenuEl.removeEventListener('keydown', this._onNavMenuKeyDown);
+    this.blankEl.removeEventListener('click', this._onBlankClick);
     this.restartBtn.removeEventListener('click', this._onRestartClick);
     document.removeEventListener('pointerdown', this._onDocumentPointerDown);
     document.removeEventListener('focusin', this._onDocumentFocusIn);
@@ -1368,6 +1432,56 @@ export class WalkdownDeckElement extends HTMLElement {
     // new state, so this pause only matters for keys that do
     // not navigate (Tab, a scroll key, a dead key).
     this._pauseAutoAdvance();
+    // While blanked (§6.9, issue #170) the deck is covered: the
+    // only keys that do anything are the blank keys themselves,
+    // Escape, the navigation keys and Tab — and none of them
+    // navigates. A navigation key dismisses the blank and does
+    // NOT move: the first press un-blanks only, a second press
+    // walks. Tab un-blanks and moves focus normally.
+    // Everything else (zoom, presenter, menu) is swallowed
+    // while blanked: opening a menu under the overlay would be
+    // invisible, and zooming an invisible deck is meaningless.
+    if (this._blank !== null) {
+      if (e.key === 'b' || e.key === 'B' || e.key === 'w' || e.key === 'W') {
+        // Same key dismisses, the other key switches colour —
+        // B toggles black, W toggles white. Scoped to
+        // non-interactive targets (issue #73): B/W must type in
+        // an input, not blank or un-blank.
+        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          const colour = e.key.toLowerCase() === 'b' ? 'black' : 'white';
+          this._setBlank(this._blank === colour ? null : colour);
+        }
+        return;
+      }
+      if (
+        e.key === 'Escape' ||
+        e.key === 'ArrowRight' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'ArrowUp' ||
+        e.key === 'ArrowDown' ||
+        e.key === ' ' ||
+        e.key === 'PageDown' ||
+        e.key === 'PageUp' ||
+        e.key === 'Home' ||
+        e.key === 'End'
+      ) {
+        // A resume keypress must not also navigate (§6.9):
+        // preventDefault (Space would otherwise activate a
+        // focused control on keyup) and un-blank only.
+        e.preventDefault();
+        this._setBlank(null);
+        return;
+      }
+      if (e.key === 'Tab') {
+        // Un-blank and let Tab move focus normally: the Tab
+        // re-arm above already ran, and the switch below has
+        // no Tab case, so returning here still lets the
+        // default Tab action proceed.
+        this._setBlank(null);
+        return;
+      }
+      return;
+    }
     // While the navigation menu is open, ArrowUp/ArrowDown/Home/End belong
     // to the menu (§6.6, issue #72): the menu's own keydown handler moves
     // between items and stops the event, but a key pressed with focus
@@ -1466,6 +1580,23 @@ export class WalkdownDeckElement extends HTMLElement {
         if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
           e.preventDefault();
           this._navMenu.open();
+        }
+        break;
+      case 'b':
+      case 'B':
+        // Blank to black (§6.9, issue #170): like Space and
+        // `p`, only when the target is not interactive — `b`
+        // must type in an input, not blank the screen. With
+        // no deck there is nothing to blank.
+        if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          this._setBlank('black');
+        }
+        break;
+      case 'w':
+      case 'W':
+        // Blank to white (§6.9): same rule as B.
+        if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          this._setBlank('white');
         }
         break;
       default:
