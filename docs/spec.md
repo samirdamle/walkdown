@@ -1110,10 +1110,11 @@ timers — elapsed time and time on the current screen. It is the
 first presenting feature (brief §12); it turns the deck from a
 viewer into a presentation tool.
 
-- **Opening:** `P` (§6.1) or the host page's Presenter view
-  control (the demo page has a button; `openPresenter()` is the
-  element API) opens a second window on `presenter.html` beside
-  the host page. Opening reuses the open presenter window
+- **Opening:** `P` (§6.1) opens a second window on
+  `presenter.html` beside the host page. `openPresenter()` is
+  the element API; the demo page's Presenter view button was
+  removed (issue #190) — `P` is the only way to open it for
+  now, until #190 rebinds `P` to Pause. Opening reuses the open
   (focusing it) instead of opening a second one. When the popup
   is blocked, `openPresenter()` returns null and the deck is
   unaffected. The presenter view needs a loaded deck: opening
