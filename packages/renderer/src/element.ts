@@ -132,6 +132,8 @@ export class WalkdownDeckElement extends HTMLElement {
   private overviewEl!: HTMLDivElement;
   private scrollCueEl!: HTMLDivElement;
   private controlsEl!: HTMLDivElement;
+  /** The jump-by-number indicator (§6.11, issue #172). */
+  private jumpEl!: HTMLDivElement;
   private endNoteEl!: HTMLDivElement;
   private restartBtn!: HTMLButtonElement;
   private emptyEl!: HTMLDivElement;
@@ -181,6 +183,14 @@ export class WalkdownDeckElement extends HTMLElement {
    * returns to the exact screen/step.
    */
   private _blank: 'black' | 'white' | null = null;
+  /**
+   * Jump by number (§6.11, issue #172): the digits typed so
+   * far, null when no jump is pending. A pending number is a
+   * prefix, not a mode — the next key that is not a digit or
+   * Enter cancels it (Escape cancels without jumping, any
+   * other key cancels and behaves normally).
+   */
+  private _pendingJump: string | null = null;
   private _stylesLoaded = false;
   private _srcLoading: string | null = null;
   /** Presenter view (§6.7, issue #162): the open window and its sync channel, null when no presenter is open. */
@@ -222,6 +232,7 @@ export class WalkdownDeckElement extends HTMLElement {
           <button class="wd-next" type="button" aria-label="Next step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
           <button class="wd-auto-advance" type="button" aria-label="Pause auto-advance" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg></button>
         </div>
+        <div class="wd-jump" role="status" hidden></div>
         <div class="wd-empty" hidden><p>This deck is empty.</p></div>
         <div class="wd-blank" aria-hidden="true" hidden></div>
         <div class="wd-overview" role="dialog" aria-modal="true" aria-label="Overview" hidden><div class="wd-overview-grid"></div></div>
@@ -240,6 +251,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this.navMenuEl = this.shadow.querySelector('.wd-nav-menu') as HTMLDivElement;
     this.scrollCueEl = this.shadow.querySelector('.wd-scroll-cue') as HTMLDivElement;
     this.controlsEl = this.shadow.querySelector('.wd-controls') as HTMLDivElement;
+    this.jumpEl = this.shadow.querySelector('.wd-jump') as HTMLDivElement;
     this.endNoteEl = this.shadow.querySelector('.wd-end-note') as HTMLDivElement;
     this.restartBtn = this.shadow.querySelector('.wd-restart') as HTMLButtonElement;
     this.emptyEl = this.shadow.querySelector('.wd-empty') as HTMLDivElement;
@@ -257,7 +269,13 @@ export class WalkdownDeckElement extends HTMLElement {
       onFirst: () => this.goToStart(),
       onLast: () => this.goToEnd(),
       onJump: (screenIndex) => this.jumpTo(screenIndex, 'forward'),
-      onOpen: () => this._armIdleTimer(),
+      onOpen: () => {
+        // Opening the menu clears a pending jump number
+        // (§6.11): the menu owns the keys while open, and a
+        // jump must not start under it.
+        this._clearPendingJump();
+        this._armIdleTimer();
+      },
       onClose: () => this._armIdleTimer(),
     });
     this._overview = new OverviewGrid(
@@ -335,6 +353,11 @@ export class WalkdownDeckElement extends HTMLElement {
     return this._blank;
   }
 
+  /** Pending jump number (§6.11, issue #172): the digits typed so far, null when no jump is pending. */
+  get pendingJump(): string | null {
+    return this._pendingJump;
+  }
+
   /** Total steps in the deck (the progress indicator counts these, §1.3). */
   get stepsTotal(): number {
     return this._facts === null ? 0 : this._facts.totalSteps;
@@ -367,6 +390,9 @@ export class WalkdownDeckElement extends HTMLElement {
     // A new deck is a new presentation: a latched pause from the
     // previous deck does not carry over (§6.8).
     this._autoAdvancePaused = false;
+    // A new deck is a new presentation: a pending jump number
+    // from the previous deck does not carry over (§6.11).
+    this._clearPendingJump();
     // A new deck is a new presentation: a blank from the
     // previous deck does not carry over (§6.9).
     this._setBlank(null);
@@ -575,7 +601,9 @@ export class WalkdownDeckElement extends HTMLElement {
   /**
    * Set the blank state. Blanking closes the menu (the overlay
    * covers everything, so an open menu underneath would be
-   * invisible and unreachable) and clears the auto-advance
+   * invisible and unreachable), clears a pending jump number
+   * (digits are swallowed while blanked, §6.11, so no jump
+   * can start under the blank), and clears the auto-advance
    * countdown at once (the deck must not advance underneath a
    * blacked-out screen — the delay gate in
    * `_autoAdvanceDelayMs` also keeps the resume timer from
@@ -594,6 +622,7 @@ export class WalkdownDeckElement extends HTMLElement {
       // the blank owns the screen (the presenter wants the
       // deck hidden, not a grid hidden under a blank).
       if (this._overview.isOpen) this._overview.close(false);
+      this._clearPendingJump();
       this._clearAutoAdvanceTimers();
     }
     this._updateBlankOverlay();
@@ -620,7 +649,9 @@ export class WalkdownDeckElement extends HTMLElement {
   /**
    * Open or close the overview grid. Opening closes the menu
    * first (the blanking precedent, §6.9 — one overlay at a
-   * time) and clears the auto-advance countdown at once (the
+   * time), clears a pending jump number (digits are swallowed
+   * while the grid is open, §6.11, so no jump can start under
+   * it), and clears the auto-advance countdown at once (the
    * deck must not advance underneath a presenter picking a
    * screen — the gate in `_autoAdvanceDelayMs` also keeps the
    * resume timer from firing while open). Closing re-arms
@@ -631,6 +662,7 @@ export class WalkdownDeckElement extends HTMLElement {
     if (open === this._overview.isOpen) return;
     if (open) {
       if (this._navMenu.isOpen) this._navMenu.close();
+      this._clearPendingJump();
       this._clearAutoAdvanceTimers();
       this._overview.open();
     } else {
@@ -648,6 +680,49 @@ export class WalkdownDeckElement extends HTMLElement {
   private _onOverviewKeyDown = (e: KeyboardEvent): void => {
     this._overview.handleKeyDown(e);
   };
+
+  // --- Jump by number (§6.11, issue #172) ------------------------------
+
+  /**
+   * Update the jump indicator for the current pending number:
+   * the typed digits, in a small pill of their own — visible
+   * while a jump is pending, hidden otherwise. `role="status"`
+   * is the polite live region (the accessibility guide's
+   * standard urgency, §8): a screen reader announces the
+   * digits as they are typed, at the next graceful break.
+   */
+  private _updateJumpIndicator(): void {
+    this.jumpEl.hidden = this._pendingJump === null;
+    this.jumpEl.textContent = this._pendingJump ?? '';
+  }
+
+  /** Clear a pending jump number (§6.11): the indicator hides with it. */
+  private _clearPendingJump(): void {
+    if (this._pendingJump === null) return;
+    this._pendingJump = null;
+    this._updateJumpIndicator();
+  }
+
+  /**
+   * Jump to the pending number's screen (§6.11): the digits
+   * are a 1-based screen number, like the pill; the jump goes
+   * to that screen's FIRST step, like the overview jump
+   * (§6.10). Bounds clamp, PowerPoint-like: past the last
+   * screen lands on the last screen, and "0" lands on the
+   * first — a leading zero is just a zero ("05" is 5). The
+   * pending number clears first, so the jump itself cannot
+   * re-trigger it. The jump reuses `jumpTo`, so auto-advance
+   * re-arms from the new screen like any other navigation.
+   */
+  private _jumpToPending(): void {
+    const digits = this._pendingJump;
+    this._clearPendingJump();
+    if (digits === null || this._deck === null) return;
+    const count = this.screens.length;
+    if (count === 0) return;
+    const target = Math.min(Math.max(parseInt(digits, 10), 1), count) - 1;
+    this.jumpTo(target, 'forward');
+  }
 
   // --- Presenter view (§6.7, issue #162) --------------------------------
 
@@ -1636,6 +1711,78 @@ export class WalkdownDeckElement extends HTMLElement {
       this._navMenu.isOpen &&
       (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Home' || e.key === 'End')
     ) {
+      return;
+    }
+    // Digits are swallowed while the menu is open (§6.11):
+    // the menu owns the keys while open, and a jump must not
+    // start under it. Opening the menu clears a pending
+    // number (onOpen), so none can be live here either.
+    if (this._navMenu.isOpen && /^[0-9]$/.test(e.key)) {
+      return;
+    }
+    // Jump by number (§6.11, issue #172): digits accumulate a
+    // screen number (1-based, like the pill); Enter jumps to
+    // that screen's first step; Escape or any other key
+    // cancels. A cancelling key behaves normally — an arrow
+    // navigates, B blanks, O opens the overview — unlike the
+    // blank screen (§6.9), where a resume key dismisses
+    // WITHOUT navigating: the pending number is a prefix, not
+    // a mode, so the key that cancels it is the key the
+    // presenter meant. The blank and overview branches above
+    // already swallowed digits while blanked or grid-open, so
+    // a digit reaching here starts (or extends) a jump.
+    if (this._pendingJump !== null) {
+      if (e.key === 'Enter') {
+        // Enter confirms on keydown (the accessibility
+        // guide's rule for keyboard handlers, §5) — and the
+        // deck's own pattern: every walk key is handled on
+        // keydown. Scoped to non-interactive targets (issue
+        // #73, like Space): on a control, Enter activates the
+        // control instead — the pending number stays, and
+        // Escape cancels it.
+        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          e.preventDefault();
+          this._jumpToPending();
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        // Cancel without jumping. The menu cannot be open
+        // while a number is pending (opening it clears the
+        // pending number), so the switch's Escape case loses
+        // nothing by being skipped here.
+        this._clearPendingJump();
+        return;
+      }
+      if (/^[0-9]$/.test(e.key)) {
+        // More digits extend the number — scoped to
+        // non-interactive targets (issue #73): digits typed
+        // on a control are the control's keystrokes, not a
+        // jump, and leave the pending number alone. A digit
+        // with a modifier (Ctrl+1 switches browser tabs) is
+        // the browser's key, not the deck's: it neither
+        // extends nor cancels the pending number.
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          this._pendingJump += e.key;
+          this._updateJumpIndicator();
+        }
+        return;
+      }
+      this._clearPendingJump();
+      // Fall through to the switch: the key behaves normally.
+    } else if (/^[0-9]$/.test(e.key)) {
+      // A digit with no pending number starts one — scoped to
+      // non-interactive targets (issue #73, like Space):
+      // digits typed in an input must not start a jump. A
+      // digit with a modifier is the browser's key (Ctrl+1
+      // switches tabs) and starts nothing. With no deck
+      // there is nothing to jump to.
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+        this._pendingJump = e.key;
+        this._updateJumpIndicator();
+      }
       return;
     }
     switch (e.key) {

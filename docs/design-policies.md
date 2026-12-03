@@ -727,6 +727,7 @@ MUST ignore them if they appear in a `class:` list.
 | Auto-advance Pause / Resume | `.wd-auto-advance` | Pause / Resume control, shown only on auto-advance decks (spec §6.8, issue #167) | No — renderer state | Yes |
 | Blank screen overlay | `.wd-blank`, `.wd-blank--white` | Full-screen black / white layer over the whole deck while blanked (spec §6.9, issue #170) | No — renderer state | Yes |
 | Overview grid | `.wd-overview`, `.wd-overview-grid`, `.wd-overview-tile`, `.wd-overview-tile--current`, `.wd-overview-tile-number`, `.wd-overview-tile-title`, `.wd-overview-tile-section` | Bird's-eye grid of all screens to jump visually: one title tile per screen, current highlighted (spec §6.10, issue #171) | No — renderer state for `--current` | Yes |
+| Jump-by-number indicator | `.wd-jump` | Small pill showing the pending jump number while typing, bottom-centred above the controls band, outside `.wd-controls` (spec §6.11, issue #172) | No — renderer state | Yes |
 | Start / End controls | `.wd-nav-start`, `.wd-nav-end` | Start / End (in the navigation menu, spec §6.6) | No | Yes |
 | Navigation menu | `.wd-nav-menu`, `.wd-nav-menu-item`, `.wd-nav-menu-item--current` | Jump menu above the controls: First screen, Sections, Last screen (spec §6.6) | No | Yes |
 | Zoom controls | `.wd-zoom`, `.wd-zoom-in`, `.wd-zoom-out` | Zoom buttons | No | Yes |

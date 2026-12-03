@@ -1056,6 +1056,44 @@ export const DEFAULT_CSS = `
 }
 .wd-end-note[hidden] { display: none; }
 
+/* --- Jump by number (§6.11, issue #172): the pending number
+   as a small pill of its own, bottom-centred above the
+   controls band — the end note's anchoring (left 50%,
+   bottom at the reserve, translateX(-50%)). It lives OUTSIDE
+   .wd-controls on purpose: the bar hides by default (§6.5),
+   so a pending number in the pill would be invisible exactly
+   while the presenter is typing it — and revealing the bar on
+   a digit would re-hide after the 2.5s idle interval while
+   the number is still pending. The indicator stays until
+   Enter, Escape, or a cancelling key. z-index 4 sits above
+   the controls (3), below the blank (5) and the overview (6);
+   it never coexists with the menu (opening it clears the
+   pending number) or the blank (blanking clears it). The
+   accent border marks it as live input, not a readout — the
+   pill's text is muted, this one is ink. pointer-events:
+   none, so a tap on it still navigates (the tap-to-navigate
+   handler never sees it); it is not a control, so it is never
+   a tab stop. role="status" in the markup is the polite live
+   region for the typed digits. --- */
+.wd-jump {
+  position: absolute;
+  left: 50%;
+  bottom: var(--wd-reserve-bottom);
+  transform: translateX(-50%);
+  z-index: 4;
+  pointer-events: none;
+  white-space: nowrap;
+  font-family: var(--_wd-font-family-body);
+  font-size: var(--wd-font-small);
+  line-height: 1;
+  color: var(--_wd-color-ink);
+  background: var(--_wd-color-panel);
+  border: 1px solid var(--_wd-color-accent);
+  border-radius: 999px;
+  padding: calc(var(--wd-space) * 0.5) var(--wd-space);
+}
+.wd-jump[hidden] { display: none; }
+
 /* --- Empty deck (§3.3): surfaced as a state, not a blank page. --- */
 .wd-empty {
   height: 100%;
@@ -1074,7 +1112,8 @@ export const DEFAULT_CSS = `
 .wd-deck--empty .wd-nav-menu,
 .wd-deck--empty .wd-overview,
 .wd-deck--empty .wd-scroll-cue,
-.wd-deck--empty .wd-end-note {
+.wd-deck--empty .wd-end-note,
+.wd-deck--empty .wd-jump {
   display: none;
 }
 `;
