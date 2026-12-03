@@ -63,6 +63,7 @@ Deck
      └─ screens: Screen[]              // one or more
          ├─ title?: string
          ├─ classNames: string[]       // its Section's `class:` (§2.4), then its own on the reveal marker (§4.2, §11.3)
+         ├─ background?: ScreenBackground // `background:` on the reveal marker (§4.2) — a colour or an image, painted behind the panels
          ├─ notes?: string             // speaker notes (§4.4) — never rendered in the deck
          ├─ panels: Panel[]            // one or more
          │   ├─ kind: 'text' | 'image' | 'code' | 'quote'
@@ -492,7 +493,7 @@ marker    := "<!--" WS "reveal" ":" param-list WS "-->"
 param-list:= param (";" param)*
 param     := key ":" value | bare-value
 bare-value:= "step" | "all"
-key       := "sequence" | "effect" | "duration" | "direction" | "columns" | "class" | "panel-class"
+key       := "sequence" | "effect" | "duration" | "direction" | "columns" | "class" | "panel-class" | "background"
 value     := <text up to the next ";" or "-->">
 ```
 
@@ -503,8 +504,9 @@ Rules:
   when any other parameter is present, and `all` when the marker
   is absent entirely. `columns` is the exception: it is a layout
   setting, not a reveal parameter (§4.2), so a marker with only
-  `columns:` leaves the mode at its default — like `class:`,
-  it must not flip a screen into step-reveal on its own.
+  `columns:` leaves the mode at its default — like `class:` and
+  `background:`, they must not flip a screen into step-reveal on
+  their own.
 - A `sequence` value is a comma-separated list of 1-based panel
   indices, e.g. `sequence: 3, 1, 2`. The commas inside it are
   part of that one value; they do not start a new parameter.
@@ -519,7 +521,7 @@ Rules:
   the title, or between panels — is a **panel marker**: it
   applies to the next panel only, and only its `effect` and
   `duration` take effect. `mode`, `sequence`, `direction`,
-  `columns`, `class`, and `panel-class` in a panel marker are ignored:
+  `columns`, `class`, `panel-class`, and `background` in a panel marker are ignored:
   they are screen-level settings. `stack` as a panel marker's
   effect is likewise ignored — `stack` is screen-level only
   (§4.2): the panel falls back to the screen's effect, while a
@@ -547,6 +549,7 @@ Rules:
 | `columns` | integer 1–4 | `3` (the token default cap) |
 | `class` | space-separated class names, e.g. `hero dark` | none |
 | `panel-class` | space-separated class names, applied to every panel on this screen | none |
+| `background` | a CSS colour or an image URL, e.g. `#0B2545` or `./images/title.jpg` | none |
 
 - `sequence` lists the order panels reveal in. It MUST contain
   each panel index exactly once to be valid; an invalid sequence
@@ -621,6 +624,32 @@ Rules:
   not a valid CSS class name MUST be ignored. `sequence` takes
   commas inside its value; `class` and `panel-class` take spaces,
   never commas.
+- `background` paints a full-bleed image or colour behind a
+  screen (§2.5, issue #166), for title screens and section
+  dividers — a first-class author control instead of hand-written
+  CSS. A `#hex`, functional (`rgb(`, `hsl(`, …), or named colour
+  is a colour; anything else is an image URL. The value is
+  emitted verbatim into `background-image: url(…)` (an optional
+  `url(…)` wrapper is unwrapped first) and resolves against the
+  page URL, exactly like image and video sources (§2.5) — a
+  relative path is relative to the page serving the deck, not
+  to the deck file. A remote image MUST be `https:`; `http:`,
+  protocol-relative (`//host/…`), and `data:` values are
+  ignored. A value that is neither a colour nor an image URL
+  MUST be ignored, never an error (§3.3). The background is
+  behind the content, not part of the layout: it MUST NOT change
+  the fit (§7.2) — the same screen fits at the same size with
+  or without one. It is screen-level only: it does not cascade
+  from Sections and is not a frontmatter default. **Text
+  contrast is the author's responsibility**: the renderer does
+  not lighten panels or text over a background — an author
+  choosing a dark image MUST make the title and panels readable
+  on it (a light panel over the image, or a `class:` that
+  restyles the screen). Entering a background-image screen
+  MUST NOT bring back the white flash: the deck-background sync
+  (§8, issue #159) paints the deck with the same image while
+  the screen fades in, so the bleed-through matches the
+  incoming screen.
 - A panel's own class (§11.3, issue #165) puts class names on
   one panel only: `<!-- class: highlight -->`, either inline at
   the end of the bullet's own lines (`- point <!-- class:

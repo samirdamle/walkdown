@@ -1166,3 +1166,41 @@ describe('per-panel classes (issue #165, §4.2)', () => {
     expect(panel?.classNames).toEqual([]);
   });
 });
+
+describe('screen backgrounds (issue #166, §4.2)', () => {
+  it('a `background:` colour lands on the screen model', () => {
+    const deck = parseDeck('<!-- reveal: step; background: #0B2545 -->\n\n# T\n\n- One\n');
+    expect(flatScreens(deck)[0]?.background).toEqual({ kind: 'color', value: '#0B2545' });
+  });
+
+  it('a `background:` image path lands on the screen model', () => {
+    const deck = parseDeck('<!-- reveal: step; background: ./images/title.jpg -->\n\n# T\n\n- One\n');
+    expect(flatScreens(deck)[0]?.background).toEqual({ kind: 'image', value: './images/title.jpg' });
+  });
+
+  it('a `background:` does not change the reveal mode, and composes with class and columns', () => {
+    const deck = parseDeck('<!-- reveal: background: ./images/title.jpg; class: hero; columns: 2 -->\n\n# T\n\n- One\n');
+    const screen = flatScreens(deck)[0];
+    expect(screen?.reveal.mode).toBe('all');
+    expect(screen?.background).toEqual({ kind: 'image', value: './images/title.jpg' });
+    expect(screen?.classNames).toEqual(['hero']);
+    expect(screen?.maxColumns).toBe(2);
+  });
+
+  it('a `background:` that cannot be a background is ignored, never an error', () => {
+    const deck = parseDeck('<!-- reveal: step; background: http://example.com/bg.jpg -->\n\n# T\n\n- One\n');
+    expect(flatScreens(deck)[0]?.background).toBeUndefined();
+    const deck2 = parseDeck('<!-- reveal: step; background: //example.com/bg.jpg -->\n\n# T\n\n- One\n');
+    expect(flatScreens(deck2)[0]?.background).toBeUndefined();
+  });
+
+  it('a screen with no `background:` carries no background field', () => {
+    const deck = parseDeck('# T\n\n- One\n');
+    expect(flatScreens(deck)[0]?.background).toBeUndefined();
+  });
+
+  it('a `background:` in a panel marker is ignored — it is screen-level only (§4.1)', () => {
+    const deck = parseDeck('# T\n\n- One\n\n<!-- reveal: effect: zoom-in; background: #0B2545 -->\n\n- Two\n');
+    expect(flatScreens(deck)[0]?.background).toBeUndefined();
+  });
+});

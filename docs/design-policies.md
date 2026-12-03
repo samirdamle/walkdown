@@ -566,6 +566,16 @@ scroll affordance (§6.2) must say so.
   never forces its panel wider than the column. If it cannot
   fit at the minimum useful size, it renders at the minimum
   and the panel scrolls — it is never shrunk below it.
+- **Screen backgrounds (issue #166, spec §4.2).** A `background:`
+  image is a decorative image, not a content image: it paints
+  full-bleed behind the screen (`background-size: cover`,
+  centred), so it crops, never distorts — the same centre-crop
+  policy as image panels above, and the same limitation: the
+  author cannot set a focal point in v0.1. The image is behind
+  the panels, never part of the layout, and it must stay light
+  enough (or the panels light enough) that the title and the
+  panels stay readable — contrast is the author's job (spec
+  §4.2), not the renderer's.
 ## 6. Screen and viewport
 
 ### 6.1 Safe areas, portrait, and landscape

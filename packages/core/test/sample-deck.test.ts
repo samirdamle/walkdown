@@ -32,6 +32,11 @@ describe('examples/walkdown-itself.md', () => {
     expect(screens.slice(1).map((s) => s.notes)).toEqual(Array(21).fill(undefined));
   });
 
+  it('the title screen carries a background image; no other screen does (issue #166)', () => {
+    expect(screens[0]?.background).toEqual({ kind: 'image', value: './images/title-bg.svg' });
+    expect(screens.slice(1).map((s) => s.background)).toEqual(Array(21).fill(undefined));
+  });
+
   it('has the right panel counts per screen', () => {
     expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 3, 3, 4, 4, 3, 3, 3, 3, 3, 3, 2, 3, 3]);
   });
