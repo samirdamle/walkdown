@@ -194,9 +194,9 @@ describe('one token source', () => {
     expect([SPACE_MIN_PX, SPACE_VW, SPACE_PX, SPACE_MAX_PX]).toEqual([8, 1, 4, 16]);
     expect([SPACE_SCREEN_X_MIN_PX, SPACE_SCREEN_X_VW, SPACE_SCREEN_X_PX, SPACE_SCREEN_X_MAX_PX]).toEqual([16, 4, 4, 48]);
     expect([SPACE_SCREEN_Y_MIN_PX, SPACE_SCREEN_Y_VH, SPACE_SCREEN_Y_PX, SPACE_SCREEN_Y_MAX_PX]).toEqual([16, 3, 8, 48]);
-    expect([GAP_PANEL_MIN_PX, GAP_PANEL_VW, GAP_PANEL_PX, GAP_PANEL_MAX_PX]).toEqual([12, 2, 4, 28]);
+    expect([GAP_PANEL_MIN_PX, GAP_PANEL_VW, GAP_PANEL_PX, GAP_PANEL_MAX_PX]).toEqual([12, 2, 4, 84]);
     expect([GAP_TITLE_MIN_PX, GAP_TITLE_VW, GAP_TITLE_PX, GAP_TITLE_MAX_PX]).toEqual([16, 2.5, 6, 36]);
-    expect([PAD_PANEL_MIN_PX, PAD_PANEL_VW, PAD_PANEL_PX, PAD_PANEL_MAX_PX]).toEqual([16, 2, 8, 32]);
+    expect([PAD_PANEL_MIN_PX, PAD_PANEL_VW, PAD_PANEL_PX, PAD_PANEL_MAX_PX]).toEqual([16, 2, 8, 88]);
     expect([RADIUS_MIN_PX, RADIUS_VW, RADIUS_PX, RADIUS_MAX_PX]).toEqual([8, 1.5, 3, 64]);
     expect(PANEL_MIN_WIDTH_PX).toBe(260);
     expect(COLS_MAX).toBe(3);

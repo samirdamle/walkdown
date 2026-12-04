@@ -47,9 +47,9 @@ export const TOKEN_META = {
   "--wd-space": { property: "Base spacing unit", status: "proposal", min: "8px", preferred: "1vw + 4px", max: "16px", units: "px / vw", settledDate: null, settledSource: null },
   "--wd-space-screen-x": { property: "Screen padding, inline", status: "proposal", min: "16px", preferred: "4vw + 4px", max: "48px", units: "px / vw", settledDate: null, settledSource: null },
   "--wd-space-screen-y": { property: "Screen padding, block", status: "proposal", min: "16px", preferred: "3vh + 8px", max: "48px", units: "px / vh", settledDate: null, settledSource: null },
-  "--wd-gap-panel": { property: "Gap between panels", status: "proposal", min: "12px", preferred: "2vw + 4px", max: "28px", units: "px / vw", settledDate: null, settledSource: null },
+  "--wd-gap-panel": { property: "Gap between panels", status: "proposal", min: "12px", preferred: "2vw + 4px", max: "84px", units: "px / vw", settledDate: null, settledSource: null },
   "--wd-gap-title": { property: "Gap, title to panels", status: "proposal", min: "16px", preferred: "2.5vw + 6px", max: "36px", units: "px / vw", settledDate: null, settledSource: null },
-  "--wd-pad-panel": { property: "Padding inside a panel", status: "proposal", min: "16px", preferred: "2vw + 8px", max: "32px", units: "px / vw", settledDate: null, settledSource: null },
+  "--wd-pad-panel": { property: "Padding inside a panel", status: "proposal", min: "16px", preferred: "2vw + 8px", max: "88px", units: "px / vw", settledDate: null, settledSource: null },
   "--wd-radius-panel": { property: "Panel corner radius", status: "settled", min: "8px", preferred: "1.5vw + 3px", max: "64px", units: "px / vw", settledDate: "2026-11-30", settledSource: "Samir's decision 2026-11-30 (presentation/projector scale; supersedes the 18px settled max)" },
   "--wd-panel-min-width": { property: "Minimum column width", status: "proposal", min: "240px", preferred: "260px", max: null, units: "px", settledDate: null, settledSource: null },
   "--wd-cols-max": { property: "Maximum columns", status: "settled", min: null, preferred: "3", max: "3", units: "count", settledDate: "2026-11-25", settledSource: "design-policies §9.3 (3 for v0.1)" },
@@ -229,7 +229,7 @@ export const GAP_PANEL_VW = 2;
 // PROPOSAL — --wd-gap-panel (proposal; preferred px term)
 export const GAP_PANEL_PX = 4;
 // PROPOSAL — --wd-gap-panel (proposal; max)
-export const GAP_PANEL_MAX_PX = 28;
+export const GAP_PANEL_MAX_PX = 84;
 // PROPOSAL — --wd-gap-title (proposal; min)
 export const GAP_TITLE_MIN_PX = 16;
 // PROPOSAL — --wd-gap-title (proposal; preferred vw term)
@@ -245,7 +245,7 @@ export const PAD_PANEL_VW = 2;
 // PROPOSAL — --wd-pad-panel (proposal; preferred px term)
 export const PAD_PANEL_PX = 8;
 // PROPOSAL — --wd-pad-panel (proposal; max)
-export const PAD_PANEL_MAX_PX = 32;
+export const PAD_PANEL_MAX_PX = 88;
 // --wd-radius-panel (settled; min)
 export const RADIUS_MIN_PX = 8;
 // --wd-radius-panel (settled; preferred vw term)

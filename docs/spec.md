@@ -1757,8 +1757,8 @@ lengths, container size) → CSS variables + column count. It MUST:
 - **Code follows the fitted body size (Samir's decision 2026-11-30, issue #136): 0.85 × the fitted body size, floored at 14px.**
   Code is not a viewport clamp: inline code and code blocks
   render at 0.85 × the screen's fitted body size — 68px when
-  the body fits at the 80px ceiling, 21.3px when it fits at
-  25.1px, 14px at the floor — and never above the body. The
+  the body fits at the 80px ceiling, 20.7px when it fits at
+  24.3px, 14px at the floor — and never above the body. The
   ratio keeps code's effective advance (~0.85 × 0.6em ≈ 0.51em
   per character) in line with the fit's 0.5em assumption, so
   the fit stays honest on code-heavy panels. Root scaling and

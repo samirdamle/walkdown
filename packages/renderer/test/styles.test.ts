@@ -845,11 +845,13 @@ describe('slide-in travel (issue #168)', () => {
     expect(dense390).toBe(14);
     expect(panelEm * dense390).toBe(28);
     expect(screenEm * dense390).toBe(21);
-    // Hero, 1440x900: body at the 80px ceiling, panel type 92.
+    // Hero, 1440x900: body 79.5px — one tenth below the 80px
+    // ceiling (the wider panel padding from #138 makes the
+    // two-line hero height-bound at 1440px), panel type 91.4.
     const hero1440 = fit(0, 1440, 900);
-    expect(hero1440).toBe(80);
-    expect(panelEm * hero1440 * HERO_FONT_FACTOR).toBe(184);
-    expect(screenEm * hero1440).toBe(120);
+    expect(hero1440).toBe(79.5);
+    expect(panelEm * hero1440 * HERO_FONT_FACTOR).toBeCloseTo(182.85, 2);
+    expect(screenEm * hero1440).toBeCloseTo(119.25, 2);
   });
 });
 
