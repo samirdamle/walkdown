@@ -221,9 +221,24 @@ Examples, 120 characters per panel:
 | Panels | 360 px | 768 px | 1440 px |
 | ------ | ------ | ------ | ------- |
 | 1 | 37.1 | 56.6 | 56.2 |
-| 2–3 | 24.2 | 29.2 | 47.4 |
-| 4–6 | 14.5 | 21.4 | 30 |
-| 7–8 | 14 | 17.4 | 23.5 |
+| 2–3 | 24.2 | 32.5 | 47.4 |
+| 4–6 | 14.5 | 16.1 | 30 |
+| 7–8 | 14 | 14 | 23.5 |
+
+The 768 px column is a portrait fit (768×800): since issue
+#200 it is a ONE-column layout, so its numbers are the
+single-column fit, not the two-column fit of the earlier
+table. Sparse screens fit larger in one wide column than in
+two narrow ones — 3 panels at 32.5px instead of 29.2px —
+because three lines per panel in one column need less height
+than six lines per panel in two. Dense screens trade the
+other way: six full-width rows are height-bound, so 6 panels
+fit at 16.1px instead of 21.4px and 7–8 panels at the 14px
+floor. The trade is the point: on a portrait tablet the line
+is ~650px wide, and a 14px floor on a dense screen is the
+same floor a phone screen reaches — the fit stops rather
+than shrinking text that is already unreadable. A
+768-wide LANDSCAPE container still gets two columns.
 
 And by amount of content, at 1440×900: one panel of 30
 characters → 80px (the ceiling); four panels of 200 characters
@@ -243,12 +258,12 @@ fit at 42.6 / 65.1 / 80 (360×800 / 768×800 / 1440×900,
 before the reserve) — larger than the hero 1-panel row above
 (37.1 / 56.6 / 56.2), because there is no 1.15× rendered size
 and no 720px box, and far larger than the grid fit for the
-same content (24.2 / 29.2 / 47.4). The demo's stack screen
+same content (24.2 / 32.5 / 47.4). The demo's stack screen
 (longest panel 98 chars) fits at 49px at 390×844 and 80px at
 1440×900 with the bottom reserve counted, where the grid fit
 gave 27.3px and 50.3px.
 
-**Panel code** (px) — 0.85 × the body size above, floored at 14px: 1 panel → 31.5 / 48.1 / 47.8; 2–3 panels → 20.6 / 24.8 / 40.3; 4–6 → 14 / 18.2 / 25.5; 7–8 → 14 / 14.8 / 20 (360 / 768 / 1440 px).
+**Panel code** (px) — 0.85 × the body size above, floored at 14px: 1 panel → 31.5 / 48.1 / 47.8; 2–3 panels → 20.6 / 27.6 / 40.3; 4–6 → 14 / 14 / 25.5; 7–8 → 14 / 14 / 20 (360 / 768 / 1440 px).
 **Caption / small text** (px): 14 at every width — the floor
 raise makes its min and max coincide, so small text is a
 fixed 14px.
@@ -382,7 +397,13 @@ shrink toward its floor; only then does the layout degrade
   of narrowing one. The spec's settled range is roughly
   240–280px (§7.2); 260px is the policy value inside it, and
   240px is the absolute floor — a column is never built below
-  240px. Short-label panels (a word or two) may use narrower
+  240px. The minimum is measured on the width the columns
+  actually occupy — the content width minus the gaps between
+  columns, divided by the count — not on the full container
+  width (issue #200): padding and gaps come off first, so a
+  count that would leave panels below the minimum is never
+  chosen. At 820px this moves the 2→3 column threshold from
+  780px to 905px. Short-label panels (a word or two) may use narrower
   columns, down to 160px, because they have no line-length
   problem to solve.
 - **Maximum content width [Removed 2026-11-30 — supersedes the Settled 2026-11-25 value of 1200px]: none.** The screen's content area fills the container width minus screen padding (§3.2); on a very wide screen the columns and panels grow with it, bounded by the 3-column cap and the type ceilings. Why: Walkdown is for presentation mode — a projected deck should occupy the full width of the display, not a centred column.
@@ -390,15 +411,30 @@ shrink toward its floor; only then does the layout degrade
   out as 3 + 3 + 2, never 4 + 4 — unless the author asks for
   more: an author's `columns:` (issue #154) may raise the cap
   to 4, and then four columns engage only where the width
-  allows them (over 1000px of content width at the 260px
-  minimum). Why 3 is the default: four columns at the
-  minimum width need over 1000px of content width, which
+  allows them: the minimum is measured on the actual column
+  width, so four columns need content width of at least
+  1040px plus three gaps — about 1130px at desktop gaps,
+  ~1220px of container width (issue #200). Why 3 is the default: four columns at the
+  minimum width need over 1100px of content width, which
   leaves almost no width where four columns are both possible
   and readable; three columns cover the spec's reference
   arrangements (spec §7.2) and keep every panel wide enough
   to read. *Superseded 2026-12-01: the "four columns is a
   question for v0.2" line above is answered — 4 is allowed as
   an author-specified maximum, the default stays 3.*
+- **Portrait single column [Proposal, issue #200]:** when the
+  container is portrait (height > width) and its width is at
+  most 1024px (`--wd-portrait-single-col-max-width`), the
+  layout uses one column. Why: on a portrait tablet two or
+  three columns are each too narrow to read — at 820px three
+  columns are ~233px wide, 2–3 words per line — while one
+  column is ~746px wide with ~700px of text. The threshold
+  is the widest iPad in portrait (12.9-inch iPad Pro,
+  1024×1366), so it covers every iPad; above it, portrait
+  screens fall back to the width rule. The cap composes with
+  the author's `columns:` — the effective maximum is the
+  smaller of the two — and a portrait container wider than
+  1024px is a follow-up, not this rule.
 - **Panel height: content-driven, never fixed.** Panels in a
   row share a row height (the tallest panel in the row sets
   it — settled, brief §7.1), and panel content is vertically
@@ -454,9 +490,14 @@ shrink toward its floor; only then does the layout degrade
 
 Columns are chosen by the minimum-width rule, not by fixed
 breakpoints **[Settled]** (spec §7.2): the engine takes the
-largest column count such that every column is at least 260px
-wide, capped by the panel count and by the maximum columns —
+largest column count such that every column's rendered width
+— the content width minus the gaps between columns, divided
+by the count — is at least 260px wide, capped by the panel
+count and by the maximum columns —
 3 by default, or the author's `columns:` (issue #154, 1–4).
+On a portrait tablet (height > width, width ≤ 1024px) the
+count is 1, whatever the width rule would allow (§4.1,
+issue #200).
 The table below is the *expected outcome* of that rule at the
 three tested widths, at the default cap of 3 — it is what the
 rule produces, not a separate rule. An author's `columns:`
@@ -468,13 +509,16 @@ rule wins.
 | Panels | 360 px | 768 px | 1440 px |
 | ------ | ------ | ------ | ------- |
 | 1 | 1 | 1 | 1 |
-| 2 | 1 | 2 | 2 |
-| 3 | 1 | 2 | 3 |
-| 4 | 1 | 2 | 3 |
-| 5 | 1 | 2 | 3 |
-| 6 | 1 | 2 | 3 |
-| 7 | 1 | 2 | 3 |
-| 8 | 1 | 2 | 3 |
+| 2 | 1 | 1 | 2 |
+| 3 | 1 | 1 | 3 |
+| 4 | 1 | 1 | 3 |
+| 5 | 1 | 1 | 3 |
+| 6 | 1 | 1 | 3 |
+| 7 | 1 | 1 | 3 |
+| 8 | 1 | 1 | 3 |
+
+The 768 px column is a portrait fit (768×800, issue #200);
+a 768-wide LANDSCAPE container still gets 2 columns.
 
 Rows follow from columns: 6 panels at 3 columns is 3 × 2, at
 2 columns is 2 × 3, at 1 column is 1 × 6 (spec §7.2). A row
@@ -850,6 +894,7 @@ palette, whatever the deck theme is (spec §2.1, §11.2, §11.3).
 | `--wd-radius-panel` | Panel corner radius | 8px | `1.5vw + 3px` | 64px | px / vw | Settled 2026-11-30 | CSS var + clamp |
 | `--wd-panel-min-width` | Minimum column width | 240px | 260px | — | px | Proposal (range Settled) | Layout-engine check |
 | `--wd-cols-max` | Maximum columns | — | 3 | 3 | count | Settled 2026-11-25 | Layout-engine check |
+| `--wd-portrait-single-col-max-width` | Portrait single-column max width | — | 1024px | — | px | Proposal | Layout-engine check |
 | `--wd-hero-max-width` | Hero panel max-width | — | — | 720px | px | Settled 2026-11-25 | Layout-engine check |
 | `--wd-hero-min-height` | Hero panel min-height | 240px | `45vh` | 520px | px / vh | Settled 2026-11-25 | CSS var + clamp |
 | `--wd-image-max-height` | Image max-height | — | `min(45vh, 420px)` | 420px | px / vh | Settled 2026-11-25 | CSS var; layout-engine check |

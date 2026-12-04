@@ -381,6 +381,7 @@ function derive(tokens, jsonThemes) {
   });
   const cols = get('--wd-cols-max');
   out.push({ name: 'COLS_MAX', value: String(Number(cols.preferred)), comment: `--wd-cols-max (${cols.status}; preferred)` });
+  px('PORTRAIT_SINGLE_COL_MAX_WIDTH_PX', '--wd-portrait-single-col-max-width', 'preferred');
   px('HERO_MAX_WIDTH_PX', '--wd-hero-max-width', 'max');
   const heroH = get('--wd-hero-min-height');
   out.push({ name: 'HERO_MIN_HEIGHT_PX', value: String(pxValue(heroH, 'min')), comment: `--wd-hero-min-height (${heroH.status}; min)` });
