@@ -102,31 +102,43 @@ describe('no content-width cap (issue #133)', () => {
 });
 
 describe('dark-screen chrome (issue #74)', () => {
-  it('the label and cue use the dark muted on dark screens, and the cue fades to the dark background', () => {
+  it('the label and cue use the dark muted on dark screens (issue #208)', () => {
     // The values are the settled dark theme tokens; the ratios are
     // hand-verified and recorded in policies/design-tokens.json and
     // policies/README.md (7.5:1 on the dark bg, 6.9:1 on the dark panel).
     expect(COLORS.dark.muted).toBe('#A9A9A0');
     expect(COLORS.dark.bg).toBe('#18181C');
     expect(DEFAULT_CSS).toContain(`.wd-screen.dark .wd-section-label,`);
-    expect(DEFAULT_CSS).toContain(`.wd-screen.dark ~ .wd-scroll-cue {`);
+    // The cue reaches through the controls container, the screen's
+    // following sibling — the old sibling rule retired with the
+    // strip (issue #208). The cue no longer fades: there is no
+    // strip, so there is no gradient to re-theme, dark or light.
+    expect(DEFAULT_CSS).toContain(`.wd-screen.dark ~ .wd-controls .wd-scroll-cue {`);
     expect(DEFAULT_CSS).toContain(`color: ${COLORS.dark.muted};`);
-    expect(DEFAULT_CSS).toContain(
+    expect(DEFAULT_CSS).not.toContain(
       `background: linear-gradient(to bottom, transparent, ${COLORS.dark.bg} 80%);`,
     );
     // No second, hand-written copy of either value may hide in the CSS:
     // the token is the one source, here and in themeVars(). The muted
     // appears twice, not once: this rule and the dark-panel alias
     // redefinition below (issue #111) — both interpolate the token.
+    // The dark background appears nowhere now: its only use was the
+    // cue's fade gradient, retired with the strip.
     expect(DEFAULT_CSS.split('#A9A9A0').length - 1).toBe(2);
-    expect(DEFAULT_CSS.split('#18181C').length - 1).toBe(1);
+    expect(DEFAULT_CSS.split('#18181C').length - 1).toBe(0);
   });
 
-  it('the light chrome is untouched: the base cue still fades to the light background', () => {
+  it('the light chrome is untouched: the base cue uses the light muted like the pill', () => {
     // F4 renamed every DEFAULT_CSS reference to the private alias;
-    // the intent is unchanged: the base cue still fades to the
-    // (light) background.
-    expect(DEFAULT_CSS).toContain(
+    // the intent is unchanged: the base cue still reads the light
+    // muted — it sits on the deck background, like the pill.
+    // The light fade gradient retired with the strip (issue #208).
+    const cueRule = DEFAULT_CSS.slice(
+      DEFAULT_CSS.indexOf('.wd-scroll-cue {'),
+      DEFAULT_CSS.indexOf('.wd-scroll-cue--visible'),
+    );
+    expect(cueRule).toContain('color: var(--_wd-color-muted);');
+    expect(DEFAULT_CSS).not.toContain(
       'background: linear-gradient(to bottom, transparent, var(--_wd-color-bg) 80%);',
     );
     expect(DEFAULT_CSS).toContain('.wd-section-label {');
@@ -215,11 +227,18 @@ describe('dark-screen panels (issue #111)', () => {
     expect(DEFAULT_CSS.split('#2E2E33').length - 1).toBe(1);
     expect(DEFAULT_CSS.split('#7FC8B8').length - 1).toBe(1);
     expect(DEFAULT_CSS.split('#A9A9A0').length - 1).toBe(2);
-    // The bottom controls are untouched: no dark-screen rule
-    // reaches them (they sit on the screen, not in a panel,
-    // and are already readable).
+    // The bottom controls are untouched — except the cue: no
+    // dark-screen rule reaches the chevron buttons or the pill
+    // (they sit on light circles / a light chip, and are already
+    // readable). The cue is the exception: it is bare text on
+    // the deck background, so it takes the dark muted on dark
+    // screens — the rule is pinned in the #74 test above, and
+    // the cue is the only .wd-controls descendant it names
+    // (issue #208).
     expect(DEFAULT_CSS).not.toContain('.wd-screen.dark .wd-controls');
-    expect(DEFAULT_CSS).not.toContain('.wd-screen.dark ~ .wd-controls');
+    expect(DEFAULT_CSS).not.toContain('.wd-screen.dark ~ .wd-controls button');
+    expect(DEFAULT_CSS).not.toContain('.wd-screen.dark ~ .wd-controls .wd-progress-text');
+    expect(DEFAULT_CSS.split('.wd-screen.dark ~ .wd-controls').length - 1).toBe(1);
   });
 
   it('dark text on the dark panel clears 4.5:1', () => {
