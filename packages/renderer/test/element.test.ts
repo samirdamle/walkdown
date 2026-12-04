@@ -392,9 +392,11 @@ describe('<walkdown-deck> with the sample deck', () => {
     // (jsdom reports the same 'bold' from its UA stylesheet.)
     expect(window.getComputedStyle(h2).fontWeight).toBe('bold');
     expect(panel.textContent).toContain('Simple, magical presentation from Markdown');
-    // The added h2 line does not shrink the hero fit: the
-    // estimator still lands on the 80px ceiling at desktop.
-    expect(varOf(el, '--wd-font-body')).toBe('80px');
+    // The added h2 line plus the wider panel padding from
+    // #138 keep the hero fit just below the ceiling at
+    // desktop: 79.5px, not 80px — the two-line hero is
+    // height-bound at 1440px once the padding grows to 36.8px.
+    expect(varOf(el, '--wd-font-body')).toBe('79.5px');
   });
 
   it('reveals panels in sequence order on the sequence screen', () => {
@@ -1089,17 +1091,21 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
 
   it('a heading caps the fit on a generic screen, not just a hero (issue #178)', () => {
     // Three panels at 1440px. Without the heading the fit
-    // is 45.6px — the 16-char body word bounds it. With the
+    // is 44px — the 16-char body word bounds it. With the
     // same 16-char word as an h2, it is 20 effective chars
-    // at the bold advance and the fit is 28.1px.
+    // at the bold advance and the fit is 27.1px. (Both are
+    // lower than the #178 values, 45.6px / 28.1px, because
+    // the wider panel padding from #138 narrows the content
+    // width the word caps are computed against, 365.3px →
+    // 352.5px.)
     const withHeading = createDeck(
       '# Mixed\n\n## A verylongwordhere\n\nSome body text here.\n\n- Second panel here.\n\n- Third panel here.\n',
     );
-    expect(varOf(withHeading, '--wd-font-body')).toBe('28.1px');
+    expect(varOf(withHeading, '--wd-font-body')).toBe('27.1px');
     const withoutHeading = createDeck(
       '# Mixed\n\nA verylongwordhere\n\nSome body text here.\n\n- Second panel here.\n\n- Third panel here.\n',
     );
-    expect(varOf(withoutHeading, '--wd-font-body')).toBe('45.6px');
+    expect(varOf(withoutHeading, '--wd-font-body')).toBe('44px');
   });
 
   it('the layout re-runs when the webfonts settle (issue #143)', async () => {
@@ -1154,44 +1160,44 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     // the title (spec §4.1: top-of-screen markers only).
     const el = createDeck(`<!-- reveal: step -->\n\n# Mixed\n\n- Short.\n\n- ${long}\n`);
     // The fit is computed from the TOTAL content (short + long),
-    // once, at the first step — 26.7px, not the 80px ceiling
+    // once, at the first step — 26.2px, not the 80px ceiling
     // the first panel alone would allow. (The wider columns
-    // from the removed 1200px cap — 658px here, not 586px —
-    // lift the fit; at 26.7px the estimate is 808.0px against
-    // 808.8px available, and at 26.8px it is 810.2px, so the
+    // from the removed 1200px cap — 655.6px here, not 586px —
+    // lift the fit; at 26.2px the estimate is 806.7px against
+    // 808.8px available, and at 26.3px it is 808.9px, so the
     // binary search stops one tenth below the boundary and
-    // reads 26.7px. 26.7px, not the 27.9px from before #143:
+    // reads 26.2px. 26.2px, not the 27.9px from before #143:
     // the honest estimator counts the content width inside
-    // the panel padding — 590px, not 658px — so the long
+    // the panel padding — 582px, not 655.6px — so the long
     // panel needs more lines. The width-aware reserve
     // fallback — the jsdom reserve is 91.2px, not 68px — is
     // already in that number.)
     // Revealing the long panel must not change it.
-    expect(varOf(el, '--wd-font-body')).toBe('26.7px');
+    expect(varOf(el, '--wd-font-body')).toBe('26.2px');
     expect(panelVisible(el, 0)).toBe(true);
     expect(panelVisible(el, 1)).toBe(false);
     el.next();
-    expect(varOf(el, '--wd-font-body')).toBe('26.7px');
+    expect(varOf(el, '--wd-font-body')).toBe('26.2px');
     expect(panelVisible(el, 0)).toBe(true);
     expect(panelVisible(el, 1)).toBe(true);
   });
 
   it('the fit reserves the bottom controls: a screen that fits the full viewport fits smaller with the reserve', () => {
     // ~950 characters in one panel fits the 900px viewport at
-    // 20.8px without the reserve — but the fit shrinks once the
+    // 20.5px without the reserve — but the fit shrinks once the
     // controls' height + clearance is reserved (91.2px in
     // jsdom, where the controls have no layout to measure:
     // the width-aware fallback height, 83.2px at the 1440px
-    // fallback width, + 8px half-space). (19px with the
-    // reserve, 20.8px without — not the 31px / 33.5px from
+    // fallback width, + 8px half-space). (18.7px with the
+    // reserve, 20.5px without — not the 31px / 33.5px from
     // before #143: a one-panel screen is a hero, so the fit
     // now runs against the 720px hero box at the 1.15×
     // rendered size instead of the 1344px column at 1×.)
     const el = createDeck(`# One\n\n- ${'word '.repeat(190)}\n`);
     expect(varOf(el, '--wd-reserve-bottom')).toBe('91.2px');
     const size = parseFloat(varOf(el, '--wd-font-body'));
-    expect(size).toBeCloseTo(19, 1);
-    expect(size).toBeLessThan(20.8);
+    expect(size).toBeCloseTo(18.7, 1);
+    expect(size).toBeLessThan(20.5);
     expect(size).toBeGreaterThan(14);
   });
 
