@@ -217,6 +217,13 @@ export class LayoutController {
    * above the controls. (It used to be bottom padding on the
    * screen — Safari does not count that toward a flex
    * container's scrollable overflow, issue #38.)
+   * The pass measures at rest (issue #203): while it runs, the
+   * `wd-screen--measuring` class also switches enter
+   * animations off (styles.ts), so a panel mid-slide-in or
+   * mid-fade-in is measured at its final position, not at its
+   * `from` transform — a transformed panel extends the
+   * screen's scrollable overflow, and the pass would otherwise
+   * shrink the type for a transform, not for content.
    * Skipped when there is no layout yet (jsdom, or not yet
    * painted: clientHeight is 0 and there is nothing to measure).
    */

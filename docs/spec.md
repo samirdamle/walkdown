@@ -1726,10 +1726,15 @@ lengths, container size) → CSS variables + column count. It MUST:
    on a flex scroll container is not scrollable in
    Safari/WebKit, so a padding-based clearance lets the last
    panel scroll only as far as the container's bottom edge —
-   underneath the controls. If the controls' height varies
-   (e.g. auto-hide on idle), use their visible height when
-   shown and keep the clearance when they reappear; re-check
-   the fit when the controls show or hide.
+   underneath the controls. Auto-hide on idle does NOT vary
+   the controls' height: hiding changes opacity and visibility
+   only, never layout, so the reserve is identical whether the
+   bar is visible or hidden (issue #203) — and the fit MUST NOT
+   be re-checked when the controls show or hide, because any
+   input that differed between passes would move the fitted
+   size and the panels would jump. The fit is re-checked where
+   layout can actually change: resize, webfont load, screen
+   change, zoom change.
 8. A `stack` screen (§4.2) lays its panels out as a pile, not
    a grid: the pile stretches to fill the screen's available
    width and height above the bottom nav bar (the width was
