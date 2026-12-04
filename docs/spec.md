@@ -200,7 +200,8 @@ stylesheets:
   largest column count the layout may use, 1–4. It is a
   maximum, not an exact count — a narrow container still
   falls back by width, so `columns: 4` on a phone renders one
-  column. It is a top-level key, NOT part of `defaults:` (a
+  column, and a portrait tablet renders one column whatever
+  the author's maximum is (§7.2 rule 3). It is a top-level key, NOT part of `defaults:` (a
   `columns` key inside `defaults:` MUST be ignored). A
   Section marker (§2.4) or a screen marker (§4.1) may
   override it per Section or per screen; a malformed value
@@ -602,7 +603,9 @@ Rules:
   layout still picks the largest count up to it where each
   column stays above the minimum readable width, so
   `columns: 4` on a phone renders one column and a 2-panel
-  screen never renders more than two. It cascades like the
+  screen never renders more than two. A portrait tablet also
+  renders one column whatever the author's maximum is (§7.2
+  rule 3). It cascades like the
   reveal settings (§4.3): frontmatter `columns:` (§2.1) sets
   the deck default, a Section marker's `columns:` (§2.4) the
   Section's, a screen marker's `columns:` the screen's —
@@ -1627,16 +1630,30 @@ lengths, container size) → CSS variables + column count. It MUST:
    in a page, a card, or an iframe and still adapt).
 2. Count panels; measure their content length (characters /
    lines, image aspect if present).
-3. Choose a column count: the largest *c* such that each column
-   stays above a minimum readable width (~240–280 CSS px for
+3. Choose a column count: the largest *c* such that each
+   column's rendered width — the content width minus the gaps
+   between columns, divided by *c* — stays above the minimum
+   readable width (260px preferred, ~240–280 CSS px range for
    text panels, less for short labels), the row count stays
    reasonable, and *c* does not exceed the screen's maximum
-   columns — the author's `columns:` (§4.2), default 3.
+   columns — the author's `columns:` (§4.2), default 3. The
+   minimum is measured on the width the columns actually
+   occupy, not on the full container width: padding and gaps
+   come off first, so a column count that would leave panels
+   below the minimum is never chosen (issue #200 — before
+   this, 820px rendered three 233px columns, below the
+   minimum the rule claimed to enforce). When the container
+   is portrait (height > width) and its width is at most the
+   `--wd-portrait-single-col-max-width` token (1024px,
+   Proposal), the count is 1 — a portrait tablet reads one
+   wide column instead of two or three narrow ones (issue
+   #200). The portrait cap composes with the author's
+   maximum: the effective maximum is the smaller of the two.
    Reference arrangements (not hard rules — the engine MUST
    produce these at the stated sizes, and SHOULD generalise
    from them): 3 panels → 3 columns on wide,
-   1 column on narrow. 6 panels → 3×2 on wide, 2×3 on medium,
-   1×6 on narrow.
+   1 column on narrow. 6 panels → 3×2 on wide, 2×3 on medium
+   landscape, 1×6 on narrow — and 1×6 on portrait tablets.
 4. Choose a type scale: the largest body size that fits the
    *total* content of the screen — all panels, visible or not
    yet revealed — in the container (content-fit — the fit is

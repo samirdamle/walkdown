@@ -65,7 +65,7 @@
       "status": "proposal"
     }
   ],
-  "token_count": 40,
+  "token_count": 41,
   "tokens": [
     {
       "enforcement": [
@@ -385,6 +385,23 @@
       "status": "settled",
       "units": [
         "count"
+      ]
+    },
+    {
+      "enforcement": [
+        "layout-engine-check"
+      ],
+      "max": null,
+      "min": null,
+      "name": "--wd-portrait-single-col-max-width",
+      "notes": "At or below this container width, a portrait container (height > width) renders one column (issue #200): every iPad in portrait (768-1024px) gets full-width panels, because vertical space is abundant and stacked panels read far better than 233px columns. Above it, portrait screens fall back to the width rule. 1024px is the widest iPad in portrait (12.9-inch iPad Pro, 1024x1366).",
+      "preferred": "1024px",
+      "property": "Portrait single-column max width",
+      "settled_date": null,
+      "settled_source": null,
+      "status": "proposal",
+      "units": [
+        "px"
       ]
     },
     {

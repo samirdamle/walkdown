@@ -53,6 +53,7 @@ export const TOKEN_META = {
   "--wd-radius-panel": { property: "Panel corner radius", status: "settled", min: "8px", preferred: "1.5vw + 3px", max: "64px", units: "px / vw", settledDate: "2026-11-30", settledSource: "Samir's decision 2026-11-30 (presentation/projector scale; supersedes the 18px settled max)" },
   "--wd-panel-min-width": { property: "Minimum column width", status: "proposal", min: "240px", preferred: "260px", max: null, units: "px", settledDate: null, settledSource: null },
   "--wd-cols-max": { property: "Maximum columns", status: "settled", min: null, preferred: "3", max: "3", units: "count", settledDate: "2026-11-25", settledSource: "design-policies §9.3 (3 for v0.1)" },
+  "--wd-portrait-single-col-max-width": { property: "Portrait single-column max width", status: "proposal", min: null, preferred: "1024px", max: null, units: "px", settledDate: null, settledSource: null },
   "--wd-hero-max-width": { property: "Hero panel max-width", status: "settled", min: null, preferred: null, max: "720px", units: "px", settledDate: "2026-11-25", settledSource: "design-policies §9.7" },
   "--wd-hero-min-height": { property: "Hero panel min-height", status: "settled", min: "240px", preferred: "45vh", max: "520px", units: "px / vh", settledDate: "2026-11-25", settledSource: "design-policies §9.7" },
   "--wd-image-max-height": { property: "Image max-height", status: "settled", min: null, preferred: "min(45vh, 420px)", max: "420px", units: "px / vh", settledDate: "2026-11-25", settledSource: "design-policies §9.4" },
@@ -89,6 +90,7 @@ export const PROPOSAL_TOKENS: readonly string[] = [
   "--wd-gap-title",
   "--wd-pad-panel",
   "--wd-panel-min-width",
+  "--wd-portrait-single-col-max-width",
   "--wd-image-min-size",
   "--wd-code-max-height",
   "--wd-nav-menu-max-height",
@@ -258,6 +260,8 @@ export const RADIUS_MAX_PX = 64;
 export const PANEL_MIN_WIDTH_PX = 260;
 // --wd-cols-max (settled; preferred)
 export const COLS_MAX = 3;
+// PROPOSAL — --wd-portrait-single-col-max-width (proposal; preferred)
+export const PORTRAIT_SINGLE_COL_MAX_WIDTH_PX = 1024;
 // --wd-hero-max-width (settled; max)
 export const HERO_MAX_WIDTH_PX = 720;
 // --wd-hero-min-height (settled; min)
