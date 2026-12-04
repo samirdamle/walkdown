@@ -2771,6 +2771,140 @@ auto-advance: 2
     expect(autoAdvanceBtn(plain).hidden).toBe(true);
   });
 
+  it('P toggles the same latched pause as the button, and stays in sync with it', () => {
+    const el = aaDeck();
+    const btn = autoAdvanceBtn(el);
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    // P pauses: the countdown stops and stays stopped, and the
+    // button follows the latch.
+    key(el, 'p');
+    expect(btn.getAttribute('aria-label')).toBe('Resume auto-advance');
+    vi.advanceTimersByTime(60_000);
+    expect(el.state.stepIndex).toBe(0);
+    // P again resumes: a fresh delay from the current screen.
+    key(el, 'P');
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    vi.advanceTimersByTime(2000);
+    expect(el.state.stepIndex).toBe(1);
+    // And the button still toggles the same latch P just used.
+    btn.click();
+    expect(btn.getAttribute('aria-label')).toBe('Resume auto-advance');
+    vi.advanceTimersByTime(60_000);
+    expect(el.state.stepIndex).toBe(1);
+  });
+
+  it('P works while the bar is hidden and does not reveal it', () => {
+    const el = aaDeck();
+    const btn = autoAdvanceBtn(el);
+    // The deck starts idle under `auto` (issue #169): the bar
+    // is hidden from the first paint.
+    expect(deckEl(el).classList.contains('wd-deck--idle')).toBe(true);
+    key(el, 'p');
+    expect(btn.getAttribute('aria-label')).toBe('Resume auto-advance');
+    // The bar stays hidden — P is a presenting key, not Tab —
+    // and the pause holds.
+    expect(deckEl(el).classList.contains('wd-deck--idle')).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(el.state.stepIndex).toBe(0);
+    // Resuming from the hidden bar works the same way.
+    key(el, 'p');
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    expect(deckEl(el).classList.contains('wd-deck--idle')).toBe(true);
+    vi.advanceTimersByTime(2000);
+    expect(el.state.stepIndex).toBe(1);
+  });
+
+  it('P while blanked is a no-op for pause state — blanking owns the pause', () => {
+    const el = aaDeck();
+    const btn = autoAdvanceBtn(el);
+    key(el, 'b');
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    // P under the blank is swallowed (§6.9): the latch never
+    // moves, so un-blanking resumes the countdown.
+    key(el, 'p');
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    key(el, 'Escape');
+    vi.advanceTimersByTime(2000);
+    expect(el.state.stepIndex).toBe(1);
+  });
+
+  it('P is a no-op on a deck without auto-advance', () => {
+    const el = aaDeck(`# A\n\n- One\n`);
+    const btn = autoAdvanceBtn(el);
+    expect(btn.hidden).toBe(true);
+    // The old binding opened a presenter window here; the new
+    // one must not — there is nothing to pause, and no window
+    // to open.
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    try {
+      key(el, 'p');
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      open.mockRestore();
+    }
+    expect(btn.hidden).toBe(true);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    vi.advanceTimersByTime(60_000);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+  });
+
+  it('P is a no-op under reduced motion, and the latch stays off', () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    const el = aaDeck();
+    try {
+      expect(autoAdvanceBtn(el).hidden).toBe(true);
+      // The old binding opened a presenter window here; the new
+      // one must not.
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      try {
+        key(el, 'p');
+        expect(open).not.toHaveBeenCalled();
+      } finally {
+        open.mockRestore();
+      }
+      expect(autoAdvanceBtn(el).hidden).toBe(true);
+      vi.advanceTimersByTime(60_000);
+      expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
+    // The P press must not have latched anything on this deck:
+    // with the preference restored, a navigation shows the
+    // control reading Pause, and the countdown runs from there.
+    el.next();
+    expect(autoAdvanceBtn(el).hidden).toBe(false);
+    expect(autoAdvanceBtn(el).getAttribute('aria-label')).toBe('Pause auto-advance');
+    vi.advanceTimersByTime(2000);
+    expect(el.state.stepIndex).toBe(2);
+  });
+
+  it('P on a link types there — it does not pause', () => {
+    const el = aaDeck(`---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# T\n\n- [Example](https://example.com)\n- Two\n`);
+    const btn = autoAdvanceBtn(el);
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    const link = panels(el)[0]?.querySelector('a') as HTMLElement;
+    expect(link).toBeDefined();
+    link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'p', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    // The countdown was never latched: the interaction pause
+    // resumes after the 2.5s idle interval, then the 2s delay
+    // fires from the current screen.
+    vi.advanceTimersByTime(4500);
+    expect(el.state.stepIndex).toBe(1);
+  });
+
   it('reduced motion disables it, and hides the control', () => {
     const origMatchMedia = window.matchMedia;
     window.matchMedia = ((query: string) => ({
@@ -3447,7 +3581,7 @@ describe('shortcut help (§6.12, issue #173)', () => {
     expect(helpRow(el, 8)).toEqual({ key: '?', action: 'Open or close this shortcut help' });
     expect(helpRow(el, 9)).toEqual({ key: 'B', action: 'Blank the screen to black' });
     expect(helpRow(el, 10)).toEqual({ key: 'W', action: 'Blank the screen to white' });
-    expect(helpRow(el, 11)).toEqual({ key: 'P', action: 'Open the presenter view' });
+    expect(helpRow(el, 11)).toEqual({ key: 'P', action: 'Pause / resume auto-advance' });
     expect(helpRow(el, 12)).toEqual({ key: '+ / =', action: 'Zoom in' });
     expect(helpRow(el, 13)).toEqual({ key: '- / _', action: 'Zoom out' });
     expect(helpRow(el, 14)).toEqual({
@@ -3654,7 +3788,7 @@ describe('shortcut help (§6.12, issue #173)', () => {
     el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
     expect(helpEl(el).hidden).toBe(false);
     expect(helpRows(el)).toHaveLength(15);
-    expect(helpRow(el, 11)).toEqual({ key: 'P', action: 'Open the presenter view' });
+    expect(helpRow(el, 11)).toEqual({ key: 'P', action: 'Pause / resume auto-advance' });
   });
 });
 
@@ -4394,19 +4528,20 @@ describe('presenter view (§6.7, issue #162)', () => {
     expect(joined.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
 
-  it('P opens the presenter view; P on a link does not', () => {
+  it('P never opens the presenter view; P on a link does not pause either', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'p');
-    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledTimes(0);
     // A link is an interactive target (§6.1, issue #73): `p`
-    // must type there, not open a window.
+    // must type there, not pause — and on a deck without
+    // auto-advance there is nothing to pause anyway.
     const linked = createDeck('# T\n\n- [Example](https://example.com)\n');
     const link = panels(linked)[0]?.querySelector('a') as HTMLElement;
     expect(link).toBeDefined();
     link.dispatchEvent(
       new window.KeyboardEvent('keydown', { key: 'p', bubbles: true, composed: true, cancelable: true }),
     );
-    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledTimes(0);
   });
 
   it('closePresenter closes the window, leaves the channel, and stops broadcasts', () => {

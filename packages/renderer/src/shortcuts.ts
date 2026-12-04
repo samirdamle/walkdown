@@ -20,14 +20,13 @@
 // Inclusion rule: the table lists exactly the keys
 // `_onKeyDown` handles, plus their shifted variants. That
 // means arrows, Space, PageUp/Down, Home/End, +/-, Escape,
-// `/`, B, W, O, digits+Enter, and P — which TODAY opens the
-// presenter view, until issue #190 rebinds it to Pause.
-// #190's job is a one-row change here (the P row's action),
-// not a new table. NOT listed: Tab (browser focus movement,
+// `/`, B, W, O, digits+Enter, and P — which pauses and
+// resumes auto-advance (issue #190; it opened the presenter
+// view before that). NOT listed: Tab (browser focus movement,
 // not a deck shortcut), the auto-advance Pause/Resume
-// button (a button, not a key — there is no keyboard
-// shortcut for pause until #190), mouse/touch gestures
-// (click halves, swipe — not keyboard shortcuts).
+// button (a button, not a key — P is its keyboard twin),
+// mouse/touch gestures (click halves, swipe — not keyboard
+// shortcuts).
 
 export interface ShortcutRow {
   /** The `KeyboardEvent.key` values that trigger this row. */
@@ -55,7 +54,7 @@ export const SHORTCUTS: readonly ShortcutRow[] = [
   { keys: ['?'], label: '?', action: 'Open or close this shortcut help' },
   { keys: ['b', 'B'], label: 'B', action: 'Blank the screen to black' },
   { keys: ['w', 'W'], label: 'W', action: 'Blank the screen to white' },
-  { keys: ['p', 'P'], label: 'P', action: 'Open the presenter view' },
+  { keys: ['p', 'P'], label: 'P', action: 'Pause / resume auto-advance' },
   { keys: ['+', '=', 'Add'], label: '+ / =', action: 'Zoom in' },
   { keys: ['-', '_', 'Subtract'], label: '- / _', action: 'Zoom out' },
   {
