@@ -40,6 +40,10 @@ out of scope in the first draft; the presenter workflow is the
 first presenting feature (brief §12), and it arrives with the
 sync and timing rules in §6.7.
 
+Parked (2026-12-03, issue #190): the presenter view has no
+button and no keybinding for now — `P` is Pause — while the
+implementation stays in the repo, unreachable (§6.7).
+
 ## 1. Model
 
 ### 1.1 Structure
@@ -876,7 +880,7 @@ Scroll and advance are separate inputs by design (settled, brief
 | Click the step count | Open the navigation menu (§6.6) |
 | `/` | Open the navigation menu (§6.6) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | `+` / `-` | Zoom type in / out (§7.3) |
-| `P` | Open the presenter view in a second window (§6.7) — only when focus is not on a control (button, link, input, media player, …), like Space (§6.1, issue #73) |
+| `P` | Pause / resume auto-advance (§6.8) — the same latched pause as the Pause / Resume button — only when focus is not on a control (button, link, input, media player, …), like Space (§6.1, issue #73) |
 | `B` | Blank the screen to black (§6.9) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | `W` | Blank the screen to white (§6.9) — same scoping as `B` |
 | `O` | Open the overview grid (§6.10) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
@@ -884,7 +888,7 @@ Scroll and advance are separate inputs by design (settled, brief
 | Digits `0`–`9` | Type a screen number to jump to (§6.11) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | `Enter` | Confirm the pending jump number (§6.11) — jumps to that screen's first step; with no pending number, does nothing |
 | `Escape` | Close the topmost overlay — menu, overview or help — un-blank the screen, or cancel a pending jump number (§6.6, §6.9, §6.10, §6.11, §6.12) |
-| Pause / Resume button (in the controls, only on auto-advance decks) | Pause or resume the auto-advance countdown (§6.8) |
+| Pause / Resume button (in the controls, only on auto-advance decks) | Pause or resume the auto-advance countdown (§6.8) — `P` does the same from the keyboard |
 
 - The deck host is a delegating tab stop, not a bare one: the
   shadow root is attached with `delegatesFocus: true`, so
@@ -1013,8 +1017,10 @@ Let the current state be `(s, k)` — screen *s*, step *k* — with
   plain — a kiosk deck auto-advancing with its bar hidden
   gives no visible pause control — and the remedy is the
   same as the bar's: any pointer activity (or Tab) reveals
-  the bar and the control with it. There is no keyboard
-  shortcut for pause in v0.1.
+  the bar and the control with it. The keyboard remedy is
+  `P` (§6.1, issue #190): it toggles the same latched pause
+  as the button, works while the bar is hidden, and — like
+  the navigation keys — does NOT reveal the bar.
 - The progress indicator shows steps, not screens (§1.3):
   dots or a thin progress bar in v0.1. A full grid overview
   is v0.2.
@@ -1117,11 +1123,15 @@ timers — elapsed time and time on the current screen. It is the
 first presenting feature (brief §12); it turns the deck from a
 viewer into a presentation tool.
 
-- **Opening:** `P` (§6.1) opens a second window on
-  `presenter.html` beside the host page. `openPresenter()` is
-  the element API; the demo page's Presenter view button was
-  removed (issue #190) — `P` is the only way to open it for
-  now, until #190 rebinds `P` to Pause. Opening reuses the open
+- **Opening — parked (issue #190):** the presenter view is
+  parked for now: the demo page's Presenter view button was
+  removed, and `P` no longer opens it either (`P` pauses and
+  resumes auto-advance now, §6.8). `openPresenter()` remains
+  the element API — a host page can still open the window
+  from its own code — and the implementation
+  (`demo/presenter.html`, the BroadcastChannel sync, the
+  element API) stays in the repo, unreachable, until Samir
+  rethinks the presenter. Opening reuses the open window
   (focusing it) instead of opening a second one. When the popup
   is blocked, `openPresenter()` returns null and the deck is
   unaffected. The presenter view needs a loaded deck: opening
@@ -1221,7 +1231,14 @@ auto-advance: 10
   no `aria-pressed` (the motion guide: a pressed "Play"
   would be announced). It is disabled at the last step,
   where there is nothing to advance to, and hidden on decks
-  without auto-advance.
+  without auto-advance. `P` (§6.1) toggles the same latched
+  pause from the keyboard: the button's label and icon follow
+  it, exactly as if the button had been pressed. `P` works
+  while the nav bar is hidden and does not reveal it (§6.5);
+  it is a no-op on decks without auto-advance, under reduced
+  motion, and on a joined presenter window. While the screen
+  is blanked `P` is swallowed (§6.9), so blanking owns the
+  pause until the deck is un-blanked.
 - **Reduced motion: absolute off.** Under
   `prefers-reduced-motion` auto-advance never runs — the
   countdown is never armed and the control is hidden. There
@@ -1289,7 +1306,7 @@ off — blanking never changes the state.
   it is open (an open menu under the overlay would be
   invisible and unreachable); Escape while blanked
   un-blanks and does nothing else. The menu cannot open
-  while blanked, and zoom / presenter keys do nothing while
+  while blanked, and zoom / pause (`P`) keys do nothing while
   blanked either.
 - **Auto-advance pauses (§6.8):** blanking clears the
   countdown at once, and the delay gate keeps the resume
@@ -1508,14 +1525,13 @@ answers `?` with a static list of every shortcut (issue
 - **Inclusion rule:** the table lists exactly the keys
   `_onKeyDown` handles, plus their shifted variants — arrows,
   Space, PageUp/Down, Home/End, +/-, Escape, `/`, B, W, O,
-  digits+Enter, and P, which today opens the presenter view
-  (until issue #190 rebinds it to Pause — #190's job is a
-  one-row change here, the P row's action, not a new table).
-  NOT listed: Tab (browser focus movement, not a deck
-  shortcut), the auto-advance Pause/Resume button (a button,
-  not a key — there is no keyboard shortcut for pause until
-  #190), mouse/touch gestures (click halves, swipe — not
-  keyboard shortcuts).
+  digits+Enter, and P, which pauses and resumes auto-advance
+  (issue #190 rebound it from opening the presenter view —
+  the job was a one-row change here, the P row's action, not
+  a new table). NOT listed: Tab (browser focus movement, not
+  a deck shortcut), the auto-advance Pause/Resume button (a
+  button, not a key — `P` is its keyboard twin), mouse/touch
+  gestures (click halves, swipe — not keyboard shortcuts).
 - **Escape's row describes its context-dependent behaviour**
   (close the menu, overview or help; un-blank the screen;
   cancel a pending number), not a single flat action — the
@@ -1532,7 +1548,7 @@ answers `?` with a static list of every shortcut (issue
   close the grid AND blank — the same rule here). Escape
   closes only the help and does nothing else. Every other
   key is swallowed while the help is open — arrows, Space,
-  PageUp/Down, Home/End, zoom, presenter, menu, overview,
+  PageUp/Down, Home/End, zoom, pause, menu, overview,
   digits — no key walks the deck or opens another overlay
   while the presenter reads the list.
 - **Focus:** opening moves focus into the overlay (its

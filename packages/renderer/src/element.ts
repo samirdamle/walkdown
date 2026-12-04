@@ -1963,11 +1963,28 @@ export class WalkdownDeckElement extends HTMLElement {
         break;
       case 'p':
       case 'P':
-        // Presenter view (§6.7, issue #162): like Space, only
-        // when the target is not interactive — `p` must type
-        // in an input, not open a window.
+        // P pauses/resumes auto-advance (§6.8, issue #190):
+        // the same latched pause the Pause/Resume button
+        // toggles — the button's label and icon stay in sync
+        // through `_onAutoAdvanceToggle`. Scoped to
+        // non-interactive targets (issue #73), like Space and
+        // `p` before it: `p` must type in an input, not pause.
+        // A no-op when the deck does not configure
+        // auto-advance, under reduced motion (auto-advance is
+        // already off there), or on a joined presenter window
+        // (it never runs auto-advance and its control is
+        // hidden). While blanked, or with the overview or
+        // help open, P never reaches here — those branches
+        // swallow it — so the bar stays hidden and the blank
+        // keeps owning the pause (§6.9).
         if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
-          this.openPresenter();
+          if (
+            this._autoAdvanceConfigured() &&
+            !prefersReducedMotion() &&
+            (this._presenterChannel === null || this._presenterOwnsDeck)
+          ) {
+            this._onAutoAdvanceToggle();
+          }
         }
         break;
       case '/':

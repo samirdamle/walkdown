@@ -62,11 +62,11 @@ describe('the shortcut table (§6.12, issue #173)', () => {
     expect(seen.size).toBe(shortcutKeys().size);
   });
 
-  it('the P row opens the presenter view — until issue #190 rebinds it to Pause', () => {
+  it('the P row pauses and resumes auto-advance (issue #190 — it opened the presenter view before)', () => {
     const p = SHORTCUTS.find((row) => row.keys.includes('p'));
     expect(p).toBeDefined();
     expect(p?.keys).toEqual(['p', 'P']);
-    expect(p?.action).toBe('Open the presenter view');
+    expect(p?.action).toBe('Pause / resume auto-advance');
   });
 
   it('the drift test: the table lists exactly the keys the handler handles', () => {
