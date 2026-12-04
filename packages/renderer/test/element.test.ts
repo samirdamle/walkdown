@@ -3,9 +3,10 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../src/index.js';
+import type { WalkdownDeckElement } from '../src/element.js';
+import { LayoutController } from '../src/layout.js';
 import { PresenterChannel } from '../src/presenter.js';
 import { DEFAULT_CSS } from '../src/styles.js';
-import type { WalkdownDeckElement } from '../src/element.js';
 
 /** Read a repo fixture. Under the jsdom environment import.meta.url is not a file: URL, so fall back to cwd. */
 function fixture(name: string): string {
@@ -2357,6 +2358,50 @@ describe('idle auto-hide (§6.5, issue #77) and hidden by default (issue #169)',
     expect(el.state.screenIndex).toBe(1);
     expect(isIdle(el)).toBe(true);
     expect(progressText(el)).toBe('2 / 74');
+  });
+
+  it('idle hide/show transitions never re-run layout (issue #203)', () => {
+    const spy = vi.spyOn(LayoutController.prototype, 'applyLayout');
+    const el = idleDeck();
+    // Creation lays out once; everything after this is the test.
+    expect(spy).toHaveBeenCalled();
+    spy.mockClear();
+    // Showing the bar is not a layout event: hiding only changes
+    // opacity and visibility, so the reserve (§7.2) cannot
+    // change — no re-check, and the fitted size stays put.
+    el.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true }));
+    expect(isIdle(el)).toBe(false);
+    expect(spy).not.toHaveBeenCalled();
+    // Hiding it again is not one either.
+    vi.advanceTimersByTime(2500);
+    expect(isIdle(el)).toBe(true);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('the fitted size is identical across an idle hide/show cycle (issue #203)', () => {
+    const el = idleDeck();
+    const before = varOf(el, '--wd-font-body');
+    expect(before).not.toBe('');
+    el.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true }));
+    expect(isIdle(el)).toBe(false);
+    vi.advanceTimersByTime(2500);
+    expect(isIdle(el)).toBe(true);
+    expect(varOf(el, '--wd-font-body')).toBe(before);
+  });
+
+  it('the fitted size is identical across a hide/show cycle after a navigation (issue #203)', () => {
+    const el = idleDeck();
+    // The first screen is a hero with one step, so Next is a
+    // screen change: it re-lays out, legitimately, for the new screen.
+    key(el, 'ArrowRight');
+    expect(el.state.screenIndex).toBe(1);
+    const afterNav = varOf(el, '--wd-font-body');
+    expect(afterNav).not.toBe('');
+    el.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true }));
+    expect(isIdle(el)).toBe(false);
+    vi.advanceTimersByTime(2500);
+    expect(isIdle(el)).toBe(true);
+    expect(varOf(el, '--wd-font-body')).toBe(afterNav);
   });
 
   it('Tab re-shows the controls and re-arms the timer', () => {

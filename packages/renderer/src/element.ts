@@ -2150,14 +2150,17 @@ export class WalkdownDeckElement extends HTMLElement {
   /** Controls auto-hide on idle (§6.5); under `auto` the timer runs on all pointers, touch included. */
   private _armIdleTimer(): void {
     if (this._idleTimer !== null) clearTimeout(this._idleTimer);
-    // Showing the controls again re-checks the fit (§7.2) — but
-    // only on the actual transition, not on every pointer move:
-    // auto-hide only changes opacity and visibility, never
-    // height, so the reserve is the same either way; the
-    // re-check keeps the guarantee if that ever changes.
-    const wasIdle = this.deckEl.classList.contains('wd-deck--idle');
+    // Showing or hiding the controls re-runs NO layout (issue
+    // #203): auto-hide only changes opacity and visibility,
+    // never height, so the bottom reserve (§7.2) — and with it
+    // the fit — is identical either way. The old code re-checked
+    // the fit on both transitions, and any input that differed
+    // between passes moved the fitted size and the panels
+    // jumped. The fit is re-checked where layout can actually
+    // change: resize, webfont load, screen change, zoom change.
+    // If the reserve ever becomes visibility-dependent, the
+    // re-check comes back with it.
     this.deckEl.classList.remove('wd-deck--idle');
-    if (wasIdle) this._applyLayout();
     // `controls: always` keeps today's behaviour: on touch the
     // bar never auto-hides — there is no hover to bring it
     // back. Under `auto` (the default) there is no touch
@@ -2176,9 +2179,8 @@ export class WalkdownDeckElement extends HTMLElement {
       // is picking a screen, and the cursor must stay visible
       // over the grid. Closing the grid re-arms (onClose).
       if (this._overview.isOpen) return;
+      // No layout re-check on hide either (issue #203): see above.
       this.deckEl.classList.add('wd-deck--idle');
-      // Hiding the controls re-checks the fit too (§7.2).
-      this._applyLayout();
     }, IDLE_HIDE_MS);
   }
 

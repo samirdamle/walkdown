@@ -826,6 +826,22 @@ describe('slide-in travel (issue #168)', () => {
     expect(reduced).toContain('.wd-screen[class*="wd-screen-enter"]');
   });
 
+  it('measuring switches enter animations off, so the pass reads the rest state (issue #203)', () => {
+    // The measurement pass reads scrollWidth/scrollHeight; a panel
+    // at its enter animation's from transform (slide-in 2em,
+    // fade-in 0.5em) extends the screen's scrollable overflow,
+    // so the pass would shrink the type for a transform, not for
+    // content. While wd-screen--measuring is on, the animations
+    // are off — the pass measures at rest. Mirrors the
+    // reduced-motion rule above, but unconditional: it applies
+    // on every measurement, not only under reduced motion.
+    const start = DEFAULT_CSS.indexOf('.wd-screen--measuring .wd-panel[class*="wd-enter"]');
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(DEFAULT_CSS).toContain('.wd-screen--measuring[class*="wd-screen-enter"]');
+    const block = DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+    expect(block).toContain('animation: none;');
+  });
+
   it('computed px travel at the standard sizes (real fit on the demo deck)', () => {
     // The travel in px is the keyframe em value times the fitted
     // body size — so pin it against the real fit, not arithmetic:
