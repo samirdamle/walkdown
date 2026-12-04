@@ -2160,9 +2160,9 @@ export class WalkdownDeckElement extends HTMLElement {
     if (wasIdle) this._applyLayout();
     // `controls: always` keeps today's behaviour: on touch the
     // bar never auto-hides — there is no hover to bring it
-    // back. Under `auto` (the default) a tap is a show trigger,
-    // so the exemption goes away and the timer runs on all
-    // pointers.
+    // back. Under `auto` (the default) there is no touch
+    // exemption either: the pill is the reveal path on touch
+    // (issue #201), so the timer runs on all pointers.
     if (this._controlsAlways && this._isCoarsePointer()) return;
     this._idleTimer = setTimeout(() => {
       this._idleTimer = null;
@@ -2183,11 +2183,11 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   private _onPointerDown = (e: PointerEvent): void => {
-    // A press shows the bar (§6.5, issue #169): on touch a tap
-    // is the show trigger — without this the bar would never
-    // come back on a phone, where no pointermove precedes the
-    // tap. The tap still navigates (read in `_onPointerUp`).
-    this._armIdleTimer();
+    // A press does NOT show the bar (§6.5, issue #201): a tap
+    // navigates, and the bar stays hidden while presenting —
+    // the pill is the reveal path (tap it to open the menu and
+    // bring the bar back). The tap still navigates (read in
+    // `_onPointerUp`).
     // A press is user activity (§6.8): pause the countdown.
     // A tap that navigates re-arms it from the new state via
     // `_applyState`; a press that only drags or selects
