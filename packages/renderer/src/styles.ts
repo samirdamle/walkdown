@@ -562,6 +562,12 @@ export const DEFAULT_CSS = `
   .wd-screen { scroll-behavior: auto; }
 }
 
+/* Measuring at rest (issue #203): the measurement pass reads scrollWidth/scrollHeight while an enter animation may be at its from transform — a transformed panel extends the screen's scrollable overflow, so the pass would shrink the type for a transform, not for content. While wd-screen--measuring is on, enter animations are off and the pass measures the rest state. The class is added and removed synchronously, before any paint, so a pass in the same task as the render never shows the suppressed state; a pass in a later task (resize, webfont load) can replay an in-flight enter animation from its start — rare, and the animation still ends in its natural state, since no fill mode holds opacity 0. Mirrors the reduced-motion rule above. */
+.wd-screen--measuring .wd-panel[class*="wd-enter"],
+.wd-screen--measuring[class*="wd-screen-enter"] {
+  animation: none;
+}
+
 /* --- Progress (§6.5): a thin bar, counted in steps not screens (§1.3). --- */
 .wd-progress {
   position: absolute;
