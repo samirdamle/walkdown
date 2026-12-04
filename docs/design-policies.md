@@ -796,7 +796,7 @@ MUST ignore them if they appear in a `class:` list.
 | Start / End controls | `.wd-nav-start`, `.wd-nav-end` | Start / End (in the navigation menu, spec §6.6) | No | Yes |
 | Navigation menu | `.wd-nav-menu`, `.wd-nav-menu-item`, `.wd-nav-menu-item--current` | Jump menu above the controls: First screen, Sections, Last screen (spec §6.6) | No | Yes |
 | Zoom controls | `.wd-zoom`, `.wd-zoom-in`, `.wd-zoom-out` | Zoom buttons | No | Yes |
-| Scroll hint | `.wd-scroll-hint` | The "there is more" cue (§6.3) | No | Yes (its look, not its presence) |
+| Scroll cue | `.wd-scroll-cue` | The "there is more" cue in the controls band, immediately right of the step-count pill — "Scroll" with a down chevron, at the pill's height, visible only when the screen is scrollable and not at the bottom (spec §7.4, issue #208) | No | Yes (its look, not its presence) |
 | End-of-deck state | `.wd-end-state` | The subtle end indication (§6.2) | No | Yes |
 | Deck, reduced motion | `.wd-deck--static` | Static rung: no animation (spec §7.5) | No — renderer state | Yes |
 

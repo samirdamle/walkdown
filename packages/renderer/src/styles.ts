@@ -585,65 +585,82 @@ export const DEFAULT_CSS = `
   transition: width 200ms ease-out;
 }
 
-/* --- Scroll cue (§7.4): a reader must never wonder whether there is more.
-   The cue sits directly above the controls band, at the bottom
-   reserve (--wd-reserve-bottom): controls height plus half-space
-   clearance (§7.2). It used to sit at bottom: 0, inside the
-   controls band, where the centred step-count pill covered the
-   centred cue text (issue #64). The gradient still fades the
-   content below the cue — only the strip's placement moved. --- */
+/* --- Scroll cue (§7.4, issue #208): a reader must never wonder
+   whether there is more. The cue sits in the controls band,
+   immediately right of the step-count pill: the text "Scroll"
+   with a down chevron, at the pill's height. It used to be a
+   full-width strip above the controls band (issue #64), where
+   the centred pill covered the centred cue text at bottom: 0 —
+   the strip, its fade gradient and the end-note lift are gone
+   with it: there is no content below the cue once it lives in
+   the controls band, and the Start over note sits above the
+   band, so nothing overlaps. --- */
+.wd-controls-center {
+  /* The middle slot of the controls row (Prev / pill / Next):
+     the pill is its only in-flow child, so the pill stays
+     exactly centred; the cue hangs off the pill's right edge
+     (absolute, below), out of the flex flow, so it cannot push
+     the pill left. */
+  position: relative;
+  display: flex;
+  align-items: center;
+}
 .wd-scroll-cue {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: var(--wd-reserve-bottom);
-  /* Tall enough for one line of small text plus the padding
-     below it, both token-derived so the strip scales. */
-  height: calc(var(--wd-font-small) * 2 + var(--wd-space));
+  left: calc(100% + var(--wd-space) * 0.5);
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding-bottom: var(--wd-space);
-  background: linear-gradient(to bottom, transparent, var(--_wd-color-bg) 80%);
-  color: var(--_wd-color-muted);
+  align-items: center;
+  gap: calc(var(--wd-space) * 0.25);
+  /* The same vertical box as the step-count pill, so the cue's
+     rendered height matches the pill's at every width and zoom:
+     same font size and line-height, same vertical padding, same
+     1px border — transparent, because the cue is bare text, not
+     a second chip. The pill is the control; the cue is guidance. */
   font-size: var(--wd-font-small);
+  line-height: 1;
+  padding: calc(var(--wd-space) * 0.25) 0;
+  border: 1px solid transparent;
+  color: var(--_wd-color-muted);
   pointer-events: none;
   opacity: 0;
   transition: opacity 200ms ease-out;
-  z-index: 2;
 }
 .wd-scroll-cue--visible { opacity: 1; }
-
-/* At the end of the deck the Start over note occupies the same
-   band — its bottom edge is the reserve too, and it is one small
-   line plus its padding and border tall. The cue lifts above it
-   while the note shows (the element toggles .wd-deck--end with
-   the note), so the cue's text clears the note's top by half a
-   space unit at every width and zoom: both sides read the same
-   zoomed --wd-font-small, and the 2px is the button's border. */
-.wd-deck--end .wd-scroll-cue {
-  bottom: calc(var(--wd-reserve-bottom) + var(--wd-font-small) + 2px);
+/* The arrow is an inline SVG, not a text glyph (issue #145):
+   its geometry is exact — no font metrics to sit low — and it
+   is sized to the text (1em), not to the fitted body size. The
+   SVG is decorative (aria-hidden); the cue itself is
+   aria-hidden guidance, as the strip was. */
+.wd-scroll-cue svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
 }
 
 /* Dark screens re-theme the chrome (issue #74, F3): the section label sits
-   on the screen background and the scroll cue is the screen's following
-   sibling, so both key off the .dark class the renderer already puts on
-   the screen element (spec §11.3, PR #70) — no JS state, no _applyThemeVars
-   change; navigation, jumps and deep links get it for free. The values are
-   the settled dark theme tokens (COLORS.dark), not literals: the dark muted
-   is 7.5:1 on the dark background (AAA) and 6.9:1 on the dark panel, where
-   the light muted was 2.63:1 on dark. The light muted stays for the chrome
-   that sits on light surfaces (the progress pill, the empty state) — and
-   for panel blockquotes on light screens; on dark screens the blockquotes
+   on the screen background, and the scroll cue sits in the controls band
+   on the deck background — which the #159 sync paints to match the screen
+   — so both key off the .dark class the renderer already puts on the
+   screen element (spec §11.3, PR #70). The cue reaches through the
+   controls container, the screen's following sibling, rather
+   than as the screen's own sibling (issue #208). The cue no longer
+   fades — there is no strip, so there is no gradient to re-theme —
+   but its text still needs the dark muted: bare light muted on the
+   dark deck background is 2.63:1. No JS state, no _applyThemeVars
+   change; navigation, jumps and deep links get it for free. The values are the settled dark theme tokens
+   (COLORS.dark), not literals: the dark muted is 7.5:1 on the dark
+   background (AAA) and 6.9:1 on the dark panel, where the light muted
+   was 2.63:1 on dark. The light muted stays for the chrome that sits
+   on light surfaces (the progress pill, the empty state) — and for
+   panel blockquotes on light screens; on dark screens the blockquotes
    take the dark muted via the panel alias redefinition below (issue #111).
    A light screen in a dark-theme deck is not handled — no
    such deck exists; that case is still open (issue #75 did not take it on). */
 .wd-screen.dark .wd-section-label,
-.wd-screen.dark ~ .wd-scroll-cue {
+.wd-screen.dark ~ .wd-controls .wd-scroll-cue {
   color: ${COLORS.dark.muted};
-}
-.wd-screen.dark ~ .wd-scroll-cue {
-  background: linear-gradient(to bottom, transparent, ${COLORS.dark.bg} 80%);
 }
 
 /* Dark screens re-theme the panels (issue #111): on a screen

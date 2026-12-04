@@ -363,16 +363,20 @@ describe('<walkdown-deck> with the sample deck', () => {
     const el = createDeck(SAMPLE_DECK);
     // The dark-chrome rules in styles.ts key off the .dark class on the
     // screen element: the section label is the screen's descendant and
-    // the scroll cue is the screen's following sibling, so both selectors
-    // match exactly when the screen is dark — and only then. jsdom does
-    // not compute shadow-DOM stylesheet rules (colour comes back
-    // `canvastext`), so this test pins the structure the selectors need
-    // and styles.test.ts pins the rules themselves; the rendered look
-    // wants a look on the live demo.
+    // the scroll cue is a descendant of .wd-controls, which follows
+    // the screen in the deck — so the .wd-screen.dark ~ .wd-controls
+    // .wd-scroll-cue selector matches exactly when the screen is dark,
+    // and only then. jsdom does not compute shadow-DOM stylesheet
+    // rules (colour comes back `canvastext`), so this test pins the
+    // structure the selectors need and styles.test.ts pins the rules
+    // themselves; the rendered look wants a look on the live demo.
     const label = el.shadowRoot?.querySelector('.wd-section-label') as HTMLElement;
     const cue = el.shadowRoot?.querySelector('.wd-scroll-cue') as HTMLElement;
+    const controls = el.shadowRoot?.querySelector('.wd-controls') as HTMLElement;
     expect(screenEl(el).contains(label)).toBe(true);
-    expect(screenEl(el).nextElementSibling).toBe(cue);
+    expect(controls.contains(cue)).toBe(true);
+    const deckKids = Array.from(deckEl(el).children);
+    expect(deckKids.indexOf(controls)).toBeGreaterThan(deckKids.indexOf(screenEl(el)));
     for (const idx of [9, 10, 11, 12, 13, 14]) {
       el.jumpTo(idx);
       expect(screenEl(el).classList.contains('dark')).toBe(true);
@@ -886,30 +890,115 @@ describe('empty deck and scroll cue', () => {
   });
 });
 
-describe('scroll cue position (§7.4, issue #64)', () => {
-  it('the scroll cue sits at the bottom reserve, above the controls band', () => {
-    // jsdom does not apply Shadow DOM stylesheets to computed style,
-    // so the rule is asserted on the shipped CSS text — the same
-    // pattern as the top-left alignment tests. The cue used to sit
-    // at bottom: 0, inside the controls band, where the centred
-    // step-count pill covered the centred cue text.
-    const css = (createDeck('# T\n\n- One.\n').shadowRoot?.querySelector('#wd-default') as HTMLStyleElement).textContent ?? '';
+describe('scroll cue next to the pill (§7.4, issue #208)', () => {
+  function cueEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-scroll-cue') as HTMLElement;
+  }
+
+  function cssOf(el: WalkdownDeckElement): string {
+    return (el.shadowRoot?.querySelector('#wd-default') as HTMLStyleElement).textContent ?? '';
+  }
+
+  it('the cue lives in the controls band, immediately right of the step-count pill', () => {
+    const el = createDeck('# T\n\n- One.\n');
+    const controls = el.shadowRoot?.querySelector('.wd-controls') as HTMLElement;
+    const center = el.shadowRoot?.querySelector('.wd-controls-center') as HTMLElement;
+    const pill = el.shadowRoot?.querySelector('.wd-progress-text') as HTMLElement;
+    const cue = cueEl(el);
+    // The centre slot is the middle flex item of the row: Prev,
+    // then the wrapper, then the visually-hidden description,
+    // then Next.
+    expect(center.parentElement).toBe(controls);
+    expect(center.previousElementSibling?.classList.contains('wd-prev')).toBe(true);
+    expect(center.nextElementSibling?.id).toBe('wd-progress-desc');
+    // The pill is the wrapper's first child; the cue follows it.
+    expect(center.children[0]).toBe(pill);
+    expect(pill.nextElementSibling).toBe(cue);
+  });
+
+  it('the label is "Scroll" with an inline SVG down chevron', () => {
+    const el = createDeck('# T\n\n- One.\n');
+    const cue = cueEl(el);
+    expect(cue.querySelector('span')?.textContent).toBe('Scroll');
+    expect(cue.textContent).not.toContain('for more');
+    expect(cue.textContent).not.toContain('↓');
+    const svg = cue.querySelector('svg');
+    expect(svg).not.toBeNull();
+    expect(svg?.getAttribute('aria-hidden')).toBe('true');
+    expect(svg?.getAttribute('viewBox')).toBe('0 0 24 24');
+    expect(svg?.getAttribute('stroke')).toBe('currentColor');
+    expect(svg?.querySelector('path')?.getAttribute('d')).toBe('M6 9l6 6 6-6');
+    // No trace of the old strip text anywhere in the shipped CSS.
+    expect(DEFAULT_CSS).not.toContain('Scroll for more');
+  });
+
+  it('the pill stays centred: the cue hangs off the pill, out of the flex flow', () => {
+    // jsdom does not lay out, so the centring is pinned at the
+    // level it can be: the cue is absolutely positioned off the
+    // centre wrapper, whose only in-flow child is the pill — so
+    // the wrapper is exactly pill-wide and stays the centred
+    // middle slot, and the cue cannot push the pill left.
+    const el = createDeck('# T\n\n- One.\n');
+    const css = cssOf(el);
     const cueRule = css.slice(css.indexOf('.wd-scroll-cue {'), css.indexOf('.wd-scroll-cue--visible'));
-    expect(cueRule).toContain('bottom: var(--wd-reserve-bottom);');
-    expect(cueRule).not.toContain('bottom: 0;');
-    // The reserve is controls height + half-space clearance (§7.2),
-    // so the cue's text — one space above the cue's bottom edge —
-    // clears the top of the controls bar by 1.5× space at every
-    // width (12px at 360px, 17.5px at 768px, 24px at 1440px).
-    expect(DEFAULT_CSS).toContain('--wd-reserve-bottom: calc(var(--wd-control-size) + var(--wd-space, 8px) * 2.5);');
+    expect(cueRule).toContain('position: absolute;');
+    expect(cueRule).toContain('left: calc(100% + var(--wd-space) * 0.5);');
+    expect(cueRule).toContain('top: 50%;');
+    const centerRule = css.slice(css.indexOf('.wd-controls-center {'), css.indexOf('.wd-scroll-cue {'));
+    expect(centerRule).toContain('position: relative;');
+    // The cue is the wrapper's second child, after the pill —
+    // and the pill is the wrapper's only in-flow child, because
+    // the cue is absolute (above).
+    const center = el.shadowRoot?.querySelector('.wd-controls-center') as HTMLElement;
+    expect(center.children).toHaveLength(2);
+    expect(center.children[0].classList.contains('wd-progress-text')).toBe(true);
+    expect(center.children[1]).toBe(cueEl(el));
   });
 
-  it('the cue lifts above the Start over note at the end of the deck', () => {
-    expect(DEFAULT_CSS).toContain('.wd-deck--end .wd-scroll-cue {');
-    expect(DEFAULT_CSS).toContain('bottom: calc(var(--wd-reserve-bottom) + var(--wd-font-small) + 2px);');
+  it("the cue is the pill's height: the same vertical box, token for token", () => {
+    const el = createDeck('# T\n\n- One.\n');
+    const css = cssOf(el);
+    const cueRule = css.slice(css.indexOf('.wd-scroll-cue {'), css.indexOf('.wd-scroll-cue--visible'));
+    // Both pill rules together carry the pill's vertical box: the
+    // base rule has the font size, padding and border; the
+    // .wd-controls override adds the line-height.
+    const pillRules = css.slice(
+      css.indexOf('.wd-progress-text {'),
+      css.indexOf('.wd-progress-text[aria-expanded="true"]'),
+    );
+    // Same font size and line-height, same vertical padding, same
+    // 1px border — so under the shared border-box the two boxes
+    // are the same height at every width and zoom. The cue's
+    // border is transparent: bare text, not a second chip.
+    for (const decl of [
+      'font-size: var(--wd-font-small);',
+      'line-height: 1;',
+      'padding: calc(var(--wd-space) * 0.25)',
+    ]) {
+      expect(cueRule).toContain(decl);
+      expect(pillRules).toContain(decl);
+    }
+    expect(cueRule).toContain('border: 1px solid transparent;');
+    expect(pillRules).toContain('border: 1px solid var(--_wd-color-border);');
+    // And the cue carries no chip of its own: no background, no radius.
+    expect(cueRule).not.toContain('background:');
+    expect(cueRule).not.toContain('border-radius');
   });
 
-  it('at the end of a long last screen the cue and the end note are both visible, with the deck marked at-end', () => {
+  it('the strip is gone: no full-width cue, no fade, no end-note lift', () => {
+    const css = DEFAULT_CSS;
+    expect(css).not.toContain('.wd-deck--end .wd-scroll-cue');
+    expect(css).not.toContain('wd-deck--end');
+    expect(css).not.toContain('linear-gradient(to bottom, transparent, var(--_wd-color-bg) 80%)');
+    expect(css).not.toContain('linear-gradient(to bottom, transparent, #18181C 80%)');
+    const el = createDeck('# T\n\n- One.\n');
+    const cueRule = cssOf(el).slice(cssOf(el).indexOf('.wd-scroll-cue {'), cssOf(el).indexOf('.wd-scroll-cue--visible'));
+    expect(cueRule).not.toContain('bottom: var(--wd-reserve-bottom);');
+    expect(cueRule).not.toContain('left: 0;');
+    expect(cueRule).not.toContain('right: 0;');
+  });
+
+  it('at the end of a long last screen the cue and the end note are both visible, with no lift', () => {
     const long = 'word '.repeat(60);
     // The last screen reveals stepwise (without a marker it would
     // be a single step, and there would be no long last screen to
@@ -923,23 +1012,42 @@ describe('scroll cue position (§7.4, issue #64)', () => {
     Object.defineProperty(screen, 'scrollTop', { value: 0, configurable: true });
     screen.dispatchEvent(new window.Event('scroll'));
     // The end note shows (last step) and the cue shows (scrollable,
-    // not at the bottom) — the deck class is what lifts the cue
-    // above the note, so without it the two would overlap.
-    expect(deckEl(el).classList.contains('wd-deck--end')).toBe(true);
+    // not at the bottom). They cannot overlap any more: the note
+    // sits above the controls band and the cue sits inside it, so
+    // the lift — and the wd-deck--end class that drove it — are gone.
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(false);
-    expect((el.shadowRoot?.querySelector('.wd-scroll-cue') as HTMLElement).classList.contains('wd-scroll-cue--visible')).toBe(true);
+    expect(cueEl(el).classList.contains('wd-scroll-cue--visible')).toBe(true);
+    expect(deckEl(el).classList.contains('wd-deck--end')).toBe(false);
   });
 
-  it('away from the end the deck is not marked at-end, so the cue sits at the reserve', () => {
+  it('the cue stays visible with the pill while the bar is idle', () => {
     const el = createDeck(SAMPLE_DECK);
-    expect(progressText(el)).toBe('1 / 74');
-    expect(deckEl(el).classList.contains('wd-deck--end')).toBe(false);
-    expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(true);
+    // The deck starts idle under `auto` (issue #169): the bar is
+    // hidden from the first paint.
+    expect(deckEl(el).classList.contains('wd-deck--idle')).toBe(true);
+    const screen = screenEl(el);
+    Object.defineProperty(screen, 'scrollHeight', { value: 2000, configurable: true });
+    Object.defineProperty(screen, 'clientHeight', { value: 900, configurable: true });
+    Object.defineProperty(screen, 'scrollTop', { value: 0, configurable: true });
+    screen.dispatchEvent(new window.Event('scroll'));
+    expect(cueEl(el).classList.contains('wd-scroll-cue--visible')).toBe(true);
+    // The idle-hide rule names only the three buttons — the cue
+    // is not in it, so it stays with the pill while idle.
+    expect(DEFAULT_CSS).not.toContain('.wd-deck--idle .wd-controls .wd-scroll-cue');
+    expect(DEFAULT_CSS).not.toContain('.wd-deck--idle .wd-scroll-cue');
   });
 
-  it('an empty deck is not marked at-end', () => {
-    const el = createDeck('');
-    expect(deckEl(el).classList.contains('wd-deck--end')).toBe(false);
+  it('the cue is not a tap target, and the pill still opens the menu', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const cue = cueEl(el);
+    expect(cue.getAttribute('aria-hidden')).toBe('true');
+    const css = cssOf(el);
+    const cueRule = css.slice(css.indexOf('.wd-scroll-cue {'), css.indexOf('.wd-scroll-cue--visible'));
+    expect(cueRule).toContain('pointer-events: none;');
+    const pill = el.shadowRoot?.querySelector('.wd-progress-text') as HTMLButtonElement;
+    pill.click();
+    expect(deckEl(el).classList.contains('wd-deck--nav-open')).toBe(true);
+    expect(pill.getAttribute('aria-expanded')).toBe('true');
   });
 });
 
@@ -1317,10 +1425,17 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
   it('scroll cue height and padding derive from tokens (C5, C6)', () => {
     const el = createDeck('# T\n\n- One.\n');
     const css = cssOf(el);
-    expect(css).toContain('height: calc(var(--wd-font-small) * 2 + var(--wd-space));');
-    expect(css).toContain('padding-bottom: var(--wd-space);');
-    expect(css).not.toContain('height: 48px;');
-    expect(css).not.toContain('padding-bottom: 8px;');
+    const cueRule = css.slice(css.indexOf('.wd-scroll-cue {'), css.indexOf('.wd-scroll-cue--visible'));
+    // The strip's fixed height is gone with the strip (issue #208):
+    // the cue's height now comes from the same tokens as the pill —
+    // small font, quarter-space vertical padding, 1px border — so it
+    // matches the pill at every width and zoom without a number.
+    expect(cueRule).toContain('font-size: var(--wd-font-small);');
+    expect(cueRule).toContain('padding: calc(var(--wd-space) * 0.25) 0;');
+    expect(cueRule).toContain('border: 1px solid transparent;');
+    expect(cueRule).not.toContain('height: 24px;');
+    expect(cueRule).not.toContain('padding: 4px');
+    expect(css).not.toContain('height: calc(var(--wd-font-small) * 2 + var(--wd-space));');
   });
 
   it('control buttons derive from the clamp, with a 44px touch floor (C7, C8)', () => {
