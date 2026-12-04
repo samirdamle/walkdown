@@ -695,16 +695,16 @@ export const DEFAULT_CSS = `
   justify-content: space-between;
   padding: var(--wd-space) var(--wd-space-screen-x);
   z-index: 3;
-  /* visibility flips with no delay on the way back, so the
-     controls reappear the moment the idle class lifts and the
-     opacity fades in; the idle rule below delays it on the way
-     out, so the fade-out still plays before the buttons leave
-     the tab order (§6.5, issue #77). */
-  transition: opacity 300ms ease-out, visibility 0s;
   pointer-events: none;
 }
 .wd-controls button {
   pointer-events: auto;
+  /* visibility flips with no delay on the way back, so the
+     buttons reappear the moment the idle class lifts and the
+     opacity fades in; the idle rule below delays it on the way
+     out, so the fade-out still plays before the buttons leave
+     the tab order (§6.5, issue #77). */
+  transition: opacity 300ms ease-out, visibility 0s;
   /* Double-tap must not zoom the page (issue #144): manipulation
      disables double-tap-to-zoom on the buttons while keeping
      pinch zoom and panning, so the viewport meta stays untouched
@@ -817,16 +817,29 @@ export const DEFAULT_CSS = `
   white-space: nowrap !important;
 }
 
-/* Controls auto-hide on idle (§6.5, issue #169): hidden by
-   default, shown on pointer activity, hidden again after the
-   idle interval — on desktop and on touch, where a tap is the
-   show trigger. visibility: hidden — not opacity alone — so
-   the buttons leave the tab order while idle: a keyboard user
-   can never land on an invisible control. The visibility flips
-   only after the 300ms fade, so the fade still plays; hiding
-   changes neither the controls' height nor the bottom reserve
-   (§7.2). */
-.wd-deck--idle .wd-controls {
+/* Controls auto-hide on idle (§6.5, issue #169): the chevrons
+   and the pause control hide by default, shown on pointer
+   activity, hidden again after the idle interval — on desktop
+   and on touch. The step-count pill does NOT hide (issue
+   #201): it stays visible while idle — small, centred,
+   showing position — and it is the reveal path: tapping it
+   opens the section menu, which brings the full bar back.
+   The hide is retargeted from the .wd-controls container
+   onto the buttons because a child cannot override a parent's
+   opacity: 0 (opacity multiplies down the tree): a
+   visibility: visible on the pill would still have left it
+   invisible. The container itself stays visible — a
+   transparent strip with pointer-events: none, so that is
+   harmless — and its height never changes, so the bottom
+   reserve (§7.2) is unchanged.
+   visibility: hidden — not opacity alone — so the hidden
+   buttons leave the tab order while idle: a keyboard user can
+   never land on an invisible control (issue #77). The
+   visibility flips only after the 300ms fade, so the fade
+   still plays. */
+.wd-deck--idle .wd-controls button.wd-prev,
+.wd-deck--idle .wd-controls button.wd-next,
+.wd-deck--idle .wd-controls button.wd-auto-advance {
   opacity: 0;
   visibility: hidden;
   transition: opacity 300ms ease-out, visibility 0s 300ms;
@@ -837,7 +850,9 @@ export const DEFAULT_CSS = `
    by the deck class. Under auto there is no such rule: the
    idle timer runs on all pointers. */
 @media (pointer: coarse) {
-  .wd-deck--controls-always.wd-deck--idle .wd-controls { opacity: 1; visibility: visible; }
+  .wd-deck--controls-always.wd-deck--idle .wd-controls button.wd-prev,
+  .wd-deck--controls-always.wd-deck--idle .wd-controls button.wd-next,
+  .wd-deck--controls-always.wd-deck--idle .wd-controls button.wd-auto-advance { opacity: 1; visibility: visible; }
 }
 /* While idle the mouse cursor hides too (§6.5): the same idle
    state, the same goal — a clean screen while presenting. Not
@@ -853,7 +868,9 @@ export const DEFAULT_CSS = `
 /* While the menu is open the controls stay visible (§6.6): the
    menu is anchored to them, and hiding them would strand it —
    including focus returning to the indicator on close. */
-.wd-deck--nav-open .wd-controls { opacity: 1; visibility: visible; }
+.wd-deck--nav-open .wd-controls button.wd-prev,
+.wd-deck--nav-open .wd-controls button.wd-next,
+.wd-deck--nav-open .wd-controls button.wd-auto-advance { opacity: 1; visibility: visible; }
 
 /* --- Navigation menu (§6.6): First screen, Sections, Last screen.
    Bottom-anchored above the controls band: the bottom edge sits

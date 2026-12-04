@@ -1829,10 +1829,14 @@ describe('navigation menu (§6.6)', () => {
 
   it('the menu keeps the controls visible while it is open', () => {
     // Visible AND focusable: opacity alone would leave the
-    // controls opaque but unfocusable while the menu is open —
+    // buttons opaque but unfocusable while the menu is open —
     // including the indicator, which focus returns to on close
-    // (§6.5, issue #77).
-    expect(DEFAULT_CSS).toContain('.wd-deck--nav-open .wd-controls { opacity: 1; visibility: visible; }');
+    // (§6.5, issue #77). The override targets the same three
+    // buttons as the idle rule (§6.5, issue #201); the pill
+    // never hides, so it needs no override.
+    expect(DEFAULT_CSS).toContain(
+      '.wd-deck--nav-open .wd-controls button.wd-prev,\n.wd-deck--nav-open .wd-controls button.wd-next,\n.wd-deck--nav-open .wd-controls button.wd-auto-advance { opacity: 1; visibility: visible; }',
+    );
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
     expect(deckEl(el).classList.contains('wd-deck--nav-open')).toBe(true);
@@ -2339,15 +2343,20 @@ describe('idle auto-hide (§6.5, issue #77) and hidden by default (issue #169)',
     expect(isIdle(el)).toBe(true);
   });
 
-  it('a tap shows it and still navigates', () => {
+  it('a tap navigates without showing the bar', () => {
+    // The split (§6.5, issue #201): a tap walks the deck and
+    // the bar stays hidden while presenting — the pill is the
+    // reveal path, not the tap. The pill itself stays populated
+    // while idle: it shows the step count the walk just landed on.
     const el = idleDeck();
     expect(el.state.screenIndex).toBe(0);
     pointer(el, 'pointerdown', 700);
-    expect(isIdle(el)).toBe(false);
+    expect(isIdle(el)).toBe(true);
     pointer(el, 'pointerup', 700);
     // The hero has one step, so the tap walks to screen 2.
     expect(el.state.screenIndex).toBe(1);
-    expect(isIdle(el)).toBe(false);
+    expect(isIdle(el)).toBe(true);
+    expect(progressText(el)).toBe('2 / 74');
   });
 
   it('Tab re-shows the controls and re-arms the timer', () => {
@@ -2446,13 +2455,17 @@ describe('idle auto-hide (§6.5, issue #77) and hidden by default (issue #169)',
     }
   });
 
-  it('under auto the bar hides on touch after idle too', () => {
+  it('under auto a tap on touch does not show the bar either', () => {
+    // The coarse-pointer case of the same split (§6.5, issue
+    // #201): under `auto` the timer runs on touch too, and a
+    // tap navigates without revealing the bar — the pill is
+    // the reveal path on touch, not the tap.
     const restore = stubCoarsePointer();
     try {
       const el = idleDeck();
       expect(isIdle(el)).toBe(true);
       pointer(el, 'pointerdown', 700);
-      expect(isIdle(el)).toBe(false);
+      expect(isIdle(el)).toBe(true);
       vi.advanceTimersByTime(2500);
       expect(isIdle(el)).toBe(true);
     } finally {
@@ -2521,15 +2534,31 @@ describe('idle auto-hide (§6.5, issue #77) and hidden by default (issue #169)',
     expect(isIdle(el)).toBe(true);
   });
 
+  it('tapping the pill while idle opens the menu and shows the bar', () => {
+    // The pill is the reveal path (§6.5, issue #201): it stays
+    // visible while idle, and tapping it opens the section
+    // menu and brings the full bar back through the menu-open
+    // path (onOpen re-arms the idle timer).
+    const el = idleDeck();
+    expect(isIdle(el)).toBe(true);
+    indicator(el).click();
+    expect(navMenu(el).hidden).toBe(false);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('true');
+    expect(isIdle(el)).toBe(false);
+  });
+
   it('the Pause control hides with the bar', () => {
     // The auto-advance Pause / Resume button (§6.8) is part
     // of the nav bar unit: it lives inside .wd-controls, so
     // the idle rule hides it with the rest of the row. The
     // consequence is stated in the PR: a kiosk deck with its
-    // bar hidden gives no visible pause control — any pointer
-    // activity (or Tab) reveals the bar and the control
-    // with it. No new keyboard shortcut for pause is added
-    // here; that would be scope creep.
+    // bar hidden gives no visible pause control — a mouse move
+    // (or Tab) reveals the bar and the control with it, and on
+    // touch the pill is the reveal path: a tap does not bring
+    // it back (§6.5, issue #201). No new keyboard shortcut for
+    // pause is added here; that would be scope creep. `P`
+    // still toggles the same latched pause while the bar is
+    // hidden (issue #190), pinned by its own test.
     const el = aaIdleDeck();
     expect(controlsEl(el).contains(autoAdvanceBtn(el))).toBe(true);
     expect(autoAdvanceBtn(el).hidden).toBe(false);
@@ -2537,6 +2566,11 @@ describe('idle auto-hide (§6.5, issue #77) and hidden by default (issue #169)',
     el.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true }));
     expect(isIdle(el)).toBe(false);
     expect(autoAdvanceBtn(el).hidden).toBe(false);
+    // It hides again — and a tap does not bring it back.
+    vi.advanceTimersByTime(2500);
+    expect(isIdle(el)).toBe(true);
+    pointer(el, 'pointerdown', 700);
+    expect(isIdle(el)).toBe(true);
   });
 });
 

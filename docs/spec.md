@@ -986,24 +986,31 @@ Let the current state be `(s, k)` — screen *s*, step *k* — with
   only on decks that configure auto-advance, parked left of
   Next so the three-slot row keeps its layout.
 - Controls auto-hide on idle (§6.5, issue #169): the nav bar
-  — Previous / Next plus the N-of-M pill, one unit — is
-  hidden by default: the deck starts idle (`wd-deck--idle`
-  on load), on desktop and on touch. Pointer activity shows
-  it — a mouse move, or a tap / pointerdown on the screen —
-  and it hides again 2.5s after the last pointer activity.
-  The idle timer runs on all pointers: the old reason for
-  exempting touch ("no hover to bring them back") no longer
-  holds, because a tap is now a show trigger.
+  is hidden by default: the deck starts idle (`wd-deck--idle`
+  on load), on desktop and on touch. Only the Previous / Next
+  chevrons and the Pause / Resume control hide (issue #201) —
+  the N-of-M pill stays visible while idle: small, centred,
+  showing position, and it is the reveal path — tapping it
+  opens the section menu, which brings the full bar back. A
+  mouse move shows the bar; a tap on the screen does NOT — it
+  navigates and the bar stays hidden while presenting. The bar
+  hides again 2.5s after the last pointer activity. The idle
+  timer runs on all pointers: the old reason for exempting
+  touch ("no hover to bring them back") no longer holds,
+  because the pill is the reveal path on touch.
 - Frontmatter `controls: always` (§2.1) keeps the old
   behaviour: visible on load, auto-hide after idle on
   desktop, never auto-hide on touch. The default is `auto`.
-- While idle-hidden the controls MUST NOT be focusable:
-  they are `visibility: hidden` — not merely transparent —
-  so Tab skips them and no invisible focus ring can land on
-  them. The hide is still a 300ms opacity fade (visibility
-  flips only after the fade completes), and the controls
-  keep their height while hidden, so the bottom reserve
-  (§7.2) is unchanged.
+- While idle-hidden the hidden controls MUST NOT be
+  focusable: the chevrons and the pause control are
+  `visibility: hidden` — not merely transparent — so Tab
+  skips them and no invisible focus ring can land on them.
+  The pill stays visible and stays in the tab order: it is a
+  visible button, and Tab reaches it like any other button.
+  The hide is still a 300ms opacity fade (visibility flips
+  only after the fade completes), and the controls keep their
+  height while hidden, so the bottom reserve (§7.2) is
+  unchanged.
 - Keyboard use re-shows the controls only through Tab and
   focus: Tab, and any focus entering the deck, re-arms the
   idle timer (issue #77 — a keyboard user tabbing through an
@@ -1019,9 +1026,10 @@ Let the current state be `(s, k)` — screen *s*, step *k* — with
   the nav bar unit: it hides with the bar. The consequence is
   plain — a kiosk deck auto-advancing with its bar hidden
   gives no visible pause control — and the remedy is the
-  same as the bar's: any pointer activity (or Tab) reveals
-  the bar and the control with it. The keyboard remedy is
-  `P` (§6.1, issue #190): it toggles the same latched pause
+  same as the bar's: a mouse move (or Tab) reveals the bar
+  and the control with it, and on touch tapping the pill
+  opens the menu and brings the bar back. The keyboard remedy
+  is `P` (§6.1, issue #190): it toggles the same latched pause
   as the button, works while the bar is hidden, and — like
   the navigation keys — does NOT reveal the bar.
 - The progress indicator shows steps, not screens (§1.3):
@@ -1038,7 +1046,9 @@ through it — the way Start and End are reached on screen.
   the menu; clicking it again closes it. `/` opens it from
   the keyboard (§6.1) — only when focus is not on a
   control, so `/` still types in an input. Opening from a
-  hidden bar shows the bar (§6.5). The trigger is a
+  hidden bar shows the bar (§6.5). The indicator stays
+  visible while the bar is idle-hidden (§6.5, issue #201):
+  it is the way back to the bar on touch. The trigger is a
   real `<button>` with `aria-haspopup="menu"` and
   `aria-expanded` reflecting the menu's state.
 - **Accessible name (WCAG 2.5.3 Label in Name, issue #82):**
@@ -1453,11 +1463,11 @@ means paging through or opening the menu.
   cancelling key.
 - **Feedback:** the pending number shows in a small pill
   of its own (`.wd-jump`), bottom-centred above the
-  controls band — NOT in the progress pill: the bar hides
-  by default (§6.5), so a pending number in the pill would
-  be invisible exactly while the presenter is typing it,
-  and revealing the bar on a digit would re-hide after the
-  2.5s idle interval while the number is still pending.
+  controls band — NOT in the progress pill: the progress
+  pill keeps showing the step count, and a typed number
+  would overwrite it. The jump indicator is visible while
+  typing whether or not the bar is showing — a digit never
+  reveals the bar (§6.5).
   The indicator is `role="status"` (the polite live
   region, §8 of the accessibility guide): a screen reader
   announces the digits as they are typed, at the next
