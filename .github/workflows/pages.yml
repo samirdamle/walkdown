@@ -4,6 +4,15 @@ name: Deploy demo to GitHub Pages
 # ../packages/core/dist/ and ../packages/renderer/dist/, and dist/ is
 # gitignored — so the build must run here, in CI, and only the staged
 # _site/ tree is deployed. No application code changes in this file.
+#
+# Two jobs, not one — the split is the point (2026-12-04): a single job
+# that builds, uploads and deploys can never be re-run, because re-running
+# it re-executes the upload and leaves two `github-pages` artifacts, which
+# the `deploy-pages` step refuses (seen on run 46753379762, 2026-12-01:
+# "Multiple artifacts named 'github-pages' were unexpectedly found for
+# this workflow run. Artifact count is 2."). With the jobs split, a failed
+# deploy is recovered by re-running the deploy job alone: it reuses the
+# artifact the build job already uploaded, and never uploads a second one.
 on:
   push:
     branches: [main]
@@ -24,10 +33,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Check out
@@ -62,6 +68,13 @@ jobs:
         with:
           path: _site
 
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
