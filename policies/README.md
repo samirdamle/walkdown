@@ -119,8 +119,14 @@ an error.
 
 Before emitting variables, the layout engine MUST assert:
 
-- Column width is at least `--wd-panel-min-width` (240px);
-  otherwise it drops a column.
+- Column width is at least `--wd-panel-min-width` (260px
+  preferred, 240px absolute floor), measured on the width
+  the columns actually occupy — the content width minus the
+  gaps between columns, divided by the count (issue #200);
+  otherwise it drops a column. On a portrait tablet (height
+  > width, width ≤ `--wd-portrait-single-col-max-width`,
+  1024px) the column count is 1, whatever the width rule
+  would allow.
 - Column count is at most `--wd-cols-max` (3); content width is
   uncapped — the content fills the container width minus screen
   padding.

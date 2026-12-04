@@ -200,7 +200,8 @@ stylesheets:
   largest column count the layout may use, 1–4. It is a
   maximum, not an exact count — a narrow container still
   falls back by width, so `columns: 4` on a phone renders one
-  column. It is a top-level key, NOT part of `defaults:` (a
+  column, and a portrait tablet renders one column whatever
+  the author's maximum is (§7.2 rule 3). It is a top-level key, NOT part of `defaults:` (a
   `columns` key inside `defaults:` MUST be ignored). A
   Section marker (§2.4) or a screen marker (§4.1) may
   override it per Section or per screen; a malformed value
@@ -602,7 +603,9 @@ Rules:
   layout still picks the largest count up to it where each
   column stays above the minimum readable width, so
   `columns: 4` on a phone renders one column and a 2-panel
-  screen never renders more than two. It cascades like the
+  screen never renders more than two. A portrait tablet also
+  renders one column whatever the author's maximum is (§7.2
+  rule 3). It cascades like the
   reveal settings (§4.3): frontmatter `columns:` (§2.1) sets
   the deck default, a Section marker's `columns:` (§2.4) the
   Section's, a screen marker's `columns:` the screen's —
@@ -983,24 +986,31 @@ Let the current state be `(s, k)` — screen *s*, step *k* — with
   only on decks that configure auto-advance, parked left of
   Next so the three-slot row keeps its layout.
 - Controls auto-hide on idle (§6.5, issue #169): the nav bar
-  — Previous / Next plus the N-of-M pill, one unit — is
-  hidden by default: the deck starts idle (`wd-deck--idle`
-  on load), on desktop and on touch. Pointer activity shows
-  it — a mouse move, or a tap / pointerdown on the screen —
-  and it hides again 2.5s after the last pointer activity.
-  The idle timer runs on all pointers: the old reason for
-  exempting touch ("no hover to bring them back") no longer
-  holds, because a tap is now a show trigger.
+  is hidden by default: the deck starts idle (`wd-deck--idle`
+  on load), on desktop and on touch. Only the Previous / Next
+  chevrons and the Pause / Resume control hide (issue #201) —
+  the N-of-M pill stays visible while idle: small, centred,
+  showing position, and it is the reveal path — tapping it
+  opens the section menu, which brings the full bar back. A
+  mouse move shows the bar; a tap on the screen does NOT — it
+  navigates and the bar stays hidden while presenting. The bar
+  hides again 2.5s after the last pointer activity. The idle
+  timer runs on all pointers: the old reason for exempting
+  touch ("no hover to bring them back") no longer holds,
+  because the pill is the reveal path on touch.
 - Frontmatter `controls: always` (§2.1) keeps the old
   behaviour: visible on load, auto-hide after idle on
   desktop, never auto-hide on touch. The default is `auto`.
-- While idle-hidden the controls MUST NOT be focusable:
-  they are `visibility: hidden` — not merely transparent —
-  so Tab skips them and no invisible focus ring can land on
-  them. The hide is still a 300ms opacity fade (visibility
-  flips only after the fade completes), and the controls
-  keep their height while hidden, so the bottom reserve
-  (§7.2) is unchanged.
+- While idle-hidden the hidden controls MUST NOT be
+  focusable: the chevrons and the pause control are
+  `visibility: hidden` — not merely transparent — so Tab
+  skips them and no invisible focus ring can land on them.
+  The pill stays visible and stays in the tab order: it is a
+  visible button, and Tab reaches it like any other button.
+  The hide is still a 300ms opacity fade (visibility flips
+  only after the fade completes), and the controls keep their
+  height while hidden, so the bottom reserve (§7.2) is
+  unchanged.
 - Keyboard use re-shows the controls only through Tab and
   focus: Tab, and any focus entering the deck, re-arms the
   idle timer (issue #77 — a keyboard user tabbing through an
@@ -1016,9 +1026,10 @@ Let the current state be `(s, k)` — screen *s*, step *k* — with
   the nav bar unit: it hides with the bar. The consequence is
   plain — a kiosk deck auto-advancing with its bar hidden
   gives no visible pause control — and the remedy is the
-  same as the bar's: any pointer activity (or Tab) reveals
-  the bar and the control with it. The keyboard remedy is
-  `P` (§6.1, issue #190): it toggles the same latched pause
+  same as the bar's: a mouse move (or Tab) reveals the bar
+  and the control with it, and on touch tapping the pill
+  opens the menu and brings the bar back. The keyboard remedy
+  is `P` (§6.1, issue #190): it toggles the same latched pause
   as the button, works while the bar is hidden, and — like
   the navigation keys — does NOT reveal the bar.
 - The progress indicator shows steps, not screens (§1.3):
@@ -1035,7 +1046,9 @@ through it — the way Start and End are reached on screen.
   the menu; clicking it again closes it. `/` opens it from
   the keyboard (§6.1) — only when focus is not on a
   control, so `/` still types in an input. Opening from a
-  hidden bar shows the bar (§6.5). The trigger is a
+  hidden bar shows the bar (§6.5). The indicator stays
+  visible while the bar is idle-hidden (§6.5, issue #201):
+  it is the way back to the bar on touch. The trigger is a
   real `<button>` with `aria-haspopup="menu"` and
   `aria-expanded` reflecting the menu's state.
 - **Accessible name (WCAG 2.5.3 Label in Name, issue #82):**
@@ -1450,11 +1463,11 @@ means paging through or opening the menu.
   cancelling key.
 - **Feedback:** the pending number shows in a small pill
   of its own (`.wd-jump`), bottom-centred above the
-  controls band — NOT in the progress pill: the bar hides
-  by default (§6.5), so a pending number in the pill would
-  be invisible exactly while the presenter is typing it,
-  and revealing the bar on a digit would re-hide after the
-  2.5s idle interval while the number is still pending.
+  controls band — NOT in the progress pill: the progress
+  pill keeps showing the step count, and a typed number
+  would overwrite it. The jump indicator is visible while
+  typing whether or not the bar is showing — a digit never
+  reveals the bar (§6.5).
   The indicator is `role="status"` (the polite live
   region, §8 of the accessibility guide): a screen reader
   announces the digits as they are typed, at the next
@@ -1627,16 +1640,30 @@ lengths, container size) → CSS variables + column count. It MUST:
    in a page, a card, or an iframe and still adapt).
 2. Count panels; measure their content length (characters /
    lines, image aspect if present).
-3. Choose a column count: the largest *c* such that each column
-   stays above a minimum readable width (~240–280 CSS px for
+3. Choose a column count: the largest *c* such that each
+   column's rendered width — the content width minus the gaps
+   between columns, divided by *c* — stays above the minimum
+   readable width (260px preferred, ~240–280 CSS px range for
    text panels, less for short labels), the row count stays
    reasonable, and *c* does not exceed the screen's maximum
-   columns — the author's `columns:` (§4.2), default 3.
+   columns — the author's `columns:` (§4.2), default 3. The
+   minimum is measured on the width the columns actually
+   occupy, not on the full container width: padding and gaps
+   come off first, so a column count that would leave panels
+   below the minimum is never chosen (issue #200 — before
+   this, 820px rendered three 233px columns, below the
+   minimum the rule claimed to enforce). When the container
+   is portrait (height > width) and its width is at most the
+   `--wd-portrait-single-col-max-width` token (1024px,
+   Proposal), the count is 1 — a portrait tablet reads one
+   wide column instead of two or three narrow ones (issue
+   #200). The portrait cap composes with the author's
+   maximum: the effective maximum is the smaller of the two.
    Reference arrangements (not hard rules — the engine MUST
    produce these at the stated sizes, and SHOULD generalise
    from them): 3 panels → 3 columns on wide,
-   1 column on narrow. 6 panels → 3×2 on wide, 2×3 on medium,
-   1×6 on narrow.
+   1 column on narrow. 6 panels → 3×2 on wide, 2×3 on medium
+   landscape, 1×6 on narrow — and 1×6 on portrait tablets.
 4. Choose a type scale: the largest body size that fits the
    *total* content of the screen — all panels, visible or not
    yet revealed — in the container (content-fit — the fit is

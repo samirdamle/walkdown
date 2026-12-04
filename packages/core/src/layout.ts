@@ -60,6 +60,7 @@ import {
   PAD_PANEL_PX,
   PAD_PANEL_VW,
   PANEL_MIN_WIDTH_PX,
+  PORTRAIT_SINGLE_COL_MAX_WIDTH_PX,
   RADIUS_MAX_PX,
   RADIUS_MIN_PX,
   RADIUS_PX,
@@ -434,7 +435,7 @@ export function titleFactor(panelCount: number): number {
 }
 
 /**
- * Column count (§7.2, issue #154): the largest c such that each
+ * Column count (§7.2, issue #154, issue #200): the largest c such that each
  * column stays above the minimum readable width (260px), capped
  * at `maxColumns` and at the panel count. `maxColumns` is the
  * author's `columns:` (1–4) when the parser resolved one, else
@@ -443,11 +444,22 @@ export function titleFactor(panelCount: number): number {
  * reproduces the reference arrangements at the default cap:
  * 3 panels → 3 columns wide, 1 column narrow; 6 panels → 3×2
  * wide, 2×3 medium, 1×6 narrow.
+ *
+ * The minimum applies to the width the columns actually occupy
+ * (issue #200): `contentWidth` is the container minus screen
+ * padding, and each column also pays its share of the panel
+ * gaps, so the test is `(contentWidth − (c − 1) × gap) / c`.
+ * The old rule divided the FULL container width, so screen
+ * padding and gaps — ~74px at iPad widths — never counted:
+ * at 820px it allowed 3 columns of 235px panels, below the
+ * minimum the rule claims to enforce. With the honest divisor
+ * the 2→3 column threshold moves from 780px to 905px (the
+ * band between them is where the behaviour changes).
  */
-export function columnCount(containerWidth: number, panelCount: number, maxColumns: number = COLS_MAX): number {
+export function columnCount(contentWidth: number, gapPanelPx: number, panelCount: number, maxColumns: number = COLS_MAX): number {
   const max = Math.min(maxColumns, Math.max(1, panelCount));
   for (let c = max; c >= 1; c--) {
-    if (containerWidth / c >= PANEL_MIN_WIDTH_PX) return c;
+    if ((contentWidth - (c - 1) * gapPanelPx) / c >= PANEL_MIN_WIDTH_PX) return c;
   }
   return 1;
 }
@@ -537,19 +549,13 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   // one column, however wide the container — and the fit below
   // sizes the type for the longest panel alone.
   const isStack = input.isStack ?? false;
-  // Author column cap (issue #154): the screen's resolved
-  // `maxColumns` replaces the token default (3) as the cap
-  // `columnCount` starts from — the width and panel-count
-  // clamps still apply below it.
-  const columns = isStack ? 1 : columnCount(width, panelCount, input.maxColumns);
-
+  // The column decision needs the spacing first (issue #200):
+  // the minimum now applies to the width the columns actually
+  // occupy — content width minus gaps — so the gap and the
+  // screen padding are computed before the columns, not after.
   const gapPanelPx = round1(clampPx(GAP_PANEL_MIN_PX, GAP_PANEL_VW * vw + GAP_PANEL_PX, GAP_PANEL_MAX_PX));
   const padPanelPx = round1(clampPx(PAD_PANEL_MIN_PX, PAD_PANEL_VW * vw + PAD_PANEL_PX, PAD_PANEL_MAX_PX));
-  const spacePx = spaceUnitPx(width);
-  const gapTitlePx = round1(clampPx(GAP_TITLE_MIN_PX, GAP_TITLE_VW * vw + GAP_TITLE_PX, GAP_TITLE_MAX_PX));
-  const radiusPx = round1(clampPx(RADIUS_MIN_PX, RADIUS_VW * vw + RADIUS_PX, RADIUS_MAX_PX));
   const screenPadXPx = round1(clampPx(SPACE_SCREEN_X_MIN_PX, SPACE_SCREEN_X_VW * vw + SPACE_SCREEN_X_PX, SPACE_SCREEN_X_MAX_PX));
-  const screenPadYPx = round1(clampPx(SPACE_SCREEN_Y_MIN_PX, SPACE_SCREEN_Y_VH * vh + SPACE_SCREEN_Y_PX, SPACE_SCREEN_Y_MAX_PX));
 
   // No content-width cap (issue #133): the content fills the
   // container width minus screen padding, so a projected deck
@@ -559,6 +565,31 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   // readable width (260px), so the layout bounds are the
   // column cap and the type ceilings, not a width cap.
   const contentWidth = width - 2 * screenPadXPx;
+  // Portrait single column (§7.2, issue #200): a portrait
+  // container (height > width) at or below the token width
+  // (1024px — every iPad in portrait) renders one column.
+  // Vertical space is abundant in portrait, so stacked
+  // full-width panels read far better than the narrow columns
+  // the width rule would allow (at 820px: 3 columns of 235px
+  // panels, 2–3 words per line). The cap composes with the
+  // author's `columns:` maximum — the effective cap is the
+  // smaller of the two — so a `columns: 4` screen on a
+  // portrait tablet still falls back to one column. Above the
+  // token width, portrait screens use the width rule unchanged.
+  const isPortraitSingleColumn = height > width && width <= PORTRAIT_SINGLE_COL_MAX_WIDTH_PX;
+  // Author column cap (issue #154): the screen's resolved
+  // `maxColumns` replaces the token default (3) as the cap
+  // `columnCount` starts from — the width and panel-count
+  // clamps still apply below it.
+  const authorMax = input.maxColumns ?? COLS_MAX;
+  const maxColumns = isPortraitSingleColumn ? Math.min(authorMax, 1) : authorMax;
+  const columns = isStack ? 1 : columnCount(contentWidth, gapPanelPx, panelCount, maxColumns);
+
+  const spacePx = spaceUnitPx(width);
+  const gapTitlePx = round1(clampPx(GAP_TITLE_MIN_PX, GAP_TITLE_VW * vw + GAP_TITLE_PX, GAP_TITLE_MAX_PX));
+  const radiusPx = round1(clampPx(RADIUS_MIN_PX, RADIUS_VW * vw + RADIUS_PX, RADIUS_MAX_PX));
+  const screenPadYPx = round1(clampPx(SPACE_SCREEN_Y_MIN_PX, SPACE_SCREEN_Y_VH * vh + SPACE_SCREEN_Y_PX, SPACE_SCREEN_Y_MAX_PX));
+
   const columnWidth = Math.max(1, (contentWidth - (columns - 1) * gapPanelPx) / columns);
 
   // Content-fit body size (§2.2): the fit runs on ALL panels'

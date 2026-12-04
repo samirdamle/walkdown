@@ -373,12 +373,19 @@ describe('theme vars in a stylesheet layer (issue #75)', () => {
 });
 
 describe('idle auto-hide (§6.5, issue #77)', () => {
-  it('idle-hidden controls leave the tab order after the fade', () => {
+  it('idle-hidden buttons leave the tab order after the fade', () => {
     // The idle rule hides with visibility, delayed until the
     // 300ms fade completes, so the fade still plays; the base
-    // rule flips visibility back with no delay, so the controls
+    // rule flips visibility back with no delay, so the buttons
     // reappear the moment the idle class lifts.
-    const idle = /\.wd-deck--idle \.wd-controls \{[^}]*\}/.exec(DEFAULT_CSS);
+    // The rule targets the chevrons and the pause control, not
+    // the `.wd-controls` container (§6.5, issue #201): the
+    // pill stays visible while idle, and a child cannot
+    // override a parent's `opacity: 0`.
+    const idle =
+      /\.wd-deck--idle \.wd-controls button\.wd-prev,\s*\.wd-deck--idle \.wd-controls button\.wd-next,\s*\.wd-deck--idle \.wd-controls button\.wd-auto-advance \{[^}]*\}/.exec(
+        DEFAULT_CSS,
+      );
     expect(idle).not.toBeNull();
     expect(idle![0]).toContain('opacity: 0;');
     expect(idle![0]).toContain('visibility: hidden;');
@@ -386,17 +393,29 @@ describe('idle auto-hide (§6.5, issue #77)', () => {
     expect(DEFAULT_CSS).toContain('transition: opacity 300ms ease-out, visibility 0s;');
   });
 
-  it('the menu-open and touch overrides keep the controls visible and focusable', () => {
+  it('the pill stays visible while idle — it is the reveal path', () => {
+    // No idle rule may touch the container or the pill (§6.5,
+    // issue #201): the pill is the way back to the bar on
+    // touch, so it must never be hidden by the idle state.
+    expect(DEFAULT_CSS).not.toContain('.wd-deck--idle .wd-controls {');
+    expect(DEFAULT_CSS).not.toMatch(/\.wd-deck--idle [^{]*\.wd-progress-text/);
+  });
+
+  it('the menu-open and touch overrides keep the buttons visible and focusable', () => {
     // Either override must restore both properties: opacity
-    // alone would leave the controls opaque but unfocusable
+    // alone would leave the buttons opaque but unfocusable
     // while the menu is open, or on touch. The touch override
     // is mode-scoped (issue #169): it applies only under
     // `controls: always`, via the deck class — under `auto`
-    // a tap is the show trigger, so the idle timer runs on
-    // touch too and there is no exemption to keep.
-    expect(DEFAULT_CSS).toContain('.wd-deck--nav-open .wd-controls { opacity: 1; visibility: visible; }');
+    // there is no exemption to keep: the pill is the reveal
+    // path on touch (issue #201), so the idle timer runs on
+    // touch too. Both overrides target the same three buttons
+    // as the idle rule.
     expect(DEFAULT_CSS).toContain(
-      '.wd-deck--controls-always.wd-deck--idle .wd-controls { opacity: 1; visibility: visible; }',
+      '.wd-deck--nav-open .wd-controls button.wd-prev,\n.wd-deck--nav-open .wd-controls button.wd-next,\n.wd-deck--nav-open .wd-controls button.wd-auto-advance { opacity: 1; visibility: visible; }',
+    );
+    expect(DEFAULT_CSS).toContain(
+      '.wd-deck--controls-always.wd-deck--idle .wd-controls button.wd-prev,\n  .wd-deck--controls-always.wd-deck--idle .wd-controls button.wd-next,\n  .wd-deck--controls-always.wd-deck--idle .wd-controls button.wd-auto-advance { opacity: 1; visibility: visible; }',
     );
     expect(DEFAULT_CSS.split('visibility: visible;').length - 1).toBe(2);
   });
