@@ -13,27 +13,32 @@ describe('examples/walkdown-itself.md', () => {
   const deck = parseDeck(SAMPLE_DECK);
   const screens = flatScreens(deck);
 
-  it('parses to 21 screens in 5 Sections', () => {
-    expect(screens).toHaveLength(21);
+  it('parses to 22 screens in 5 Sections', () => {
+    expect(screens).toHaveLength(22);
     expect(deck.sections.map((s) => s.title)).toEqual(['Intro', 'How it works', 'Walking', 'Customize', 'Examples']);
-    expect(deck.sections.map((s) => s.screens.length)).toEqual([3, 4, 2, 6, 6]);
+    expect(deck.sections.map((s) => s.screens.length)).toEqual([3, 4, 2, 6, 7]);
   });
 
-  it('parses to 71 panels and 71 steps', () => {
+  it('parses to 74 panels and 74 steps', () => {
     const panelCount = screens.reduce((sum, s) => sum + s.panels.length, 0);
-    expect(panelCount).toBe(71);
-    expect(totalSteps(deck)).toBe(71);
+    expect(panelCount).toBe(74);
+    expect(totalSteps(deck)).toBe(74);
   });
 
   it('the hero screen carries speaker notes; no other screen does (issue #162)', () => {
     expect(screens[0]?.notes).toBe(
       'Welcome the room: this deck explains Walkdown itself. The whole deck is one Markdown file — this screen is its first line.',
     );
-    expect(screens.slice(1).map((s) => s.notes)).toEqual(Array(20).fill(undefined));
+    expect(screens.slice(1).map((s) => s.notes)).toEqual(Array(21).fill(undefined));
+  });
+
+  it('the title screen carries a background image; no other screen does (issue #166)', () => {
+    expect(screens[0]?.background).toEqual({ kind: 'image', value: './images/title-bg.svg' });
+    expect(screens.slice(1).map((s) => s.background)).toEqual(Array(21).fill(undefined));
   });
 
   it('has the right panel counts per screen', () => {
-    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 3, 3, 4, 4, 3, 3, 3, 3, 3, 3, 2, 3]);
+    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 3, 3, 4, 4, 3, 3, 3, 3, 3, 3, 2, 3, 3]);
   });
 
   it('has the right screen titles', () => {
@@ -59,6 +64,7 @@ describe('examples/walkdown-itself.md', () => {
       'A screen of its own',
       'Back to default',
       'Built in themes',
+      'One panel, standing out',
     ]);
   });
 
@@ -66,6 +72,8 @@ describe('examples/walkdown-itself.md', () => {
     expect(deck.title).toBe('Walkdown');
     expect(deck.author).toBe('Samir Damle');
     expect(deck.theme).toBe('ocean');
+    // No `controls:` in the deck: the demo runs on the default.
+    expect(deck.controls).toBe('auto');
     expect(deck.stylesheets).toEqual([
       'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;700&display=swap',
       './walkdown-theme.css',
@@ -262,7 +270,7 @@ describe('examples/walkdown-itself.md', () => {
     expect(deck.styles).toContain('!important');
   });
 
-  it('the Examples section adds six screens, and only the showcase one carries a class (issue #155)', () => {
+  it('the Examples section adds seven screens, and only the showcase one carries a screen class (issue #155)', () => {
     expect(deck.sections[4]?.title).toBe('Examples');
     expect(deck.sections[4]?.screens.map((s) => s.title)).toEqual([
       'Links in the text',
@@ -271,8 +279,9 @@ describe('examples/walkdown-itself.md', () => {
       'A screen of its own',
       'Back to default',
       'Built in themes',
+      'One panel, standing out',
     ]);
-    expect(deck.sections[4]?.screens.map((s) => s.panels.length)).toEqual([3, 3, 3, 3, 2, 3]);
+    expect(deck.sections[4]?.screens.map((s) => s.panels.length)).toEqual([3, 3, 3, 3, 2, 3, 3]);
     // The Examples section sets no class of its own: the first
     // three screens, the revert screen and the themes screen
     // carry none, and the showcase screen's class is its own.
@@ -280,11 +289,37 @@ describe('examples/walkdown-itself.md', () => {
     expect(screens[18]?.classNames).toEqual(['showcase']);
     expect(screens[19]?.classNames).toEqual([]);
     expect(screens[20]?.classNames).toEqual([]);
+    expect(screens[21]?.classNames).toEqual([]);
     // Deck defaults apply to the whole section (step, fade-in,
     // 500ms) — the showcase screen's marker sets only its class.
     expect(screens[18]?.reveal).toEqual({ mode: 'step', sequence: [0, 1, 2], effect: 'fade-in', durationMs: 500, direction: 'left' });
     expect(screens[19]?.reveal).toEqual({ mode: 'step', sequence: [0, 1], effect: 'fade-in', durationMs: 500, direction: 'left' });
     expect(screens[20]?.reveal).toEqual({ mode: 'step', sequence: [0, 1, 2], effect: 'fade-in', durationMs: 500, direction: 'left' });
+    expect(screens[21]?.reveal).toEqual({ mode: 'step', sequence: [0, 1, 2], effect: 'fade-in', durationMs: 500, direction: 'left' });
+  });
+
+  it('the per-panel screen dims every panel and highlights exactly one, by its own class (issue #165)', () => {
+    const screen = screens[21];
+    expect(screen?.title).toBe('One panel, standing out');
+    expect(screen?.panels).toHaveLength(3);
+    // The screen's `panel-class: dimmed` lands on all three
+    // panels; the middle panel's own `class: highlight` — an
+    // inline marker on the bullet — composes after it, and the
+    // neighbours carry no trace of it.
+    expect(screen?.panels.map((p) => p.classNames)).toEqual([['dimmed'], ['dimmed', 'highlight'], ['dimmed']]);
+    // The marker never reaches the panel's text or HTML: the
+    // middle panel's words are its own copy, not the marker.
+    expect(screen?.panels[1]?.text).toContain('carries its own class');
+    expect(screen?.panels[1]?.blocks[0]?.html).not.toContain('<!--');
+    // The deck stylesheet defines both rules, the highlight
+    // after the dim — so on opacity, the property they both
+    // set, the panel's own class wins (equal specificity,
+    // later wins).
+    expect(deck.styles).toContain('.wd-panel.dimmed');
+    expect(deck.styles).toContain('opacity: 0.45;');
+    expect(deck.styles).toContain('.wd-panel.highlight');
+    expect(deck.styles.indexOf('.wd-panel.highlight')).toBeGreaterThan(deck.styles.indexOf('.wd-panel.dimmed'));
+    expect(deck.styles).toContain('opacity: 1;');
   });
 
   it('the built-in themes screen names the three new themes, and the deck itself runs on ocean (issue #164)', () => {

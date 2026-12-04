@@ -43,8 +43,9 @@
  *
  * The element is the orchestrator; each job lives in its own
  * module: `facts.ts` (derived deck facts), `nav-menu.ts` (the
- * §6.6 menu), `layout.ts` (layout + the font-fit measurement
- * pass), `gestures.ts` (swipe/tap), `effects.ts` (enter
+ * §6.6 menu), `overview.ts` (the §6.10 overview grid),
+ * `layout.ts` (layout + the font-fit measurement pass),
+ * `gestures.ts` (swipe/tap), `effects.ts` (enter
  * animations), `scroll.ts` (reveal auto-scroll), `render.ts`
  * (panel markup).
  */
@@ -69,8 +70,10 @@ import type { Deck, Panel, Screen, Theme, WalkState } from '@walkdown/core';
 import { animatePanelIn } from './effects.js';
 import { DeckFacts } from './facts.js';
 import { PointerTracker, isInteractiveTarget } from './gestures.js';
+import { ShortcutHelp } from './help.js';
 import { LayoutController } from './layout.js';
 import { NavMenu } from './nav-menu.js';
+import { OverviewGrid } from './overview.js';
 import { PresenterChannel, newPresenterChannelId, presenterPageUrl } from './presenter.js';
 import type { PresenterMessage } from './presenter.js';
 import { panelsHtml } from './render.js';
@@ -82,6 +85,12 @@ import { DEFAULT_CSS, themeVarsCss } from './styles.js';
 
 const IDLE_HIDE_MS = 2500;
 const SCROLL_STEP_FRACTION = 0.4;
+
+/** Pause / play icons for the auto-advance control (§6.8): inline SVGs like the chevrons (issue #145) — geometry exact, sized as a fraction of the button, never of the fitted body size. No aria-pressed: the label changes between Pause and Play, and the motion guide forbids both (a pressed "Play" would be announced). */
+const AUTO_ADVANCE_PAUSE_SVG =
+  '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg>';
+const AUTO_ADVANCE_PLAY_SVG =
+  '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l11 7-11 7"/></svg>';
 
 /** Focus inside the panels, recorded before a rebuild so it can be restored after it (§5, issue #79). */
 interface SavedPanelsFocus {
@@ -118,12 +127,20 @@ export class WalkdownDeckElement extends HTMLElement {
   private progressDescEl!: HTMLSpanElement;
   private prevBtn!: HTMLButtonElement;
   private nextBtn!: HTMLButtonElement;
+  private autoAdvanceBtn!: HTMLButtonElement;
   private navMenuEl!: HTMLDivElement;
+  /** The overview grid (`overview.ts`). */
+  private overviewEl!: HTMLDivElement;
+  /** The shortcut help overlay (`help.ts`). */
+  private helpEl!: HTMLDivElement;
   private scrollCueEl!: HTMLDivElement;
   private controlsEl!: HTMLDivElement;
+  /** The jump-by-number indicator (§6.11, issue #172). */
+  private jumpEl!: HTMLDivElement;
   private endNoteEl!: HTMLDivElement;
   private restartBtn!: HTMLButtonElement;
   private emptyEl!: HTMLDivElement;
+  private blankEl!: HTMLDivElement;
   private themeStyleEl!: HTMLStyleElement;
   private externalStyleEl!: HTMLStyleElement;
   private inlineStyleEl!: HTMLStyleElement;
@@ -134,14 +151,51 @@ export class WalkdownDeckElement extends HTMLElement {
   private _state: WalkState = startState();
   private _deckUrl: string | undefined;
   private _themeOverride: Theme | null = null;
+  /**
+   * Nav-bar mode from the deck frontmatter (§6.5, issue #169):
+   * `always` keeps today's behaviour (visible, auto-hide after
+   * idle on desktop, never on touch); `auto` (the default)
+   * hides the bar from the first paint. Set in `loadDeck`;
+   * false until a deck loads, so an empty deck starts idle.
+   */
+  private _controlsAlways = false;
   /** Layout + font-fit measurement pass (`layout.ts`). */
   private _layout!: LayoutController;
   /** Section-jump menu (`nav-menu.ts`). */
   private _navMenu!: NavMenu;
+  /** Overview grid (`overview.ts`). */
+  private _overview!: OverviewGrid;
+  /** Shortcut help overlay (`help.ts`). */
+  private _help!: ShortcutHelp;
   /** Swipe/tap state machine (`gestures.ts`). */
   private _tracker = new PointerTracker();
   private _resizeObserver: ResizeObserver | null = null;
   private _idleTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Auto-advance (§6.8, issue #167): the countdown to the next
+   * step, and the resume timer that re-arms it after user
+   * activity. `_autoAdvancePaused` is the latched pause from
+   * the visible Pause control — it wins over the resume timer
+   * and over manual navigation, until Play is pressed.
+   */
+  private _autoAdvanceTimer: ReturnType<typeof setTimeout> | null = null;
+  private _autoAdvanceResumeTimer: ReturnType<typeof setTimeout> | null = null;
+  private _autoAdvancePaused = false;
+  /**
+   * Blank screen (§6.9, issue #170): 'black' | 'white' while the
+   * deck is blanked, null otherwise. Blanking never changes the
+   * walk state — it only covers the deck — so un-blanking
+   * returns to the exact screen/step.
+   */
+  private _blank: 'black' | 'white' | null = null;
+  /**
+   * Jump by number (§6.11, issue #172): the digits typed so
+   * far, null when no jump is pending. A pending number is a
+   * prefix, not a mode — the next key that is not a digit or
+   * Enter cancels it (Escape cancels without jumping, any
+   * other key cancels and behaves normally).
+   */
+  private _pendingJump: string | null = null;
   private _stylesLoaded = false;
   private _srcLoading: string | null = null;
   /** Presenter view (§6.7, issue #162): the open window and its sync channel, null when no presenter is open. */
@@ -181,8 +235,13 @@ export class WalkdownDeckElement extends HTMLElement {
           <button class="wd-progress-text" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="wd-nav-menu" aria-describedby="wd-progress-desc" aria-live="polite"></button>
           <span id="wd-progress-desc" class="wd-visually-hidden"></span>
           <button class="wd-next" type="button" aria-label="Next step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+          <button class="wd-auto-advance" type="button" aria-label="Pause auto-advance" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg></button>
         </div>
+        <div class="wd-jump" role="status" hidden></div>
         <div class="wd-empty" hidden><p>This deck is empty.</p></div>
+        <div class="wd-blank" aria-hidden="true" hidden></div>
+        <div class="wd-overview" role="dialog" aria-modal="true" aria-label="Overview" hidden><div class="wd-overview-grid"></div></div>
+        <div class="wd-help" role="dialog" aria-modal="true" aria-labelledby="wd-help-title" tabindex="-1" hidden><h2 id="wd-help-title" class="wd-help-title">Keyboard shortcuts</h2><dl class="wd-help-list"></dl></div>
       </div>`;
     this.deckEl = this.shadow.querySelector('.wd-deck') as HTMLDivElement;
     this.screenEl = this.shadow.querySelector('.wd-screen') as HTMLDivElement;
@@ -194,12 +253,17 @@ export class WalkdownDeckElement extends HTMLElement {
     this.progressDescEl = this.shadow.querySelector('#wd-progress-desc') as HTMLSpanElement;
     this.prevBtn = this.shadow.querySelector('.wd-prev') as HTMLButtonElement;
     this.nextBtn = this.shadow.querySelector('.wd-next') as HTMLButtonElement;
+    this.autoAdvanceBtn = this.shadow.querySelector('.wd-auto-advance') as HTMLButtonElement;
     this.navMenuEl = this.shadow.querySelector('.wd-nav-menu') as HTMLDivElement;
     this.scrollCueEl = this.shadow.querySelector('.wd-scroll-cue') as HTMLDivElement;
     this.controlsEl = this.shadow.querySelector('.wd-controls') as HTMLDivElement;
+    this.jumpEl = this.shadow.querySelector('.wd-jump') as HTMLDivElement;
     this.endNoteEl = this.shadow.querySelector('.wd-end-note') as HTMLDivElement;
     this.restartBtn = this.shadow.querySelector('.wd-restart') as HTMLButtonElement;
     this.emptyEl = this.shadow.querySelector('.wd-empty') as HTMLDivElement;
+    this.blankEl = this.shadow.querySelector('.wd-blank') as HTMLDivElement;
+    this.overviewEl = this.shadow.querySelector('.wd-overview') as HTMLDivElement;
+    this.helpEl = this.shadow.querySelector('.wd-help') as HTMLDivElement;
     this.themeStyleEl = this.shadow.querySelector('#wd-theme') as HTMLStyleElement;
     this.externalStyleEl = this.shadow.querySelector('#wd-external') as HTMLStyleElement;
     this.inlineStyleEl = this.shadow.querySelector('#wd-inline') as HTMLStyleElement;
@@ -212,8 +276,39 @@ export class WalkdownDeckElement extends HTMLElement {
       onFirst: () => this.goToStart(),
       onLast: () => this.goToEnd(),
       onJump: (screenIndex) => this.jumpTo(screenIndex, 'forward'),
-      onOpen: () => this._armIdleTimer(),
+      onOpen: () => {
+        // Opening the menu clears a pending jump number
+        // (§6.11): the menu owns the keys while open, and a
+        // jump must not start under it.
+        this._clearPendingJump();
+        this._armIdleTimer();
+      },
+      onClose: () => this._armIdleTimer(),
     });
+    this._overview = new OverviewGrid(
+      this.overviewEl,
+      this.overviewEl.querySelector('.wd-overview-grid') as HTMLDivElement,
+      this.deckEl,
+      this.screenEl,
+      {
+        onJump: (screenIndex) => this.jumpTo(screenIndex, 'forward'),
+        onOpen: () => this._armIdleTimer(),
+        onClose: () => this._armIdleTimer(),
+      },
+    );
+    // The help list is built once here, from the shortcut
+    // table — it is deck-independent, like the menu and the
+    // overview, and survives a deck load (§6.12).
+    this._help = new ShortcutHelp(
+      this.helpEl,
+      this.helpEl.querySelector('.wd-help-list') as HTMLDListElement,
+      this.deckEl,
+      this.screenEl,
+      {
+        onOpen: () => this._armIdleTimer(),
+        onClose: () => this._armIdleTimer(),
+      },
+    );
   }
 
   // --- Public API -------------------------------------------------------
@@ -273,6 +368,16 @@ export class WalkdownDeckElement extends HTMLElement {
     return { ...this._state };
   }
 
+  /** Blank state (§6.9, issue #170): 'black' | 'white' while blanked, null otherwise. */
+  get blank(): 'black' | 'white' | null {
+    return this._blank;
+  }
+
+  /** Pending jump number (§6.11, issue #172): the digits typed so far, null when no jump is pending. */
+  get pendingJump(): string | null {
+    return this._pendingJump;
+  }
+
   /** Total steps in the deck (the progress indicator counts these, §1.3). */
   get stepsTotal(): number {
     return this._facts === null ? 0 : this._facts.totalSteps;
@@ -289,6 +394,10 @@ export class WalkdownDeckElement extends HTMLElement {
     this._facts = deck === null ? null : new DeckFacts(deck);
     this._deckUrl = deckUrl;
     this._stylesLoaded = false;
+    // Nav-bar mode comes from the deck (§6.5, issue #169):
+    // a new deck is a new presentation, so its mode applies
+    // at once, including the starting idle state below.
+    this._controlsAlways = deck?.controls === 'always';
     // A new deck is a new presentation: the elapsed timer
     // (§6.7) counts from here, not from when the presenter
     // window happens to open.
@@ -298,12 +407,23 @@ export class WalkdownDeckElement extends HTMLElement {
       // Restore a deep link on load (§1.4); an out-of-range link clamps.
       this._state = stateFromHash(deck, this._currentHash(), this._state.zoom);
     }
+    // A new deck is a new presentation: a latched pause from the
+    // previous deck does not carry over (§6.8).
+    this._autoAdvancePaused = false;
+    // A new deck is a new presentation: a pending jump number
+    // from the previous deck does not carry over (§6.11).
+    this._clearPendingJump();
+    // A new deck is a new presentation: a blank from the
+    // previous deck does not carry over (§6.9).
+    this._setBlank(null);
     this._applyThemeVars();
     this._applyDeckStyles();
     this._render({ animate: false });
     this._applyDocumentTitle();
     this._applyLayout();
     this._updateScrollCue();
+    this._armAutoAdvance();
+    this._applyInitialIdleState();
   }
 
   /**
@@ -349,6 +469,336 @@ export class WalkdownDeckElement extends HTMLElement {
 
   zoomOutStep(): void {
     this._setZoom(zoomOut(this._state.zoom));
+  }
+
+  // --- Auto-advance (§6.8, issue #167) ---------------------------------
+
+  /** Whether any screen in this deck configures auto-advance — the pause control exists only then. */
+  private _autoAdvanceConfigured(): boolean {
+    if (this._deck === null) return false;
+    return this._deck.sections.some((s) => s.screens.some((screen) => (screen.autoAdvanceMs ?? 0) > 0));
+  }
+
+  /**
+   * The delay (ms) to the next step from the current screen, or
+   * undefined when auto-advance must not run here: no deck, no
+   * value for this screen (absent or 0 = off), the last step
+   * reached, `prefers-reduced-motion` (absolute off, §6.8 — no
+   * author override), a hidden tab, or this element joined a
+   * presenter channel as the non-owner (the presenter window
+   * is a control surface, not a display). The latched pause is
+   * NOT consulted here — it is `_armAutoAdvance`'s job — so
+   * `_pauseAutoAdvance` can ask whether a resume is meaningful.
+   */
+  private _autoAdvanceDelayMs(): number | undefined {
+    if (this._deck === null || this._facts === null) return undefined;
+    if (this._presenterChannel !== null && !this._presenterOwnsDeck) return undefined;
+    // Blanked (§6.9): the deck must not advance underneath a
+    // blacked-out screen. The resume timer's re-arm goes
+    // through _armAutoAdvance, so this one gate keeps both the
+    // countdown and the resume from firing while blanked.
+    if (this._blank !== null) return undefined;
+    // Overview open (§6.10): the deck must not advance
+    // underneath a presenter who is quietly picking a screen —
+    // the same gate as the blank, for the same reason. The
+    // interaction-pause's 2.5s resume would otherwise walk
+    // the deck out from under the grid.
+    if (this._overview.isOpen) return undefined;
+    // Shortcut help open (§6.12): the presenter is reading
+    // the shortcut list, and the deck must not advance
+    // underneath them — the same gate as the overview, for
+    // the same reason.
+    if (this._help.isOpen) return undefined;
+    if (prefersReducedMotion()) return undefined;
+    try {
+      if (document.hidden) return undefined;
+    } catch {
+      // No document: proceed — the walk still works.
+    }
+    if (this._facts.isAtEnd(this._state)) return undefined;
+    const screen = this._facts.screen(this._state.screenIndex);
+    const ms = screen?.autoAdvanceMs;
+    if (ms === undefined || ms <= 0) return undefined;
+    return ms;
+  }
+
+  /** Clear both auto-advance timers, if any. */
+  private _clearAutoAdvanceTimers(): void {
+    if (this._autoAdvanceTimer !== null) {
+      clearTimeout(this._autoAdvanceTimer);
+      this._autoAdvanceTimer = null;
+    }
+    if (this._autoAdvanceResumeTimer !== null) {
+      clearTimeout(this._autoAdvanceResumeTimer);
+      this._autoAdvanceResumeTimer = null;
+    }
+  }
+
+  /**
+   * (Re-)arm the countdown for the current screen: a fresh
+   * delay from now. Called on deck load, on every navigation
+   * (manual, presenter, or the timer's own firing — each step
+   * restarts the countdown), and when the tab becomes visible
+   * or the resume interval elapses. Does nothing when the
+   * latched pause is on, or when `_autoAdvanceDelayMs` says
+   * off — at the last step the deck simply stops, it never
+   * loops (§6.8).
+   */
+  private _armAutoAdvance(): void {
+    this._clearAutoAdvanceTimers();
+    if (this._autoAdvancePaused) return;
+    const delay = this._autoAdvanceDelayMs();
+    if (delay === undefined) return;
+    this._autoAdvanceTimer = setTimeout(() => {
+      this._autoAdvanceTimer = null;
+      this.next();
+    }, delay);
+  }
+
+  /**
+   * User activity pauses the countdown (§6.8): the timer is
+   * cleared at once, and a resume timer re-arms it with a
+   * fresh delay after the deck's idle interval (IDLE_HIDE_MS,
+   * §6.5) with no further activity — a tap that only reads
+   * pauses briefly, it does not stop the kiosk. The resume
+   * uses its own timer, not the idle timer's: the idle timer
+   * never runs on coarse pointers (touch never idles), but a
+   * touched kiosk must still resume. A latched pause wins:
+   * when the Pause control is on, activity neither re-arms
+   * nor schedules a resume. A no-op on screens without
+   * auto-advance (nothing to resume).
+   */
+  private _pauseAutoAdvance(): void {
+    if (this._autoAdvanceTimer !== null) {
+      clearTimeout(this._autoAdvanceTimer);
+      this._autoAdvanceTimer = null;
+    }
+    if (this._autoAdvancePaused) return;
+    if (this._autoAdvanceResumeTimer !== null) {
+      clearTimeout(this._autoAdvanceResumeTimer);
+      this._autoAdvanceResumeTimer = null;
+    }
+    if (this._autoAdvanceDelayMs() === undefined) return;
+    this._autoAdvanceResumeTimer = setTimeout(() => {
+      this._autoAdvanceResumeTimer = null;
+      this._armAutoAdvance();
+    }, IDLE_HIDE_MS);
+  }
+
+  /** The visible Pause / Resume control (§6.8, motion guide WCAG 2.2.2): a latched pause. */
+  private _onAutoAdvanceToggle = (): void => {
+    this._autoAdvancePaused = !this._autoAdvancePaused;
+    this._updateAutoAdvanceButton();
+    if (this._autoAdvancePaused) {
+      this._clearAutoAdvanceTimers();
+    } else {
+      this._armAutoAdvance();
+    }
+  };
+
+  /**
+   * Keep the pause control honest: hidden unless the deck
+   * configures auto-advance and this element may run it
+   * (not reduced motion, not a joined presenter window);
+   * disabled at the last step, where there is nothing to
+   * advance to; label and icon follow the latch. No
+   * `aria-pressed`: the label changes between Pause and
+   * Play, and the motion guide forbids both at once.
+   */
+  private _updateAutoAdvanceButton(): void {
+    const show =
+      this._autoAdvanceConfigured() &&
+      (this._presenterChannel === null || this._presenterOwnsDeck) &&
+      !prefersReducedMotion();
+    this.autoAdvanceBtn.hidden = !show;
+    if (!show) return;
+    const atEnd = this._facts !== null && this._facts.isAtEnd(this._state);
+    this.autoAdvanceBtn.disabled = atEnd;
+    this.autoAdvanceBtn.setAttribute(
+      'aria-label',
+      this._autoAdvancePaused ? 'Resume auto-advance' : 'Pause auto-advance',
+    );
+    this.autoAdvanceBtn.innerHTML = this._autoAdvancePaused ? AUTO_ADVANCE_PLAY_SVG : AUTO_ADVANCE_PAUSE_SVG;
+  }
+
+  // --- Blank screen (§6.9, issue #170) --------------------------------
+
+  /**
+   * Set the blank state. Blanking closes the menu (the overlay
+   * covers everything, so an open menu underneath would be
+   * invisible and unreachable), clears a pending jump number
+   * (digits are swallowed while blanked, §6.11, so no jump
+   * can start under the blank), and clears the auto-advance
+   * countdown at once (the deck must not advance underneath a
+   * blacked-out screen — the delay gate in
+   * `_autoAdvanceDelayMs` also keeps the resume timer from
+   * firing while blanked). Un-blanking re-arms auto-advance
+   * with a fresh delay from the current screen. A no-op when
+   * the state does not change.
+   */
+  private _setBlank(next: 'black' | 'white' | null): void {
+    if (next === this._blank) return;
+    this._blank = next;
+    if (next !== null) {
+      if (this._navMenu.isOpen) this._navMenu.close();
+      // Blanking from an open overview (§6.10): the blank
+      // covers everything, so an open grid underneath would
+      // be invisible and unreachable — close it first, and
+      // the blank owns the screen (the presenter wants the
+      // deck hidden, not a grid hidden under a blank).
+      if (this._overview.isOpen) this._overview.close(false);
+      // Closing the help first (§6.12): a help list hidden
+      // under the blank would be invisible and unreachable —
+      // the same rule as the overview above. close(false):
+      // the blank owns the screen now, and the help's focus
+      // return is skipped the same way the overview's is.
+      if (this._help.isOpen) this._help.close(false);
+      this._clearPendingJump();
+      this._clearAutoAdvanceTimers();
+    }
+    this._updateBlankOverlay();
+    if (next === null) this._armAutoAdvance();
+  }
+
+  /** Show or hide the overlay for the current blank state. */
+  private _updateBlankOverlay(): void {
+    this.blankEl.hidden = this._blank === null;
+    this.blankEl.classList.toggle('wd-blank--white', this._blank === 'white');
+  }
+
+  /**
+   * A click on the overlay un-blanks — and does not navigate
+   * (§6.9): the overlay covers the screen, so the
+   * tap-to-navigate handler never sees it.
+   */
+  private _onBlankClick = (): void => {
+    this._setBlank(null);
+  };
+
+  // --- Overview grid (§6.10, issue #171) --------------------------------
+
+  /**
+   * Open or close the overview grid. Opening closes the menu
+   * first (the blanking precedent, §6.9 — one overlay at a
+   * time), clears a pending jump number (digits are swallowed
+   * while the grid is open, §6.11, so no jump can start under
+   * it), and clears the auto-advance countdown at once (the
+   * deck must not advance underneath a presenter picking a
+   * screen — the gate in `_autoAdvanceDelayMs` also keeps the
+   * resume timer from firing while open). Closing re-arms
+   * auto-advance with a fresh delay from the current screen.
+   * A no-op when the state does not change.
+   */
+  private _setOverview(open: boolean): void {
+    if (open === this._overview.isOpen) return;
+    if (open) {
+      if (this._navMenu.isOpen) this._navMenu.close();
+      // Opening the grid closes the help first (§6.12): one
+      // overlay at a time — the same rule as the menu above.
+      // close(false): the grid's open() moves focus to the
+      // current tile, so the help's focus return is skipped.
+      if (this._help.isOpen) this._help.close(false);
+      this._clearPendingJump();
+      this._clearAutoAdvanceTimers();
+      this._overview.open();
+    } else {
+      this._overview.close();
+      this._armAutoAdvance();
+    }
+  }
+
+  /** A tile click jumps (§6.10); a click on the backdrop closes the grid. */
+  private _onOverviewClick = (e: MouseEvent): void => {
+    this._overview.handleTileClick(e);
+  };
+
+  /** Arrow/Home/End/PageUp/PageDown/Enter/Space inside the grid are the grid's own navigation (§6.10). */
+  private _onOverviewKeyDown = (e: KeyboardEvent): void => {
+    this._overview.handleKeyDown(e);
+  };
+
+  // --- Shortcut help (§6.12, issue #173) ------------------------------
+
+  /**
+   * Open or close the shortcut help overlay. Opening closes
+   * the menu and the overview first (one overlay at a time —
+   * the #171 precedent), clears a pending jump number
+   * (digits are swallowed while the help is open, §6.11, so
+   * no jump can start under it), and clears the auto-advance
+   * countdown at once (the deck must not advance underneath
+   * a presenter reading the list — the gate in
+   * `_autoAdvanceDelayMs` also keeps the resume timer from
+   * firing while open). Closing re-arms auto-advance with a
+   * fresh delay from the current screen. A no-op when the
+   * state does not change. The help survives a navigation:
+   * its content is deck-independent (§6.12), so unlike the
+   * overview (§6.10) there is no stale highlight to close
+   * for.
+   */
+  private _setHelp(open: boolean): void {
+    if (open === this._help.isOpen) return;
+    if (open) {
+      if (this._navMenu.isOpen) this._navMenu.close();
+      if (this._overview.isOpen) this._overview.close(false);
+      this._clearPendingJump();
+      this._clearAutoAdvanceTimers();
+      this._help.open();
+    } else {
+      this._help.close();
+      this._armAutoAdvance();
+    }
+  }
+
+  /**
+   * A click anywhere on the help overlay closes it (§6.12):
+   * the list is static text, so there is nothing to click
+   * into — the overlay is its own backdrop.
+   */
+  private _onHelpClick = (): void => {
+    this._setHelp(false);
+  };
+
+  // --- Jump by number (§6.11, issue #172) ------------------------------
+
+  /**
+   * Update the jump indicator for the current pending number:
+   * the typed digits, in a small pill of their own — visible
+   * while a jump is pending, hidden otherwise. `role="status"`
+   * is the polite live region (the accessibility guide's
+   * standard urgency, §8): a screen reader announces the
+   * digits as they are typed, at the next graceful break.
+   */
+  private _updateJumpIndicator(): void {
+    this.jumpEl.hidden = this._pendingJump === null;
+    this.jumpEl.textContent = this._pendingJump ?? '';
+  }
+
+  /** Clear a pending jump number (§6.11): the indicator hides with it. */
+  private _clearPendingJump(): void {
+    if (this._pendingJump === null) return;
+    this._pendingJump = null;
+    this._updateJumpIndicator();
+  }
+
+  /**
+   * Jump to the pending number's screen (§6.11): the digits
+   * are a 1-based screen number, like the pill; the jump goes
+   * to that screen's FIRST step, like the overview jump
+   * (§6.10). Bounds clamp, PowerPoint-like: past the last
+   * screen lands on the last screen, and "0" lands on the
+   * first — a leading zero is just a zero ("05" is 5). The
+   * pending number clears first, so the jump itself cannot
+   * re-trigger it. The jump reuses `jumpTo`, so auto-advance
+   * re-arms from the new screen like any other navigation.
+   */
+  private _jumpToPending(): void {
+    const digits = this._pendingJump;
+    this._clearPendingJump();
+    if (digits === null || this._deck === null) return;
+    const count = this.screens.length;
+    if (count === 0) return;
+    const target = Math.min(Math.max(parseInt(digits, 10), 1), count) - 1;
+    this.jumpTo(target, 'forward');
   }
 
   // --- Presenter view (§6.7, issue #162) --------------------------------
@@ -469,6 +919,13 @@ export class WalkdownDeckElement extends HTMLElement {
     });
     this._presenterChannel = channel;
     this._presenterChannelName = name;
+    // A joined presenter window is a control surface, not a
+    // display (§6.8): it never runs auto-advance, even when the
+    // deck configures it — the owner window keeps the countdown.
+    if (!ownsDeck) {
+      this._clearAutoAdvanceTimers();
+      this._updateAutoAdvanceButton();
+    }
   }
 
   private _leavePresenterChannel(): void {
@@ -513,12 +970,19 @@ export class WalkdownDeckElement extends HTMLElement {
     this.addEventListener('pointermove', this._onHostPointerMove);
     this.prevBtn.addEventListener('click', this._onPrevClick);
     this.nextBtn.addEventListener('click', this._onNextClick);
+    this.autoAdvanceBtn.addEventListener('click', this._onAutoAdvanceToggle);
     this.progressTextEl.addEventListener('click', this._onProgressClick);
     this.navMenuEl.addEventListener('click', this._onNavMenuClick);
     this.navMenuEl.addEventListener('keydown', this._onNavMenuKeyDown);
+    this.overviewEl.addEventListener('click', this._onOverviewClick);
+    this.overviewEl.addEventListener('keydown', this._onOverviewKeyDown);
+    this.helpEl.addEventListener('click', this._onHelpClick);
+    this.blankEl.addEventListener('click', this._onBlankClick);
     this.restartBtn.addEventListener('click', this._onRestartClick);
     document.addEventListener('pointerdown', this._onDocumentPointerDown);
     document.addEventListener('focusin', this._onDocumentFocusIn);
+    document.addEventListener('visibilitychange', this._onVisibilityChange);
+    this.screenEl.addEventListener('wheel', this._onWheel, { passive: true });
     window.addEventListener('hashchange', this._onHashChange);
     if (typeof ResizeObserver !== 'undefined') {
       this._resizeObserver = new ResizeObserver(() => this._applyLayout());
@@ -540,10 +1004,13 @@ export class WalkdownDeckElement extends HTMLElement {
         if (this.isConnected) this._applyLayout();
       });
     }
-    this._armIdleTimer();
+    this._applyInitialIdleState();
     if (this._deck !== null) {
       this._render({ animate: false });
       this._applyLayout();
+      // A deck loaded while disconnected (§6.8): its countdown
+      // never started — arm it now that the element is live.
+      this._armAutoAdvance();
     } else if (this.hasAttribute('src') && this._srcLoading === null) {
       void this._loadFromSrc(this.getAttribute('src') as string);
     }
@@ -560,16 +1027,26 @@ export class WalkdownDeckElement extends HTMLElement {
     this.removeEventListener('pointermove', this._onHostPointerMove);
     this.prevBtn.removeEventListener('click', this._onPrevClick);
     this.nextBtn.removeEventListener('click', this._onNextClick);
+    this.autoAdvanceBtn.removeEventListener('click', this._onAutoAdvanceToggle);
     this.progressTextEl.removeEventListener('click', this._onProgressClick);
     this.navMenuEl.removeEventListener('click', this._onNavMenuClick);
     this.navMenuEl.removeEventListener('keydown', this._onNavMenuKeyDown);
+    this.overviewEl.removeEventListener('click', this._onOverviewClick);
+    this.overviewEl.removeEventListener('keydown', this._onOverviewKeyDown);
+    this.helpEl.removeEventListener('click', this._onHelpClick);
+    this.blankEl.removeEventListener('click', this._onBlankClick);
     this.restartBtn.removeEventListener('click', this._onRestartClick);
     document.removeEventListener('pointerdown', this._onDocumentPointerDown);
     document.removeEventListener('focusin', this._onDocumentFocusIn);
+    document.removeEventListener('visibilitychange', this._onVisibilityChange);
+    this.screenEl.removeEventListener('wheel', this._onWheel);
     window.removeEventListener('hashchange', this._onHashChange);
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
     if (this._idleTimer !== null) clearTimeout(this._idleTimer);
+    // A disconnected element must not advance anything (§6.8):
+    // the timers die with the connection.
+    this._clearAutoAdvanceTimers();
     // Leaving the page leaves the presenter channel (§6.7):
     // the presenter window keeps its last state but stops
     // syncing — the window itself is the user's to close.
@@ -689,6 +1166,10 @@ export class WalkdownDeckElement extends HTMLElement {
       // Any navigation dismisses the menu (§6.6) — it is a
       // transient overlay, and the walk has moved on.
       if (this._navMenu.isOpen) this._navMenu.close();
+      // And the overview (§6.10): a navigation from anywhere
+      // else (presenter, timer, deep link) moves the walk on,
+      // and the grid's highlight would be stale.
+      if (this._overview.isOpen) this._overview.close();
     }
     // A local navigation goes to the presenter window too (§6.7):
     // a remote state (applied from the other window) never
@@ -712,6 +1193,11 @@ export class WalkdownDeckElement extends HTMLElement {
     // panel can make the screen scrollable.
     if (clamped.screenIndex !== prev.screenIndex) this._applyLayout();
     else this._updateScrollCue();
+    // Every state change — manual, presenter, or the timer's
+    // own firing — restarts the auto-advance countdown for the
+    // new screen (§6.8): a navigation is a fresh delay, and at
+    // the last step there is nothing to arm.
+    this._armAutoAdvance();
   }
 
   /**
@@ -828,6 +1314,8 @@ export class WalkdownDeckElement extends HTMLElement {
       this.deckEl.classList.toggle('wd-deck--end', false);
       this._navMenu.close(false);
       this._navMenu.sync(null, null, -1);
+      this._overview.close(false);
+      this._overview.sync(null, null, -1);
       this.scrollCueEl.classList.remove('wd-scroll-cue--visible');
       return;
     }
@@ -892,6 +1380,11 @@ export class WalkdownDeckElement extends HTMLElement {
     this.screenEl.classList.remove(...this._lastScreenClasses);
     this._lastScreenClasses = screen.classNames;
     for (const c of screen.classNames) this.screenEl.classList.add(c);
+    // Screen background (§2.5, issue #166): painted on the screen
+    // element before the deck sync reads it — the sync's computed
+    // style must see the incoming screen's background, not the
+    // outgoing one.
+    this._applyScreenBackground(screen);
     // Deck background follows the screen (issue #159): the screen's
     // enter animation fades it in from transparent over 200ms, so
     // the deck behind it shows through — and the deck's theme
@@ -960,12 +1453,55 @@ export class WalkdownDeckElement extends HTMLElement {
     this.prevBtn.disabled = facts.isAtStart(this._state);
     this.nextBtn.disabled = facts.isAtEnd(this._state);
     this.endNoteEl.hidden = !facts.isAtEnd(this._state);
+    // The pause control follows the same render (§6.8): it
+    // appears only on auto-advance decks, and disables at the
+    // last step, where there is nothing to advance to.
+    this._updateAutoAdvanceButton();
     // The scroll cue lifts above the end note while it shows (§7.4,
     // issue #64): both sit at the bottom reserve, so without the
     // lift the centred cue text would sit on the Start over button.
     this.deckEl.classList.toggle('wd-deck--end', facts.isAtEnd(this._state));
     this._navMenu.sync(deck, facts, facts.sectionIndexOfScreen(this._state.screenIndex));
+    this._overview.sync(deck, facts, this._state.screenIndex);
     this._updateScrollCue();
+  }
+
+  /**
+   * Paints a screen's `background:` (issue #166, §4.2) on the
+   * screen element, behind the panels: a colour as
+   * `background-color`, an image as a full-bleed cover, centred.
+   * All five properties are set together and cleared together —
+   * the element is reused across screens, so a leftover image or
+   * colour would show on the next screen. The background is
+   * behind the content, never part of the layout: the fit never
+   * sees it (§7.2). The image URL is author-supplied, so it is
+   * escaped for the quoted CSS `url()` string — a quote in the
+   * value cannot break out of it.
+   */
+  private _applyScreenBackground(screen: Screen): void {
+    const bg = screen.background;
+    if (bg === undefined) {
+      this.screenEl.style.backgroundColor = '';
+      this.screenEl.style.backgroundImage = '';
+      this.screenEl.style.backgroundSize = '';
+      this.screenEl.style.backgroundPosition = '';
+      this.screenEl.style.backgroundRepeat = '';
+      return;
+    }
+    if (bg.kind === 'color') {
+      this.screenEl.style.backgroundColor = bg.value;
+      this.screenEl.style.backgroundImage = '';
+      this.screenEl.style.backgroundSize = '';
+      this.screenEl.style.backgroundPosition = '';
+      this.screenEl.style.backgroundRepeat = '';
+      return;
+    }
+    const url = bg.value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    this.screenEl.style.backgroundImage = `url("${url}")`;
+    this.screenEl.style.backgroundSize = 'cover';
+    this.screenEl.style.backgroundPosition = 'center';
+    this.screenEl.style.backgroundRepeat = 'no-repeat';
+    this.screenEl.style.backgroundColor = '';
   }
 
   /**
@@ -981,9 +1517,39 @@ export class WalkdownDeckElement extends HTMLElement {
    * screen with no painted background (light screens) computes
    * to transparent: the inline background is cleared so the deck
    * falls back to its theme background.
+   *
+   * An image background (issue #166) has a transparent computed
+   * background-colour, so the colour path would fall back to the
+   * theme background and the flash would return on a dark image.
+   * When the screen carries a computed background-image, the deck
+   * is painted with the SAME image (cover, centred): during the
+   * fade the deck behind the semi-transparent screen shows the
+   * identical image, so the bleed-through matches the incoming
+   * screen instead of flashing. The deck and the screen are the
+   * same box and a screen change starts unscrolled, so the two
+   * paintings align exactly while both are visible; once the fade
+   * finishes the opaque screen hides the deck's copy, and leaving
+   * the screen clears it again.
    */
   private _syncDeckBackground(): void {
-    const bg = getComputedStyle(this.screenEl).backgroundColor;
+    const cs = getComputedStyle(this.screenEl);
+    // A stubbed computed style may carry no background-image at
+    // all (the #159 tests stub only backgroundColor): treat a
+    // missing value as no image, never as one.
+    const image = cs.backgroundImage ?? '';
+    if (image !== '' && image !== 'none') {
+      this.deckEl.style.backgroundImage = image;
+      this.deckEl.style.backgroundSize = 'cover';
+      this.deckEl.style.backgroundPosition = 'center';
+      this.deckEl.style.backgroundRepeat = 'no-repeat';
+      this.deckEl.style.backgroundColor = '';
+      return;
+    }
+    this.deckEl.style.backgroundImage = '';
+    this.deckEl.style.backgroundSize = '';
+    this.deckEl.style.backgroundPosition = '';
+    this.deckEl.style.backgroundRepeat = '';
+    const bg = cs.backgroundColor;
     this.deckEl.style.background = bg !== '' && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)' ? bg : '';
   }
 
@@ -1064,6 +1630,8 @@ export class WalkdownDeckElement extends HTMLElement {
   /** Focus landing outside the menu (and outside the indicator) closes it (§6.6). */
   private _onDocumentFocusIn = (e: FocusEvent): void => {
     this._navMenu.handleFocusIn(e);
+    this._overview.handleFocusIn(e);
+    this._help.handleFocusIn(e);
   };
 
   // --- Input ------------------------------------------------------------
@@ -1082,15 +1650,167 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   private _onKeyDown = (e: KeyboardEvent): void => {
-    // Every key re-arms the idle timer (§6.5, issue #77) — Tab
-    // included, and keys the switch below ignores. It used to sit
-    // after the switch, so the `default` branch returned early
-    // and a keyboard user tabbing through an idle deck never
-    // brought the controls back. Re-arming first also means the
-    // controls are back before the key's own navigation runs.
-    // It stays first even when the menu guard below swallows the
-    // key: the keypress still counts as activity.
-    this._armIdleTimer();
+    // Only Tab re-arms the idle timer (§6.5, issue #169): a
+    // keyboard user tabbing through an idle deck brings the
+    // controls back (issue #77). Navigation keys (arrows,
+    // Space, PageUp/Down, Home/End, +/-) walk the deck without
+    // showing the bar — the deck stays clean while presenting —
+    // and keys the switch ignores do not re-arm either. The
+    // re-arm stays first so the controls are back before any
+    // focus the key causes lands.
+    if (e.key === 'Tab') this._armIdleTimer();
+    // A key is user activity (§6.8): it pauses the countdown —
+    // the navigation it performs (if any) re-arms it from the
+    // new state, so this pause only matters for keys that do
+    // not navigate (Tab, a scroll key, a dead key).
+    this._pauseAutoAdvance();
+    // While blanked (§6.9, issue #170) the deck is covered: the
+    // only keys that do anything are the blank keys themselves,
+    // Escape, the navigation keys and Tab — and none of them
+    // navigates. A navigation key dismisses the blank and does
+    // NOT move: the first press un-blanks only, a second press
+    // walks. Tab un-blanks and moves focus normally.
+    // Everything else (zoom, presenter, menu) is swallowed
+    // while blanked: opening a menu under the overlay would be
+    // invisible, and zooming an invisible deck is meaningless.
+    if (this._blank !== null) {
+      if (e.key === 'b' || e.key === 'B' || e.key === 'w' || e.key === 'W') {
+        // Same key dismisses, the other key switches colour —
+        // B toggles black, W toggles white. Scoped to
+        // non-interactive targets (issue #73): B/W must type in
+        // an input, not blank or un-blank.
+        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          const colour = e.key.toLowerCase() === 'b' ? 'black' : 'white';
+          this._setBlank(this._blank === colour ? null : colour);
+        }
+        return;
+      }
+      if (
+        e.key === 'Escape' ||
+        e.key === 'ArrowRight' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'ArrowUp' ||
+        e.key === 'ArrowDown' ||
+        e.key === ' ' ||
+        e.key === 'PageDown' ||
+        e.key === 'PageUp' ||
+        e.key === 'Home' ||
+        e.key === 'End'
+      ) {
+        // A resume keypress must not also navigate (§6.9):
+        // preventDefault (Space would otherwise activate a
+        // focused control on keyup) and un-blank only.
+        e.preventDefault();
+        this._setBlank(null);
+        return;
+      }
+      if (e.key === 'Tab') {
+        // Un-blank and let Tab move focus normally: the Tab
+        // re-arm above already ran, and the switch below has
+        // no Tab case, so returning here still lets the
+        // default Tab action proceed.
+        this._setBlank(null);
+        return;
+      }
+      return;
+    }
+    // While the overview grid is open (§6.10, issue #171),
+    // the deck's navigation keys belong to the grid (the
+    // menu's pattern, §6.6): Escape and O close it; B/W close
+    // it and blank; arrows, Home/End, PageUp/PageDown, Enter
+    // and Space are the grid's own navigation — the grid's
+    // keydown listener on the overview element handles them
+    // when focus is on a tile and stops the event, but a key
+    // pressed with focus outside the grid (e.g. on the screen
+    // region) would otherwise reach this handler and walk
+    // the deck. Route those keys to the grid here instead.
+    // Tab is left alone: it leaves the grid, and the focusin
+    // handler closes it (§6.10). The resume keys' default
+    // action is prevented here only when they cannot navigate
+    // the grid (no candidate) — the grid's handler prevents
+    // its own keys, so a prevented key never walks twice.
+    if (this._overview.isOpen) {
+      if (e.key === 'Escape' || e.key === 'o' || e.key === 'O') {
+        e.preventDefault();
+        this._setOverview(false);
+        return;
+      }
+      if (e.key === 'b' || e.key === 'B' || e.key === 'w' || e.key === 'W') {
+        // Close the grid AND blank (§6.10): the presenter
+        // wants the deck hidden, not a grid hidden under a
+        // blank. Scoped to non-interactive targets (issue
+        // #73), like B/W themselves. _setBlank closes the
+        // grid first; the colour is the key's.
+        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          this._setBlank(e.key.toLowerCase() === 'b' ? 'black' : 'white');
+        }
+        return;
+      }
+      if (
+        e.key === 'ArrowRight' ||
+        e.key === 'ArrowLeft' ||
+        e.key === 'ArrowUp' ||
+        e.key === 'ArrowDown' ||
+        e.key === 'Home' ||
+        e.key === 'End' ||
+        e.key === 'PageUp' ||
+        e.key === 'PageDown' ||
+        e.key === ' ' ||
+        e.key === 'Enter'
+      ) {
+        // The grid's handler decides: a move or a jump
+        // consumes the key; no candidate leaves it alone
+        // (the grid scrolls natively instead). The grid's
+        // own listener already handled keys with focus on a
+        // tile — this is the focus-outside path.
+        this._overview.handleKeyDown(e);
+        return;
+      }
+      if (e.key === 'Tab') {
+        // Let Tab move focus normally; the focusin handler
+        // closes the grid as focus leaves it.
+        return;
+      }
+      // Everything else is swallowed: zoom, presenter, menu,
+      // `/` — opening a menu under the grid would be
+      // invisible, and the grid owns the deck's keys while
+      // it is open. `/` is prevented here so Firefox's
+      // quick-find never opens under the grid.
+      e.preventDefault();
+      return;
+    }
+    // While the shortcut help is open (§6.12, issue #173),
+    // the help owns the keys (the overview's pattern, §6.10):
+    // Escape and `?` close it; B/W close it AND blank (the
+    // #171 rule); Tab leaves and the focusin handler closes
+    // it; everything else is swallowed, so no arrow walks
+    // the deck while the presenter reads the list — and the
+    // list itself is static text, so there is nothing else
+    // to do in it. B/W are scoped to non-interactive
+    // targets (issue #73), like B/W themselves.
+    if (this._help.isOpen) {
+      if (e.key === 'Escape' || e.key === '?') {
+        e.preventDefault();
+        this._setHelp(false);
+        return;
+      }
+      if (e.key === 'b' || e.key === 'B' || e.key === 'w' || e.key === 'W') {
+        // Close the help AND blank (§6.12): the presenter
+        // wants the deck hidden, not a list hidden under a
+        // blank — the same rule as the overview above.
+        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          this._setBlank(e.key.toLowerCase() === 'b' ? 'black' : 'white');
+        }
+        return;
+      }
+      if (e.key === 'Tab') {
+        // Let Tab move focus normally; the focusin handler
+        // closes the help as focus leaves it.
+        return;
+      }
+      e.preventDefault();
+      return;
+    }
     // While the navigation menu is open, ArrowUp/ArrowDown/Home/End belong
     // to the menu (§6.6, issue #72): the menu's own keydown handler moves
     // between items and stops the event, but a key pressed with focus
@@ -1103,6 +1823,78 @@ export class WalkdownDeckElement extends HTMLElement {
       this._navMenu.isOpen &&
       (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Home' || e.key === 'End')
     ) {
+      return;
+    }
+    // Digits are swallowed while the menu is open (§6.11):
+    // the menu owns the keys while open, and a jump must not
+    // start under it. Opening the menu clears a pending
+    // number (onOpen), so none can be live here either.
+    if (this._navMenu.isOpen && /^[0-9]$/.test(e.key)) {
+      return;
+    }
+    // Jump by number (§6.11, issue #172): digits accumulate a
+    // screen number (1-based, like the pill); Enter jumps to
+    // that screen's first step; Escape or any other key
+    // cancels. A cancelling key behaves normally — an arrow
+    // navigates, B blanks, O opens the overview — unlike the
+    // blank screen (§6.9), where a resume key dismisses
+    // WITHOUT navigating: the pending number is a prefix, not
+    // a mode, so the key that cancels it is the key the
+    // presenter meant. The blank and overview branches above
+    // already swallowed digits while blanked or grid-open, so
+    // a digit reaching here starts (or extends) a jump.
+    if (this._pendingJump !== null) {
+      if (e.key === 'Enter') {
+        // Enter confirms on keydown (the accessibility
+        // guide's rule for keyboard handlers, §5) — and the
+        // deck's own pattern: every walk key is handled on
+        // keydown. Scoped to non-interactive targets (issue
+        // #73, like Space): on a control, Enter activates the
+        // control instead — the pending number stays, and
+        // Escape cancels it.
+        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          e.preventDefault();
+          this._jumpToPending();
+        }
+        return;
+      }
+      if (e.key === 'Escape') {
+        // Cancel without jumping. The menu cannot be open
+        // while a number is pending (opening it clears the
+        // pending number), so the switch's Escape case loses
+        // nothing by being skipped here.
+        this._clearPendingJump();
+        return;
+      }
+      if (/^[0-9]$/.test(e.key)) {
+        // More digits extend the number — scoped to
+        // non-interactive targets (issue #73): digits typed
+        // on a control are the control's keystrokes, not a
+        // jump, and leave the pending number alone. A digit
+        // with a modifier (Ctrl+1 switches browser tabs) is
+        // the browser's key, not the deck's: it neither
+        // extends nor cancels the pending number.
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          this._pendingJump += e.key;
+          this._updateJumpIndicator();
+        }
+        return;
+      }
+      this._clearPendingJump();
+      // Fall through to the switch: the key behaves normally.
+    } else if (/^[0-9]$/.test(e.key)) {
+      // A digit with no pending number starts one — scoped to
+      // non-interactive targets (issue #73, like Space):
+      // digits typed in an input must not start a jump. A
+      // digit with a modifier is the browser's key (Ctrl+1
+      // switches tabs) and starts nothing. With no deck
+      // there is nothing to jump to.
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+        this._pendingJump = e.key;
+        this._updateJumpIndicator();
+      }
       return;
     }
     switch (e.key) {
@@ -1171,11 +1963,83 @@ export class WalkdownDeckElement extends HTMLElement {
         break;
       case 'p':
       case 'P':
-        // Presenter view (§6.7, issue #162): like Space, only
-        // when the target is not interactive — `p` must type
-        // in an input, not open a window.
+        // P pauses/resumes auto-advance (§6.8, issue #190):
+        // the same latched pause the Pause/Resume button
+        // toggles — the button's label and icon stay in sync
+        // through `_onAutoAdvanceToggle`. Scoped to
+        // non-interactive targets (issue #73), like Space and
+        // `p` before it: `p` must type in an input, not pause.
+        // A no-op when the deck does not configure
+        // auto-advance, under reduced motion (auto-advance is
+        // already off there), or on a joined presenter window
+        // (it never runs auto-advance and its control is
+        // hidden). While blanked, or with the overview or
+        // help open, P never reaches here — those branches
+        // swallow it — so the bar stays hidden and the blank
+        // keeps owning the pause (§6.9).
         if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
-          this.openPresenter();
+          if (
+            this._autoAdvanceConfigured() &&
+            !prefersReducedMotion() &&
+            (this._presenterChannel === null || this._presenterOwnsDeck)
+          ) {
+            this._onAutoAdvanceToggle();
+          }
+        }
+        break;
+      case '/':
+        // `/` opens the section menu (§6.6, issue #169): like
+        // Space and `p`, only when the target is not
+        // interactive — `/` must type in an input, not open
+        // the menu. preventDefault also stops Firefox's
+        // quick-find, which `/` opens otherwise. Opening from
+        // a hidden bar shows it (the menu-open rule, §6.5);
+        // closing returns it to idle (onClose re-arms).
+        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          e.preventDefault();
+          this._navMenu.open();
+        }
+        break;
+      case 'o':
+      case 'O':
+        // Overview grid (§6.10, issue #171): like Space and
+        // `p`, only when the target is not interactive — `o`
+        // must type in an input, not open the grid. With no
+        // deck there is nothing to overview.
+        if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          this._setOverview(true);
+        }
+        break;
+      case '?':
+        // Shortcut help (§6.12, issue #173): like Space and
+        // `p`, only when the target is not interactive — `?`
+        // must type in an input, not open the help. `e.key`
+        // is `?` for Shift+/ on US layouts; `/` without
+        // Shift opens the menu (the case above). With no
+        // deck there is nothing to help with. Opening closes
+        // the menu and the overview first (one overlay at a
+        // time, §6.12); `?` while blanked or grid-open is
+        // swallowed by those branches above, so reaching
+        // here means no overlay owns the keys.
+        if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          this._setHelp(true);
+        }
+        break;
+      case 'b':
+      case 'B':
+        // Blank to black (§6.9, issue #170): like Space and
+        // `p`, only when the target is not interactive — `b`
+        // must type in an input, not blank the screen. With
+        // no deck there is nothing to blank.
+        if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          this._setBlank('black');
+        }
+        break;
+      case 'w':
+      case 'W':
+        // Blank to white (§6.9): same rule as B.
+        if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+          this._setBlank('white');
         }
         break;
       default:
@@ -1191,10 +2055,42 @@ export class WalkdownDeckElement extends HTMLElement {
       reaches the host. */
   private _onFocusIn = (): void => {
     this._armIdleTimer();
+    // Focus entering the deck is user activity (§6.8): pause
+    // the countdown, resume after the idle interval.
+    this._pauseAutoAdvance();
   };
 
   private _onScroll = (): void => {
     this._updateScrollCue();
+  };
+
+  /**
+   * A wheel turn is user activity (§6.8) — a scroll inside the
+   * screen pauses the countdown, resuming after the idle
+   * interval. The listener is passive: the scroll itself must
+   * never be blocked. Programmatic scrolls (a reveal, a jump)
+   * do not fire this — only a real wheel turn pauses.
+   */
+  private _onWheel = (): void => {
+    this._pauseAutoAdvance();
+  };
+
+  /**
+   * A hidden tab pauses the countdown (§6.8): throttled
+   * timers would fire late anyway, and a kiosk display that
+   * is not visible must not walk on its own. Becoming visible
+   * again re-arms with a fresh delay from the current screen.
+   */
+  private _onVisibilityChange = (): void => {
+    try {
+      if (document.hidden) {
+        this._clearAutoAdvanceTimers();
+        return;
+      }
+    } catch {
+      // No document: proceed.
+    }
+    this._armAutoAdvance();
   };
 
   private _onPrevClick = (): void => {
@@ -1212,9 +2108,46 @@ export class WalkdownDeckElement extends HTMLElement {
 
   private _onHostPointerMove = (): void => {
     this._armIdleTimer();
+    // Pointer movement is user activity (§6.8): pause the
+    // countdown, resume after the idle interval. Moving the
+    // mouse constantly keeps sliding the resume window — the
+    // kiosk only advances once the reader has stopped.
+    this._pauseAutoAdvance();
   };
 
-  /** Controls auto-hide on idle on desktop (§6.5); never on touch. */
+  /**
+   * The deck's starting idle state (§6.5, issue #169), from
+   * the frontmatter mode: under `auto` (the default) the deck
+   * starts idle — the bar is hidden from the first paint, on
+   * desktop and touch. Under `controls: always` it starts
+   * visible, today's behaviour. Called on connect and on every
+   * deck load (a new deck is a new presentation). The deck
+   * class carries the mode so the coarse-pointer exemption in
+   * the stylesheet is mode-scoped, not global.
+   */
+  private _applyInitialIdleState(): void {
+    this.deckEl.classList.toggle('wd-deck--controls-always', this._controlsAlways);
+    if (this._controlsAlways) {
+      this._armIdleTimer();
+    } else {
+      if (this._idleTimer !== null) {
+        clearTimeout(this._idleTimer);
+        this._idleTimer = null;
+      }
+      this.deckEl.classList.add('wd-deck--idle');
+    }
+  }
+
+  /** Whether the primary pointer is coarse (touch) — guarded for environments without matchMedia. */
+  private _isCoarsePointer(): boolean {
+    try {
+      return window.matchMedia('(pointer: coarse)').matches;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Controls auto-hide on idle (§6.5); under `auto` the timer runs on all pointers, touch included. */
   private _armIdleTimer(): void {
     if (this._idleTimer !== null) clearTimeout(this._idleTimer);
     // Showing the controls again re-checks the fit (§7.2) — but
@@ -1225,14 +2158,24 @@ export class WalkdownDeckElement extends HTMLElement {
     const wasIdle = this.deckEl.classList.contains('wd-deck--idle');
     this.deckEl.classList.remove('wd-deck--idle');
     if (wasIdle) this._applyLayout();
-    let coarse = false;
-    try {
-      coarse = window.matchMedia('(pointer: coarse)').matches;
-    } catch {
-      coarse = false;
-    }
-    if (coarse) return;
+    // `controls: always` keeps today's behaviour: on touch the
+    // bar never auto-hides — there is no hover to bring it
+    // back. Under `auto` (the default) a tap is a show trigger,
+    // so the exemption goes away and the timer runs on all
+    // pointers.
+    if (this._controlsAlways && this._isCoarsePointer()) return;
     this._idleTimer = setTimeout(() => {
+      this._idleTimer = null;
+      // The menu open is not idle (§6.6): the user is reading
+      // the menu, and the cursor must stay visible over it — so
+      // the deck never idles while the menu is open. Closing
+      // the menu re-arms (onClose), so idle still arrives after
+      // the interval.
+      if (this._navMenu.isOpen) return;
+      // The overview open is not idle either (§6.10): the user
+      // is picking a screen, and the cursor must stay visible
+      // over the grid. Closing the grid re-arms (onClose).
+      if (this._overview.isOpen) return;
       this.deckEl.classList.add('wd-deck--idle');
       // Hiding the controls re-checks the fit too (§7.2).
       this._applyLayout();
@@ -1240,6 +2183,16 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   private _onPointerDown = (e: PointerEvent): void => {
+    // A press shows the bar (§6.5, issue #169): on touch a tap
+    // is the show trigger — without this the bar would never
+    // come back on a phone, where no pointermove precedes the
+    // tap. The tap still navigates (read in `_onPointerUp`).
+    this._armIdleTimer();
+    // A press is user activity (§6.8): pause the countdown.
+    // A tap that navigates re-arms it from the new state via
+    // `_applyState`; a press that only drags or selects
+    // resumes after the idle interval.
+    this._pauseAutoAdvance();
     this._tracker.down(e.clientX, e.clientY, e.target);
   };
 

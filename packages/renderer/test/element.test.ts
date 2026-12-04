@@ -110,14 +110,14 @@ afterEach(() => {
 });
 
 describe('<walkdown-deck> with the sample deck', () => {
-  it('renders 21 screens / 71 steps, starting at the hero', () => {
+  it('renders 22 screens / 74 steps, starting at the hero', () => {
     const el = createDeck(SAMPLE_DECK);
-    expect(el.screens).toHaveLength(21);
-    expect(el.stepsTotal).toBe(71);
+    expect(el.screens).toHaveLength(22);
+    expect(el.stepsTotal).toBe(74);
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('Walkdown');
     expect(screenEl(el).classList.contains('wd-screen--hero')).toBe(true);
-    expect(progressText(el)).toBe('1 / 71');
+    expect(progressText(el)).toBe('1 / 74');
   });
 
   it('the smallest deck screen is not hero-centred (3 panels, code block full width)', () => {
@@ -148,6 +148,27 @@ describe('<walkdown-deck> with the sample deck', () => {
     el.jumpTo(0);
     expect(screenEl(el).classList.contains('dark')).toBe(false);
     expect(screenEl(el).classList.contains('hero')).toBe(true);
+  });
+
+  it('the per-panel demo screen dims every panel and highlights exactly one, on the element (issue #165)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const idx = el.screens.findIndex((s) => s.title === 'One panel, standing out');
+    expect(idx).toBe(21);
+    el.jumpTo(idx);
+    // Reveal all three steps, so all three cards are visible.
+    el.next();
+    el.next();
+    const cards = panels(el);
+    expect(cards).toHaveLength(3);
+    // The screen's `panel-class: dimmed` is on every card; the
+    // middle card's own `class: highlight` composes after it —
+    // and only there. The neighbours carry no trace of it.
+    expect(cards[0]?.classList.contains('dimmed')).toBe(true);
+    expect(cards[0]?.classList.contains('highlight')).toBe(false);
+    expect(cards[1]?.classList.contains('dimmed')).toBe(true);
+    expect(cards[1]?.classList.contains('highlight')).toBe(true);
+    expect(cards[2]?.classList.contains('dimmed')).toBe(true);
+    expect(cards[2]?.classList.contains('highlight')).toBe(false);
   });
 
   it('a section class lands on the screen element and leaves when the walk leaves the Section', () => {
@@ -248,6 +269,76 @@ describe('<walkdown-deck> with the sample deck', () => {
     expect(screenEl(el).classList.contains('wd-screen-enter--forward')).toBe(true);
   });
 
+  it('paints a background image on the screen element, full-bleed cover centred (issue #166)', () => {
+    const el = createDeck('<!-- reveal: step; background: ./images/title-bg.svg -->\n\n# T\n\n- One\n');
+    const style = screenEl(el).style;
+    expect(style.backgroundImage).toContain('title-bg.svg');
+    expect(style.backgroundSize).toBe('cover');
+    expect(style.backgroundPosition).toBe('center');
+    expect(style.backgroundRepeat).toBe('no-repeat');
+  });
+
+  it('paints a background colour on the screen element (issue #166)', () => {
+    const el = createDeck('<!-- reveal: step; background: #0B2545 -->\n\n# T\n\n- One\n');
+    expect(screenEl(el).style.backgroundColor).toBe('rgb(11, 37, 69)');
+    expect(screenEl(el).style.backgroundImage).toBe('');
+  });
+
+  it('clears the background when leaving a background screen for a plain one (issue #166)', () => {
+    const el = createDeck(
+      '<!-- reveal: step; background: ./images/title-bg.svg -->\n\n# First\n\n- One\n\n---\n\n# Second\n\n- Two\n',
+    );
+    expect(screenEl(el).style.backgroundImage).toContain('title-bg.svg');
+    el.jumpTo(1);
+    expect(screenEl(el).style.backgroundImage).toBe('');
+    expect(screenEl(el).style.backgroundColor).toBe('');
+    expect(screenEl(el).style.backgroundSize).toBe('');
+  });
+
+  it('paints the deck with the screen’s background image on entry, and clears it on exit (issue #166, #159)', () => {
+    const el = createDeck(
+      '<!-- reveal: step; background: ./images/title-bg.svg -->\n\n# First\n\n- One\n\n---\n\n# Second\n\n- Two\n',
+    );
+    // jsdom does not load the image, so the computed background
+    // is stubbed the way the #159 tests stub the colour: the
+    // image the sync reads is what a real browser returns for
+    // the screen carrying this background.
+    const real = window.getComputedStyle.bind(window);
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation((elt, pseudo) => {
+      if (elt === screenEl(el)) {
+        return {
+          backgroundImage: 'url("./images/title-bg.svg")',
+          backgroundColor: 'rgba(0, 0, 0, 0)',
+        } as CSSStyleDeclaration;
+      }
+      return real(elt, pseudo);
+    });
+    // Re-enter the first screen so the sync runs with the stub.
+    el.jumpTo(1);
+    el.jumpTo(0);
+    expect(deckEl(el).style.backgroundImage).toContain('title-bg.svg');
+    expect(deckEl(el).style.backgroundSize).toBe('cover');
+    expect(deckEl(el).style.backgroundPosition).toBe('center');
+    // The second screen has no background: its computed style
+    // is transparent with no image, so the deck's copy clears.
+    spy.mockImplementation((elt, pseudo) => {
+      if (elt === screenEl(el)) {
+        return { backgroundImage: 'none', backgroundColor: 'rgba(0, 0, 0, 0)' } as CSSStyleDeclaration;
+      }
+      return real(elt, pseudo);
+    });
+    el.jumpTo(1);
+    expect(deckEl(el).style.backgroundImage).toBe('');
+    expect(deckEl(el).style.background).toBe('');
+  });
+
+  it('a background does not change the fit (issue #166)', () => {
+    const withBg = createDeck('<!-- reveal: step; background: #0B2545 -->\n\n# Title\n\n- One two three four five\n- Six seven eight nine ten\n');
+    const withoutBg = createDeck('<!-- reveal: step -->\n\n# Title\n\n- One two three four five\n- Six seven eight nine ten\n');
+    expect(varOf(withBg, '--wd-font-body')).toBe(varOf(withoutBg, '--wd-font-body'));
+    expect(varOf(withBg, '--wd-font-body')).not.toBe('');
+  });
+
   it('the showcase theme reaches the Shadow DOM as the deck stylesheet, sanitised (issue #155)', () => {
     const el = createDeck(SAMPLE_DECK);
     // _applyDeckStyles runs fire-and-forget, but the inline style
@@ -301,9 +392,11 @@ describe('<walkdown-deck> with the sample deck', () => {
     // (jsdom reports the same 'bold' from its UA stylesheet.)
     expect(window.getComputedStyle(h2).fontWeight).toBe('bold');
     expect(panel.textContent).toContain('Simple, magical presentation from Markdown');
-    // The added h2 line does not shrink the hero fit: the
-    // estimator still lands on the 80px ceiling at desktop.
-    expect(varOf(el, '--wd-font-body')).toBe('80px');
+    // The added h2 line plus the wider panel padding from
+    // #138 keep the hero fit just below the ceiling at
+    // desktop: 79.5px, not 80px — the two-line hero is
+    // height-bound at 1440px once the padding grows to 36.8px.
+    expect(varOf(el, '--wd-font-body')).toBe('79.5px');
   });
 
   it('reveals panels in sequence order on the sequence screen', () => {
@@ -327,15 +420,15 @@ describe('<walkdown-deck> with the sample deck', () => {
     el.prev();
     expect(el.state.screenIndex).toBe(0);
     expect(el.state.stepIndex).toBe(0);
-    for (let i = 0; i < 70; i++) el.next();
-    expect(el.state.screenIndex).toBe(20);
+    for (let i = 0; i < 73; i++) el.next();
+    expect(el.state.screenIndex).toBe(21);
     expect(el.state.stepIndex).toBe(2); // last screen has 3 panels, all stepped
     el.next();
-    expect(el.state.screenIndex).toBe(20);
+    expect(el.state.screenIndex).toBe(21);
     el.goToStart();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     el.goToEnd();
-    expect(el.state.screenIndex).toBe(20);
+    expect(el.state.screenIndex).toBe(21);
     expect(el.state.stepIndex).toBe(2);
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(false);
   });
@@ -351,7 +444,7 @@ describe('<walkdown-deck> with the sample deck', () => {
     key(el, ' ');
     expect(el.state.screenIndex).toBe(1);
     key(el, 'End');
-    expect(el.state.screenIndex).toBe(20);
+    expect(el.state.screenIndex).toBe(21);
     key(el, 'Home');
     expect(el.state.screenIndex).toBe(0);
     key(el, '+');
@@ -372,7 +465,7 @@ describe('<walkdown-deck> with the sample deck', () => {
   it('clamps an out-of-range deep link to the last step', () => {
     window.location.hash = '#/99/99';
     const el = createDeck(SAMPLE_DECK);
-    expect(el.state.screenIndex).toBe(20);
+    expect(el.state.screenIndex).toBe(21);
     expect(el.state.stepIndex).toBe(2);
   });
 
@@ -428,7 +521,7 @@ describe('Start over button and zoom-in effect', () => {
     restart.click();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(true);
-    expect(progressText(el)).toBe('1 / 71');
+    expect(progressText(el)).toBe('1 / 74');
   });
 
   it('the Start over button is a native keyboard-operable button', () => {
@@ -838,7 +931,7 @@ describe('scroll cue position (§7.4, issue #64)', () => {
 
   it('away from the end the deck is not marked at-end, so the cue sits at the reserve', () => {
     const el = createDeck(SAMPLE_DECK);
-    expect(progressText(el)).toBe('1 / 71');
+    expect(progressText(el)).toBe('1 / 74');
     expect(deckEl(el).classList.contains('wd-deck--end')).toBe(false);
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(true);
   });
@@ -993,22 +1086,26 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     const el = createDeck(SAMPLE_DECK);
     el.setContainerSize(390, 844);
     expect(varOf(el, '--wd-font-body')).toBe('42.6px');
-    expect(progressText(el)).toBe('1 / 71');
+    expect(progressText(el)).toBe('1 / 74');
   });
 
   it('a heading caps the fit on a generic screen, not just a hero (issue #178)', () => {
     // Three panels at 1440px. Without the heading the fit
-    // is 45.6px — the 16-char body word bounds it. With the
+    // is 44px — the 16-char body word bounds it. With the
     // same 16-char word as an h2, it is 20 effective chars
-    // at the bold advance and the fit is 28.1px.
+    // at the bold advance and the fit is 27.1px. (Both are
+    // lower than the #178 values, 45.6px / 28.1px, because
+    // the wider panel padding from #138 narrows the content
+    // width the word caps are computed against, 365.3px →
+    // 352.5px.)
     const withHeading = createDeck(
       '# Mixed\n\n## A verylongwordhere\n\nSome body text here.\n\n- Second panel here.\n\n- Third panel here.\n',
     );
-    expect(varOf(withHeading, '--wd-font-body')).toBe('28.1px');
+    expect(varOf(withHeading, '--wd-font-body')).toBe('27.1px');
     const withoutHeading = createDeck(
       '# Mixed\n\nA verylongwordhere\n\nSome body text here.\n\n- Second panel here.\n\n- Third panel here.\n',
     );
-    expect(varOf(withoutHeading, '--wd-font-body')).toBe('45.6px');
+    expect(varOf(withoutHeading, '--wd-font-body')).toBe('44px');
   });
 
   it('the layout re-runs when the webfonts settle (issue #143)', async () => {
@@ -1063,44 +1160,44 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     // the title (spec §4.1: top-of-screen markers only).
     const el = createDeck(`<!-- reveal: step -->\n\n# Mixed\n\n- Short.\n\n- ${long}\n`);
     // The fit is computed from the TOTAL content (short + long),
-    // once, at the first step — 26.7px, not the 80px ceiling
+    // once, at the first step — 26.2px, not the 80px ceiling
     // the first panel alone would allow. (The wider columns
-    // from the removed 1200px cap — 658px here, not 586px —
-    // lift the fit; at 26.7px the estimate is 808.0px against
-    // 808.8px available, and at 26.8px it is 810.2px, so the
+    // from the removed 1200px cap — 655.6px here, not 586px —
+    // lift the fit; at 26.2px the estimate is 806.7px against
+    // 808.8px available, and at 26.3px it is 808.9px, so the
     // binary search stops one tenth below the boundary and
-    // reads 26.7px. 26.7px, not the 27.9px from before #143:
+    // reads 26.2px. 26.2px, not the 27.9px from before #143:
     // the honest estimator counts the content width inside
-    // the panel padding — 590px, not 658px — so the long
+    // the panel padding — 582px, not 655.6px — so the long
     // panel needs more lines. The width-aware reserve
     // fallback — the jsdom reserve is 91.2px, not 68px — is
     // already in that number.)
     // Revealing the long panel must not change it.
-    expect(varOf(el, '--wd-font-body')).toBe('26.7px');
+    expect(varOf(el, '--wd-font-body')).toBe('26.2px');
     expect(panelVisible(el, 0)).toBe(true);
     expect(panelVisible(el, 1)).toBe(false);
     el.next();
-    expect(varOf(el, '--wd-font-body')).toBe('26.7px');
+    expect(varOf(el, '--wd-font-body')).toBe('26.2px');
     expect(panelVisible(el, 0)).toBe(true);
     expect(panelVisible(el, 1)).toBe(true);
   });
 
   it('the fit reserves the bottom controls: a screen that fits the full viewport fits smaller with the reserve', () => {
     // ~950 characters in one panel fits the 900px viewport at
-    // 20.8px without the reserve — but the fit shrinks once the
+    // 20.5px without the reserve — but the fit shrinks once the
     // controls' height + clearance is reserved (91.2px in
     // jsdom, where the controls have no layout to measure:
     // the width-aware fallback height, 83.2px at the 1440px
-    // fallback width, + 8px half-space). (19px with the
-    // reserve, 20.8px without — not the 31px / 33.5px from
+    // fallback width, + 8px half-space). (18.7px with the
+    // reserve, 20.5px without — not the 31px / 33.5px from
     // before #143: a one-panel screen is a hero, so the fit
     // now runs against the 720px hero box at the 1.15×
     // rendered size instead of the 1344px column at 1×.)
     const el = createDeck(`# One\n\n- ${'word '.repeat(190)}\n`);
     expect(varOf(el, '--wd-reserve-bottom')).toBe('91.2px');
     const size = parseFloat(varOf(el, '--wd-font-body'));
-    expect(size).toBeCloseTo(19, 1);
-    expect(size).toBeLessThan(20.8);
+    expect(size).toBeCloseTo(18.7, 1);
+    expect(size).toBeLessThan(20.5);
     expect(size).toBeGreaterThan(14);
   });
 
@@ -1202,11 +1299,13 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
   });
 
   it('enter-animation travel is em-based (C4)', () => {
+    // Issue #168 doubled the travel (panels 1em -> 2em, screens
+    // 0.75em -> 1.5em); the em basis and the no-px rule are unchanged.
     expect(DEFAULT_CSS).toContain('translateY(0.5em)');
-    expect(DEFAULT_CSS).toContain('translateX(1em)');
-    expect(DEFAULT_CSS).toContain('translateX(-1em)');
-    expect(DEFAULT_CSS).toContain('translateX(0.75em)');
-    expect(DEFAULT_CSS).toContain('translateX(-0.75em)');
+    expect(DEFAULT_CSS).toContain('translateX(2em)');
+    expect(DEFAULT_CSS).toContain('translateX(-2em)');
+    expect(DEFAULT_CSS).toContain('translateX(1.5em)');
+    expect(DEFAULT_CSS).toContain('translateX(-1.5em)');
     expect(DEFAULT_CSS).not.toContain('translateY(10px)');
     expect(DEFAULT_CSS).not.toContain('translateX(24px)');
     expect(DEFAULT_CSS).not.toContain('translateX(-24px)');
@@ -1496,7 +1595,7 @@ describe('navigation menu (§6.6)', () => {
     expect(menu(el).hidden).toBe(true);
     indicator(el).click();
     menuItems(el).find((b) => b.textContent === 'Last screen')?.click();
-    expect(el.state.screenIndex).toBe(20);
+    expect(el.state.screenIndex).toBe(21);
     expect(el.state.stepIndex).toBe(2);
     expect(menu(el).hidden).toBe(true);
   });
@@ -1755,9 +1854,9 @@ describe('step-count indicator name (§6.6, issue #82)', () => {
     const btn = indicator(el);
     // No aria-label: the name comes from the button's content, so it
     // is exactly the visible text — a voice-control user saying
-    // "click 1 / 71" matches it (WCAG 2.5.3 Label in Name).
+    // "click 1 / 74" matches it (WCAG 2.5.3 Label in Name).
     expect(btn.hasAttribute('aria-label')).toBe(false);
-    expect(btn.textContent).toBe('1 / 71');
+    expect(btn.textContent).toBe('1 / 74');
     // jsdom does not compute accessible names, so the name is pinned
     // at the mechanism level: no label override + content IS the
     // visible text. The computed name itself wants a live check
@@ -1765,17 +1864,17 @@ describe('step-count indicator name (§6.6, issue #82)', () => {
     expect(btn.getAttribute('aria-describedby')).toBe('wd-progress-desc');
     const desc = description(el);
     expect(desc.classList.contains('wd-visually-hidden')).toBe(true);
-    expect(desc.textContent).toBe('Step 1 of 71. Activate to jump to a screen.');
+    expect(desc.textContent).toBe('Step 1 of 74. Activate to jump to a screen.');
   });
 
   it('the description follows the step as the deck walks', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'ArrowRight');
-    expect(progressText(el)).toBe('2 / 71');
-    expect(description(el).textContent).toBe('Step 2 of 71. Activate to jump to a screen.');
+    expect(progressText(el)).toBe('2 / 74');
+    expect(description(el).textContent).toBe('Step 2 of 74. Activate to jump to a screen.');
     el.jumpTo(14);
-    expect(progressText(el)).toBe('52 / 71');
-    expect(description(el).textContent).toBe('Step 52 of 71. Activate to jump to a screen.');
+    expect(progressText(el)).toBe('52 / 74');
+    expect(description(el).textContent).toBe('Step 52 of 74. Activate to jump to a screen.');
   });
 
   it('an empty deck clears the count and the description', () => {
@@ -2084,12 +2183,12 @@ describe('Space activates the focused control (§6.1, issue #73)', () => {
   it('Space on Start over does not go Next; clicking it restarts', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'End');
-    expect(el.state.screenIndex).toBe(20);
+    expect(el.state.screenIndex).toBe(21);
     const btn = restartBtn(el);
     btn.focus();
     const ev = spaceOn(btn);
     expect(ev.defaultPrevented).toBe(false);
-    expect(el.state.screenIndex).toBe(20);
+    expect(el.state.screenIndex).toBe(21);
     btn.click();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
@@ -2147,13 +2246,16 @@ describe('Space activates the focused control (§6.1, issue #73)', () => {
   });
 });
 
-describe('idle auto-hide (§6.5, issue #77)', () => {
+describe('idle auto-hide (§6.5, issue #77) and hidden by default (issue #169)', () => {
   // jsdom has no layout and does not compute shadow-DOM
   // stylesheet rules, so the not-focusable half is pinned on the
   // shipped CSS text (styles.test.ts) and these tests pin the
-  // class + timer behaviour the CSS keys off: the controls go
-  // idle after 2.5s, and keyboard / focus / pointer activity
-  // brings them back and re-arms the timer.
+  // class + timer behaviour the CSS keys off. Under `auto` (the
+  // default, issue #169) the deck starts idle — the bar is
+  // hidden from the first paint — and pointer activity shows
+  // it again; under `controls: always` it starts visible and
+  // behaves as before (auto-hide after 2.5s idle on desktop,
+  // never on touch).
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -2163,21 +2265,89 @@ describe('idle auto-hide (§6.5, issue #77)', () => {
     return createDeck(SAMPLE_DECK);
   }
 
+  /** A deck with `controls: always` in frontmatter — today's behaviour. */
+  function alwaysDeck(): WalkdownDeckElement {
+    vi.useFakeTimers();
+    return createDeck(`---\ncontrols: always\n---\n\n# A\n\n- One\n- Two\n- Three\n`);
+  }
+
+  /** A deck with auto-advance, for the Pause-control test. */
+  function aaIdleDeck(): WalkdownDeckElement {
+    vi.useFakeTimers();
+    return createDeck(`---\nauto-advance: 10\n---\n\n# A\n\n- One\n- Two\n`);
+  }
+
+  /** Pretend the primary pointer is coarse (touch); returns a restore function. */
+  function stubCoarsePointer(): () => void {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    return () => {
+      window.matchMedia = origMatchMedia;
+    };
+  }
+
   function prevBtn(el: WalkdownDeckElement): HTMLButtonElement {
     return el.shadowRoot?.querySelector('.wd-prev') as HTMLButtonElement;
+  }
+
+  function controlsEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-controls') as HTMLElement;
+  }
+
+  function autoAdvanceBtn(el: WalkdownDeckElement): HTMLButtonElement {
+    return el.shadowRoot?.querySelector('.wd-auto-advance') as HTMLButtonElement;
+  }
+
+  function navMenu(el: WalkdownDeckElement): HTMLDivElement {
+    return el.shadowRoot?.querySelector('.wd-nav-menu') as HTMLDivElement;
+  }
+
+  function indicator(el: WalkdownDeckElement): HTMLButtonElement {
+    return el.shadowRoot?.querySelector('.wd-progress-text') as HTMLButtonElement;
+  }
+
+  function shadowActive(el: WalkdownDeckElement): Element | null {
+    return el.shadowRoot?.activeElement ?? null;
   }
 
   function isIdle(el: WalkdownDeckElement): boolean {
     return deckEl(el).classList.contains('wd-deck--idle');
   }
 
-  it('controls hide after 2.5s idle', () => {
+  it('the bar is hidden on load under auto (the default)', () => {
     const el = idleDeck();
+    expect(isIdle(el)).toBe(true);
+    expect(deckEl(el).classList.contains('wd-deck--controls-always')).toBe(false);
+  });
+
+  it('pointer move shows it; it hides again 2.5s after the last pointer activity', () => {
+    const el = idleDeck();
+    el.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true }));
     expect(isIdle(el)).toBe(false);
     vi.advanceTimersByTime(2499);
     expect(isIdle(el)).toBe(false);
     vi.advanceTimersByTime(1);
     expect(isIdle(el)).toBe(true);
+  });
+
+  it('a tap shows it and still navigates', () => {
+    const el = idleDeck();
+    expect(el.state.screenIndex).toBe(0);
+    pointer(el, 'pointerdown', 700);
+    expect(isIdle(el)).toBe(false);
+    pointer(el, 'pointerup', 700);
+    // The hero has one step, so the tap walks to screen 2.
+    expect(el.state.screenIndex).toBe(1);
+    expect(isIdle(el)).toBe(false);
   });
 
   it('Tab re-shows the controls and re-arms the timer', () => {
@@ -2191,15 +2361,43 @@ describe('idle auto-hide (§6.5, issue #77)', () => {
     expect(isIdle(el)).toBe(true);
   });
 
-  it('an unhandled key re-arms the timer too', () => {
-    // Tab is not the only key the old code dropped: _onKeyDown
-    // returned early on the default branch before arming, so
-    // any key the switch ignores also left an idle deck hidden.
+  it('an unhandled key does not re-arm the timer', () => {
+    // The re-arm split (issue #169): only Tab and focus
+    // re-arm. Issue #77's fix armed on every key, which the
+    // old test pinned — but a key the switch ignores is
+    // neither Tab nor navigation, so it leaves an idle deck
+    // hidden, exactly like a navigation key.
     const el = idleDeck();
-    vi.advanceTimersByTime(2500);
     expect(isIdle(el)).toBe(true);
     key(el, 'a');
-    expect(isIdle(el)).toBe(false);
+    expect(isIdle(el)).toBe(true);
+    expect(el.state.stepIndex).toBe(0);
+  });
+
+  it('arrow keys navigate without showing the bar', () => {
+    const el = idleDeck();
+    key(el, 'ArrowRight');
+    // The hero has one step, so the walk lands on screen 2.
+    expect(el.state.screenIndex).toBe(1);
+    expect(isIdle(el)).toBe(true);
+    key(el, 'ArrowLeft');
+    expect(el.state.screenIndex).toBe(0);
+    expect(isIdle(el)).toBe(true);
+  });
+
+  it('Space, PageDown and Home navigate without showing the bar', () => {
+    const el = idleDeck();
+    key(el, ' ');
+    expect(el.state.screenIndex).toBe(1);
+    expect(isIdle(el)).toBe(true);
+    key(el, 'PageDown');
+    // Screen 2 ("Your first deck") has three steps, so
+    // PageDown advances a step within it, not to screen 3.
+    expect(el.state).toEqual({ screenIndex: 1, stepIndex: 1, zoom: 0 });
+    expect(isIdle(el)).toBe(true);
+    key(el, 'Home');
+    expect(el.state.screenIndex).toBe(0);
+    expect(isIdle(el)).toBe(true);
   });
 
   it('focus entering the deck re-arms the timer', () => {
@@ -2214,14 +2412,6 @@ describe('idle auto-hide (§6.5, issue #77)', () => {
     expect(isIdle(el)).toBe(false);
   });
 
-  it('pointer move still re-arms the timer', () => {
-    const el = idleDeck();
-    vi.advanceTimersByTime(2500);
-    expect(isIdle(el)).toBe(true);
-    el.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true }));
-    expect(isIdle(el)).toBe(false);
-  });
-
   it('the bottom reserve is unchanged while idle', () => {
     // Hiding changes opacity and visibility, never height: the
     // reserve the fit guarantees (§7.2) must be identical
@@ -2232,6 +2422,1644 @@ describe('idle auto-hide (§6.5, issue #77)', () => {
     vi.advanceTimersByTime(2500);
     expect(isIdle(el)).toBe(true);
     expect(varOf(el, '--wd-reserve-bottom')).toBe(before);
+  });
+
+  it('controls: always keeps the bar visible on load and auto-hides after idle on desktop', () => {
+    const el = alwaysDeck();
+    expect(isIdle(el)).toBe(false);
+    expect(deckEl(el).classList.contains('wd-deck--controls-always')).toBe(true);
+    vi.advanceTimersByTime(2499);
+    expect(isIdle(el)).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(isIdle(el)).toBe(true);
+  });
+
+  it('controls: always never auto-hides on touch', () => {
+    const restore = stubCoarsePointer();
+    try {
+      const el = alwaysDeck();
+      expect(isIdle(el)).toBe(false);
+      vi.advanceTimersByTime(5000);
+      expect(isIdle(el)).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it('under auto the bar hides on touch after idle too', () => {
+    const restore = stubCoarsePointer();
+    try {
+      const el = idleDeck();
+      expect(isIdle(el)).toBe(true);
+      pointer(el, 'pointerdown', 700);
+      expect(isIdle(el)).toBe(false);
+      vi.advanceTimersByTime(2500);
+      expect(isIdle(el)).toBe(true);
+    } finally {
+      restore();
+    }
+  });
+
+  it('/ opens the section menu from a hidden bar', () => {
+    const el = idleDeck();
+    expect(isIdle(el)).toBe(true);
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(false);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('true');
+    expect(deckEl(el).classList.contains('wd-deck--nav-open')).toBe(true);
+    // Keyboard open enters the menu (menu guide): focus lands
+    // on the current Section's item, and the bar shows.
+    expect(shadowActive(el)).not.toBeNull();
+    expect((shadowActive(el) as HTMLElement).classList.contains('wd-nav-menu-item')).toBe(true);
+    expect(isIdle(el)).toBe(false);
+  });
+
+  it('/ on a link does not open the menu', () => {
+    // A link is an interactive target (§6.1, issue #73): `/`
+    // must type there, not open the menu — same rule as Space
+    // and `p`.
+    const el = createDeck('# T\n\n- [Example](https://example.com)\n');
+    vi.useFakeTimers();
+    const link = panels(el)[0]?.querySelector('a') as HTMLElement;
+    expect(link).toBeDefined();
+    link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: '/', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(navMenu(el).hidden).toBe(true);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('Escape closes the menu and the bar returns to hidden after the idle interval', () => {
+    const el = idleDeck();
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(false);
+    key(el, 'Escape');
+    expect(navMenu(el).hidden).toBe(true);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
+    // Focus returns to the indicator (§6.6), and closing
+    // re-arms the timer: the bar stays visible for the
+    // interval, it does not snap hidden.
+    expect(shadowActive(el)).toBe(indicator(el));
+    expect(isIdle(el)).toBe(false);
+    vi.advanceTimersByTime(2499);
+    expect(isIdle(el)).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(isIdle(el)).toBe(true);
+  });
+
+  it('the menu open never idles', () => {
+    const el = idleDeck();
+    indicator(el).click();
+    expect(navMenu(el).hidden).toBe(false);
+    // The timer fires, but the deck is not idle while its
+    // menu is open (§6.6) — the cursor must stay visible over
+    // it, and the bar must not hide under it.
+    vi.advanceTimersByTime(2500);
+    expect(isIdle(el)).toBe(false);
+    key(el, 'Escape');
+    vi.advanceTimersByTime(2500);
+    expect(isIdle(el)).toBe(true);
+  });
+
+  it('the Pause control hides with the bar', () => {
+    // The auto-advance Pause / Resume button (§6.8) is part
+    // of the nav bar unit: it lives inside .wd-controls, so
+    // the idle rule hides it with the rest of the row. The
+    // consequence is stated in the PR: a kiosk deck with its
+    // bar hidden gives no visible pause control — any pointer
+    // activity (or Tab) reveals the bar and the control
+    // with it. No new keyboard shortcut for pause is added
+    // here; that would be scope creep.
+    const el = aaIdleDeck();
+    expect(controlsEl(el).contains(autoAdvanceBtn(el))).toBe(true);
+    expect(autoAdvanceBtn(el).hidden).toBe(false);
+    expect(isIdle(el)).toBe(true);
+    el.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true }));
+    expect(isIdle(el)).toBe(false);
+    expect(autoAdvanceBtn(el).hidden).toBe(false);
+  });
+});
+
+describe('auto-advance (§6.8, issue #167)', () => {
+  // jsdom + fake timers pin the timer logic — the countdown,
+  // the reset, the pause and its resume — not real-time
+  // playback on a kiosk. The real 10s cadence on a lobby
+  // display is a live check.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** In-process BroadcastChannel stand-in (same as the presenter tests): same-name instances deliver to each other. */
+  class FakeBroadcastChannel {
+    static instances: FakeBroadcastChannel[] = [];
+    name: string;
+    onmessage: ((e: { data: unknown }) => void) | null = null;
+    closed = false;
+    constructor(name: string) {
+      this.name = name;
+      FakeBroadcastChannel.instances.push(this);
+    }
+    postMessage(data: unknown): void {
+      for (const inst of FakeBroadcastChannel.instances) {
+        if (inst !== this && inst.name === this.name && !inst.closed) inst.onmessage?.({ data });
+      }
+    }
+    close(): void {
+      this.closed = true;
+    }
+  }
+
+  const PRESENTER_PAGE = 'https://example.com/demo/presenter.html';
+  let openSpy: ReturnType<typeof vi.spyOn>;
+  let fakeWindow: { closed: boolean; focus: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    FakeBroadcastChannel.instances = [];
+    vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel);
+    fakeWindow = { closed: false, focus: vi.fn(), close: vi.fn() };
+    openSpy = vi.spyOn(window, 'open').mockReturnValue(fakeWindow as unknown as Window);
+  });
+
+  // Three screens, six steps: 3 + 2 + 1. The deck default is
+  // 2s; individual screens override it in the override test.
+  const AA_DECK = `---
+auto-advance: 2
+---
+
+<!-- reveal: step -->
+
+# One
+
+- Alpha
+- Beta
+- Gamma
+
+---
+
+<!-- reveal: step -->
+
+# Two
+
+- Delta
+- Epsilon
+
+---
+
+# Three
+
+- Zeta
+`;
+
+  function aaDeck(markdown = AA_DECK): WalkdownDeckElement {
+    // A test that builds two decks must not install the fakes
+    // twice — the second deck's timers start at the current
+    // fake time, which is what those tests want.
+    if (!vi.isFakeTimers()) vi.useFakeTimers();
+    return createDeck(markdown);
+  }
+
+  function autoAdvanceBtn(el: WalkdownDeckElement): HTMLButtonElement {
+    return el.shadowRoot?.querySelector('.wd-auto-advance') as HTMLButtonElement;
+  }
+
+  it('advances one step after the deck delay', () => {
+    const el = aaDeck();
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 1, zoom: 0 });
+  });
+
+  it('advances one step at a time, across screens', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(2000);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 1, zoom: 0 });
+    vi.advanceTimersByTime(2000);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 2, zoom: 0 });
+    vi.advanceTimersByTime(2000);
+    expect(el.state).toEqual({ screenIndex: 1, stepIndex: 0, zoom: 0 });
+  });
+
+  it('manual navigation resets the timer', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(1500);
+    el.next();
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 1, zoom: 0 });
+    // The old countdown is gone: 2s from the manual step, not
+    // 500ms from the load.
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(el.state.stepIndex).toBe(2);
+  });
+
+  it('a keyboard navigation resets the timer too', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(1500);
+    key(el, 'ArrowRight');
+    expect(el.state.stepIndex).toBe(1);
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(el.state.stepIndex).toBe(2);
+  });
+
+  it('pointer activity pauses, and it resumes after the idle interval', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(1500);
+    // A pointer move is activity, not navigation: the countdown
+    // pauses at once, and resumes 2.5s later with a fresh delay.
+    el.dispatchEvent(new window.MouseEvent('pointermove', { bubbles: true }));
+    vi.advanceTimersByTime(2000);
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(500);
+    // The resume fired at 1500 + 2500: a fresh 2s countdown.
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(el.state.stepIndex).toBe(1);
+  });
+
+  it('a wheel turn pauses the countdown', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(1500);
+    screenEl(el).dispatchEvent(new window.WheelEvent('wheel', { bubbles: true }));
+    vi.advanceTimersByTime(2000);
+    expect(el.state.stepIndex).toBe(0);
+  });
+
+  it('stops at the last step and never loops', () => {
+    const el = aaDeck();
+    // Five advances cover all six steps.
+    vi.advanceTimersByTime(2000 * 5);
+    expect(el.state).toEqual({ screenIndex: 2, stepIndex: 0, zoom: 0 });
+    vi.advanceTimersByTime(60_000);
+    expect(el.state).toEqual({ screenIndex: 2, stepIndex: 0, zoom: 0 });
+    // A deck jumped straight to the end never arms at all.
+    const el2 = aaDeck();
+    el2.jumpTo(2);
+    vi.advanceTimersByTime(60_000);
+    expect(el2.state).toEqual({ screenIndex: 2, stepIndex: 0, zoom: 0 });
+  });
+
+  it('per-screen override wins, and a screen can turn it off', () => {
+    const deck = `---
+auto-advance: 2
+---
+
+<!-- reveal: step -->
+
+# One
+
+- Alpha
+- Beta
+
+---
+
+<!-- reveal: step; auto-advance: 1 -->
+
+# Two
+
+- Delta
+- Epsilon
+
+---
+
+<!-- reveal: step; auto-advance: off -->
+
+# Three
+
+- Zeta
+- Eta
+`;
+    const el = aaDeck(deck);
+    // Screen 1: the deck default, 2s.
+    vi.advanceTimersByTime(2000);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 1, zoom: 0 });
+    vi.advanceTimersByTime(2000);
+    expect(el.state).toEqual({ screenIndex: 1, stepIndex: 0, zoom: 0 });
+    // Screen 2: its own 1s.
+    vi.advanceTimersByTime(999);
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(el.state).toEqual({ screenIndex: 1, stepIndex: 1, zoom: 0 });
+    vi.advanceTimersByTime(1000);
+    expect(el.state).toEqual({ screenIndex: 2, stepIndex: 0, zoom: 0 });
+    // Screen 3: off — the countdown never fires again.
+    vi.advanceTimersByTime(60_000);
+    expect(el.state).toEqual({ screenIndex: 2, stepIndex: 0, zoom: 0 });
+  });
+
+  it('the pause control shows only on auto-advance decks, and latches', () => {
+    const el = aaDeck();
+    const btn = autoAdvanceBtn(el);
+    expect(btn.hidden).toBe(false);
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    // Latched pause: the countdown stops and stays stopped.
+    btn.click();
+    expect(btn.getAttribute('aria-label')).toBe('Resume auto-advance');
+    vi.advanceTimersByTime(60_000);
+    expect(el.state.stepIndex).toBe(0);
+    // Manual navigation while latched moves but does not re-arm.
+    el.next();
+    expect(el.state.stepIndex).toBe(1);
+    vi.advanceTimersByTime(60_000);
+    expect(el.state.stepIndex).toBe(1);
+    // Play re-arms with a fresh delay from the current screen.
+    btn.click();
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    vi.advanceTimersByTime(2000);
+    expect(el.state.stepIndex).toBe(2);
+    // A deck without auto-advance has no control at all.
+    const plain = aaDeck(`# A\n\n- One\n`);
+    expect(autoAdvanceBtn(plain).hidden).toBe(true);
+  });
+
+  it('P toggles the same latched pause as the button, and stays in sync with it', () => {
+    const el = aaDeck();
+    const btn = autoAdvanceBtn(el);
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    // P pauses: the countdown stops and stays stopped, and the
+    // button follows the latch.
+    key(el, 'p');
+    expect(btn.getAttribute('aria-label')).toBe('Resume auto-advance');
+    vi.advanceTimersByTime(60_000);
+    expect(el.state.stepIndex).toBe(0);
+    // P again resumes: a fresh delay from the current screen.
+    key(el, 'P');
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    vi.advanceTimersByTime(2000);
+    expect(el.state.stepIndex).toBe(1);
+    // And the button still toggles the same latch P just used.
+    btn.click();
+    expect(btn.getAttribute('aria-label')).toBe('Resume auto-advance');
+    vi.advanceTimersByTime(60_000);
+    expect(el.state.stepIndex).toBe(1);
+  });
+
+  it('P works while the bar is hidden and does not reveal it', () => {
+    const el = aaDeck();
+    const btn = autoAdvanceBtn(el);
+    // The deck starts idle under `auto` (issue #169): the bar
+    // is hidden from the first paint.
+    expect(deckEl(el).classList.contains('wd-deck--idle')).toBe(true);
+    key(el, 'p');
+    expect(btn.getAttribute('aria-label')).toBe('Resume auto-advance');
+    // The bar stays hidden — P is a presenting key, not Tab —
+    // and the pause holds.
+    expect(deckEl(el).classList.contains('wd-deck--idle')).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(el.state.stepIndex).toBe(0);
+    // Resuming from the hidden bar works the same way.
+    key(el, 'p');
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    expect(deckEl(el).classList.contains('wd-deck--idle')).toBe(true);
+    vi.advanceTimersByTime(2000);
+    expect(el.state.stepIndex).toBe(1);
+  });
+
+  it('P while blanked is a no-op for pause state — blanking owns the pause', () => {
+    const el = aaDeck();
+    const btn = autoAdvanceBtn(el);
+    key(el, 'b');
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    // P under the blank is swallowed (§6.9): the latch never
+    // moves, so un-blanking resumes the countdown.
+    key(el, 'p');
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    key(el, 'Escape');
+    vi.advanceTimersByTime(2000);
+    expect(el.state.stepIndex).toBe(1);
+  });
+
+  it('P is a no-op on a deck without auto-advance', () => {
+    const el = aaDeck(`# A\n\n- One\n`);
+    const btn = autoAdvanceBtn(el);
+    expect(btn.hidden).toBe(true);
+    // The old binding opened a presenter window here; the new
+    // one must not — there is nothing to pause, and no window
+    // to open.
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    try {
+      key(el, 'p');
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      open.mockRestore();
+    }
+    expect(btn.hidden).toBe(true);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    vi.advanceTimersByTime(60_000);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+  });
+
+  it('P is a no-op under reduced motion, and the latch stays off', () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    const el = aaDeck();
+    try {
+      expect(autoAdvanceBtn(el).hidden).toBe(true);
+      // The old binding opened a presenter window here; the new
+      // one must not.
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      try {
+        key(el, 'p');
+        expect(open).not.toHaveBeenCalled();
+      } finally {
+        open.mockRestore();
+      }
+      expect(autoAdvanceBtn(el).hidden).toBe(true);
+      vi.advanceTimersByTime(60_000);
+      expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
+    // The P press must not have latched anything on this deck:
+    // with the preference restored, a navigation shows the
+    // control reading Pause, and the countdown runs from there.
+    el.next();
+    expect(autoAdvanceBtn(el).hidden).toBe(false);
+    expect(autoAdvanceBtn(el).getAttribute('aria-label')).toBe('Pause auto-advance');
+    vi.advanceTimersByTime(2000);
+    expect(el.state.stepIndex).toBe(2);
+  });
+
+  it('P on a link types there — it does not pause', () => {
+    const el = aaDeck(`---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# T\n\n- [Example](https://example.com)\n- Two\n`);
+    const btn = autoAdvanceBtn(el);
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    const link = panels(el)[0]?.querySelector('a') as HTMLElement;
+    expect(link).toBeDefined();
+    link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'p', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
+    // The countdown was never latched: the interaction pause
+    // resumes after the 2.5s idle interval, then the 2s delay
+    // fires from the current screen.
+    vi.advanceTimersByTime(4500);
+    expect(el.state.stepIndex).toBe(1);
+  });
+
+  it('reduced motion disables it, and hides the control', () => {
+    const origMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    try {
+      const el = aaDeck();
+      expect(autoAdvanceBtn(el).hidden).toBe(true);
+      vi.advanceTimersByTime(60_000);
+      expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    } finally {
+      window.matchMedia = origMatchMedia;
+    }
+  });
+
+  it('a hidden tab pauses; becoming visible re-arms with a fresh delay', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(1500);
+    try {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new window.Event('visibilitychange'));
+      vi.advanceTimersByTime(60_000);
+      expect(el.state.stepIndex).toBe(0);
+      Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+      document.dispatchEvent(new window.Event('visibilitychange'));
+      vi.advanceTimersByTime(1999);
+      expect(el.state.stepIndex).toBe(0);
+      vi.advanceTimersByTime(1);
+      expect(el.state.stepIndex).toBe(1);
+    } finally {
+      // Remove the own property: the prototype getter (false
+      // in jsdom) takes over again for the tests after this one.
+      delete (document as unknown as Record<string, unknown>).hidden;
+    }
+  });
+
+  it('a joined presenter window never advances; the owner keeps its countdown', () => {
+    const joined = aaDeck();
+    joined.joinPresenterChannel('test-channel');
+    expect(autoAdvanceBtn(joined).hidden).toBe(true);
+    vi.advanceTimersByTime(60_000);
+    expect(joined.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    // The owner window — the one that opened the presenter —
+    // keeps advancing: joining is not the owner's behaviour.
+    const owner = aaDeck();
+    owner.openPresenter(PRESENTER_PAGE);
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(2000);
+    expect(owner.state.stepIndex).toBe(1);
+  });
+
+  it('a presenter navigation resets the countdown', () => {
+    const el = aaDeck();
+    el.openPresenter(PRESENTER_PAGE);
+    vi.advanceTimersByTime(1500);
+    // A state from the other window is a navigation (§6.7):
+    // the countdown restarts from the new state.
+    el.applyRemoteState({ screenIndex: 0, stepIndex: 1, zoom: 0 });
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(el.state.stepIndex).toBe(2);
+  });
+
+  it('the shipped demo deck does not configure auto-advance', () => {
+    const el = createDeck(SAMPLE_DECK);
+    expect(el.deck?.sections.every((s) => s.screens.every((screen) => screen.autoAdvanceMs === undefined))).toBe(true);
+    expect(autoAdvanceBtn(el).hidden).toBe(true);
+  });
+});
+
+describe('blank screen (§6.9, issue #170)', () => {
+  // jsdom pins the overlay at DOM-structure + CSS-text level
+  // and the state machine with fake timers — it cannot render
+  // paint, so the felt experience (a clean black/white
+  // full-screen blank, no flash on un-blank) is a live check.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function blankEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-blank') as HTMLElement;
+  }
+
+  function navMenu(el: WalkdownDeckElement): HTMLDivElement {
+    return el.shadowRoot?.querySelector('.wd-nav-menu') as HTMLDivElement;
+  }
+
+  function overviewEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-overview') as HTMLElement;
+  }
+
+  /** The auto-advance deck from the §6.8 tests: 3 screens, 6 steps, 2s delay. */
+  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
+
+  function aaDeck(): WalkdownDeckElement {
+    if (!vi.isFakeTimers()) vi.useFakeTimers();
+    return createDeck(AA_DECK);
+  }
+
+  it('B blanks to black, W blanks to white', () => {
+    const el = createDeck(SAMPLE_DECK);
+    expect(el.blank).toBeNull();
+    expect(blankEl(el).hidden).toBe(true);
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    expect(blankEl(el).hidden).toBe(false);
+    expect(blankEl(el).classList.contains('wd-blank--white')).toBe(false);
+    expect(blankEl(el).getAttribute('aria-hidden')).toBe('true');
+    key(el, 'w');
+    expect(el.blank).toBe('white');
+    expect(blankEl(el).hidden).toBe(false);
+    expect(blankEl(el).classList.contains('wd-blank--white')).toBe(true);
+  });
+
+  it('the same key dismisses, the other key switches colour', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    key(el, 'b');
+    expect(el.blank).toBeNull();
+    expect(blankEl(el).hidden).toBe(true);
+    key(el, 'w');
+    expect(el.blank).toBe('white');
+    // The other key switches colour instead of dismissing:
+    // the overlay stays up, now black.
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    expect(blankEl(el).hidden).toBe(false);
+    key(el, 'w');
+    expect(el.blank).toBe('white');
+    key(el, 'w');
+    expect(el.blank).toBeNull();
+  });
+
+  it('Escape dismisses, and blanking closes the open menu first', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(false);
+    // Blanking closes the menu: an open menu under the overlay
+    // would be invisible and unreachable.
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    expect(navMenu(el).hidden).toBe(true);
+    key(el, 'Escape');
+    expect(el.blank).toBeNull();
+    expect(navMenu(el).hidden).toBe(true);
+  });
+
+  it('a navigation key dismisses without navigating', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.next();
+    el.next();
+    const before = el.state;
+    key(el, 'b');
+    expect(el.state).toEqual(before);
+    // The first press un-blanks only.
+    key(el, 'ArrowRight');
+    expect(el.blank).toBeNull();
+    expect(el.state).toEqual(before);
+    // The second press walks.
+    key(el, 'ArrowRight');
+    expect(el.state).not.toEqual(before);
+    // Space and Home behave the same: dismiss only.
+    const mid = el.state;
+    key(el, 'w');
+    key(el, ' ');
+    expect(el.blank).toBeNull();
+    expect(el.state).toEqual(mid);
+    key(el, 'b');
+    key(el, 'Home');
+    expect(el.blank).toBeNull();
+    expect(el.state).toEqual(mid);
+  });
+
+  it('a click on the overlay dismisses without navigating', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.next();
+    el.next();
+    const before = el.state;
+    key(el, 'b');
+    blankEl(el).dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(el.blank).toBeNull();
+    expect(el.state).toEqual(before);
+  });
+
+  it('B/W do nothing on an interactive target, blanked or not', () => {
+    // A link is an interactive target (§6.1, issue #73): B/W
+    // must type there, not blank or un-blank — same rule as
+    // Space, `p` and `/`.
+    const el = createDeck('# T\n\n- [Example](https://example.com)\n');
+    const link = panels(el)[0]?.querySelector('a') as HTMLElement;
+    expect(link).toBeDefined();
+    link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'b', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(el.blank).toBeNull();
+    link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'w', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(el.blank).toBeNull();
+    // And while blanked, B on the link leaves the blank on.
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'b', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(el.blank).toBe('black');
+  });
+
+  it('blanking never changes the screen/step', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.next();
+    el.next();
+    const before = el.state;
+    key(el, 'b');
+    expect(el.state).toEqual(before);
+    key(el, 'w');
+    expect(el.state).toEqual(before);
+    key(el, 'Escape');
+    expect(el.state).toEqual(before);
+  });
+
+  it('Tab un-blanks', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    key(el, 'Tab');
+    expect(el.blank).toBeNull();
+  });
+
+  it('other keys are swallowed while blanked', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'b');
+    const before = el.state;
+    // Zoom would change the state if it fired.
+    key(el, '+');
+    expect(el.state).toEqual(before);
+    expect(el.blank).toBe('black');
+    // The menu cannot open under the overlay.
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(true);
+    expect(el.blank).toBe('black');
+  });
+
+  it('B does nothing with no deck', () => {
+    const el = document.createElement('walkdown-deck') as WalkdownDeckElement;
+    el.setContainerSize(1440, 900);
+    document.body.appendChild(el);
+    key(el, 'b');
+    expect(el.blank).toBeNull();
+    expect(blankEl(el).hidden).toBe(true);
+    key(el, 'w');
+    expect(el.blank).toBeNull();
+  });
+
+  it('a new deck clears the blank', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    el.markdown = '# Other\n\n- One\n';
+    expect(el.blank).toBeNull();
+    expect(blankEl(el).hidden).toBe(true);
+  });
+
+  it('auto-advance pauses while blanked and resumes on un-blank', () => {
+    const el = aaDeck();
+    // Partway through the 2s countdown.
+    vi.advanceTimersByTime(1500);
+    expect(el.state.stepIndex).toBe(0);
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    // Ten seconds blanked: no advance — not at the 2s delay,
+    // and not at the 2.5s resume interval either. The
+    // countdown is cleared at once, and the delay gate keeps
+    // the resume timer from firing underneath.
+    vi.advanceTimersByTime(10_000);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    // Un-blanking re-arms with a fresh delay from the current
+    // screen: 2s, not the time already spent.
+    key(el, 'b');
+    expect(el.blank).toBeNull();
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(el.state.stepIndex).toBe(1);
+  });
+
+  it('the overlay covers the nav bar (DOM structure)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    // After the controls and the menu — so it paints over
+    // them (z-index 5 over 4 over 3), and the screen-enter
+    // animation (on the screen element) never moves it. The
+    // shortcut help (§6.12, issue #173) is the deck's last
+    // child now, above the overview at z-index 7 (the
+    // overview, z-index 6, sits above the blank, z-index 5).
+    const children = [...deckEl(el).children];
+    expect(children.indexOf(blankEl(el))).toBeGreaterThan(children.indexOf(navMenu(el)));
+    expect(children.indexOf(overviewEl(el))).toBeGreaterThan(children.indexOf(blankEl(el)));
+    expect(deckEl(el).lastElementChild?.classList.contains('wd-help')).toBe(true);
+    expect(blankEl(el).getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('overview grid (§6.10, issue #171)', () => {
+  // jsdom pins the grid at DOM-structure + CSS-text level and
+  // the state machine with fake timers — it cannot render
+  // paint, so whether the grid reads at a glance (tile
+  // content recognisable, layout clean) is a live check.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function overview(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-overview') as HTMLElement;
+  }
+  function tiles(el: WalkdownDeckElement): HTMLButtonElement[] {
+    return [...(el.shadowRoot?.querySelectorAll('.wd-overview-tile') as NodeListOf<HTMLButtonElement>)];
+  }
+  function tileTitle(el: WalkdownDeckElement, i: number): string {
+    return tiles(el)[i]?.querySelector('.wd-overview-tile-title')?.textContent ?? '';
+  }
+  function tileSection(el: WalkdownDeckElement, i: number): string {
+    return tiles(el)[i]?.querySelector('.wd-overview-tile-section')?.textContent ?? '';
+  }
+  function shadowActive(el: WalkdownDeckElement): Element | null {
+    return el.shadowRoot?.activeElement ?? null;
+  }
+  function focusIn(target: Element): void {
+    // jsdom's .focus() does not dispatch focusin, so dispatch the
+    // composed event the browser delivers (the menu's pattern).
+    target.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true, composed: true }));
+  }
+  // Dispatch a keydown on the focused tile (or the grid itself),
+  // composed so the event crosses the shadow boundary to the
+  // host's walk handler — exactly like a real keypress.
+  function gridKey(el: WalkdownDeckElement, keyName: string): void {
+    const target = shadowActive(el) ?? overview(el);
+    target.dispatchEvent(new window.KeyboardEvent('keydown', { key: keyName, bubbles: true, composed: true, cancelable: true }));
+  }
+  function navMenu(el: WalkdownDeckElement): HTMLDivElement {
+    return el.shadowRoot?.querySelector('.wd-nav-menu') as HTMLDivElement;
+  }
+  function blankEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-blank') as HTMLElement;
+  }
+
+  /** The auto-advance deck from the §6.8 tests: 3 screens, 6 steps, 2s delay. */
+  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
+
+  function aaDeck(): WalkdownDeckElement {
+    if (!vi.isFakeTimers()) vi.useFakeTimers();
+    return createDeck(AA_DECK);
+  }
+
+  it('O opens a grid of title tiles — one per screen, current highlighted — and does not move the deck', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const ov = overview(el);
+    expect(ov.hidden).toBe(true);
+    expect(ov.getAttribute('role')).toBe('dialog');
+    expect(ov.getAttribute('aria-modal')).toBe('true');
+    expect(ov.getAttribute('aria-label')).toBe('Overview');
+    key(el, 'o');
+    expect(ov.hidden).toBe(false);
+    expect(tiles(el)).toHaveLength(22);
+    expect(tileTitle(el, 0)).toBe('Walkdown');
+    expect(tileTitle(el, 3)).toBe('Bullets become panels');
+    expect(tileTitle(el, 17)).toBe('A video, right here');
+    expect(tileTitle(el, 21)).toBe('One panel, standing out');
+    expect(tileSection(el, 0)).toBe('Intro');
+    expect(tileSection(el, 9)).toBe('Customize');
+    expect(tileSection(el, 15)).toBe('Examples');
+    // The number is the screen's 1-based position.
+    expect(tiles(el)[0]?.querySelector('.wd-overview-tile-number')?.textContent).toBe('1');
+    expect(tiles(el)[21]?.querySelector('.wd-overview-tile-number')?.textContent).toBe('22');
+    // The current screen's tile is highlighted, and only it.
+    expect(tiles(el)[0]?.classList.contains('wd-overview-tile--current')).toBe(true);
+    expect(tiles(el)[0]?.getAttribute('aria-current')).toBe('true');
+    expect(tiles(el)[1]?.classList.contains('wd-overview-tile--current')).toBe(false);
+    expect(tiles(el)[1]?.getAttribute('aria-current')).toBeNull();
+    // Opening the grid does not change the deck state.
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+  });
+
+  it('Escape and O close the grid', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    key(el, 'Escape');
+    expect(overview(el).hidden).toBe(true);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(true);
+  });
+
+  it('clicking a tile jumps to that screen\'s first step and closes the grid', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(1);
+    el.next();
+    expect(el.state).toEqual({ screenIndex: 1, stepIndex: 1, zoom: 0 });
+    key(el, 'o');
+    tiles(el)[5]?.click();
+    expect(el.state).toEqual({ screenIndex: 5, stepIndex: 0, zoom: 0 });
+    expect(overview(el).hidden).toBe(true);
+    // A jump to the current screen just closes the grid.
+    key(el, 'o');
+    tiles(el)[5]?.click();
+    expect(el.state).toEqual({ screenIndex: 5, stepIndex: 0, zoom: 0 });
+    expect(overview(el).hidden).toBe(true);
+  });
+
+  it('a click on the backdrop closes the grid without jumping', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(4);
+    key(el, 'o');
+    overview(el).dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(overview(el).hidden).toBe(true);
+    expect(el.state).toEqual({ screenIndex: 4, stepIndex: 0, zoom: 0 });
+  });
+
+  it('arrow keys move the selection by visual position and Enter jumps', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    // Opening focuses the current screen's tile.
+    expect(shadowActive(el)).toBe(tiles(el)[0]);
+    // jsdom has no layout, so the grid falls back to 4 columns:
+    // Down moves one visual row (+4), Right stays in the row.
+    gridKey(el, 'ArrowDown');
+    expect(shadowActive(el)).toBe(tiles(el)[4]);
+    gridKey(el, 'ArrowRight');
+    expect(shadowActive(el)).toBe(tiles(el)[5]);
+    gridKey(el, 'ArrowUp');
+    expect(shadowActive(el)).toBe(tiles(el)[1]);
+    gridKey(el, 'ArrowLeft');
+    expect(shadowActive(el)).toBe(tiles(el)[0]);
+    // Left/Right do not cross a row boundary: tile 3 is the
+    // last in its row, so Right has no candidate and the
+    // selection stays put (the grid scrolls natively instead).
+    gridKey(el, 'ArrowRight');
+    gridKey(el, 'ArrowRight');
+    gridKey(el, 'ArrowRight');
+    expect(shadowActive(el)).toBe(tiles(el)[3]);
+    gridKey(el, 'ArrowRight');
+    expect(shadowActive(el)).toBe(tiles(el)[3]);
+    // Home/End jump to the first/last tile.
+    gridKey(el, 'End');
+    expect(shadowActive(el)).toBe(tiles(el)[21]);
+    gridKey(el, 'Home');
+    expect(shadowActive(el)).toBe(tiles(el)[0]);
+    // PageDown/PageUp move one visible page (4 columns × 2
+    // fallback rows = 8 tiles).
+    gridKey(el, 'PageDown');
+    expect(shadowActive(el)).toBe(tiles(el)[8]);
+    gridKey(el, 'PageUp');
+    expect(shadowActive(el)).toBe(tiles(el)[0]);
+    // Enter jumps to the selected tile's screen.
+    gridKey(el, 'ArrowDown');
+    gridKey(el, 'Enter');
+    expect(el.state).toEqual({ screenIndex: 4, stepIndex: 0, zoom: 0 });
+    expect(overview(el).hidden).toBe(true);
+  });
+
+  it('Space jumps like Enter', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    gridKey(el, 'ArrowDown');
+    gridKey(el, ' ');
+    expect(el.state).toEqual({ screenIndex: 4, stepIndex: 0, zoom: 0 });
+    expect(overview(el).hidden).toBe(true);
+  });
+
+  it('arrow keys while open do not navigate the deck', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(2);
+    key(el, 'o');
+    const before = el.state;
+    gridKey(el, 'ArrowDown');
+    gridKey(el, 'ArrowRight');
+    expect(el.state).toEqual(before);
+    // The same holds for a key dispatched on the host (focus
+    // outside the grid): it routes to the grid, not the walk.
+    key(el, 'ArrowDown');
+    expect(el.state).toEqual(before);
+    expect(shadowActive(el)).toBe(tiles(el)[11]);
+  });
+
+  it('focus moves into the grid on open and back to the screen on close', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(5);
+    key(el, 'o');
+    expect(shadowActive(el)).toBe(tiles(el)[5]);
+    key(el, 'Escape');
+    expect(shadowActive(el)).toBe(screenEl(el));
+  });
+
+  it('Tab leaves the grid and the grid closes', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    const nextBtn = el.shadowRoot?.querySelector('.wd-next') as HTMLElement;
+    focusIn(nextBtn);
+    expect(overview(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(screenEl(el));
+  });
+
+  it('O does nothing while focus is on a link', () => {
+    const el = createDeck('# T\n\n- [Example](https://example.com)\n');
+    const link = panels(el)[0]?.querySelector('a') as HTMLElement;
+    expect(link).toBeDefined();
+    link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'o', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(overview(el).hidden).toBe(true);
+  });
+
+  it('auto-advance is suppressed while open and resumes with a fresh delay on close', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(1500);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    // Past the 2s countdown and past the 2.5s resume interval:
+    // nothing advances under the grid.
+    vi.advanceTimersByTime(5000);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    key(el, 'Escape');
+    expect(overview(el).hidden).toBe(true);
+    // A fresh delay from the close, not the remainder.
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 1, zoom: 0 });
+  });
+
+  it('opening the grid closes the menu; O is swallowed while blanked', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(false);
+    key(el, 'o');
+    expect(navMenu(el).hidden).toBe(true);
+    expect(overview(el).hidden).toBe(false);
+    // O while blanked: the grid cannot open under the blank.
+    key(el, 'Escape');
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(true);
+    expect(el.blank).toBe('black');
+    key(el, 'Escape');
+    expect(el.blank).toBeNull();
+  });
+
+  it('B/W while open close the grid and blank', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    key(el, 'b');
+    expect(overview(el).hidden).toBe(true);
+    expect(el.blank).toBe('black');
+    // Escape while open closes only the grid — never the menu
+    // or the blank underneath (there is nothing under it).
+    key(el, 'Escape');
+    expect(el.blank).toBeNull();
+    key(el, 'o');
+    key(el, 'w');
+    expect(overview(el).hidden).toBe(true);
+    expect(el.blank).toBe('white');
+  });
+
+  it('tile titles fall back to the first panel text, then the screen number', () => {
+    const long = 'A'.repeat(100);
+    const el = createDeck(`# One\n\n- Alpha\n\n---\n\n- ${long}\n\n---\n\n<!-- video: ./videos/walkdown-sample.mp4 -->\n`);
+    key(el, 'o');
+    expect(tiles(el)).toHaveLength(3);
+    expect(tileTitle(el, 0)).toBe('One');
+    // An untitled screen takes its first panel's text,
+    // truncated to 80 characters with an ellipsis.
+    expect(tileTitle(el, 1)).toBe(`${'A'.repeat(79)}…`);
+    // A video-only screen has no text at all: the number.
+    expect(tileTitle(el, 2)).toBe('Screen 3');
+  });
+
+  it('the grid survives a deck load, rebuilt for the new deck', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    expect(tiles(el)).toHaveLength(22);
+    el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
+    expect(overview(el).hidden).toBe(false);
+    expect(tiles(el)).toHaveLength(2);
+    expect(tileTitle(el, 0)).toBe('New');
+    expect(shadowActive(el)).toBe(tiles(el)[0]);
+  });
+});
+
+describe('shortcut help (§6.12, issue #173)', () => {
+  // jsdom pins the overlay at DOM-structure + CSS-text level
+  // and the state machine with fake timers — it cannot render
+  // paint, so whether the list reads clearly on a real phone
+  // and desktop is a live check.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function helpEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-help') as HTMLElement;
+  }
+  function helpRows(el: WalkdownDeckElement): HTMLElement[] {
+    return [...(el.shadowRoot?.querySelectorAll('.wd-help-row') as NodeListOf<HTMLElement>)];
+  }
+  function helpRow(el: WalkdownDeckElement, i: number): { key: string; action: string } {
+    const row = helpRows(el)[i];
+    return {
+      key: row?.querySelector('.wd-help-key kbd')?.textContent ?? '',
+      action: row?.querySelector('.wd-help-action')?.textContent ?? '',
+    };
+  }
+  function shadowActive(el: WalkdownDeckElement): Element | null {
+    return el.shadowRoot?.activeElement ?? null;
+  }
+  function focusIn(target: Element): void {
+    // jsdom's .focus() does not dispatch focusin, so dispatch the
+    // composed event the browser delivers (the menu's pattern).
+    target.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true, composed: true }));
+  }
+  function navMenu(el: WalkdownDeckElement): HTMLDivElement {
+    return el.shadowRoot?.querySelector('.wd-nav-menu') as HTMLDivElement;
+  }
+  function overview(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-overview') as HTMLElement;
+  }
+  function blankEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-blank') as HTMLElement;
+  }
+  function jumpEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-jump') as HTMLElement;
+  }
+
+  /** The auto-advance deck from the §6.8 tests: 3 screens, 6 steps, 2s delay. */
+  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
+
+  function aaDeck(): WalkdownDeckElement {
+    if (!vi.isFakeTimers()) vi.useFakeTimers();
+    return createDeck(AA_DECK);
+  }
+
+  it('? opens an overlay listing every keyboard shortcut, and does not move the deck', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const help = helpEl(el);
+    expect(help.hidden).toBe(true);
+    expect(help.getAttribute('role')).toBe('dialog');
+    expect(help.getAttribute('aria-modal')).toBe('true');
+    expect(help.getAttribute('aria-labelledby')).toBe('wd-help-title');
+    expect(help.querySelector('#wd-help-title')?.textContent).toBe('Keyboard shortcuts');
+    expect(help.getAttribute('tabindex')).toBe('-1');
+    key(el, '?');
+    expect(help.hidden).toBe(false);
+    // One row per shortcut-table row (15), in table order.
+    expect(helpRows(el)).toHaveLength(15);
+    expect(helpRow(el, 0)).toEqual({ key: '→ / Space / PgDn', action: 'Next step' });
+    expect(helpRow(el, 1)).toEqual({ key: '← / PgUp', action: 'Previous step' });
+    expect(helpRow(el, 2)).toEqual({ key: '↑ / ↓', action: 'Scroll within the screen' });
+    expect(helpRow(el, 3)).toEqual({ key: 'Home', action: 'First screen' });
+    expect(helpRow(el, 4)).toEqual({ key: 'End', action: 'Last screen' });
+    expect(helpRow(el, 5)).toEqual({ key: '0–9, then Enter', action: 'Jump to a screen by number' });
+    expect(helpRow(el, 6)).toEqual({ key: '/', action: 'Open the navigation menu' });
+    expect(helpRow(el, 7)).toEqual({ key: 'O', action: 'Open the overview grid' });
+    expect(helpRow(el, 8)).toEqual({ key: '?', action: 'Open or close this shortcut help' });
+    expect(helpRow(el, 9)).toEqual({ key: 'B', action: 'Blank the screen to black' });
+    expect(helpRow(el, 10)).toEqual({ key: 'W', action: 'Blank the screen to white' });
+    expect(helpRow(el, 11)).toEqual({ key: 'P', action: 'Pause / resume auto-advance' });
+    expect(helpRow(el, 12)).toEqual({ key: '+ / =', action: 'Zoom in' });
+    expect(helpRow(el, 13)).toEqual({ key: '- / _', action: 'Zoom out' });
+    expect(helpRow(el, 14)).toEqual({
+      key: 'Esc',
+      action: 'Close the menu, overview or help; un-blank the screen; cancel a pending number',
+    });
+    // Opening the help does not change the deck state.
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+  });
+
+  it('Escape and ? close the help', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    key(el, 'Escape');
+    expect(helpEl(el).hidden).toBe(true);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(true);
+  });
+
+  it('? does nothing on an interactive target', () => {
+    // A link is an interactive target (§6.1, issue #73): ?
+    // must type there, not open the help — same rule as
+    // Space, `p` and `/`.
+    const el = createDeck('# T\n\n- [Example](https://example.com)\n');
+    const link = panels(el)[0]?.querySelector('a') as HTMLElement;
+    expect(link).toBeDefined();
+    link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: '?', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(helpEl(el).hidden).toBe(true);
+  });
+
+  it('? does nothing with no deck', () => {
+    const el = document.createElement('walkdown-deck') as WalkdownDeckElement;
+    el.setContainerSize(1440, 900);
+    document.body.appendChild(el);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(true);
+  });
+
+  it('opening moves focus into the overlay and closing returns it to the screen region', () => {
+    const el = createDeck(SAMPLE_DECK);
+    // Focus the screen region first, so there is a "where it
+    // was" to return to. (jsdom does not implement
+    // delegatesFocus, so the host focus is placed directly —
+    // the delegation itself is pinned in the §6.1 test.)
+    screenEl(el).focus();
+    expect(shadowActive(el)).toBe(screenEl(el));
+    key(el, '?');
+    expect(shadowActive(el)).toBe(helpEl(el));
+    key(el, 'Escape');
+    expect(helpEl(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(screenEl(el));
+  });
+
+  it('focus leaving the overlay closes it via focusin; focus inside it does not', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    // Focus staying inside the overlay (on the container
+    // itself) leaves the help open.
+    focusIn(helpEl(el));
+    expect(helpEl(el).hidden).toBe(false);
+    // Focus moving to another deck element (the screen region)
+    // closes it — the overlay owns the focus while open, the
+    // same containment as the grid (§6.10).
+    focusIn(screenEl(el));
+    expect(helpEl(el).hidden).toBe(true);
+    // And focus moving outside the deck (Tab out) closes it
+    // too — the help must not stay up behind the user's back.
+    key(el, '?');
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    focusIn(outside);
+    expect(helpEl(el).hidden).toBe(true);
+  });
+
+  it('a click anywhere on the overlay closes it without navigating', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.next();
+    el.next();
+    const before = el.state;
+    key(el, '?');
+    helpEl(el).dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    expect(helpEl(el).hidden).toBe(true);
+    expect(el.state).toEqual(before);
+  });
+
+  it('? opens the help from the menu (closing it); ? is swallowed while the overview is open or blanked', () => {
+    const el = createDeck(SAMPLE_DECK);
+    // Menu open: ? opens the help and closes the menu (the
+    // #171 precedent — opening an overlay closes the menu,
+    // like O from the menu).
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(false);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    expect(navMenu(el).hidden).toBe(true);
+    key(el, 'Escape');
+    // Overview open: ? is swallowed (the grid owns the keys).
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(true);
+    expect(overview(el).hidden).toBe(false);
+    key(el, 'Escape');
+    // Blanked: ? is swallowed (the blank owns the keys).
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(true);
+    expect(el.blank).toBe('black');
+    key(el, 'Escape');
+    expect(el.blank).toBeNull();
+  });
+
+  it('B/W close the help AND blank; Escape closes only the help', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.next();
+    const before = el.state;
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    // B closes the help and blanks — and does not navigate.
+    key(el, 'b');
+    expect(helpEl(el).hidden).toBe(true);
+    expect(el.blank).toBe('black');
+    expect(el.state).toEqual(before);
+    // W switches the colour, still blanked.
+    key(el, 'w');
+    expect(el.blank).toBe('white');
+    // Escape un-blanks; the help stays closed.
+    key(el, 'Escape');
+    expect(el.blank).toBeNull();
+    expect(helpEl(el).hidden).toBe(true);
+    // And Escape while the help is open closes only the help:
+    // the deck does not move.
+    key(el, '?');
+    key(el, 'Escape');
+    expect(helpEl(el).hidden).toBe(true);
+    expect(el.state).toEqual(before);
+    expect(el.blank).toBeNull();
+  });
+
+  it('walk keys do not move the deck while the help is open', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const before = el.state;
+    key(el, '?');
+    key(el, 'ArrowRight');
+    key(el, 'ArrowDown');
+    key(el, ' ');
+    key(el, 'PageDown');
+    key(el, 'Home');
+    key(el, 'o');
+    key(el, '/');
+    expect(el.state).toEqual(before);
+    expect(helpEl(el).hidden).toBe(false);
+    expect(overview(el).hidden).toBe(true);
+    expect(navMenu(el).hidden).toBe(true);
+    key(el, 'Escape');
+  });
+
+  it('a pending jump number is cleared when help opens, and digits are swallowed while it is open', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '2');
+    expect(jumpEl(el).hidden).toBe(false);
+    expect(jumpEl(el).textContent).toBe('2');
+    // `?` cancels the pending number (a cancelling key
+    // behaves normally, §6.11) and opens the help.
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    expect(jumpEl(el).hidden).toBe(true);
+    // Digits do not start a jump under the help.
+    key(el, '3');
+    expect(jumpEl(el).hidden).toBe(true);
+    expect(helpEl(el).hidden).toBe(false);
+    key(el, 'Escape');
+  });
+
+  it('auto-advance is suppressed while open and resumes with a fresh delay on close', () => {
+    const el = aaDeck();
+    vi.advanceTimersByTime(1500);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    // Past the 2s countdown and past the 2.5s resume interval:
+    // nothing advances under the help.
+    vi.advanceTimersByTime(5000);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    key(el, 'Escape');
+    expect(helpEl(el).hidden).toBe(true);
+    // A fresh delay from the close, not the remainder.
+    vi.advanceTimersByTime(1999);
+    expect(el.state.stepIndex).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 1, zoom: 0 });
+  });
+
+  it('the help survives a deck load, its list unchanged', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '?');
+    expect(helpRows(el)).toHaveLength(15);
+    el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
+    expect(helpEl(el).hidden).toBe(false);
+    expect(helpRows(el)).toHaveLength(15);
+    expect(helpRow(el, 11)).toEqual({ key: 'P', action: 'Pause / resume auto-advance' });
+  });
+});
+
+describe('jump by number (§6.11, issue #172)', () => {
+  // jsdom pins the pending-number state machine and the
+  // indicator at DOM-structure + CSS-text level — it cannot
+  // render paint, so whether the indicator reads clearly
+  // while typing on a real phone and desktop is a live check.
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function jumpEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-jump') as HTMLElement;
+  }
+
+  function navMenu(el: WalkdownDeckElement): HTMLDivElement {
+    return el.shadowRoot?.querySelector('.wd-nav-menu') as HTMLDivElement;
+  }
+
+  function overview(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-overview') as HTMLElement;
+  }
+
+  /** A small deck with known steps: 3 screens, 6 steps. */
+  const JUMP_DECK = `<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
+
+  /** The auto-advance deck from the §6.8 tests: 3 screens, 6 steps, 2s delay. */
+  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
+
+  function aaDeck(): WalkdownDeckElement {
+    if (!vi.isFakeTimers()) vi.useFakeTimers();
+    return createDeck(AA_DECK);
+  }
+
+  function typeDigits(el: WalkdownDeckElement, digits: string): void {
+    for (const d of digits) key(el, d);
+  }
+
+  it('typing digits shows the pending number; Enter jumps to that screen first step', () => {
+    const el = createDeck(JUMP_DECK);
+    // Mid-screen first: two steps into screen One (step 2).
+    el.next();
+    el.next();
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 2, zoom: 0 });
+    typeDigits(el, '2');
+    expect(el.pendingJump).toBe('2');
+    expect(jumpEl(el).hidden).toBe(false);
+    expect(jumpEl(el).textContent).toBe('2');
+    expect(jumpEl(el).getAttribute('role')).toBe('status');
+    key(el, 'Enter');
+    // The jump goes to screen Two's FIRST step, not its last.
+    expect(el.state.screenIndex).toBe(1);
+    expect(el.state.stepIndex).toBe(0);
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    expect(jumpEl(el).textContent).toBe('');
+  });
+
+  it('multiple digits accumulate; the jump uses the whole number', () => {
+    const el = createDeck(SAMPLE_DECK);
+    typeDigits(el, '14');
+    expect(el.pendingJump).toBe('14');
+    expect(jumpEl(el).textContent).toBe('14');
+    key(el, 'Enter');
+    expect(el.state.screenIndex).toBe(13);
+    expect(el.state.stepIndex).toBe(0);
+    expect(el.pendingJump).toBeNull();
+  });
+
+  it('Escape cancels without jumping', () => {
+    const el = createDeck(JUMP_DECK);
+    el.next();
+    el.next();
+    const before = el.state;
+    typeDigits(el, '2');
+    expect(el.pendingJump).toBe('2');
+    key(el, 'Escape');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    expect(el.state).toEqual(before);
+  });
+
+  it('a non-digit key cancels AND behaves normally', () => {
+    const el = createDeck(JUMP_DECK);
+    el.next();
+    el.next();
+    typeDigits(el, '2');
+    // An arrow cancels the pending number and navigates — the
+    // key the presenter meant. Unlike the blank screen (§6.9),
+    // where a resume key dismisses WITHOUT navigating: the
+    // pending number is a prefix, not a mode.
+    key(el, 'ArrowRight');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    expect(el.state.screenIndex).toBe(1);
+    expect(el.state.stepIndex).toBe(0);
+    // A non-navigation key behaves normally too: B blanks.
+    typeDigits(el, '3');
+    key(el, 'b');
+    expect(el.pendingJump).toBeNull();
+    expect(el.blank).toBe('black');
+  });
+
+  it('the pending number is visible while the nav bar is hidden', () => {
+    const el = createDeck(SAMPLE_DECK);
+    // The deck starts idle under `auto` (§6.5, issue #169):
+    // the bar is hidden from the first paint.
+    expect(deckEl(el).classList.contains('wd-deck--idle')).toBe(true);
+    key(el, '1');
+    expect(el.pendingJump).toBe('1');
+    expect(jumpEl(el).hidden).toBe(false);
+    expect(jumpEl(el).textContent).toBe('1');
+    // The indicator lives OUTSIDE .wd-controls, so the idle
+    // hide cannot take it with the bar — and typing a digit
+    // does not reveal the bar either.
+    expect(jumpEl(el).closest('.wd-controls')).toBeNull();
+    expect(deckEl(el).classList.contains('wd-deck--idle')).toBe(true);
+  });
+
+  it('digits do nothing on an interactive target; Enter there does not jump', () => {
+    // A link is an interactive target (§6.1, issue #73):
+    // digits must type there, not start a jump — same rule as
+    // Space, `p` and `/`.
+    const el = createDeck('# T\n\n- [Example](https://example.com)\n');
+    const link = panels(el)[0]?.querySelector('a') as HTMLElement;
+    expect(link).toBeDefined();
+    const onLink = (keyName: string): void => {
+      link.dispatchEvent(
+        new window.KeyboardEvent('keydown', { key: keyName, bubbles: true, composed: true, cancelable: true }),
+      );
+    };
+    onLink('1');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    // A pending number set from the screen region survives a
+    // digit on the link — the digit is the link's keystroke,
+    // not the deck's — and Enter on the link activates the
+    // link instead of jumping: the pending number stays, and
+    // Escape cancels it.
+    key(el, '1');
+    expect(el.pendingJump).toBe('1');
+    onLink('4');
+    expect(el.pendingJump).toBe('1');
+    expect(jumpEl(el).textContent).toBe('1');
+    const before = el.state;
+    onLink('Enter');
+    expect(el.pendingJump).toBe('1');
+    expect(el.state).toEqual(before);
+    key(el, 'Escape');
+    expect(el.pendingJump).toBeNull();
+  });
+
+  it('a digit with a modifier is the browser\'s key, not a jump', () => {
+    // Ctrl+1 switches browser tabs: it must neither start a
+    // jump nor extend (or cancel) a pending number.
+    const el = createDeck(SAMPLE_DECK);
+    const modifiedDigit = (keyName: string): void => {
+      el.dispatchEvent(
+        new window.KeyboardEvent('keydown', { key: keyName, ctrlKey: true, bubbles: true, composed: true, cancelable: true }),
+      );
+    };
+    modifiedDigit('1');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    key(el, '1');
+    expect(el.pendingJump).toBe('1');
+    modifiedDigit('4');
+    expect(el.pendingJump).toBe('1');
+    expect(jumpEl(el).textContent).toBe('1');
+    key(el, 'Enter');
+    expect(el.state.screenIndex).toBe(0);
+  });
+
+  it('out-of-range numbers clamp to the last screen, and 0 clamps to the first', () => {
+    const el = createDeck(SAMPLE_DECK);
+    typeDigits(el, '99');
+    key(el, 'Enter');
+    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.stepIndex).toBe(0);
+    typeDigits(el, '0');
+    key(el, 'Enter');
+    expect(el.state.screenIndex).toBe(0);
+    expect(el.state.stepIndex).toBe(0);
+  });
+
+  it('leading zeros parse as the number', () => {
+    const el = createDeck(SAMPLE_DECK);
+    typeDigits(el, '05');
+    expect(jumpEl(el).textContent).toBe('05');
+    key(el, 'Enter');
+    expect(el.state.screenIndex).toBe(4);
+    expect(el.state.stepIndex).toBe(0);
+  });
+
+  it('Enter with no pending number does nothing', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const before = el.state;
+    key(el, 'Enter');
+    expect(el.state).toEqual(before);
+    expect(el.pendingJump).toBeNull();
+  });
+
+  it('opening an overlay clears the pending number', () => {
+    const el = createDeck(SAMPLE_DECK);
+    typeDigits(el, '1');
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(false);
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    key(el, 'Escape');
+    typeDigits(el, '1');
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    key(el, 'Escape');
+    typeDigits(el, '1');
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+  });
+
+  it('digits are swallowed while an overlay is open', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '/');
+    expect(navMenu(el).hidden).toBe(false);
+    key(el, '1');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    key(el, 'Escape');
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    key(el, '1');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+    key(el, 'Escape');
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    key(el, '1');
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+  });
+
+  it('a new deck clears the pending number', () => {
+    const el = createDeck(SAMPLE_DECK);
+    typeDigits(el, '1');
+    expect(el.pendingJump).toBe('1');
+    el.markdown = '# New\n\n- One\n';
+    expect(el.pendingJump).toBeNull();
+    expect(jumpEl(el).hidden).toBe(true);
+  });
+
+  it('the jump re-arms auto-advance from the new screen', () => {
+    const el = aaDeck();
+    typeDigits(el, '2');
+    key(el, 'Enter');
+    expect(el.state.screenIndex).toBe(1);
+    expect(el.state.stepIndex).toBe(0);
+    // The countdown re-arms from screen Two (2s): one step
+    // after 2s, not from the old screen's timer.
+    vi.advanceTimersByTime(2000);
+    expect(el.state.screenIndex).toBe(1);
+    expect(el.state.stepIndex).toBe(1);
   });
 });
 
@@ -2417,7 +4245,7 @@ describe('host focus delegates to the screen region (§6.1, issue #81)', () => {
     expect(firstFocusable(el)).toBe(screen);
     expect(screen.tabIndex).toBe(0);
     expect(screen.getAttribute('role')).toBe('region');
-    expect(screen.getAttribute('aria-label')?.startsWith('Screen 1 of 21')).toBe(true);
+    expect(screen.getAttribute('aria-label')?.startsWith('Screen 1 of 22')).toBe(true);
   });
 
   it('the screen region carries no aria-roledescription — it announces as "region", never "presentation" (§6.1, issue #91)', () => {
@@ -2646,7 +4474,7 @@ describe('presenter view (§6.7, issue #162)', () => {
     expect(el.openPresenter(PRESENTER_PAGE)).toBeNull();
     expect(el.presenterChannelName).toBeNull();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
-    expect(progressText(el)).toBe('1 / 71');
+    expect(progressText(el)).toBe('1 / 74');
   });
 
   it('local navigation broadcasts a state message to the presenter window', () => {
@@ -2702,23 +4530,24 @@ describe('presenter view (§6.7, issue #162)', () => {
     // applies the state: the joined element now shows the deck.
     joined.loadDeck(detail.deck as never);
     joined.applyRemoteState(detail.state as never);
-    expect(joined.screens).toHaveLength(21);
+    expect(joined.screens).toHaveLength(22);
     expect(joined.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
 
-  it('P opens the presenter view; P on a link does not', () => {
+  it('P never opens the presenter view; P on a link does not pause either', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'p');
-    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledTimes(0);
     // A link is an interactive target (§6.1, issue #73): `p`
-    // must type there, not open a window.
+    // must type there, not pause — and on a deck without
+    // auto-advance there is nothing to pause anyway.
     const linked = createDeck('# T\n\n- [Example](https://example.com)\n');
     const link = panels(linked)[0]?.querySelector('a') as HTMLElement;
     expect(link).toBeDefined();
     link.dispatchEvent(
       new window.KeyboardEvent('keydown', { key: 'p', bubbles: true, composed: true, cancelable: true }),
     );
-    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledTimes(0);
   });
 
   it('closePresenter closes the window, leaves the channel, and stops broadcasts', () => {

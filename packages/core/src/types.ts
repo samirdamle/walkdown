@@ -11,7 +11,22 @@ export type RevealMode = 'step' | 'all';
 export type RevealDirection = 'left' | 'right' | 'up' | 'down';
 /** A built-in theme (issue #164): the names in design-tokens.json `themes`. The generator emits one COLORS entry per theme, and the typecheck fails if this union and the JSON disagree. */
 export type Theme = 'light' | 'dark' | 'ocean' | 'forest' | 'sunset';
+/** How the bottom nav bar behaves (issue #169, §6.5): `auto` hides it by default and shows it on pointer activity; `always` keeps today's behaviour (visible, auto-hide after idle on desktop, never on touch). */
+export type ControlsMode = 'auto' | 'always';
 export type PanelKind = 'text' | 'image' | 'code' | 'quote' | 'video';
+
+/**
+ * A screen background (issue #166, §4.2): the `background:` value
+ * in a screen marker, classified by `parseBackground` — either a
+ * CSS colour or an image URL. The renderer paints it on the screen
+ * element, behind the panels.
+ */
+export interface ScreenBackground {
+  /** 'color' — a CSS colour value; 'image' — a URL/path to an image. */
+  kind: 'color' | 'image';
+  /** The value verbatim as authored (colour or image URL). */
+  value: string;
+}
 
 /** A fully resolved reveal setting for one screen (spec §4.3). */
 export interface Reveal {
@@ -42,7 +57,18 @@ export interface Block {
 export interface Panel {
   kind: PanelKind;
   blocks: Block[];
-  /** Class names from the screen marker's `panel-class:` (§4.2) — every panel on the screen carries them. */
+  /**
+   * Resolved class names for the panel element (§4.2): the
+   * screen marker's `panel-class:` first — every panel on the
+   * screen carries those — then the panel's own `class:`
+   * (issue #165), from a `<!-- class: ... -->` comment on the
+   * panel's own lines or on its own line immediately before it.
+   * Both apply; on a property both classes set, the panel's own
+   * class wins by the authoring rule in §4.2 (per-panel rules
+   * are defined after screen panel-class rules, at equal
+   * specificity). A panel with no own class carries only the
+   * screen's.
+   */
   classNames: string[];
   /**
    * A panel's own enter animation, from a `reveal:` comment line
@@ -65,12 +91,29 @@ export interface Screen {
   /** Class names from the reveal marker's `class:` (§4.2). */
   classNames: string[];
   /**
+   * Screen background (issue #166, §4.2): the `background:` value
+   * in the screen marker, classified as a colour or an image.
+   * Painted on the screen element behind the panels; absent = no
+   * background (the screen is transparent over the deck).
+   */
+  background?: ScreenBackground;
+  /**
    * Speaker notes for this screen (issue #162, §4.4): author
    * text (Markdown), from a `notes:` comment at the top of the
    * screen. Never rendered in the deck itself — only the
    * presenter view shows them (§6.7). Absent = no notes.
    */
   notes?: string;
+  /**
+   * Auto-advance delay for this screen in ms (issue #167,
+   * §6.8): resolved at parse time — the screen marker's
+   * `auto-advance:` wins over the deck frontmatter's, per
+   * property like the reveal cascade (§4.3). 0 means this
+   * screen never advances on its own, even when the deck has
+   * a default. Absent = no auto-advance anywhere. The
+   * renderer MUST NOT re-resolve it.
+   */
+  autoAdvanceMs?: number;
   /**
    * Author-specified maximum column count (issue #154): the
    * cap the layout uses instead of the token default (3) — a
@@ -94,6 +137,8 @@ export interface Deck {
   title?: string;
   author?: string;
   theme: Theme;
+  /** Nav-bar behaviour from frontmatter `controls:` (issue #169, §6.5): `auto` (the default) hides the bar from the first paint; `always` keeps today's behaviour. Resolved at parse time; the renderer MUST NOT re-resolve it. */
+  controls: ControlsMode;
   /** External stylesheets from frontmatter (§2.1), in load order. The parser records them; the renderer fetches them (§11.4). */
   stylesheets: string[];
   /** Inline CSS block (§2.8), '' when the deck has none. */

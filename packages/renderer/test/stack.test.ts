@@ -290,10 +290,10 @@ describe('stack pile through the element', () => {
     expect(panelsContainer(el).classList.contains('wd-panels--stack')).toBe(true);
     expect(panelsContainer(el).dataset.stackDirection).toBe('left');
     expect(pile(el)).toHaveLength(3);
-    expect(progressText(el)).toBe('5 / 71');
+    expect(progressText(el)).toBe('5 / 74');
     el.next();
     expect(levels(el)).toEqual([-1, 0, 1]);
-    expect(progressText(el)).toBe('6 / 71');
+    expect(progressText(el)).toBe('6 / 74');
   });
 });
 
@@ -306,7 +306,7 @@ describe('stack pile fit through the element (issue #146)', () => {
     // 390x844 (Samir's iPhone): the pile fit is 49px — the
     // grid fit for the same three panels is 27.3px. At
     // 1440x900 the pile reaches the 80px ceiling; the grid fit
-    // is 52.1px. The fitted size is the proof the renderer
+    // is 50.3px. The fitted size is the proof the renderer
     // routes a stack screen through the pile fit (isStack).
     // (Recomputed against the #148 estimator: 51.5 / 29.2 /
     // 55.9 were the pre-#143 chars-per-line values.)

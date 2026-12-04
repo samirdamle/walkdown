@@ -16,6 +16,7 @@
  *   → steps derived (§1.3, see model.ts)
  *   → Deck model (§1.1)
  */
+import { parseBackground } from './background.js';
 import { escapeHtml, isSafeLinkUrl, plainText, renderBlocks } from './markdown.js';
 import { parseMarkerParams, parseMarkerSegment, splitMarkerSegments } from './marker.js';
 import { scanBlocks, type ScannedBlock } from './scan.js';
@@ -23,6 +24,7 @@ import { THEMES } from './tokens.js';
 import { classifyVideoUrl, videoEmbedHtml } from './video.js';
 import type {
   Block,
+  ControlsMode,
   Deck,
   Panel,
   PanelKind,
@@ -31,6 +33,7 @@ import type {
   RevealEffect,
   RevealMode,
   Screen,
+  ScreenBackground,
   Section,
   Theme,
 } from './types.js';
@@ -59,14 +62,19 @@ interface Frontmatter {
   title?: string;
   author?: string;
   theme: Theme;
+  /** Nav-bar behaviour for the whole deck (issue #169, §6.5): `auto` (the default) or `always`; top-level key, NOT part of `defaults:`. */
+  controls: ControlsMode;
   defaults: DeckDefaults;
   /** Author column maximum for the whole deck (issue #154), 1–4; top-level key, NOT part of `defaults:`. */
   columns?: number;
+  /** Auto-advance delay for the whole deck in ms (issue #167, §6.8), 0 = off; top-level key, NOT part of `defaults:`. */
+  autoAdvanceMs?: number;
   stylesheets: string[];
 }
 
 const EMPTY_FRONTMATTER: Frontmatter = {
   theme: 'light',
+  controls: 'auto',
   defaults: {},
   stylesheets: [],
 };
@@ -107,6 +115,38 @@ export function parseTheme(value: string): Theme | undefined {
   return (THEMES as readonly string[]).includes(t) ? (t as Theme) : undefined;
 }
 
+/** A `controls:` value is `auto` or `always` (issue #169, §6.5); anything else is ignored, never an error (§3.3). Quoted values and case are forgiven, like `theme:`. */
+export function parseControls(value: string): ControlsMode | undefined {
+  const c = stripQuotes(value).toLowerCase();
+  return c === 'auto' || c === 'always' ? c : undefined;
+}
+
+/**
+ * Auto-advance ceiling (issue #167): a delay longer than an
+ * hour is not a kiosk cadence, and `setTimeout` overflows past
+ * 2^31-1 ms (~24.8 days) and fires at once — so the parsed
+ * value clamps into 0–1h instead of ever overflowing.
+ */
+export const AUTO_ADVANCE_MAX_MS = 3_600_000;
+
+/**
+ * Parse an `auto-advance:` value (§6.8, issue #167) to
+ * milliseconds: a plain number of seconds, optionally with an
+ * `s` suffix (`10`, `10s`, `2.5`); `off` (or `0`) means
+ * explicitly off for this screen. Undefined when malformed —
+ * a non-number, a negative, or anything with another unit —
+ * never an error (§3.3). Out-of-range seconds clamp into
+ * 0–3600s, like durations clamp into 0–2000ms.
+ */
+export function parseAutoAdvance(value: string): number | undefined {
+  const v = value.trim().toLowerCase();
+  if (v === 'off') return 0;
+  const m = /^(\d+(?:\.\d+)?)\s*s?$/.exec(v);
+  if (!m) return undefined;
+  const ms = Number(m[1]) * 1000;
+  return Math.min(AUTO_ADVANCE_MAX_MS, Math.max(0, ms));
+}
+
 /** Author column range (issue #154): a deck may ask for 1–4 columns as a maximum; the default cap is 3 (§7.2). */
 export const AUTHOR_COLUMNS_MIN = 1;
 export const AUTHOR_COLUMNS_MAX = 4;
@@ -135,7 +175,7 @@ function parseFrontmatter(lines: string[]): { frontmatter: Frontmatter; rest: st
     }
   }
   if (close === -1) return { frontmatter: { ...EMPTY_FRONTMATTER }, rest: lines };
-  const fm: Frontmatter = { theme: 'light', defaults: {}, stylesheets: [] };
+  const fm: Frontmatter = { theme: 'light', controls: 'auto', defaults: {}, stylesheets: [] };
   const body = lines.slice(1, close);
   let section: 'root' | 'defaults' | 'stylesheets' = 'root';
   for (const raw of body) {
@@ -157,7 +197,11 @@ function parseFrontmatter(lines: string[]): { frontmatter: Frontmatter; rest: st
       else if (key === 'theme') {
         const t = parseTheme(value);
         if (t !== undefined) fm.theme = t;
+      } else if (key === 'controls') {
+        const c = parseControls(value);
+        if (c !== undefined) fm.controls = c;
       } else if (key === 'columns') fm.columns = parseColumns(value);
+      else if (key === 'auto-advance') fm.autoAdvanceMs = parseAutoAdvance(value);
       else if (key === 'defaults' && value.trim() === '') section = 'defaults';
       else if (key === 'stylesheets' && value.trim() === '') section = 'stylesheets';
       else section = 'root';
@@ -251,6 +295,60 @@ function validClassNames(value: string | undefined): string[] {
   return value.split(/\s+/).filter((t) => /^-?[_a-zA-Z][_a-zA-Z0-9-]*$/.test(t));
 }
 
+/**
+ * A per-panel class marker (§4.2, issue #165): the inside text
+ * of a `<!-- class: ... -->` comment, read through the shared
+ * marker grammar — `class:` is the only key honoured, any other
+ * key is ignored, and a later `class:` wins over an earlier one.
+ * The value is space-separated class names, validated the same
+ * way as the screen marker's `class:` / `panel-class:`.
+ */
+function parsePanelClassMarker(inside: string): string[] {
+  const params = parseMarkerParams(inside);
+  return validClassNames(params.values.get('class'));
+}
+
+/**
+ * Pull `<!-- class: ... -->` comments off a panel's own lines
+ * (§4.2, issue #165) — the inline form, e.g. a bullet ending
+ * in `<!-- class: highlight -->`. Returns the lines with those
+ * comments removed (so the marker never reaches the rendered
+ * text or the layout estimate) and the classes they carried, in
+ * order. A comment inside a backtick code span is NOT a marker:
+ * it is displayed text, so it stays — the guard counts the
+ * backticks before the comment, and an odd count means the
+ * comment sits inside a code span (the same single-backtick
+ * code-span model `plainText` uses).
+ */
+function extractInlineClassComments(lines: string[]): { lines: string[]; classNames: string[] } {
+  const classNames: string[] = [];
+  const cleaned = lines.map((line) => {
+    let out = '';
+    let rest = line;
+    for (;;) {
+      const open = rest.indexOf('<!--');
+      if (open === -1) return out + rest;
+      const close = rest.indexOf('-->', open + 4);
+      if (close === -1) return out + rest;
+      const before = rest.slice(0, open);
+      const inside = rest.slice(open + 4, close).trim();
+      // Odd backticks anywhere before the comment = inside a
+      // code span (count over the whole line so far, not just
+      // this segment — an earlier segment may hold the opening
+      // backtick).
+      const backticks = ((out + before).match(/`/g) ?? []).length;
+      if (backticks % 2 === 1 || !/^class\s*:/i.test(inside)) {
+        out += rest.slice(0, close + 3);
+      } else {
+        classNames.push(...parsePanelClassMarker(inside));
+        out += before;
+      }
+      rest = rest.slice(close + 3);
+    }
+  });
+  return { lines: cleaned.map((l) => l.trimEnd()), classNames };
+}
+
 interface ScreenMarker {
   mode?: RevealMode;
   /** True when the marker sets any reveal parameter (mode/effect/duration/direction/sequence) — then the mode is 'step' unless a bare value says otherwise (§4.1). */
@@ -263,6 +361,10 @@ interface ScreenMarker {
   panelClassNames: string[];
   /** Author column maximum for this screen (issue #154), 1–4. */
   columns?: number;
+  /** Screen background (issue #166, §4.2): a colour or an image. */
+  background?: ScreenBackground;
+  /** Auto-advance delay for this screen in ms (issue #167, §6.8): 0 = off for this screen, overriding a deck default. */
+  autoAdvanceMs?: number;
 }
 
 function parseRevealMarker(inside: string): ScreenMarker | undefined {
@@ -302,6 +404,17 @@ function parseRevealMarker(inside: string): ScreenMarker | undefined {
       marker.classNames = validClassNames(value);
     } else if (key === 'panel-class') {
       marker.panelClassNames = validClassNames(value);
+    } else if (key === 'background') {
+      // A styling setting, not a reveal parameter (§4.2): like
+      // `class:`, it never changes the mode. A value that cannot
+      // be a background is ignored (§3.3), never an error.
+      const bg = parseBackground(value);
+      if (bg !== null) marker.background = bg;
+    } else if (key === 'auto-advance') {
+      // A behaviour setting, not a reveal parameter (§6.8):
+      // like `columns:`, it never changes the mode. A malformed
+      // value is ignored (§3.3), never an error.
+      marker.autoAdvanceMs = parseAutoAdvance(value);
     }
     // Unknown keys are ignored, never an error (§4.2).
   }
@@ -415,18 +528,28 @@ function parsePanels(lines: string[]): Panel[] {
    */
   let pendingEffect: RevealEffect | undefined;
   let pendingDurationMs: number | undefined;
+  /**
+   * Per-panel classes (§4.2, issue #165): a `class:` comment —
+   * on its own line immediately before a panel, or inline on
+   * the panel's own lines (a bullet's lines) — sets that
+   * panel's own classes. Consumed by the next panel pushed,
+   * then cleared; the screen-level `panel-class:` is merged in
+   * front of them afterwards, in parseDeck.
+   */
+  let pendingClassNames: string[] = [];
   const push = (blocks: Block[], kindLines: string[]) => {
     const text = blocks.map((b) => b.text).join('\n');
     panels.push({
       kind: panelKindFor(kindLines, blocks[0]?.type ?? 'paragraph'),
       blocks,
-      classNames: [],
+      classNames: [...new Set(pendingClassNames)],
       ...(pendingEffect !== undefined ? { effect: pendingEffect } : {}),
       ...(pendingDurationMs !== undefined ? { durationMs: pendingDurationMs } : {}),
       text,
     });
     pendingEffect = undefined;
     pendingDurationMs = undefined;
+    pendingClassNames = [];
   };
 
   /**
@@ -472,8 +595,11 @@ function parsePanels(lines: string[]): Panel[] {
       // A `reveal:` comment here is a per-panel marker (§4.1);
       // a `video:` comment here is a video panel (§2.5, issue
       // #163) — it goes through `push`, so a per-panel reveal
-      // marker immediately before it still applies; any other
-      // HTML comment is ignored.
+      // marker immediately before it still applies; a `class:`
+      // comment here is a per-panel class marker (§4.2, issue
+      // #165) — it goes through `push` the same way, so it can
+      // sit before any panel kind, including a video panel.
+      // Any other HTML comment is ignored.
       const inside = (block.inside ?? '').trim();
       if (/^video\s*:/i.test(inside)) {
         const url = inside.slice('video'.length).replace(/^:\s*/, '').trim();
@@ -481,6 +607,12 @@ function parsePanels(lines: string[]): Panel[] {
         if (blocks !== null) push(blocks, block.lines);
         b++;
         continue;
+      }
+      if (/^class\s*:/i.test(inside)) {
+        // Classes are additive: two class comments before one
+        // panel combine (deduped in `push`); a later comment
+        // does not erase an earlier one.
+        pendingClassNames = [...pendingClassNames, ...parsePanelClassMarker(inside)];
       }
       if (/^reveal\s*:/i.test(inside)) {
         const marker = parseRevealMarker(inside);
@@ -556,7 +688,14 @@ function parsePanels(lines: string[]): Panel[] {
       }
       // Dedent: the item's content was indented under its marker.
       const dedented = itemLines.map((l) => l.replace(/^  /, ''));
-      const markdown = dedented.join('\n');
+      // Inline per-panel classes (§4.2, issue #165): a
+      // `<!-- class: ... -->` comment on the bullet's own lines
+      // sets this panel's classes, and is stripped before the
+      // block is made — so the marker never reaches the rendered
+      // text or the layout estimate.
+      const { lines: cleanLines, classNames: inlineClasses } = extractInlineClassComments(dedented);
+      pendingClassNames = [...pendingClassNames, ...inlineClasses];
+      const markdown = cleanLines.join('\n');
       push([makeBlock('list', markdown)], itemLines);
       continue;
     }
@@ -729,14 +868,32 @@ export function parseDeck(text: string): Deck {
     // Absent everywhere = the token default cap (3); the
     // Screen carries no field then, and the layout defaults.
     const maxColumns = revealMarker?.columns ?? currentParams.columns ?? frontmatter.columns;
+    // Auto-advance (issue #167, §6.8): the screen marker wins
+    // over the deck frontmatter, per property like the reveal
+    // cascade (§4.3) — a screen that sets only `auto-advance`
+    // overrides only that. 0 means this screen is off, even
+    // when the deck has a default; absent everywhere = the
+    // deck never advances on its own. The parser resolves it
+    // at parse time like the reveal settings: `Screen.
+    // autoAdvanceMs` carries the resolved value, and the
+    // renderer MUST NOT re-resolve it.
+    const autoAdvanceMs = revealMarker?.autoAdvanceMs ?? frontmatter.autoAdvanceMs;
     const panelClassNames = revealMarker?.panelClassNames ?? [];
-    for (const panel of panels) panel.classNames = [...panelClassNames];
+    // A panel's own classes (§4.2, issue #165) compose with
+    // the screen's `panel-class:` — the screen's first, the
+    // panel's own after, both on the element. On a property
+    // both classes set, the panel's own class wins by the
+    // authoring rule in §4.2 (per-panel rules are defined after
+    // screen panel-class rules, at equal specificity).
+    for (const panel of panels) panel.classNames = [...panelClassNames, ...panel.classNames];
     const screen: Screen = {
       ...(title !== undefined ? { title } : {}),
       panels,
       reveal,
       ...(notes !== undefined ? { notes } : {}),
       ...(maxColumns !== undefined ? { maxColumns } : {}),
+      ...(revealMarker?.background !== undefined ? { background: revealMarker.background } : {}),
+      ...(autoAdvanceMs !== undefined ? { autoAdvanceMs } : {}),
       // Section `class:` cascades to its screens (§11.3): the
       // Section's classes first, then the screen's own. There is
       // no section element in the renderer, so the screens are
@@ -753,6 +910,7 @@ export function parseDeck(text: string): Deck {
       : {}),
     ...(frontmatter.author !== undefined ? { author: frontmatter.author } : {}),
     theme: frontmatter.theme,
+    controls: frontmatter.controls,
     stylesheets: frontmatter.stylesheets,
     styles,
     sections,

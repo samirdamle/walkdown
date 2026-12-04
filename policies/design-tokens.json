@@ -290,7 +290,7 @@
       "enforcement": [
         "css-var-clamp"
       ],
-      "max": "28px",
+      "max": "84px",
       "min": "12px",
       "name": "--wd-gap-panel",
       "preferred": "2vw + 4px",
@@ -324,7 +324,7 @@
       "enforcement": [
         "css-var-clamp"
       ],
-      "max": "32px",
+      "max": "88px",
       "min": "16px",
       "name": "--wd-pad-panel",
       "preferred": "2vw + 8px",

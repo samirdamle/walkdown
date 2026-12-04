@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { COLORS, HEADING_FONT_FACTORS, HERO_FONT_FACTOR, VIDEO_ASPECT_RATIO, controlSizePx, NAV_MENU_MAX_HEIGHT_CSS, SPACE_MIN_PX, themeVars } from '@walkdown/core';
+import { COLORS, HEADING_FONT_FACTORS, HERO_FONT_FACTOR, VIDEO_ASPECT_RATIO, bottomReservePx, computeLayout, controlsHeightFallbackPx, controlSizePx, longestHeadingWordLength, longestWordLength, NAV_MENU_MAX_HEIGHT_CSS, parseDeck, SPACE_MIN_PX, themeVars } from '@walkdown/core';
 import type { Theme } from '@walkdown/core';
 import { DEFAULT_CSS, themeVarsCss } from '../src/styles.js';
 
@@ -146,6 +146,18 @@ function themeFile(): string {
     );
   } catch {
     return readFileSync(resolve(process.cwd(), '../../examples/walkdown-theme.css'), 'utf8');
+  }
+}
+
+/** Read the sample deck. Same fallback pattern as themeFile above. */
+function deckFile(): string {
+  try {
+    return readFileSync(
+      fileURLToPath(new URL('../../../examples/walkdown-itself.md', import.meta.url)),
+      'utf8',
+    );
+  } catch {
+    return readFileSync(resolve(process.cwd(), '../../examples/walkdown-itself.md'), 'utf8');
   }
 }
 
@@ -377,10 +389,30 @@ describe('idle auto-hide (§6.5, issue #77)', () => {
   it('the menu-open and touch overrides keep the controls visible and focusable', () => {
     // Either override must restore both properties: opacity
     // alone would leave the controls opaque but unfocusable
-    // while the menu is open, or on touch.
+    // while the menu is open, or on touch. The touch override
+    // is mode-scoped (issue #169): it applies only under
+    // `controls: always`, via the deck class — under `auto`
+    // a tap is the show trigger, so the idle timer runs on
+    // touch too and there is no exemption to keep.
     expect(DEFAULT_CSS).toContain('.wd-deck--nav-open .wd-controls { opacity: 1; visibility: visible; }');
-    expect(DEFAULT_CSS).toContain('.wd-deck--idle .wd-controls { opacity: 1; visibility: visible; }');
+    expect(DEFAULT_CSS).toContain(
+      '.wd-deck--controls-always.wd-deck--idle .wd-controls { opacity: 1; visibility: visible; }',
+    );
     expect(DEFAULT_CSS.split('visibility: visible;').length - 1).toBe(2);
+  });
+
+  it('the idle deck hides the mouse cursor, but not over the open menu', () => {
+    // The cursor hides with the bar (§6.5, issue #169) — the
+    // same idle state, the same clean screen. The nav-open
+    // guard keeps it over the menu: the menu is not idle. The
+    // overview-open guard (§6.10, issue #171) keeps it over
+    // the grid for the same reason: the user is picking a
+    // screen, and the cursor must stay visible over the tiles.
+    // The help-open guard (§6.12, issue #173) keeps it over
+    // the list for the same reason: the user is reading it.
+    expect(DEFAULT_CSS).toContain(
+      '.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open):not(.wd-deck--help-open) { cursor: none; }',
+    );
   });
 });
 
@@ -583,16 +615,23 @@ describe('double-tap zoom on the chrome buttons (issue #144)', () => {
     // buttons had no touch-action, so the browser's
     // double-tap-to-zoom applied. manipulation disables it
     // while keeping pinch zoom and panning — the viewport meta
-    // stays untouched (no user-scalable=no).
-    for (const selector of ['.wd-controls button {', '.wd-nav-menu-item {', '.wd-end-note button {']) {
+    // stays untouched (no user-scalable=no). The overview
+    // tiles (§6.10, issue #171) are buttons too: a double-tap
+    // on a tile must jump, not zoom.
+    for (const selector of [
+      '.wd-controls button {',
+      '.wd-nav-menu-item {',
+      '.wd-end-note button {',
+      '.wd-overview-tile {',
+    ]) {
       const start = DEFAULT_CSS.indexOf(selector);
       expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
       const block = DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
       expect(block).toContain('touch-action: manipulation;');
     }
-    // Exactly three declarations — one per button rule — and
+    // Exactly four declarations — one per button rule — and
     // the screen's pan-y is still the only other touch-action.
-    expect(DEFAULT_CSS.split('touch-action: manipulation;').length - 1).toBe(3);
+    expect(DEFAULT_CSS.split('touch-action: manipulation;').length - 1).toBe(4);
     expect(DEFAULT_CSS.split('touch-action: pan-y;').length - 1).toBe(1);
   });
 });
@@ -681,5 +720,291 @@ describe('video player (issue #163)', () => {
     // The standalone video rule (not the combined iframe/video
     // rule above it): the video letterboxes inside the box.
     expect(DEFAULT_CSS).toContain('.wd-panel--video .wd-video video {\n  object-fit: contain;\n}');
+  });
+});
+
+describe('auto-advance pause control (§6.8, issue #167)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the pause button parks left of Next without disturbing the three-slot row', () => {
+    // Absolutely positioned, so the space-between row (Prev /
+    // progress / Next) keeps its layout and the pill stays
+    // centred — the button is out of flow, not a fourth child.
+    const button = ruleBlock('.wd-controls button.wd-auto-advance {');
+    expect(button).toContain('position: absolute;');
+    expect(button).toContain('right: calc(var(--wd-space-screen-x) + var(--wd-control-size) + var(--wd-space));');
+    expect(button).toContain('top: 50%;');
+    expect(button).toContain('transform: translateY(-50%);');
+    // Its icon sizes off the button like the chevrons: 0.4x
+    // the control size, constant across screens.
+    const svg = ruleBlock('.wd-auto-advance svg {');
+    expect(svg).toContain('width: calc(var(--wd-control-size) * 0.4);');
+    expect(svg).toContain('height: calc(var(--wd-control-size) * 0.4);');
+    expect(svg).toContain('flex: none;');
+  });
+
+  it('the hidden attribute really hides it (author display:flex beats the UA rule)', () => {
+    // The base .wd-controls button rule sets display:flex,
+    // which outranks the UA [hidden] display:none — without
+    // this explicit rule the pause button would show on every
+    // deck, auto-advance or not.
+    const hidden = ruleBlock('.wd-controls button[hidden] {');
+    expect(hidden).toContain('display: none;');
+  });
+});
+
+describe('slide-in travel (issue #168)', () => {
+  /** Extract the travel (in em) out of a keyframe's from-rule, so a
+      change to the shipped CSS fails here instead of shipping a
+      slide stronger or weaker than the spec (§8) claims. */
+  function travelEm(keyframe: string): number {
+    const m = new RegExp(
+      `@keyframes ${keyframe} \\{\\s*from \\{ opacity: 0; transform: translateX\\((-?[0-9.]+)em\\); \\}`,
+    ).exec(DEFAULT_CSS);
+    expect(m, `${keyframe} exists`).not.toBeNull();
+    return Number(m![1]);
+  }
+
+  it('panel slide-in travels 2em, screens 1.5em (doubled from 1em / 0.75em)', () => {
+    expect(travelEm('wd-slide-in-forward')).toBe(2);
+    expect(travelEm('wd-slide-in-backward')).toBe(-2);
+    expect(travelEm('wd-screen-in-forward')).toBe(1.5);
+    expect(travelEm('wd-screen-in-backward')).toBe(-1.5);
+  });
+
+  it('durations and easing are unchanged', () => {
+    expect(DEFAULT_CSS).toContain(
+      '.wd-panel.wd-enter--slide-in-forward { animation: wd-slide-in-forward var(--wd-anim-duration, 300ms) ease-out; }',
+    );
+    expect(DEFAULT_CSS).toContain(
+      '.wd-panel.wd-enter--slide-in-backward { animation: wd-slide-in-backward var(--wd-anim-duration, 300ms) ease-out; }',
+    );
+    expect(DEFAULT_CSS).toContain(
+      '.wd-screen.wd-screen-enter--forward { animation: wd-screen-in-forward 200ms ease-out; }',
+    );
+    expect(DEFAULT_CSS).toContain(
+      '.wd-screen.wd-screen-enter--backward { animation: wd-screen-in-backward 200ms ease-out; }',
+    );
+  });
+
+  it('fade-in and zoom-in are unchanged', () => {
+    expect(DEFAULT_CSS).toContain('@keyframes wd-fade-in {');
+    expect(DEFAULT_CSS).toContain('from { opacity: 0; transform: translateY(0.5em); }');
+    expect(DEFAULT_CSS).toContain('@keyframes wd-zoom-in {');
+    expect(DEFAULT_CSS).toContain('from { opacity: 0; transform: scale(0.92); }');
+  });
+
+  it('reduced motion still cancels every enter animation', () => {
+    const start = DEFAULT_CSS.indexOf('@media (prefers-reduced-motion: reduce)');
+    expect(start).toBeGreaterThanOrEqual(0);
+    const reduced = DEFAULT_CSS.slice(start);
+    expect(reduced).toContain('animation: none;');
+    expect(reduced).toContain('.wd-panel[class*="wd-enter"]');
+    expect(reduced).toContain('.wd-screen[class*="wd-screen-enter"]');
+  });
+
+  it('computed px travel at the standard sizes (real fit on the demo deck)', () => {
+    // The travel in px is the keyframe em value times the fitted
+    // body size — so pin it against the real fit, not arithmetic:
+    // the hero at 390px fits at 42.6px (panel type 49.0px), the
+    // densest screen sits at the 14px floor, and the hero at
+    // 1440px fits at the 80px ceiling (panel type 92px).
+    const deck = parseDeck(deckFile());
+    const screens = deck.sections.flatMap((s) => s.screens);
+    const fit = (index: number, width: number, height: number): number => {
+      const screen = screens[index]!;
+      return computeLayout({
+        containerWidth: width,
+        containerHeight: height,
+        panelCount: screen.panels.length,
+        contentLengths: screen.panels.map((p) => p.text.length),
+        isStack: screen.reveal.effect === 'stack',
+        maxColumns: screen.maxColumns,
+        reservedBottomPx: bottomReservePx(controlsHeightFallbackPx(width), width),
+        zoom: 0,
+        rootFontSizePx: 16,
+        videoPanels: screen.panels.map((p) => p.kind === 'video'),
+        isHero: screen.panels.length === 1,
+        longestWordLength: longestWordLength(screen.panels.map((p) => p.text)),
+        longestHeadingWordLength: longestHeadingWordLength(screen.panels),
+      }).fontBodyPx;
+    };
+    const panelEm = travelEm('wd-slide-in-forward');
+    const screenEm = travelEm('wd-screen-in-forward');
+    // Hero, 390x844: body 42.6, panel type 49.0.
+    const hero390 = fit(0, 390, 844);
+    expect(hero390).toBeCloseTo(42.6, 1);
+    expect(panelEm * hero390 * HERO_FONT_FACTOR).toBeCloseTo(98, 1);
+    expect(screenEm * hero390).toBeCloseTo(63.9, 1);
+    // Densest screen, 390x844: body at the 14px floor.
+    const dense390 = fit(6, 390, 844);
+    expect(dense390).toBe(14);
+    expect(panelEm * dense390).toBe(28);
+    expect(screenEm * dense390).toBe(21);
+    // Hero, 1440x900: body 79.5px — one tenth below the 80px
+    // ceiling (the wider panel padding from #138 makes the
+    // two-line hero height-bound at 1440px), panel type 91.4.
+    const hero1440 = fit(0, 1440, 900);
+    expect(hero1440).toBe(79.5);
+    expect(panelEm * hero1440 * HERO_FONT_FACTOR).toBeCloseTo(182.85, 2);
+    expect(screenEm * hero1440).toBeCloseTo(119.25, 2);
+  });
+});
+
+describe('blank screen overlay (§6.9, issue #170)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the overlay is a plain full-screen layer above the menu and the controls', () => {
+    // z-index 5 sits above the nav menu (4) and the controls
+    // (3); inset: 0 is the whole deck box, and there is no
+    // animation — blanking is instant.
+    const blank = ruleBlock('.wd-blank {');
+    expect(blank).toContain('position: absolute;');
+    expect(blank).toContain('inset: 0;');
+    expect(blank).toContain('z-index: 5;');
+    expect(blank).toContain('background: #000;');
+    expect(blank).not.toContain('animation');
+    expect(blank).not.toContain('transition');
+    const white = ruleBlock('.wd-blank--white {');
+    expect(white).toContain('background: #fff;');
+    // The hidden attribute really hides it: no display rule
+    // on .wd-blank outranks the UA [hidden] rule, but the
+    // explicit rule pins it anyway.
+    expect(DEFAULT_CSS).toContain('.wd-blank[hidden] { display: none; }');
+  });
+});
+
+describe('overview grid (§6.10, issue #171)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the grid is a full-deck overlay above the blank, the menu and the controls', () => {
+    // z-index 6 sits above the blank (5), the menu (4) and the
+    // controls (3); inset: 0 is the whole deck box. The grid
+    // scrolls within itself and contains overscroll, so many
+    // screens never push it past the deck.
+    const grid = ruleBlock('.wd-overview {');
+    expect(grid).toContain('position: absolute;');
+    expect(grid).toContain('inset: 0;');
+    expect(grid).toContain('z-index: 6;');
+    expect(grid).toContain('overflow-y: auto;');
+    expect(grid).toContain('overscroll-behavior: contain;');
+    expect(DEFAULT_CSS).toContain('.wd-overview[hidden] { display: none; }');
+    const tiles = ruleBlock('.wd-overview-grid {');
+    expect(tiles).toContain('display: grid;');
+    expect(tiles).toContain('grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));');
+    // Tiles are finger targets: panel background, border and
+    // radius, at least 6rem tall, menu-size type.
+    const tile = ruleBlock('.wd-overview-tile {');
+    expect(tile).toContain('min-height: 6rem;');
+    expect(tile).toContain('background: var(--_wd-color-panel);');
+    expect(tile).toContain('border-radius: var(--wd-radius-panel);');
+    expect(tile).toContain('touch-action: manipulation;');
+    // The current tile is a background highlight only, like
+    // the menu's current item — no left border.
+    const current = ruleBlock('.wd-overview-tile--current {');
+    expect(current).toContain('color-mix(in srgb, var(--_wd-color-accent) 20%, var(--_wd-color-panel))');
+    expect(current).not.toContain('border-left');
+    // The idle cursor stays visible over the grid (§6.10) —
+    // and over the help (§6.12), for the same reason.
+    expect(DEFAULT_CSS).toContain('.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open):not(.wd-deck--help-open) { cursor: none; }');
+    // An empty deck hides the grid with the rest of the chrome.
+    expect(DEFAULT_CSS).toContain('.wd-deck--empty .wd-overview,');
+  });
+});
+
+describe('shortcut help (§6.12, issue #173)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the help is a full-deck overlay above the overview, the blank, the menu and the controls', () => {
+    // z-index 7 sits above the overview (6), the blank (5),
+    // the menu (4) and the controls (3); inset: 0 is the
+    // whole deck box. The two never coexist (opening one
+    // closes the other), so the order is a belt under the
+    // precedence rule, not a visible stack. The list scrolls
+    // within itself and contains overscroll, like the grid.
+    const help = ruleBlock('.wd-help {');
+    expect(help).toContain('position: absolute;');
+    expect(help).toContain('inset: 0;');
+    expect(help).toContain('z-index: 7;');
+    expect(help).toContain('overflow-y: auto;');
+    expect(help).toContain('overscroll-behavior: contain;');
+    expect(help).toContain('background: var(--_wd-color-bg);');
+    expect(DEFAULT_CSS).toContain('.wd-help[hidden] { display: none; }');
+    // The title reads one step larger than the rows, centred;
+    // the list is a centred column, 32em at most.
+    const title = ruleBlock('.wd-help-title {');
+    expect(title).toContain('font-family: var(--_wd-font-family-title);');
+    expect(title).toContain('text-align: center;');
+    const list = ruleBlock('.wd-help-list {');
+    expect(list).toContain('max-width: 32em;');
+    expect(list).toContain('margin: 0 auto;');
+    // Rows are a key column sized to the widest label and an
+    // action column; the key reads as a keycap at menu size.
+    const row = ruleBlock('.wd-help-row {');
+    expect(row).toContain('display: grid;');
+    expect(row).toContain('grid-template-columns: max-content 1fr;');
+    const kbd = ruleBlock('.wd-help-key kbd {');
+    expect(kbd).toContain('background: var(--_wd-color-panel);');
+    expect(kbd).toContain('border: 1px solid var(--_wd-color-border);');
+    expect(kbd).toContain('white-space: nowrap;');
+    // The action has no definition-list indent.
+    const action = ruleBlock('.wd-help-action {');
+    expect(action).toContain('margin: 0;');
+    // The container is the focus target, so it carries the
+    // accent focus ring, like a tile.
+    const focus = ruleBlock('.wd-help:focus-visible {');
+    expect(focus).toContain('outline: 2px solid var(--_wd-color-accent);');
+    // An empty deck hides the help with the rest of the chrome.
+    expect(DEFAULT_CSS).toContain('.wd-deck--empty .wd-help,');
+  });
+});
+
+describe('jump by number (§6.11, issue #172)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the indicator is a pill above the controls band, outside the controls', () => {
+    // Bottom-centred at the reserve, like the end note: its
+    // bottom edge sits half a space above the top of the
+    // controls bar, so it clears the band at every width.
+    // z-index 4 sits above the controls (3), below the blank
+    // (5), the overview (6) and the help (7). pointer-events: none, so a tap
+    // on it still navigates. The accent border marks it as
+    // live input, not a readout — the pill's text is muted.
+    const jump = ruleBlock('.wd-jump {');
+    expect(jump).toContain('position: absolute;');
+    expect(jump).toContain('left: 50%;');
+    expect(jump).toContain('bottom: var(--wd-reserve-bottom);');
+    expect(jump).toContain('transform: translateX(-50%);');
+    expect(jump).toContain('z-index: 4;');
+    expect(jump).toContain('pointer-events: none;');
+    expect(jump).toContain('background: var(--_wd-color-panel);');
+    expect(jump).toContain('border: 1px solid var(--_wd-color-accent);');
+    expect(jump).toContain('border-radius: 999px;');
+    expect(jump).toContain('color: var(--_wd-color-ink);');
+    // The hidden attribute really hides it: the display rule
+    // on .wd-jump would otherwise outrank the UA [hidden] rule.
+    expect(DEFAULT_CSS).toContain('.wd-jump[hidden] { display: none; }');
+    // An empty deck hides it with the rest of the chrome.
+    expect(DEFAULT_CSS).toContain('.wd-deck--empty .wd-jump {');
   });
 });

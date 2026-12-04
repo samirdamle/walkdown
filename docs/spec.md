@@ -40,6 +40,10 @@ out of scope in the first draft; the presenter workflow is the
 first presenting feature (brief §12), and it arrives with the
 sync and timing rules in §6.7.
 
+Parked (2026-12-03, issue #190): the presenter view has no
+button and no keybinding for now — `P` is Pause — while the
+implementation stays in the repo, unreachable (§6.7).
+
 ## 1. Model
 
 ### 1.1 Structure
@@ -63,12 +67,13 @@ Deck
      └─ screens: Screen[]              // one or more
          ├─ title?: string
          ├─ classNames: string[]       // its Section's `class:` (§2.4), then its own on the reveal marker (§4.2, §11.3)
+         ├─ background?: ScreenBackground // `background:` on the reveal marker (§4.2) — a colour or an image, painted behind the panels
          ├─ notes?: string             // speaker notes (§4.4) — never rendered in the deck
          ├─ panels: Panel[]            // one or more
          │   ├─ kind: 'text' | 'image' | 'code' | 'quote'
          │   ├─ content: <parsed Markdown AST>
          │   ├─ reveal: 'on-arrival' | 'step'
-         │   └─ classNames: string[]   // `panel-class:` on the screen marker (§4.2)
+         │   └─ classNames: string[]   // `panel-class:` on the screen marker, then the panel's own `class:` (§4.2)
          └─ reveal: Reveal             // screen-level reveal settings (§4),
                                         // fully resolved by the defaults cascade (§4.3)
 ```
@@ -151,6 +156,8 @@ only in v0.1. Known keys:
 | `author` | string | unset |
 | `theme` | `light` \| `dark` \| `ocean` \| `forest` \| `sunset` | `light` |
 | `columns` | integer 1–4 | `3` (the token default cap, §7.2) |
+| `auto-advance` | seconds (number, optional `s` suffix) or `off` | none (the deck never advances on its own) |
+| `controls` | `auto` \| `always` | `auto` |
 | `defaults` | map: `reveal` (`step` \| `all`), `effect`, `duration`, `direction` | no deck defaults (spec §4.3) |
 | `stylesheets` | list of strings (URLs / paths) | empty (no external stylesheet) |
 
@@ -199,6 +206,25 @@ stylesheets:
   override it per Section or per screen; a malformed value
   MUST be ignored and an out-of-range integer MUST clamp
   into 1–4 (`0` → 1, `9` → 4).
+
+- `auto-advance` is the deck-level auto-advance delay (§6.8):
+  the number of seconds between steps, e.g. `10` or `10s`.
+  It is a top-level key, NOT part of `defaults:` (an
+  `auto-advance` key inside `defaults:` MUST be ignored). A
+  screen marker's `auto-advance:` (§4.2) may override it per
+  screen — screen wins over deck, per property. `off` (or `0`)
+  means off for that screen even when the deck has a default.
+  A malformed value MUST be ignored and a delay above one
+  hour MUST clamp into 0–3600s (§3.3).
+
+- `controls` is the nav-bar behaviour (§6.5): `auto` (the
+  default) hides the bar from the first paint and shows it on
+  pointer activity; `always` keeps the old behaviour — visible
+  on load, auto-hide after idle on desktop, never auto-hide on
+  touch. It is a top-level key, NOT part of `defaults:` (a
+  `controls` key inside `defaults:` MUST be ignored). A
+  malformed value MUST be ignored (§3.3) and the default
+  `auto` applies.
 
 - `defaults` is the deck-level reveal default (§4.3). It holds
   only `reveal`, `effect`, `duration`, and `direction` —
@@ -326,7 +352,7 @@ as a sub-list, with the renderer's standard nested-list styling.
   match it. Video embeds ARE supported — via the `video:` marker
   (§3.2), not via raw HTML. Custom CSS classes ARE supported — via `class:` /
   `panel-class:` (§2.4, §4.2) and the inline CSS block (§2.8).
-  Per-panel classes on a single card are deferred to v0.2 (§11.3).
+  Per-panel classes on a single card use the `class:` comment (§4.2).
 - Tables, footnotes, and math: if the Markdown parser supports
   them, they render as content *inside* a panel. Layout does not
   special-case them in v0.1.
@@ -492,7 +518,7 @@ marker    := "<!--" WS "reveal" ":" param-list WS "-->"
 param-list:= param (";" param)*
 param     := key ":" value | bare-value
 bare-value:= "step" | "all"
-key       := "sequence" | "effect" | "duration" | "direction" | "columns" | "class" | "panel-class"
+key       := "sequence" | "effect" | "duration" | "direction" | "columns" | "class" | "panel-class" | "background"
 value     := <text up to the next ";" or "-->">
 ```
 
@@ -503,8 +529,9 @@ Rules:
   when any other parameter is present, and `all` when the marker
   is absent entirely. `columns` is the exception: it is a layout
   setting, not a reveal parameter (§4.2), so a marker with only
-  `columns:` leaves the mode at its default — like `class:`,
-  it must not flip a screen into step-reveal on its own.
+  `columns:` leaves the mode at its default — like `class:` and
+  `background:`, they must not flip a screen into step-reveal on
+  their own.
 - A `sequence` value is a comma-separated list of 1-based panel
   indices, e.g. `sequence: 3, 1, 2`. The commas inside it are
   part of that one value; they do not start a new parameter.
@@ -519,7 +546,7 @@ Rules:
   the title, or between panels — is a **panel marker**: it
   applies to the next panel only, and only its `effect` and
   `duration` take effect. `mode`, `sequence`, `direction`,
-  `columns`, `class`, and `panel-class` in a panel marker are ignored:
+  `columns`, `class`, `panel-class`, and `background` in a panel marker are ignored:
   they are screen-level settings. `stack` as a panel marker's
   effect is likewise ignored — `stack` is screen-level only
   (§4.2): the panel falls back to the screen's effect, while a
@@ -528,6 +555,12 @@ Rules:
   instead (it sits at the top of the screen), so a panel marker
   for the first panel goes after the screen title. A panel with
   no marker inherits the screen's effect and duration.
+
+  A panel's own classes are NOT part of a reveal marker: a
+  `class:` key inside a panel marker is ignored, like the other
+  screen-level keys above. Per-panel classes have their own
+  comment, `<!-- class: ... -->` (§4.2) — on the panel's own
+  lines, or on its own line immediately before the panel.
 
 ### 4.2 Parameters
 
@@ -541,6 +574,8 @@ Rules:
 | `columns` | integer 1–4 | `3` (the token default cap) |
 | `class` | space-separated class names, e.g. `hero dark` | none |
 | `panel-class` | space-separated class names, applied to every panel on this screen | none |
+| `background` | a CSS colour or an image URL, e.g. `#0B2545` or `./images/title.jpg` | none |
+| `auto-advance` | seconds (number, optional `s` suffix) or `off` | none |
 
 - `sequence` lists the order panels reveal in. It MUST contain
   each panel index exactly once to be valid; an invalid sequence
@@ -615,6 +650,72 @@ Rules:
   not a valid CSS class name MUST be ignored. `sequence` takes
   commas inside its value; `class` and `panel-class` take spaces,
   never commas.
+- `background` paints a full-bleed image or colour behind a
+  screen (§2.5, issue #166), for title screens and section
+  dividers — a first-class author control instead of hand-written
+  CSS. A `#hex`, functional (`rgb(`, `hsl(`, …), or named colour
+  is a colour; anything else is an image URL. The value is
+  emitted verbatim into `background-image: url(…)` (an optional
+  `url(…)` wrapper is unwrapped first) and resolves against the
+  page URL, exactly like image and video sources (§2.5) — a
+  relative path is relative to the page serving the deck, not
+  to the deck file. A remote image MUST be `https:`; `http:`,
+  protocol-relative (`//host/…`), and `data:` values are
+  ignored. A value that is neither a colour nor an image URL
+  MUST be ignored, never an error (§3.3). The background is
+  behind the content, not part of the layout: it MUST NOT change
+  the fit (§7.2) — the same screen fits at the same size with
+  or without one. It is screen-level only: it does not cascade
+  from Sections and is not a frontmatter default. **Text
+  contrast is the author's responsibility**: the renderer does
+  not lighten panels or text over a background — an author
+  choosing a dark image MUST make the title and panels readable
+  on it (a light panel over the image, or a `class:` that
+  restyles the screen). Entering a background-image screen
+  MUST NOT bring back the white flash: the deck-background sync
+  (§8, issue #159) paints the deck with the same image while
+  the screen fades in, so the bleed-through matches the
+  incoming screen.
+- `auto-advance` sets the delay between steps for this screen
+  (§6.8): a number of seconds, with an optional `s` suffix
+  (`10`, `10s`, `2.5`). It overrides the deck frontmatter
+  default (§2.1) per property — a screen that sets only
+  `auto-advance` overrides only that. `off` (or `0`) means
+  this screen never advances on its own, even when the deck
+  has a default. A malformed value MUST be ignored (the deck
+  default applies) and a delay above one hour MUST clamp into
+  0–3600s, never an error (§3.3). It is a behaviour setting,
+  not a reveal setting: it never changes mode, sequence,
+  effect, or duration — and, like `columns:`, a marker with
+  only `auto-advance:` does not flip the mode to `step`
+  (§4.1). It is screen-level only: it does not cascade from
+  Sections and is not part of `defaults:`.
+- A panel's own class (§11.3, issue #165) puts class names on
+  one panel only: `<!-- class: highlight -->`, either inline at
+  the end of the bullet's own lines (`- point <!-- class:
+  highlight -->`) or on its own line immediately before the
+  panel (the same position as a per-panel reveal marker, §4.1).
+  The two forms are the same marker: a class comment on a
+  bullet's lines, and a class comment on its own line before
+  any panel kind — paragraph, image, code, quote, or video.
+  The marker is stripped before the panel is rendered, so it
+  never reaches the panel's text or HTML. A `class:` comment
+  inside a backtick code span is displayed text, not a marker.
+  Unlike a `video:` marker, which creates a panel and MUST
+  stand on its own line, a `class:` marker annotates the panel
+  it rides on — that is why the inline form exists for classes
+  and not for videos. A class comment before the screen title
+  is swallowed by the marker scan, like a panel reveal marker
+  (§4.1): a class for the first panel goes after the title.
+  The panel element carries the screen's `panel-class:` first,
+  then the panel's own classes, both applied. On a property
+  both classes set, the panel's own class wins: deck
+  stylesheets MUST define per-panel class rules after screen
+  `panel-class:` rules, at equal specificity, so the later
+  rule wins — the specialization-override pattern (a general
+  rule, then a more specific one). A class on one panel MUST
+  NOT change its neighbours: the class lands on exactly that
+  panel's element and nowhere else.
 - Unknown keys MUST be ignored, never an error — this is how
   the grammar extends without breaking old decks.
 
@@ -656,12 +757,24 @@ Rules:
   reveal settings: `Screen.maxColumns` in the model (§1.1)
   carries the resolved value (absent = the default cap of 3),
   and the renderer MUST NOT re-resolve it.
+- `auto-advance` cascades the same way, per property, but
+  with only two levels (§6.8): frontmatter `auto-advance:`
+  (§2.1) is the deck default, a screen marker's
+  `auto-advance:` (§4.1) the screen's — screen wins over
+  deck. There is no Section level and no `defaults:` level.
+  The parser MUST resolve it at parse time like the reveal
+  settings: `Screen.autoAdvanceMs` in the model (§1.1)
+  carries the resolved value in milliseconds (0 = this screen
+  is off, absent = no auto-advance anywhere), and the
+  renderer MUST NOT re-resolve it.
 - `panel-class` does not participate in this cascade (§4.2).
   `class` DOES cascade, but separately from reveal: a screen
   carries its Section's `class:` followed by its own (§4.2,
-  §11.3). The class cascade never changes mode, sequence,
-  effect, or duration — it only decides which classes the
-  screen element carries.
+  §11.3). A panel's own `class:` composes with the screen's
+  `panel-class:` — both land on the panel element, the screen's
+  first, the panel's own after (§4.2). The class cascade never
+  changes mode, sequence, effect, or duration — it only decides
+  which classes the screen and panel elements carry.
 - The parser MUST resolve the cascade at parse time (§3.1):
   `Screen.reveal` in the model (§1.1) is fully computed, and
   the renderer MUST NOT re-resolve defaults. A fixture deck
@@ -765,8 +878,17 @@ Scroll and advance are separate inputs by design (settled, brief
 | `Home` | Start — first step of the first screen |
 | `End` | End — last step of the last screen |
 | Click the step count | Open the navigation menu (§6.6) |
+| `/` | Open the navigation menu (§6.6) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | `+` / `-` | Zoom type in / out (§7.3) |
-| `P` | Open the presenter view in a second window (§6.7) — only when focus is not on a control (button, link, input, media player, …), like Space (§6.1, issue #73) |
+| `P` | Pause / resume auto-advance (§6.8) — the same latched pause as the Pause / Resume button — only when focus is not on a control (button, link, input, media player, …), like Space (§6.1, issue #73) |
+| `B` | Blank the screen to black (§6.9) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
+| `W` | Blank the screen to white (§6.9) — same scoping as `B` |
+| `O` | Open the overview grid (§6.10) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
+| `?` | Open the shortcut help overlay (§6.12) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
+| Digits `0`–`9` | Type a screen number to jump to (§6.11) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
+| `Enter` | Confirm the pending jump number (§6.11) — jumps to that screen's first step; with no pending number, does nothing |
+| `Escape` | Close the topmost overlay — menu, overview or help — un-blank the screen, or cancel a pending jump number (§6.6, §6.9, §6.10, §6.11, §6.12) |
+| Pause / Resume button (in the controls, only on auto-advance decks) | Pause or resume the auto-advance countdown (§6.8) — `P` does the same from the keyboard |
 
 - The deck host is a delegating tab stop, not a bare one: the
   shadow root is attached with `delegatesFocus: true`, so
@@ -856,10 +978,22 @@ Let the current state be `(s, k)` — screen *s*, step *k* — with
 
 - On-screen controls are minimal: Previous / Next chevrons,
   a progress indicator, and Start / End in the navigation
-  menu (§6.6) — not four loud buttons.
-- Controls auto-hide on idle on desktop and reappear on
-  pointer move; they MUST NOT auto-hide on touch, where
-  there is no hover to bring them back.
+  menu (§6.6) — not four loud buttons. The one exception is
+  the auto-advance Pause / Resume control (§6.8): it appears
+  only on decks that configure auto-advance, parked left of
+  Next so the three-slot row keeps its layout.
+- Controls auto-hide on idle (§6.5, issue #169): the nav bar
+  — Previous / Next plus the N-of-M pill, one unit — is
+  hidden by default: the deck starts idle (`wd-deck--idle`
+  on load), on desktop and on touch. Pointer activity shows
+  it — a mouse move, or a tap / pointerdown on the screen —
+  and it hides again 2.5s after the last pointer activity.
+  The idle timer runs on all pointers: the old reason for
+  exempting touch ("no hover to bring them back") no longer
+  holds, because a tap is now a show trigger.
+- Frontmatter `controls: always` (§2.1) keeps the old
+  behaviour: visible on load, auto-hide after idle on
+  desktop, never auto-hide on touch. The default is `auto`.
 - While idle-hidden the controls MUST NOT be focusable:
   they are `visibility: hidden` — not merely transparent —
   so Tab skips them and no invisible focus ring can land on
@@ -867,9 +1001,26 @@ Let the current state be `(s, k)` — screen *s*, step *k* — with
   flips only after the fade completes), and the controls
   keep their height while hidden, so the bottom reserve
   (§7.2) is unchanged.
-- Keyboard use re-shows the controls: any keypress
-  (including Tab) and any focus entering the deck re-arms
-  the idle timer.
+- Keyboard use re-shows the controls only through Tab and
+  focus: Tab, and any focus entering the deck, re-arms the
+  idle timer (issue #77 — a keyboard user tabbing through an
+  idle deck brings the controls back). Navigation keys
+  (arrows, Space, PageUp/Down, Home/End, +/-) MUST NOT show
+  the bar: the deck stays clean while presenting.
+- While the deck is idle the mouse cursor hides too
+  (`cursor: none` on `.wd-deck--idle`) — the same idle state,
+  the same goal, a clean screen while presenting. The cursor
+  MUST NOT hide over the open menu: the menu is not idle
+  (§6.6), and the deck never goes idle while the menu is open.
+- The auto-advance Pause / Resume control (§6.8) is part of
+  the nav bar unit: it hides with the bar. The consequence is
+  plain — a kiosk deck auto-advancing with its bar hidden
+  gives no visible pause control — and the remedy is the
+  same as the bar's: any pointer activity (or Tab) reveals
+  the bar and the control with it. The keyboard remedy is
+  `P` (§6.1, issue #190): it toggles the same latched pause
+  as the button, works while the bar is hidden, and — like
+  the navigation keys — does NOT reveal the bar.
 - The progress indicator shows steps, not screens (§1.3):
   dots or a thin progress bar in v0.1. A full grid overview
   is v0.2.
@@ -881,7 +1032,10 @@ opens a menu that jumps across the deck without stepping
 through it — the way Start and End are reached on screen.
 
 - **Trigger:** clicking (or tapping) the indicator toggles
-  the menu; clicking it again closes it. The trigger is a
+  the menu; clicking it again closes it. `/` opens it from
+  the keyboard (§6.1) — only when focus is not on a
+  control, so `/` still types in an input. Opening from a
+  hidden bar shows the bar (§6.5). The trigger is a
   real `<button>` with `aria-haspopup="menu"` and
   `aria-expanded` reflecting the menu's state.
 - **Accessible name (WCAG 2.5.3 Label in Name, issue #82):**
@@ -943,7 +1097,10 @@ through it — the way Start and End are reached on screen.
   closes. Focusing an item scrolls it into view, so the
   menu's own scroll is reachable by keyboard.
 - **Idle:** while the menu is open the controls MUST NOT
-  auto-hide (§6.5) — the menu is anchored to them.
+  auto-hide (§6.5) — the menu is anchored to them. The deck
+  never goes idle while the menu is open, and closing the
+  menu re-arms the idle timer, so the bar hides again after
+  the interval instead of sticking visible.
 - **Popover API (issue #92, decided — see ADR-0001):** the menu MUST
   NOT use the Popover API (`popover="auto"`). It stays a plain
   absolutely-positioned element inside `.wd-deck`, anchored to the
@@ -966,10 +1123,15 @@ timers — elapsed time and time on the current screen. It is the
 first presenting feature (brief §12); it turns the deck from a
 viewer into a presentation tool.
 
-- **Opening:** `P` (§6.1) or the host page's Presenter view
-  control (the demo page has a button; `openPresenter()` is the
-  element API) opens a second window on `presenter.html` beside
-  the host page. Opening reuses the open presenter window
+- **Opening — parked (issue #190):** the presenter view is
+  parked for now: the demo page's Presenter view button was
+  removed, and `P` no longer opens it either (`P` pauses and
+  resumes auto-advance now, §6.8). `openPresenter()` remains
+  the element API — a host page can still open the window
+  from its own code — and the implementation
+  (`demo/presenter.html`, the BroadcastChannel sync, the
+  element API) stays in the repo, unreachable, until Samir
+  rethinks the presenter. Opening reuses the open window
   (focusing it) instead of opening a second one. When the popup
   is blocked, `openPresenter()` returns null and the deck is
   unaffected. The presenter view needs a loaded deck: opening
@@ -1011,6 +1173,432 @@ viewer into a presentation tool.
   presenter page showing its waiting message, not a stale deck.
   Closing the deck window's element leaves the channel; the
   presenter window keeps its last state.
+
+### 6.8 Auto-advance
+
+For kiosk and lobby displays, a deck MAY advance on its own
+(issue #167): after a delay the renderer advances one step,
+then re-arms for the next — until the last step, where it
+stops and never loops. Looping is out of scope for v0.1.
+
+```yaml
+---
+auto-advance: 10
+---
+```
+
+- **Syntax:** `auto-advance: <seconds>` in frontmatter (§2.1,
+  the deck default) and/or in the screen marker (§4.2, the
+  per-screen override). Seconds are a number with an optional
+  `s` suffix (`10`, `10s`, `2.5`); `off` (or `0`) turns a
+  screen off even when the deck has a default. The parser
+  resolves it at parse time onto `Screen.autoAdvanceMs`
+  (milliseconds; 0 = this screen is off, absent = no
+  auto-advance anywhere) — screen wins over deck, per
+  property (§4.3). A malformed value MUST be ignored and a
+  delay above one hour MUST clamp into 0–3600s, never an
+  error (§3.3).
+- **One step at a time:** the timer advances one STEP, not
+  one screen — a stepped screen reveals panel by panel at
+  the cadence, exactly as if the reader pressed Next each
+  time. Each firing re-arms with the new screen's delay, so
+  a screen with a longer delay slows the walk there and a
+  screen with `off` holds it.
+- **Manual navigation resets the timer:** Next, Previous, a
+  tap, a key, a swipe, or a presenter navigation (§6.7) is a
+  fresh delay from the new state — the countdown never
+  inherits time already spent on the old screen.
+- **User interaction pauses:** any activity — a key, focus
+  entering the deck, a pointer move, a press, a wheel turn —
+  clears the countdown at once, and a resume timer re-arms
+  it with a fresh delay after the deck's idle interval
+  (2.5s, §6.5) with no further activity. A tap that only
+  reads pauses briefly; it does not stop the kiosk. The
+  resume uses its own timer, not the idle timer's: the idle
+  timer never runs on coarse pointers (touch never idles),
+  but a touched kiosk must still resume.
+- **A visible Pause / Resume control:** a deck that
+  configures auto-advance shows a Pause button in the
+  controls (§6.5), next to the content it stops (WCAG 2.2.2
+  Pause, Stop, Hide — the motion guide: auto-running content
+  needs a visible control to pause it, and
+  `prefers-reduced-motion` does not replace the control).
+  The pause is latched: it wins over the resume timer and
+  over manual navigation — navigating while paused moves
+  but does not re-arm — until Play is pressed, which re-arms
+  with a fresh delay. The button's label changes between
+  "Pause auto-advance" and "Resume auto-advance"; it carries
+  no `aria-pressed` (the motion guide: a pressed "Play"
+  would be announced). It is disabled at the last step,
+  where there is nothing to advance to, and hidden on decks
+  without auto-advance. `P` (§6.1) toggles the same latched
+  pause from the keyboard: the button's label and icon follow
+  it, exactly as if the button had been pressed. `P` works
+  while the nav bar is hidden and does not reveal it (§6.5);
+  it is a no-op on decks without auto-advance, under reduced
+  motion, and on a joined presenter window. While the screen
+  is blanked `P` is swallowed (§6.9), so blanking owns the
+  pause until the deck is un-blanked.
+- **Reduced motion: absolute off.** Under
+  `prefers-reduced-motion` auto-advance never runs — the
+  countdown is never armed and the control is hidden. There
+  is no author override: the preference is a user
+  accessibility setting, not a deck styling choice. The
+  renderer reuses the same detection that disables the
+  animations (§8).
+- **A hidden tab pauses:** the countdown clears when the tab
+  hides (throttled timers would fire late anyway) and re-arms
+  with a fresh delay when it becomes visible again.
+- **The presenter window never runs it:** an element that
+  joined a presenter channel as the non-owner (§6.7) is a
+  control surface, not a display — it never advances on its
+  own, and its control is hidden. The owner window keeps its
+  countdown, and a navigation from either window resets it
+  (it is a navigation, §6.2).
+- **It stops at the end:** at the last step of the last
+  screen there is nothing to arm — the deck stops, it never
+  loops, and the Start over control (§6.2) is the way back.
+- **Blanking pauses it (§6.9):** while the screen is blanked
+  the countdown never fires — blanking clears it at once,
+  and the delay gate keeps the resume timer from re-arming
+  it underneath, so a deck blanked longer than the 2.5s idle
+  interval still does not advance. Un-blanking re-arms with
+  a fresh delay from the current screen.
+- **The overview pauses it (§6.10):** while the grid is open
+  the countdown never fires — opening clears it at once,
+  and the delay gate keeps the resume timer from re-arming
+  it underneath, so a deck left open on the grid longer than
+  the 2.5s idle interval still does not advance underneath a
+  presenter quietly picking a screen. Closing the grid
+  re-arms with a fresh delay from the current screen.
+- **The demo deck MUST NOT auto-advance:** a walking demo
+  that runs away from the reader is hostile. Auto-advance is
+  proven by tests and by the example above, not by a change
+  to the shipped demo deck.
+
+### 6.9 Blank screen
+
+The standard "pause attention" tool in PowerPoint, Keynote
+and Reveal.js (issue #170): `B` blanks the screen to black,
+`W` to white, and the deck returns exactly where it left
+off — blanking never changes the state.
+
+- **Keys:** `B` toggles a full-screen black overlay, `W` a
+  full-screen white one (§6.1). The overlay covers
+  everything — screen, panels, nav bar, menu, end note — a
+  plain layer, no animation. Pressing the same key again
+  dismisses it; pressing the other key switches colour
+  (black → white or white → black) instead of dismissing.
+- **Resume:** Escape, any navigation key (`ArrowRight` /
+  `ArrowLeft` / `ArrowUp` / `ArrowDown`, Space, `PageUp` /
+  `PageDown`, `Home` / `End`), Tab, or a click on the overlay
+  dismisses the blank. A navigation keypress dismisses ONLY
+  — it does not move: the first press un-blanks, a second
+  press walks. A click un-blanks only, it does not navigate
+  (the tap-to-navigate handler never sees it — the overlay
+  covers the screen).
+- **Scoping:** `B` / `W` are scoped to non-interactive
+  targets (issue #73, §6.1): they MUST type in an input,
+  link or other interactive target, not blank the screen.
+  The resume keys are not scoped — a blanked deck is not a
+  place to type.
+- **Menu precedence:** blanking closes the section menu if
+  it is open (an open menu under the overlay would be
+  invisible and unreachable); Escape while blanked
+  un-blanks and does nothing else. The menu cannot open
+  while blanked, and zoom / pause (`P`) keys do nothing while
+  blanked either.
+- **Auto-advance pauses (§6.8):** blanking clears the
+  countdown at once, and the delay gate keeps the resume
+  timer from re-arming it underneath. Un-blanking re-arms
+  with a fresh delay from the current screen.
+- **Presenter view is untouched (§6.7):** blanking is local
+  to the deck window — the presenter window keeps showing
+  the current screen, which is the point: the audience sees
+  black, the presenter still sees where they are.
+  Presenter blank sync is a possible follow-up, not built
+  here.
+- **Reduced motion:** blanking is not motion — it is an
+  instant layer, not an animation — so
+  `prefers-reduced-motion` changes nothing.
+- **Accessibility:** the overlay is a plain decorative layer
+  (`aria-hidden="true"`), no animation, no AT semantics of
+  its own; the underlying deck content stays in the DOM
+  as-is. Blanking is a visual blackout, not an AT blackout
+  — a screen reader can still read the deck while it is
+  blanked, which is what a presenter using one needs. The
+  accessibility guide's `inert` rule for custom overlays was
+  checked and deliberately not applied: making the focused
+  screen region inert would blur focus out of the deck and
+  risk breaking the keyboard un-blank path, and the guide's
+  scenario (an overlay with contents to navigate) does not
+  fit a content-less blackout. Tab un-blanks first, so focus
+  never moves invisibly under the blank.
+- **Shortcut help:** `B` / `W` are documented here and in
+  §6.1; the shortcut table (§6.12) lists them.
+
+### 6.10 Overview grid
+
+The bird's-eye grid of Reveal.js (issue #171): `O` opens a
+grid of all screens to jump to one you can picture. The
+section menu (§6.6) is text-only — there is no way to jump
+to a screen visually — so the grid is the visual jump.
+
+- **Keys:** `O` toggles the overview (§6.1); Escape closes
+  it (`O` toggles it too). While the grid is open, the
+  deck's navigation keys belong to the grid (the menu's
+  pattern, §6.6): arrows move the tile selection, Enter
+  jumps, Home / End jump to the first / last tile,
+  PageUp / PageDown move one visible page, Space jumps
+  like Enter. The deck underneath does not move — an arrow
+  while the grid is open never navigates the deck.
+- **Tile content:** title tiles, not live mini-renders. Each
+  tile shows the screen number, the screen title, and the
+  Section label. A screen without a title takes its first
+  non-empty panel's plain text, truncated to 80 characters
+  with an ellipsis; a screen with no text at all (a
+  video-only screen) takes `Screen N`. Live mini-renders
+  were rejected: 22 render passes (or scaled clones) on
+  every open, against the fit, with static snapshots of
+  video panels, timers and stack piles to keep inert —
+  while the titles are what a presenter navigates by, and
+  every demo screen has one. Mini-renders are a possible
+  follow-up, not built here.
+- **Jump semantics:** a jump goes to the screen's FIRST
+  step (step 0) — the grid jumps between screens, not
+  steps. The deck state is unchanged until a jump: opening
+  the grid never moves the walk. Jumping to the current
+  screen just closes the grid.
+- **Focus:** opening moves focus into the grid, onto the
+  current screen's tile; closing returns focus to the
+  screen region. Escape closes and returns focus. Tab
+  leaves the grid, and the grid closes as focus lands
+  outside it (the menu's rule, §6.6). A click on a tile
+  jumps; a click anywhere that is not a tile (the
+  backdrop) closes the grid without jumping.
+- **Keyboard model (spatial):** the grid is a 2D spatial
+  widget, so the keys move by visual position —
+  Left / Right stay inside the visual row (they do NOT
+  cross a row boundary: at a row's end there is no
+  candidate, so the key is not prevented and the grid
+  scrolls natively), Up / Down move one visual row (the
+  live column count, from the grid's own geometry at
+  keypress time, never a cached assumption), PageUp /
+  PageDown move one visible page (columns × visible rows).
+  Selection is a roving tabindex (the selected tile `0`,
+  the rest `-1`); a focused tile scrolls into view.
+  Modifier keys are never intercepted.
+- **Scoping:** `O` is scoped to non-interactive targets
+  (issue #73, §6.1): it MUST type in an input, link or
+  other interactive target, not open the grid.
+- **Overlay precedence:** one overlay at a time. Opening
+  the grid closes the section menu if it is open (the
+  blanking precedent, §6.9). `O` while blanked is
+  swallowed — the grid cannot open under the blank.
+  `B` / `W` while the grid is open close the grid AND
+  blank (the presenter wants the deck hidden, not a grid
+  hidden under a blank). Escape while the grid is open
+  closes the grid and does nothing else. Any navigation
+  from anywhere else (presenter, timer, deep link) closes
+  the grid — the walk has moved on, and the highlight
+  would be stale. The grid survives a deck load (the
+  menu's rule): its tiles rebuild for the new deck.
+- **Auto-advance pauses (§6.8):** opening the grid clears
+  the countdown at once, and the delay gate keeps the
+  resume timer from re-arming it underneath. Closing the
+  grid re-arms with a fresh delay from the current screen.
+- **Reduced motion:** the grid has no enter animation, so
+  `prefers-reduced-motion` changes nothing.
+- **Accessibility:** the grid is a deck-scoped overlay, not
+  a page modal — it is a `div` with `role="dialog"`,
+  `aria-modal="true"` and `aria-label="Overview"`, NOT a
+  native `<dialog>`: the top layer would escape the deck
+  box for embedded decks, and it is inconsistent with the
+  menu / blank custom-div overlays. The dialog is named,
+  initial focus lands on the current tile, Escape closes
+  it, focus returns on close, a backdrop click closes it,
+  and the container carries `overscroll-behavior: contain`
+  (the dialog guide's applicable rules). Tiles are native
+  `<button>`s with roving tabindex; the current screen's
+  tile carries `aria-current="true"` and a background
+  highlight (the menu's current-item treatment, §6.6).
+  There is NO `role="grid"`: no honest row structure
+  exists for a responsive auto-fill grid — row wrappers
+  would assert a false structure. A tile's accessible name
+  is its visible text (number + title + Section), so the
+  Label in Name rule holds. The guide's `inert` rule for
+  custom overlays was checked and deliberately not
+  applied: the component cannot inert the host page, and
+  making the deck inert would blur focus out of it and
+  risk breaking the keyboard jump path; focusin-close is
+  the containment, as for the menu (§6.6).
+- **Shortcut help:** `O` is documented here and in §6.1;
+  the shortcut table (§6.12) lists it.
+
+### 6.11 Jump by number
+
+PowerPoint's fast way to a screen (issue #172): type its
+number, press Enter. Walkdown has Home / End and the
+section menu, but no number jump — getting to screen 14
+means paging through or opening the menu.
+
+- **Keys:** digits accumulate a screen number (1-based,
+  like the pill); Enter jumps to that screen's first step;
+  Escape cancels without jumping; any other key cancels
+  and behaves normally (§6.1). There is no timeout: the
+  pending number stays until Enter, Escape, or a
+  cancelling key.
+- **Feedback:** the pending number shows in a small pill
+  of its own (`.wd-jump`), bottom-centred above the
+  controls band — NOT in the progress pill: the bar hides
+  by default (§6.5), so a pending number in the pill would
+  be invisible exactly while the presenter is typing it,
+  and revealing the bar on a digit would re-hide after the
+  2.5s idle interval while the number is still pending.
+  The indicator is `role="status"` (the polite live
+  region, §8 of the accessibility guide): a screen reader
+  announces the digits as they are typed, at the next
+  graceful break. It is not a control and never a tab
+  stop; taps pass through it (`pointer-events: none`), so
+  a tap on it still navigates.
+- **Bounds:** clamp, PowerPoint-like — a number past the
+  last screen lands on the last screen, and "0" lands on
+  the first. A leading zero is just a zero ("05" is 5).
+- **Cancel semantics:** a cancelling key behaves normally
+  — an arrow navigates, B blanks, O opens the overview.
+  Unlike the blank screen (§6.9), where a resume key
+  dismisses WITHOUT navigating: the pending number is a
+  prefix, not a mode, so the key that cancels it is the
+  key the presenter meant.
+- **Scoping:** digits — and Enter as the confirm — are
+  scoped to non-interactive targets (issue #73, §6.1):
+  digits typed in an input must not start a jump. Enter
+  on a control activates the control instead, and the
+  pending number stays — Escape cancels it. A digit with
+  a modifier (Ctrl+1 switches browser tabs) is the
+  browser's key, not the deck's: it neither starts, nor
+  extends, nor cancels a jump.
+- **Jump semantics:** the jump reuses `goTo` and goes to
+  the screen's FIRST step (like the overview jump,
+  §6.10). The pending number clears on jump. Auto-advance
+  re-arms from the new screen like any other navigation
+  (§6.8).
+- **Overlay precedence:** one overlay at a time. Opening
+  the section menu, the overview grid, or the blank
+  clears a pending number; digits are swallowed while the
+  menu, the overview, or the blank is open (the menu's and
+  the overview's own key handling, §6.6 / §6.10; the blank
+  swallows everything but its resume keys, §6.9).
+- **Reduced motion:** the jump has no animation of its
+  own (`goTo` with `jump: true`), so
+  `prefers-reduced-motion` changes nothing.
+- **Shortcut help:** digits and Enter are documented here
+  and in §6.1; the shortcut table (§6.12) lists them.
+
+### 6.12 Shortcut help
+
+Walkdown has many keyboard shortcuts (§6.1) and nowhere to
+learn them — Reveal.js shows them all with `?`. The deck
+answers `?` with a static list of every shortcut (issue
+#173).
+
+- **Keys:** `?` (Shift+/ on US layouts; `/` without Shift
+  opens the menu, §6.6) opens the overlay; `Escape` or `?`
+  again closes it. `?` is scoped to non-interactive targets
+  (issue #73, §6.1): `?` typed in an input must not open the
+  help. With no deck there is nothing to help with.
+- **The list is one table:** `SHORTCUTS` in
+  `packages/renderer/src/shortcuts.ts` — one row per shortcut
+  (`keys`, the label as shown, the action as shown) — is the
+  single source for the help list. The overlay renders its
+  rows from the table, in table order, as a definition list:
+  the key in a `<kbd>`, the action in plain text. The key
+  handling itself keeps its switch (`_onKeyDown`): each case
+  carries its own scoping and state (the blank/overview/
+  pending-jump branches, Escape's context-dependent action),
+  so full unification into a dispatch table would be a big
+  refactor for no user gain — the contract is the drift test
+  instead (`test/shortcuts.test.ts`): the table's key union
+  must equal exactly the key set `_onKeyDown` handles, so a
+  binding added to the handler without a table row (or a row
+  without a binding) fails the suite.
+- **Inclusion rule:** the table lists exactly the keys
+  `_onKeyDown` handles, plus their shifted variants — arrows,
+  Space, PageUp/Down, Home/End, +/-, Escape, `/`, B, W, O,
+  digits+Enter, and P, which pauses and resumes auto-advance
+  (issue #190 rebound it from opening the presenter view —
+  the job was a one-row change here, the P row's action, not
+  a new table). NOT listed: Tab (browser focus movement, not
+  a deck shortcut), the auto-advance Pause/Resume button (a
+  button, not a key — `P` is its keyboard twin), mouse/touch
+  gestures (click halves, swipe — not keyboard shortcuts).
+- **Escape's row describes its context-dependent behaviour**
+  (close the menu, overview or help; un-blank the screen;
+  cancel a pending number), not a single flat action — the
+  list says what the key does where it is pressed, and the
+  help's own Escape closes only the help.
+- **Overlay precedence:** one overlay at a time. Opening the
+  help closes the menu first (the #171 precedent: opening an
+  overlay closes the menu — `?` from the menu opens the
+  help) and clears a pending jump number (digits are
+  swallowed while the help is open, §6.11, so no jump can
+  start under it). `?` is swallowed while the overview is
+  open or blanked: the open overlay owns the keys (§6.9,
+  §6.10). B/W close the help AND blank (the #171 rule: B/W
+  close the grid AND blank — the same rule here). Escape
+  closes only the help and does nothing else. Every other
+  key is swallowed while the help is open — arrows, Space,
+  PageUp/Down, Home/End, zoom, pause, menu, overview,
+  digits — no key walks the deck or opens another overlay
+  while the presenter reads the list.
+- **Focus:** opening moves focus into the overlay (its
+  container, `tabindex="-1"` — the list is static text, so
+  there is no close element to focus); closing returns focus
+  to the screen region (the menu's focus pattern, §6.6). Tab
+  leaving the overlay closes it via focusin (the overview's
+  containment pattern, §6.10): the overlay owns the focus
+  while open, so focus moving anywhere outside it — another
+  deck element or outside the deck — closes it. A click
+  anywhere on the overlay closes it: the list is static text,
+  so the overlay is its own backdrop.
+- **Auto-advance:** opening the help clears the countdown at
+  once, and a gate in `_autoAdvanceDelayMs` (help open →
+  undefined, like the blank and overview gates) keeps the
+  resume timer from re-arming underneath it — the deck must
+  not advance underneath a presenter reading the list.
+  Closing re-arms with a fresh delay from the current screen.
+  The help survives a navigation and a deck load: its content
+  is deck-independent, so unlike the overview (§6.10) there
+  is no stale highlight to close for.
+- **Structure:** a `role="dialog"` with `aria-modal="true"`
+  and `aria-labelledby` to its heading, `tabindex="-1"`, the
+  deck's last child at z-index 7 (above the overview's 6, the
+  blank's 5, the menu's 4, the controls' 3), the idle cursor
+  guard extended so the cursor stays visible over it (§6.5),
+  hidden with the rest of the chrome on an empty deck.
+- **Accessibility:** the help is a deck-scoped overlay, not
+  a page modal — it is a `div` with `role="dialog"`,
+  `aria-modal="true"` and `aria-labelledby="wd-help-title"`,
+  NOT a native `<dialog>`: the top layer would escape the
+  deck box for embedded decks, and it is inconsistent with
+  the menu / blank / overview custom-div overlays. The dialog
+  is named, initial focus lands on the container, Escape
+  closes it, focus returns to the screen region on close, a
+  click anywhere on it closes it, and the container carries
+  `overscroll-behavior: contain` (the dialog guide's
+  applicable rules). The list itself is a definition list
+  (`<dl>`), the key in a `<kbd>` — a name/value list, not a
+  list of buttons. The guide's `inert` rule for custom
+  overlays was checked and deliberately not applied: the
+  component cannot inert the host page, and making the deck
+  inert would blur focus out of it and risk breaking the
+  keyboard un-help path; focusin-close is the containment,
+  as for the menu (§6.6) and the overview (§6.10). The
+  `role="status"` live region of the jump pill (§6.11) is
+  untouched: a pending number is cleared when the help
+  opens, so the two never speak at once.
+- **Reduced motion:** the help has no animation of its own,
+  so `prefers-reduced-motion` changes nothing.
 
 ## 7. Responsive layout
 
@@ -1169,8 +1757,8 @@ lengths, container size) → CSS variables + column count. It MUST:
 - **Code follows the fitted body size (Samir's decision 2026-11-30, issue #136): 0.85 × the fitted body size, floored at 14px.**
   Code is not a viewport clamp: inline code and code blocks
   render at 0.85 × the screen's fitted body size — 68px when
-  the body fits at the 80px ceiling, 21.3px when it fits at
-  25.1px, 14px at the floor — and never above the body. The
+  the body fits at the 80px ceiling, 20.7px when it fits at
+  24.3px, 14px at the floor — and never above the body. The
   ratio keeps code's effective advance (~0.85 × 0.6em ≈ 0.51em
   per character) in line with the fit's 0.5em assumption, so
   the fit stays honest on code-heavy panels. Root scaling and
@@ -1286,7 +1874,14 @@ cannot be met, go one rung down.
   One motion language for the whole deck.
 - **Enter (`slide-in`):** the panel slides in from the right
   on a forward step, from the left on a backward step, with a
-  short fade. Distance: ~24px.
+  short fade. Distance: 2em of the fitted body size (issue
+  #168) — 28px at the 14px floor, 160px at the 80px ceiling
+  (184px on a hero panel, whose type is 1.15x body) — so the
+  slide reads at every size. The screen itself enters with
+  the same direction at 1.5em (21px at the floor, 120px at
+  the ceiling). Durations and easing are unchanged: the panel
+  uses the reveal duration (default 300ms), the screen 200ms,
+  both ease-out.
 - **Enter (`zoom-in`):** the panel grows from slightly smaller
   (scale ~0.92) with a fade. Transform + opacity only, like
   the other effects.
@@ -1414,10 +2009,12 @@ questions in brief §15 are settled and MUST NOT be re-asked.
 4. **Progress indicator form:** dots or a thin progress bar
    in v0.1 (§6.5)? Renderer decision at Phase 3; either
    satisfies the spec.
-5. **Per-panel classes:** deferred to v0.2 (§11.3). v0.1 has
-   no syntax for a class on a single card; `panel-class:`
-   applies to every panel on a screen. The v0.2 syntax is
-   undecided and MUST NOT be invented in v0.1.
+5. **Per-panel classes:** settled 2026-12-02 (issue #165) —
+   a class on a single card uses the `<!-- class: ... -->`
+   comment, inline on the bullet's lines or on its own line
+   immediately before the panel (§4.2). `panel-class:`
+   still applies to every panel on a screen; the panel's own
+   class composes after it and wins on a conflict.
 
 Settled 2026-11-24, removed from the open list above: reveal-marker
 properties are separated by `;` and commas are used only inside
@@ -1497,7 +2094,9 @@ error.
   A section's `class:` (§2.4) is therefore carried by each of
   its screens — a screen element carries its Section's classes
   followed by its own `class:` (§4.2) — and every panel on a
-  screen carries that screen's `panel-class:` (§4.2).
+  screen carries that screen's `panel-class:` (§4.2), followed
+  by the panel's own `class:` where it has one (§4.2, issue
+  #165).
 - Deck CSS MUST be scoped to the deck container. The
   reference renderer MUST use Shadow DOM for the deck
   (it is Web Components — settled, brief §15.1); a renderer
@@ -1520,8 +2119,10 @@ error.
   themselves pass through — they cannot hide a panel without
   the binding — and deck CSS MAY still animate anything that
   is not a screen or a panel.
-- Per-panel classes (a class on one specific card) are
-  deferred to v0.2 (§10.5). v0.1 has no syntax for them.
+- A panel's own class (§4.2, issue #165) lands on exactly
+  that panel's element — the screen's `panel-class:` first,
+  the panel's own after — and on no other panel. A class on
+  one panel MUST NOT change its neighbours.
 
 ### 11.4 External stylesheet — loading
 

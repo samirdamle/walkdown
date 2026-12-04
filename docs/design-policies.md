@@ -220,14 +220,14 @@ Examples, 120 characters per panel:
 
 | Panels | 360 px | 768 px | 1440 px |
 | ------ | ------ | ------ | ------- |
-| 1 | 37.1 | 56.6 | 57 |
-| 2–3 | 24.2 | 29.2 | 48.7 |
-| 4–6 | 14.5 | 21.4 | 31.3 |
-| 7–8 | 14 | 17.4 | 24.3 |
+| 1 | 37.1 | 56.6 | 56.2 |
+| 2–3 | 24.2 | 29.2 | 47.4 |
+| 4–6 | 14.5 | 21.4 | 30 |
+| 7–8 | 14 | 17.4 | 23.5 |
 
 And by amount of content, at 1440×900: one panel of 30
 characters → 80px (the ceiling); four panels of 200 characters
-each → 25.1px; eight panels of 900 characters at 360×640 →
+each → 24.3px; eight panels of 900 characters at 360×640 →
 14px, scrolling. Read the 360 px column as the fit doing its
 job: on a phone the fit is height-bound — one panel of 120
 characters reaches 37.1px, not the ceiling — and only a dense
@@ -241,14 +241,14 @@ column, and the pile stretches to fill the available height
 above the bottom nav bar. Three 120-char panels in a pile
 fit at 42.6 / 65.1 / 80 (360×800 / 768×800 / 1440×900,
 before the reserve) — larger than the hero 1-panel row above
-(37.1 / 56.6 / 57), because there is no 1.15× rendered size
+(37.1 / 56.6 / 56.2), because there is no 1.15× rendered size
 and no 720px box, and far larger than the grid fit for the
-same content (24.2 / 29.2 / 48.7). The demo's stack screen
+same content (24.2 / 29.2 / 47.4). The demo's stack screen
 (longest panel 98 chars) fits at 49px at 390×844 and 80px at
 1440×900 with the bottom reserve counted, where the grid fit
-gave 27.3px and 52.1px.
+gave 27.3px and 50.3px.
 
-**Panel code** (px) — 0.85 × the body size above, floored at 14px: 1 panel → 31.5 / 48.1 / 48.4; 2–3 panels → 20.6 / 24.8 / 41.4; 4–6 → 14 / 18.2 / 26.6; 7–8 → 14 / 14.8 / 20.7 (360 / 768 / 1440 px).
+**Panel code** (px) — 0.85 × the body size above, floored at 14px: 1 panel → 31.5 / 48.1 / 47.8; 2–3 panels → 20.6 / 24.8 / 40.3; 4–6 → 14 / 18.2 / 25.5; 7–8 → 14 / 14.8 / 20 (360 / 768 / 1440 px).
 **Caption / small text** (px): 14 at every width — the floor
 raise makes its min and max coincide, so small text is a
 fixed 14px.
@@ -339,9 +339,9 @@ unit (via a class or a theme variable), not individual gaps.
 | ---- | ------- | --- | ------ | ------ | ------- | --- |
 | Screen padding, inline (left/right) | `clamp(16px, 4vw + 4px, 48px)` | 16px | 18px | 35px | 48px | 48px |
 | Screen padding, block (top/bottom) | `clamp(16px, 3vh + 8px, 48px)` | 16px | 27px | 39px | 35px | 48px |
-| Gap between panels | `clamp(12px, 2vw + 4px, 28px)` | 12px | 12px | 19px | 28px | 28px |
+| Gap between panels | `clamp(12px, 2vw + 4px, 84px)` | 12px | 12px | 19px | 33px | 84px |
 | Gap, title to panels | `clamp(16px, 2.5vw + 6px, 36px)` | 16px | 16px | 25px | 36px | 36px |
-| Padding inside a panel | `clamp(16px, 2vw + 8px, 32px)` | 16px | 16px | 23px | 32px | 32px |
+| Padding inside a panel | `clamp(16px, 2vw + 8px, 88px)` | 16px | 16px | 23px | 37px | 88px |
 
 Block padding is computed at the assumed heights of §0
 (640 / 1024 / 900 px) — it is driven by height, so a short
@@ -355,7 +355,7 @@ must read as a frame, not as an accident, so it starts at 16px
 even on a phone and grows to 48px, then stops. Panel gaps are
 smaller than screen padding at every width, so panels read as
 belonging to the screen rather than floating in it. Inside-panel
-padding is generous (16–32px) because a card's job is to give
+padding is generous (16–88px) because a card's job is to give
 one idea room — a cramped card reads as a list item that got
 lost, not as a card.
 
@@ -407,9 +407,29 @@ shrink toward its floor; only then does the layout degrade
   for ordinary panels: a one-line panel is allowed to be short,
   because forcing it tall would spread its one line thin and
   look empty. The exception is the hero (§4.3).
-- **Panel padding:** §3.2 — 16px at 360 px, 23px at 768 px,
-  32px at 1440 px. Padding grows with the screen so a large
-  card does not feel like a small card scaled up.
+- **Panel padding [Proposal, issue #138]:** §3.2 — 16px at 360 px,
+  23px at 768 px, 37px at 1440 px, 46px at 1920 px, 85px at
+  3840 px. Padding grows with the screen so a large card does
+  not feel like a small card scaled up. Why this shape: the vw
+  term (`2vw + 8px`) is unchanged — it already encoded the
+  lived-in proportion (at desktop widths padding ran ~0.6× the
+  body size); the disease was the 32px ceiling, which stopped
+  scaling while the type kept growing to 80px. The ceiling
+  (88px) still matters: without it, a very wide card's padding
+  would keep growing until the card was mostly margin; 88px
+  binds only above 4000px wide, so the padding grows freely
+  through 4K, like the radius. The same cure for the panel
+  gap (`clamp(12px, 2vw + 4px, 84px)` — 12px at 360 px,
+  19px at 768 px, 33px at 1440 px, 42px at 1920 px, 81px at
+  3840 px, binding at 4000px): the gap is the space between
+  cards, so it tracks the same window and binds at the same
+  4000px point. Both stay Proposal — Samir has not settled
+  these numbers; he judges them by eye on the live demo.
+  The fit pays for the room: wider padding and gap narrow the
+  text columns, so at 1440px the fitted body sizes drop a
+  little (57 → 56.2, 48.7 → 47.4, 31.3 → 30, 24.3 → 23.5 for
+  the §2.2 rows) and at 1920px more on dense screens
+  (34.8 → 28.6 for eight panels); a phone is unchanged.
 - **Corner radius [Settled 2026-11-30]:**
   `clamp(8px, 1.5vw + 3px, 64px)` — 8px at 360 px, 15px at
   768 px, 25px at 1440 px, 32px at 1920 px, 61px at 3840 px.
@@ -566,6 +586,16 @@ scroll affordance (§6.2) must say so.
   never forces its panel wider than the column. If it cannot
   fit at the minimum useful size, it renders at the minimum
   and the panel scrolls — it is never shrunk below it.
+- **Screen backgrounds (issue #166, spec §4.2).** A `background:`
+  image is a decorative image, not a content image: it paints
+  full-bleed behind the screen (`background-size: cover`,
+  centred), so it crops, never distorts — the same centre-crop
+  policy as image panels above, and the same limitation: the
+  author cannot set a focal point in v0.1. The image is behind
+  the panels, never part of the layout, and it must stay light
+  enough (or the panels light enough) that the title and the
+  panels stay readable — contrast is the author's job (spec
+  §4.2), not the renderer's.
 ## 6. Screen and viewport
 
 ### 6.1 Safe areas, portrait, and landscape
@@ -617,7 +647,7 @@ This extends spec §7.5 with an explicit order. Applied in
 order; each rung MUST still look designed:
 
 1. **Spacing to its minimums** (§3.2). The cheapest rung:
-   nobody notices a gap going from 28px to 12px, and it buys
+   nobody notices a gap going from 84px to 12px, and it buys
    real room.
 2. **Fewer columns** (§4.2). Three columns become two, two
    become one. The panels get wider as they get fewer, so
@@ -700,7 +730,7 @@ MUST ignore them if they appear in a `class:` list.
 | Panels container | `.wd-panels` | The grid: columns, gaps, row heights | No | Yes |
 | Panels container, stack pile | `.wd-panels--stack` | Card-deck layout (§4.2): pile container stretches to fill the available height above the bottom nav bar, top padding absorbs the peek, dismiss direction | No — renderer state | Yes |
 | Panel, in a stack pile | `.wd-panel--stack`, `.wd-panel--stack-dismissed` | Pile level transform / shade; cards stretch to the pile height, content centred; dismissed state (flown away, faded) | No — renderer state | Yes |
-| Panel | `.wd-panel` (+ author `panel-class:`) | Card frame: padding, radius, border, shadow | Via `panel-class:` only (all panels on the screen) | Yes |
+| Panel | `.wd-panel` (+ author `panel-class:` and the panel's own `class:`) | Card frame: padding, radius, border, shadow | Via `panel-class:` (all panels on the screen) and the panel's own `class:` (§4.2, issue #165) | Yes |
 | Panel, by kind | `.wd-panel--text`, `.wd-panel--image`, `.wd-panel--code`, `.wd-panel--quote` | Content treatment per kind (§4.4) | No — derived from content | Yes |
 | Panel, revealed / hidden | `.wd-panel--revealed`, `.wd-panel--hidden` | Step state: visible now, or waiting for its step | No — renderer state | Yes (e.g. a theme may restyle the hidden state, but MUST NOT make hidden panels visible or take space — §5 of the spec) |
 | Panel content | `.wd-panel-content` | Prose inside a panel: body type, line-height | No | Yes |
@@ -714,6 +744,11 @@ MUST ignore them if they appear in a `class:` list.
 | Progress dots | `.wd-progress-dots`, `.wd-progress-dot`, `.wd-progress-dot--current` | Dots form (if used), current step | No — renderer state for `--current` | Yes |
 | Navigation controls | `.wd-nav` | Controls container | No | Yes |
 | Previous / Next buttons | `.wd-nav-prev`, `.wd-nav-next` | Chevron buttons | No | Yes |
+| Auto-advance Pause / Resume | `.wd-auto-advance` | Pause / Resume control, shown only on auto-advance decks (spec §6.8, issue #167) | No — renderer state | Yes |
+| Blank screen overlay | `.wd-blank`, `.wd-blank--white` | Full-screen black / white layer over the whole deck while blanked (spec §6.9, issue #170) | No — renderer state | Yes |
+| Overview grid | `.wd-overview`, `.wd-overview-grid`, `.wd-overview-tile`, `.wd-overview-tile--current`, `.wd-overview-tile-number`, `.wd-overview-tile-title`, `.wd-overview-tile-section` | Bird's-eye grid of all screens to jump visually: one title tile per screen, current highlighted (spec §6.10, issue #171) | No — renderer state for `--current` | Yes |
+| Jump-by-number indicator | `.wd-jump` | Small pill showing the pending jump number while typing, bottom-centred above the controls band, outside `.wd-controls` (spec §6.11, issue #172) | No — renderer state | Yes |
+| Shortcut help | `.wd-help`, `.wd-help-title`, `.wd-help-list`, `.wd-help-row`, `.wd-help-key`, `.wd-help-action` | Full-deck overlay listing every keyboard shortcut as a definition list: the key in a `<kbd>`, the action in plain text; rows at menu size, title one step larger, centred (spec §6.12, issue #173) | No — renderer state | Yes |
 | Start / End controls | `.wd-nav-start`, `.wd-nav-end` | Start / End (in the navigation menu, spec §6.6) | No | Yes |
 | Navigation menu | `.wd-nav-menu`, `.wd-nav-menu-item`, `.wd-nav-menu-item--current` | Jump menu above the controls: First screen, Sections, Last screen (spec §6.6) | No | Yes |
 | Zoom controls | `.wd-zoom`, `.wd-zoom-in`, `.wd-zoom-out` | Zoom buttons | No | Yes |
@@ -809,9 +844,9 @@ palette, whatever the deck theme is (spec §2.1, §11.2, §11.3).
 | `--wd-space` | Base spacing unit | 8px | `1vw + 4px` | 16px | px / vw | Proposal | CSS var + clamp |
 | `--wd-space-screen-x` | Screen padding, inline | 16px | `4vw + 4px` | 48px | px / vw | Proposal | CSS var + clamp; fixture screenshot |
 | `--wd-space-screen-y` | Screen padding, block | 16px | `3vh + 8px` | 48px | px / vh | Proposal | CSS var + clamp; fixture screenshot |
-| `--wd-gap-panel` | Gap between panels | 12px | `2vw + 4px` | 28px | px / vw | Proposal | CSS var + clamp |
+| `--wd-gap-panel` | Gap between panels | 12px | `2vw + 4px` | 84px | px / vw | Proposal | CSS var + clamp |
 | `--wd-gap-title` | Gap, title to panels | 16px | `2.5vw + 6px` | 36px | px / vw | Proposal | CSS var + clamp |
-| `--wd-pad-panel` | Padding inside a panel | 16px | `2vw + 8px` | 32px | px / vw | Proposal | CSS var + clamp |
+| `--wd-pad-panel` | Padding inside a panel | 16px | `2vw + 8px` | 88px | px / vw | Proposal | CSS var + clamp |
 | `--wd-radius-panel` | Panel corner radius | 8px | `1.5vw + 3px` | 64px | px / vw | Settled 2026-11-30 | CSS var + clamp |
 | `--wd-panel-min-width` | Minimum column width | 240px | 260px | — | px | Proposal (range Settled) | Layout-engine check |
 | `--wd-cols-max` | Maximum columns | — | 3 | 3 | count | Settled 2026-11-25 | Layout-engine check |

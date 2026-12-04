@@ -54,11 +54,19 @@ describe('demo page', () => {
   });
 });
 
-describe('presenter view button (§6.7, issue #162)', () => {
-  it('the demo page has a Presenter view button wired to openPresenter()', () => {
+describe('presenter view button (§6.7, issue #162; removed, issue #190)', () => {
+  it('the demo page has no Presenter view button (removed, issue #190)', () => {
+    // The button was the demo chrome's way to open the presenter
+    // window; Samir parked the presenter view for now (issue
+    // #190), so the button, its CSS rule and its click wiring
+    // are gone. `P` no longer opens the presenter either — #190
+    // rebound it to Pause (the same latched pause as the
+    // auto-advance control); the presenter itself stays in the
+    // repo, unreachable, until Samir rethinks it.
     const html = demoPage();
-    expect(html).toContain('<button id="wd-presenter-btn" type="button">Presenter view</button>');
-    expect(html).toContain("deck?.openPresenter()");
+    expect(html).not.toContain('wd-presenter-btn');
+    expect(html).not.toContain('Presenter view');
+    expect(html).not.toContain('openPresenter()');
   });
 });
 
@@ -92,8 +100,8 @@ describe('presenter page', () => {
     expect(html).toContain('wd-presenter-position');
   });
 
-  it('says how to open it when there is no channel to join', () => {
+  it('says it is waiting when there is no channel to join', () => {
     const html = presenterPage();
-    expect(html).toContain('Open the presenter view from a deck');
+    expect(html).toContain('Waiting for a deck window to open this presenter view.');
   });
 });

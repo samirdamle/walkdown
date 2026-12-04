@@ -515,17 +515,22 @@ export const DEFAULT_CSS = `
 /* --- Enter animations (§8): transform + opacity only.
    Travel is in em of the fitted body size, so a slide covers
    the same proportion of the screen on a phone and a desktop
-   instead of feeling large on one and negligible on the other. --- */
+   instead of feeling large on one and negligible on the other.
+   Panels travel 2em, screens 1.5em (issue #168): at the 14px
+   floor that is 28px / 21px, at the 80px ceiling 160px / 120px
+   (184px on a hero panel, whose type is 1.15x body) — doubled
+   from 1em / 0.75em, which read as a drift rather than a slide
+   on dense screens. --- */
 @keyframes wd-fade-in {
   from { opacity: 0; transform: translateY(0.5em); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes wd-slide-in-forward {
-  from { opacity: 0; transform: translateX(1em); }
+  from { opacity: 0; transform: translateX(2em); }
   to { opacity: 1; transform: translateX(0); }
 }
 @keyframes wd-slide-in-backward {
-  from { opacity: 0; transform: translateX(-1em); }
+  from { opacity: 0; transform: translateX(-2em); }
   to { opacity: 1; transform: translateX(0); }
 }
 @keyframes wd-zoom-in {
@@ -533,11 +538,11 @@ export const DEFAULT_CSS = `
   to { opacity: 1; transform: scale(1); }
 }
 @keyframes wd-screen-in-forward {
-  from { opacity: 0; transform: translateX(0.75em); }
+  from { opacity: 0; transform: translateX(1.5em); }
   to { opacity: 1; transform: translateX(0); }
 }
 @keyframes wd-screen-in-backward {
-  from { opacity: 0; transform: translateX(-0.75em); }
+  from { opacity: 0; transform: translateX(-1.5em); }
   to { opacity: 1; transform: translateX(0); }
 }
 
@@ -733,6 +738,31 @@ export const DEFAULT_CSS = `
   height: calc(var(--wd-control-size) * 0.4);
   flex: none;
 }
+/* The auto-advance pause control (§6.8, issue #167): a round
+   button like the chevrons, parked left of Next — absolutely
+   positioned, so the three-slot controls row (Prev / progress
+   / Next) keeps its space-between layout and the pill stays
+   centred. Its icon is the same 0.4x fraction, and it inherits
+   the base button's touch-action and flex centring. It exists
+   only on decks that configure auto-advance — hidden
+   otherwise, so the shipped demo never shows it. */
+.wd-controls button.wd-auto-advance {
+  position: absolute;
+  right: calc(var(--wd-space-screen-x) + var(--wd-control-size) + var(--wd-space));
+  top: 50%;
+  transform: translateY(-50%);
+}
+.wd-auto-advance svg {
+  width: calc(var(--wd-control-size) * 0.4);
+  height: calc(var(--wd-control-size) * 0.4);
+  flex: none;
+}
+/* The hidden attribute loses to the flex display above — the UA
+   hidden rule is display:none, but the author display:flex
+   on .wd-controls button outranks it — so hide it
+   explicitly. Without this the pause button would show on
+   every deck. */
+.wd-controls button[hidden] { display: none; }
 .wd-controls button:hover { border-color: var(--_wd-color-accent); }
 .wd-controls button:disabled { opacity: 0.35; cursor: default; }
 .wd-controls button:focus-visible {
@@ -787,20 +817,39 @@ export const DEFAULT_CSS = `
   white-space: nowrap !important;
 }
 
-/* Controls auto-hide on idle on desktop (§6.5); never on touch, where there is no hover to bring them back.
-   visibility: hidden — not opacity alone — so the buttons leave
-   the tab order while idle: a keyboard user can never land on
-   an invisible control. The visibility flips only after the
-   300ms fade, so the fade still plays; hiding changes neither
-   the controls' height nor the bottom reserve (§7.2). */
+/* Controls auto-hide on idle (§6.5, issue #169): hidden by
+   default, shown on pointer activity, hidden again after the
+   idle interval — on desktop and on touch, where a tap is the
+   show trigger. visibility: hidden — not opacity alone — so
+   the buttons leave the tab order while idle: a keyboard user
+   can never land on an invisible control. The visibility flips
+   only after the 300ms fade, so the fade still plays; hiding
+   changes neither the controls' height nor the bottom reserve
+   (§7.2). */
 .wd-deck--idle .wd-controls {
   opacity: 0;
   visibility: hidden;
   transition: opacity 300ms ease-out, visibility 0s 300ms;
 }
+/* controls: always keeps today's behaviour: on touch the bar
+   never auto-hides — there is no hover to bring it back — so
+   the coarse-pointer exemption survives, scoped to that mode
+   by the deck class. Under auto there is no such rule: the
+   idle timer runs on all pointers. */
 @media (pointer: coarse) {
-  .wd-deck--idle .wd-controls { opacity: 1; visibility: visible; }
+  .wd-deck--controls-always.wd-deck--idle .wd-controls { opacity: 1; visibility: visible; }
 }
+/* While idle the mouse cursor hides too (§6.5): the same idle
+   state, the same goal — a clean screen while presenting. Not
+   while the menu is open: the menu is not idle (the timer
+   never idles under it), and the guard below keeps the cursor
+   over the menu even if the class combination ever occurs.
+   The same holds for the overview grid (§6.10): the user is
+   picking a screen, and the cursor must stay visible over
+   the tiles — and for the shortcut help (§6.12): the user
+   is reading the list, and the cursor must stay visible
+   over it. A no-op on touch, which has no cursor. */
+.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open):not(.wd-deck--help-open) { cursor: none; }
 /* While the menu is open the controls stay visible (§6.6): the
    menu is anchored to them, and hiding them would strand it —
    including focus returning to the indicator on close. */
@@ -870,6 +919,164 @@ export const DEFAULT_CSS = `
   font-weight: 700;
 }
 
+/* --- Blank screen (§6.9, issue #170): a plain full-screen layer
+   over the whole deck — screen, panels, nav bar, menu, end
+   note. z-index 5 sits above the menu (4) and the controls (3);
+   the deck is position: relative with overflow hidden, so
+   inset: 0 is exactly the deck box. No animation: blanking is
+   instant, like PowerPoint and Keynote. The layer is
+   aria-hidden (decorative) and carries no focus of its own. --- */
+.wd-blank {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #000;
+}
+.wd-blank--white {
+  background: #fff;
+}
+.wd-blank[hidden] { display: none; }
+
+/* --- Overview grid (§6.10, issue #171): a bird's-eye grid of
+   the deck's screens, one tile per screen, for jumping to a
+   screen you can picture. A full-deck overlay — screen,
+   panels, nav bar, menu, end note all sit under it. z-index 6
+   sits above the blank (5), the menu (4) and the controls (3);
+   the deck is position: relative with overflow hidden, so
+   inset: 0 is exactly the deck box. The grid scrolls within
+   itself (overscroll-behavior: contain keeps a scroll at the
+   grid's edge from walking the page under it), so many screens
+   never push it past the deck. Tiles are title tiles: screen
+   number, title, Section — no live mini-renders (see
+   overview.ts), so opening the grid is one DOM build. --- */
+.wd-overview {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--_wd-color-bg);
+  padding: var(--wd-space-screen-y) var(--wd-space-screen-x);
+}
+.wd-overview[hidden] { display: none; }
+.wd-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--wd-space);
+}
+/* Tiles are native buttons and finger targets, not captions:
+   the title reads at clamp(1rem, 1.2vw + 0.625rem, 1.25rem)
+   — the menu's item size — and a tile is at least 6rem tall,
+   so a title reads at a glance. The number and Section are
+   the small size, muted. The title is bold on the current
+   screen's tile only. */
+.wd-overview-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--wd-space) * 0.25);
+  min-height: 6rem;
+  text-align: left;
+  font-family: var(--_wd-font-family-body);
+  color: var(--_wd-color-ink);
+  background: var(--_wd-color-panel);
+  border: 1px solid var(--_wd-color-border);
+  border-radius: var(--wd-radius-panel);
+  padding: var(--wd-space);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wd-overview-tile:hover { border-color: var(--_wd-color-accent); }
+.wd-overview-tile:focus-visible {
+  outline: 2px solid var(--_wd-color-accent);
+  outline-offset: 2px;
+}
+.wd-overview-tile-number {
+  font-size: var(--wd-font-small);
+  color: var(--_wd-color-muted);
+}
+.wd-overview-tile-title {
+  font-size: clamp(1rem, 1.2vw + 0.625rem, 1.25rem);
+  line-height: 1.4;
+}
+.wd-overview-tile-section {
+  font-size: var(--wd-font-small);
+  color: var(--_wd-color-muted);
+}
+.wd-overview-tile--current {
+  /* Background highlight only — no left border. The tint
+     mixes the theme accent with the panel colour, so it
+     follows the theme: the menu's current-item treatment
+     (§6.6). Font-weight stays bold, on the title only. */
+  background: color-mix(in srgb, var(--_wd-color-accent) 20%, var(--_wd-color-panel));
+}
+.wd-overview-tile--current .wd-overview-tile-title { font-weight: 700; }
+
+/* --- Shortcut help (§6.12, issue #173): a static list of
+   every keyboard shortcut, in a centred column over the
+   whole deck — the overview's full-deck overlay shape
+   (position absolute, inset 0, overscroll-behavior
+   contain), one z-index above it (7 over 6): the two never
+   coexist (opening one closes the other), so the order is
+   a belt under the precedence rule, not a visible stack.
+   The list is a definition list: the key in a kbd, the
+   action in plain text. Rows read at the menu's item size;
+   the title reads one step larger, centred. The container
+   is the focus target (tabindex -1 in the markup), so it
+   carries the accent focus ring, like a tile. --- */
+.wd-help {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--_wd-color-bg);
+  padding: var(--wd-space-screen-y) var(--wd-space-screen-x);
+}
+.wd-help[hidden] { display: none; }
+.wd-help-title {
+  font-family: var(--_wd-font-family-title);
+  font-size: clamp(1.25rem, 2vw + 0.5rem, 1.75rem);
+  line-height: 1.2;
+  text-align: center;
+  margin: 0 0 var(--wd-space);
+}
+.wd-help-list {
+  max-width: 32em;
+  margin: 0 auto;
+}
+.wd-help-row {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--wd-space);
+  align-items: baseline;
+  padding: calc(var(--wd-space) * 0.5) 0;
+  border-bottom: 1px solid var(--_wd-color-border);
+}
+.wd-help-row:last-child { border-bottom: none; }
+.wd-help-key {
+  font-family: var(--_wd-font-family-code);
+  font-size: clamp(1rem, 1.2vw + 0.625rem, 1.25rem);
+  line-height: 1.4;
+}
+.wd-help-key kbd {
+  font: inherit;
+  background: var(--_wd-color-panel);
+  border: 1px solid var(--_wd-color-border);
+  border-radius: calc(var(--wd-radius-panel) * 0.5);
+  padding: 0 calc(var(--wd-space) * 0.5);
+  white-space: nowrap;
+}
+.wd-help-action {
+  margin: 0;
+  font-size: clamp(1rem, 1.2vw + 0.625rem, 1.25rem);
+  line-height: 1.4;
+}
+.wd-help:focus-visible {
+  outline: 2px solid var(--_wd-color-accent);
+  outline-offset: -2px;
+}
+
 /* --- End state (§6.2): a subtle indication, not a dead end.
    The note sits above the controls band, at the bottom
    reserve (--wd-reserve-bottom): controls height is the button
@@ -916,6 +1123,44 @@ export const DEFAULT_CSS = `
 }
 .wd-end-note[hidden] { display: none; }
 
+/* --- Jump by number (§6.11, issue #172): the pending number
+   as a small pill of its own, bottom-centred above the
+   controls band — the end note's anchoring (left 50%,
+   bottom at the reserve, translateX(-50%)). It lives OUTSIDE
+   .wd-controls on purpose: the bar hides by default (§6.5),
+   so a pending number in the pill would be invisible exactly
+   while the presenter is typing it — and revealing the bar on
+   a digit would re-hide after the 2.5s idle interval while
+   the number is still pending. The indicator stays until
+   Enter, Escape, or a cancelling key. z-index 4 sits above
+   the controls (3), below the blank (5) and the overview (6);
+   it never coexists with the menu (opening it clears the
+   pending number) or the blank (blanking clears it). The
+   accent border marks it as live input, not a readout — the
+   pill's text is muted, this one is ink. pointer-events:
+   none, so a tap on it still navigates (the tap-to-navigate
+   handler never sees it); it is not a control, so it is never
+   a tab stop. role="status" in the markup is the polite live
+   region for the typed digits. --- */
+.wd-jump {
+  position: absolute;
+  left: 50%;
+  bottom: var(--wd-reserve-bottom);
+  transform: translateX(-50%);
+  z-index: 4;
+  pointer-events: none;
+  white-space: nowrap;
+  font-family: var(--_wd-font-family-body);
+  font-size: var(--wd-font-small);
+  line-height: 1;
+  color: var(--_wd-color-ink);
+  background: var(--_wd-color-panel);
+  border: 1px solid var(--_wd-color-accent);
+  border-radius: 999px;
+  padding: calc(var(--wd-space) * 0.5) var(--wd-space);
+}
+.wd-jump[hidden] { display: none; }
+
 /* --- Empty deck (§3.3): surfaced as a state, not a blank page. --- */
 .wd-empty {
   height: 100%;
@@ -932,8 +1177,11 @@ export const DEFAULT_CSS = `
 .wd-deck--empty .wd-progress,
 .wd-deck--empty .wd-controls,
 .wd-deck--empty .wd-nav-menu,
+.wd-deck--empty .wd-overview,
+.wd-deck--empty .wd-help,
 .wd-deck--empty .wd-scroll-cue,
-.wd-deck--empty .wd-end-note {
+.wd-deck--empty .wd-end-note,
+.wd-deck--empty .wd-jump {
   display: none;
 }
 `;
