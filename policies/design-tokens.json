@@ -5,7 +5,8 @@
     "css-var-clamp": "The token is a CSS custom property; the renderer stylesheet applies it with clamp(min, preferred, max). Enforced by construction.",
     "fixture-screenshot": "A human-eye check at 360 / 768 / 1440 px against the fixture decks (spec \u00a79). Tests prove correctness; screenshots prove the product.",
     "layout-engine-check": "The layout engine (spec \u00a77.2) computes the value and MUST assert it before emitting variables.",
-    "validator-rule": "A static check over the parsed model and the deck's CSS."
+    "validator-rule": "A static check over the parsed model and the deck's CSS.",
+    "design-note": "Readability guidance for authors at reading size; not enforced by the engine — the fitted line length is an output of the content-fit, and the layout-engine check (spec §7.2 rule 9) pins what it actually is. Issue #211."
   },
   "issue": 13,
   "notes": [
@@ -187,7 +188,7 @@
     },
     {
       "enforcement": [
-        "layout-engine-check"
+        "design-note"
       ],
       "max": "75ch",
       "min": "45ch",

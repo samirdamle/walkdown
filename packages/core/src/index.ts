@@ -19,6 +19,7 @@ export {
 } from './model.js';
 export {
   computeLayout,
+  charsPerLine,
   codeSizePx,
   columnCount,
   titleFactor,
@@ -48,6 +49,10 @@ export {
   THEME_SCHEMES,
   PROPOSAL_THEMES,
   FONT_FLOOR_PX,
+  LINE_LENGTH_MIN_CH,
+  LINE_LENGTH_IDEAL_CH,
+  LINE_LENGTH_MAX_CH,
+  LINE_LENGTH_PANEL_MIN_CH,
   ZOOM_STEP,
   ZOOM_MIN_STEPS,
   ZOOM_MAX_STEPS,

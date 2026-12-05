@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import {
   BOLD_CHAR_WIDTH_EM,
   FONT_BODY_MAX_PX,
   HEADING_FONT_FACTORS,
   HERO_FONT_FACTOR,
   VIDEO_ASPECT_RATIO,
+  charsPerLine,
+  clampPx,
   codeSizePx,
   columnCount,
   computeLayout,
@@ -17,7 +20,24 @@ import {
   titleFactor,
   videoHeightPx,
 } from '../src/layout.js';
-import type { LayoutResult, Panel } from '../src/types.js';
+import * as walkdown from '../src/index.js';
+import { flatScreens } from '../src/model.js';
+import { parseDeck } from '../src/parser.js';
+import { fallbackReservePx } from '../src/reserve.js';
+import type { LayoutResult, Panel, Screen } from '../src/types.js';
+import {
+  FONT_FLOOR_PX,
+  HERO_MAX_WIDTH_PX,
+  LINE_HEIGHT_BODY,
+  LINE_LENGTH_MAX_CH,
+  LINE_LENGTH_MIN_CH,
+  LINE_LENGTH_PANEL_MIN_CH,
+  PAD_PANEL_MAX_PX,
+  PAD_PANEL_MIN_PX,
+  PAD_PANEL_PX,
+  PAD_PANEL_VW,
+  PANEL_MIN_WIDTH_PX,
+} from '../src/tokens.js';
 
 function layout(width: number, height: number, panels: number, chars = 120, zoom = 0, longestWord = 0, maxColumns?: number) {
   return computeLayout({
@@ -1287,5 +1307,189 @@ describe('video panel fit (§7.2, issue #163)', () => {
       }).fontBodyPx;
     expect(stack([true, false, false])).toBe(stack(undefined));
     expect(stack([true, false, false])).toBe(80);
+  });
+});
+
+describe('line length (§2.3, issue #211)', () => {
+  // The token's 45–75ch range is a design note for a single
+  // column, not a fit input: the fit sizes type from the
+  // total text, and characters-per-line is whatever the
+  // content width inside the panel padding holds at that
+  // size. The panel half IS wired — the 260px minimum
+  // column holds >=30ch at the 14px floor — and this
+  // describe pins both halves: the panel guarantee, its
+  // boundary, and the single-column deviations with the
+  // reasons they are not violations.
+  //
+  // Every number below is computed from the fit's own
+  // estimator (`charsPerLine`, the function
+  // `estimateScreenHeight` counts lines with), never
+  // re-derived: if the estimator changes, these fail.
+
+  const demoScreens = flatScreens(
+    parseDeck(readFileSync(new URL('../../../examples/walkdown-itself.md', import.meta.url), 'utf8')),
+  );
+
+  // One screen of the demo deck, fitted exactly as the
+  // renderer fits it (same inputs, same reserve).
+  function deckLayout(screen: Screen, width: number, height: number): LayoutResult {
+    return computeLayout({
+      containerWidth: width,
+      containerHeight: height,
+      panelCount: screen.panels.length,
+      contentLengths: screen.panels.map((p) => p.text.length),
+      isStack: screen.reveal.effect === 'stack',
+      maxColumns: screen.maxColumns,
+      reservedBottomPx: fallbackReservePx(width),
+      zoom: 0,
+      rootFontSizePx: 16,
+      videoPanels: screen.panels.map((p) => p.kind === 'video'),
+      isHero: screen.panels.length === 1,
+      longestWordLength: longestWordLength(screen.panels.map((p) => p.text)),
+      longestHeadingWordLength: longestHeadingWordLength(screen.panels),
+    });
+  }
+
+  // The width one column actually occupies in a result.
+  function columnWidthOf(result: LayoutResult, width: number): number {
+    const padX = varPx(result, '--wd-space-screen-x');
+    const gap = varPx(result, '--wd-gap-panel');
+    return (width - 2 * padX - (result.columns - 1) * gap) / result.columns;
+  }
+
+  // The fitted characters-per-line of the panel text: a
+  // hero measures inside the 720px box at the 1.15x
+  // rendered size, exactly as the fit does.
+  function fittedCharsPerLine(screen: Screen, width: number, height: number): number {
+    const result = deckLayout(screen, width, height);
+    const isHero = screen.panels.length === 1;
+    const fitColumnWidth = isHero
+      ? Math.min(columnWidthOf(result, width), HERO_MAX_WIDTH_PX)
+      : columnWidthOf(result, width);
+    const renderedBody = isHero ? result.fontBodyPx * HERO_FONT_FACTOR : result.fontBodyPx;
+    return charsPerLine(fitColumnWidth, varPx(result, '--wd-pad-panel'), renderedBody);
+  }
+
+  // The same screen at the body-size floor: what the panel
+  // half promises. The column width and pad depend only on
+  // the width, so the height is arbitrary.
+  function floorCharsPerLine(screen: Screen, width: number): number {
+    const result = deckLayout(screen, width, 900);
+    return charsPerLine(columnWidthOf(result, width), varPx(result, '--wd-pad-panel'), FONT_FLOOR_PX);
+  }
+
+  it('charsPerLine is the estimator’s line length: content width inside the pad, 0.5em glyphs, floored, never below 1', () => {
+    // 1440px, a 3-column panel: 426.1px column, 36.8px pad,
+    // 37.7px body → 18ch. 360px, a fitted screen at the
+    // 14px floor: 323.2px, 16px pad, 14px body → 41ch.
+    // A dense 768px screen: 698.6px, 23.4px pad, 14px → 93ch.
+    expect(charsPerLine(426.1, 36.8, 37.7)).toBe(18);
+    expect(charsPerLine(323.2, 16, 14)).toBe(41);
+    expect(charsPerLine(698.6, 23.4, 14)).toBe(93);
+    // A column narrower than its padding still holds one
+    // character — the floor is 1, not 0 (issue #143).
+    expect(charsPerLine(100, 60, 80)).toBe(1);
+  });
+
+  it('estimateScreenHeight counts lines with charsPerLine — the extraction is a rename, not a change', () => {
+    // One panel, 120 chars, 426.1px column, 36.8px pad,
+    // 37.7px body: 18ch/line → 7 lines.
+    const body = 37.7;
+    const cpl = charsPerLine(426.1, 36.8, body);
+    const expected =
+      2 * 20 + 50 * 1.1 + 10 + Math.ceil(120 / cpl) * body * LINE_HEIGHT_BODY + 2 * 36.8;
+    expect(
+      estimateScreenHeight({
+        fontBodyPx: body,
+        contentLengths: [120],
+        columns: 1,
+        columnWidth: 426.1,
+        screenPadYPx: 20,
+        titlePx: 50,
+        gapTitlePx: 10,
+        padPanelPx: 36.8,
+        gapPanelPx: 32.8,
+      }),
+    ).toBeCloseTo(expected, 0);
+  });
+
+  it('the four line-length constants are exported from the package index', () => {
+    expect(walkdown.LINE_LENGTH_MIN_CH).toBe(45);
+    expect(walkdown.LINE_LENGTH_IDEAL_CH).toBe(60);
+    expect(walkdown.LINE_LENGTH_MAX_CH).toBe(75);
+    expect(walkdown.LINE_LENGTH_PANEL_MIN_CH).toBe(30);
+  });
+
+  it('the 260px minimum column holds >=30ch at the 14px floor only up to 850px wide — the erosion above is pinned', () => {
+    // 30ch at the floor needs 210px of text (30 × 14 × 0.5);
+    // a 260px column holds 260 − 2×pad, so the guarantee
+    // holds while the fluid pad is ≤25px — width ≤850px —
+    // and erodes by a measured amount above. The doc's
+    // "260px ⇒ ≥30ch" read without the floor was false;
+    // this is the true boundary (§2.3, issue #211).
+    const padAt = (width: number) =>
+      clampPx(PAD_PANEL_MIN_PX, (PAD_PANEL_VW * width) / 100 + PAD_PANEL_PX, PAD_PANEL_MAX_PX);
+    for (const width of [320, 360, 480, 768, 850]) {
+      expect(charsPerLine(PANEL_MIN_WIDTH_PX, padAt(width), FONT_FLOOR_PX))
+        .toBeGreaterThanOrEqual(LINE_LENGTH_PANEL_MIN_CH);
+    }
+    expect(charsPerLine(PANEL_MIN_WIDTH_PX, padAt(850), FONT_FLOOR_PX)).toBe(30);
+    expect(charsPerLine(PANEL_MIN_WIDTH_PX, padAt(851), FONT_FLOOR_PX)).toBe(29);
+    const eroded: Array<[number, number]> = [[905, 29], [1200, 28], [1440, 26], [1920, 23]];
+    for (const [width, cpl] of eroded) {
+      expect(charsPerLine(PANEL_MIN_WIDTH_PX, padAt(width), FONT_FLOOR_PX)).toBe(cpl);
+    }
+  });
+
+  it('every multi-column column of the demo deck holds >=30ch at the floor (1440px and 1920px)', () => {
+    // The token's panel half, measured on the real deck:
+    // the narrowest multi-column column is 426.1px at
+    // 1440px (50ch) and 579.7px at 1920px (69ch) — both
+    // clear of the 30ch minimum with room to spare.
+    for (const [width, minCpl] of [[1440, 50], [1920, 69]] as const) {
+      const multi = demoScreens.filter((s) => deckLayout(s, width, 900).columns > 1);
+      expect(multi.length).toBeGreaterThan(0);
+      const worst = Math.min(...multi.map((s) => floorCharsPerLine(s, width)));
+      expect(worst).toBe(minCpl);
+      expect(worst).toBeGreaterThanOrEqual(LINE_LENGTH_PANEL_MIN_CH);
+    }
+  });
+
+  it('a single column does not hold 45–75ch on the fitted result — hero, stack, phone, dense screen', () => {
+    // The token's range is a design note for a single
+    // column, not a fit input (§2.3): the fit sizes type
+    // from the total text, so line length is its output.
+    // Pinned with the reasons, so a future change to the
+    // fit fails loudly instead of silently moving the
+    // numbers.
+    const sizes: Array<[number, number]> = [[360, 800], [768, 800], [1440, 900], [1920, 1080]];
+
+    // The hero: one panel, large type in a 720px box — 13–14ch.
+    const hero = demoScreens[0];
+    expect(hero.panels).toHaveLength(1);
+    expect(sizes.map(([w, h]) => fittedCharsPerLine(hero, w, h))).toEqual([13, 14, 14, 13]);
+
+    // The stack: one column of short piles — 13ch on a phone,
+    // 43ch on a projector, never near 45.
+    const stack = demoScreens.find((s) => s.reveal.effect === 'stack');
+    expect(stack).toBeDefined();
+    expect(sizes.map(([w, h]) => fittedCharsPerLine(stack!, w, h))).toEqual([13, 20, 31, 43]);
+
+    // A phone holds at most 41ch on any screen of the deck —
+    // the 45ch minimum cannot apply to narrow screens.
+    const phoneMax = Math.max(...demoScreens.map((s) => fittedCharsPerLine(s, 360, 800)));
+    expect(phoneMax).toBe(41);
+    expect(phoneMax).toBeLessThan(LINE_LENGTH_MIN_CH);
+
+    // The dense screens at 768px exceed the 75ch maximum:
+    // small type (14px floor) across a wide single column.
+    const dense = demoScreens.filter((s) =>
+      ['When a screen is too tall', 'A video, right here'].includes(s.title ?? ''),
+    );
+    expect(dense).toHaveLength(2);
+    for (const screen of dense) {
+      expect(fittedCharsPerLine(screen, 768, 800)).toBe(93);
+      expect(fittedCharsPerLine(screen, 768, 800)).toBeGreaterThan(LINE_LENGTH_MAX_CH);
+    }
   });
 });

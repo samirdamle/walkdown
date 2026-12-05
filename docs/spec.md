@@ -1770,6 +1770,37 @@ lengths, container size) → CSS variables + column count. It MUST:
    the font for a pile that fits. A later, taller front card
    that still overflows at the floor scrolls internally, as
    usual (§7.4).
+9. Measure line length — and pin what it is, not what the
+   token wishes it were (issue #211). The estimator counts
+   characters-per-line from the content width inside the
+   panel padding at the fitted body size
+   (`charsPerLine(columnWidth, padPanelPx, fontBodyPx)` in
+   `packages/core/src/layout.ts` — the function the height
+   estimate counts lines with, exported from the package
+   index with the four `LINE_LENGTH_*` constants). The
+   single-column range `--wd-line-length` (45–75ch, ideal
+   60) is a design note (design-policies §2.3), NOT asserted
+   by the engine: the fit sizes type from the total text
+   (rule 4), so line length is its output, and on the demo
+   deck it does not hold — the hero holds 13–14ch at every
+   reference width, the stack 13–43ch, a phone at most 41ch
+   on any screen, and two dense screens reach 93ch at 768px.
+   The panel half IS checked, by the test suite's
+   layout-engine check (`packages/core/test/layout.test.ts`,
+   "line length (§2.3, issue #211)"): a 260px minimum column
+   holds at least `--wd-line-length-panel` (30ch) at the
+   14px floor up to 850px wide, eroding above that as the
+   fluid panel padding grows (29ch at 905px, 28 at 1200px,
+   26 at 1440px, 23 at 1920px), and every multi-column
+   column of the demo deck clears 30ch at the floor
+   (narrowest 50ch at 1440px, 69ch at 1920px). The check is
+   a test, not a runtime assertion: the fitted line length
+   is an output the engine cannot control, so a runtime
+   throw on it would break decks instead of protecting
+   them. Amendment for Samir to rule on: accept the erosion
+   above 850px, or make the minimum column width
+   width-aware (210px of text + twice the pad — a fixed
+   minimum would need ~303px to hold at 1920px).
 
 ### 7.3 Type floor and zoom
 
