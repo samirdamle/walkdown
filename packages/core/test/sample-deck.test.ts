@@ -19,10 +19,10 @@ describe('examples/walkdown-itself.md', () => {
     expect(deck.sections.map((s) => s.screens.length)).toEqual([3, 4, 2, 6, 7, 4]);
   });
 
-  it('parses to 86 panels and 86 steps', () => {
+  it('parses to 89 panels and 89 steps', () => {
     const panelCount = screens.reduce((sum, s) => sum + s.panels.length, 0);
-    expect(panelCount).toBe(86);
-    expect(totalSteps(deck)).toBe(86);
+    expect(panelCount).toBe(89);
+    expect(totalSteps(deck)).toBe(89);
   });
 
   it('the hero screen carries speaker notes; no other screen does (issue #162)', () => {
@@ -38,7 +38,7 @@ describe('examples/walkdown-itself.md', () => {
   });
 
   it('has the right panel counts per screen', () => {
-    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 3, 3, 4, 4, 3, 3, 3, 3, 3, 3, 2, 3, 3, 3, 3, 3, 3]);
+    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 3, 3, 4, 4, 3, 3, 3, 3, 6, 3, 2, 3, 3, 3, 3, 3, 3]);
   });
 
   it('has the right screen titles', () => {
@@ -291,7 +291,7 @@ describe('examples/walkdown-itself.md', () => {
       'Built in themes',
       'One panel, standing out',
     ]);
-    expect(deck.sections[4]?.screens.map((s) => s.panels.length)).toEqual([3, 3, 3, 3, 2, 3, 3]);
+    expect(deck.sections[4]?.screens.map((s) => s.panels.length)).toEqual([3, 3, 6, 3, 2, 3, 3]);
     // The Examples section sets no class of its own: the first
     // three screens, the revert screen and the themes screen
     // carry none, and the showcase screen's class is its own.
@@ -445,7 +445,7 @@ describe('examples/walkdown-itself.md', () => {
   it('the video screen embeds YouTube and a local clip through the `video:` marker (issue #163)', () => {
     const screen = screens[17];
     expect(screen?.title).toBe('A video, right here');
-    expect(screen?.panels).toHaveLength(3);
+    expect(screen?.panels).toHaveLength(6);
     // The YouTube panel is a video panel: the marker becomes an
     // iframe to the privacy-enhanced embed — no linked thumbnail
     // any more, and no raw HTML anywhere (spec §2.7).
@@ -466,12 +466,24 @@ describe('examples/walkdown-itself.md', () => {
     expect(local?.blocks[0]?.html).toBe(
       '<div class="wd-video"><video controls preload="metadata" loading="lazy" playsinline width="1280" height="720" poster="./videos/walkdown-sample-poster.jpg" src="./videos/walkdown-sample.mp4" title="Video"></video></div>',
     );
-    // The text panel still says raw HTML is not part of the
-    // format — the marker is the way a video arrives now — and
-    // that the player loads lazily.
+    // The two instructional lines replace the old single bullet
+    // (issue #231): each names its source — an online video vs a
+    // file that ships with the deck — and each is followed by its
+    // `video:` marker shown as code, not as a player. The markers
+    // inside the fences stay code panels: the parser only treats
+    // a bare `<!-- video: ... -->` comment line as a video panel.
     expect(screen?.panels[2]?.kind).toBe('text');
-    expect(screen?.panels[2]?.text).toContain('Raw HTML is still not part of the format');
-    expect(screen?.panels[2]?.text).toContain('loads lazily');
+    expect(screen?.panels[2]?.text).toBe('Embed an online video (YouTube or Vimeo) with:');
+    expect(screen?.panels[3]?.kind).toBe('code');
+    expect(screen?.panels[3]?.blocks[0]?.html).toBe(
+      '<pre><code class="language-html">&lt;!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw --&gt;</code></pre>',
+    );
+    expect(screen?.panels[4]?.kind).toBe('text');
+    expect(screen?.panels[4]?.text).toBe('Embed a local video file with:');
+    expect(screen?.panels[5]?.kind).toBe('code');
+    expect(screen?.panels[5]?.blocks[0]?.html).toBe(
+      '<pre><code class="language-html">&lt;!-- video: ./videos/walkdown-sample.mp4 --&gt;</code></pre>',
+    );
   });
 
   it('the showcase screen re-themes one screen only, and the next screen reverts (issue #155)', () => {
