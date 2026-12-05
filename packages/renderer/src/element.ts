@@ -227,12 +227,14 @@ export class WalkdownDeckElement extends HTMLElement {
           <h1 class="wd-title"></h1>
           <div class="wd-panels"></div>
         </div>
-        <div class="wd-scroll-cue" aria-hidden="true"><span>Scroll for more ↓</span></div>
         <div class="wd-end-note" hidden><button class="wd-restart" type="button">Start over</button></div>
         <div class="wd-nav-menu" id="wd-nav-menu" role="menu" aria-label="Jump to" hidden></div>
         <div class="wd-controls">
           <button class="wd-prev" type="button" aria-label="Previous step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg></button>
-          <button class="wd-progress-text" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="wd-nav-menu" aria-describedby="wd-progress-desc" aria-live="polite"></button>
+          <div class="wd-controls-center">
+            <button class="wd-progress-text" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="wd-nav-menu" aria-describedby="wd-progress-desc" aria-live="polite"></button>
+            <div class="wd-scroll-cue" aria-hidden="true"><span>Scroll</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>
+          </div>
           <span id="wd-progress-desc" class="wd-visually-hidden"></span>
           <button class="wd-next" type="button" aria-label="Next step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
           <button class="wd-auto-advance" type="button" aria-label="Pause auto-advance" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg></button>
@@ -1311,7 +1313,6 @@ export class WalkdownDeckElement extends HTMLElement {
       this.progressTextEl.textContent = '';
       this.progressDescEl.textContent = '';
       this.endNoteEl.hidden = true;
-      this.deckEl.classList.toggle('wd-deck--end', false);
       this._navMenu.close(false);
       this._navMenu.sync(null, null, -1);
       this._overview.close(false);
@@ -1457,10 +1458,6 @@ export class WalkdownDeckElement extends HTMLElement {
     // appears only on auto-advance decks, and disables at the
     // last step, where there is nothing to advance to.
     this._updateAutoAdvanceButton();
-    // The scroll cue lifts above the end note while it shows (§7.4,
-    // issue #64): both sit at the bottom reserve, so without the
-    // lift the centred cue text would sit on the Start over button.
-    this.deckEl.classList.toggle('wd-deck--end', facts.isAtEnd(this._state));
     this._navMenu.sync(deck, facts, facts.sectionIndexOfScreen(this._state.screenIndex));
     this._overview.sync(deck, facts, this._state.screenIndex);
     this._updateScrollCue();

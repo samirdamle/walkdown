@@ -991,7 +991,10 @@ Let the current state be `(s, k)` — screen *s*, step *k* — with
   chevrons and the Pause / Resume control hide (issue #201) —
   the N-of-M pill stays visible while idle: small, centred,
   showing position, and it is the reveal path — tapping it
-  opens the section menu, which brings the full bar back. A
+  opens the section menu, which brings the full bar back. The
+  scroll cue stays visible with the pill (issue #208): it only
+  ever appears when there is more to scroll, and it hides
+  itself at the bottom. A
   mouse move shows the bar; a tap on the screen does NOT — it
   navigates and the bar stays hidden while presenting. The bar
   hides again 2.5s after the last pointer activity. The idle
@@ -1827,15 +1830,22 @@ lengths, container size) → CSS variables + column count. It MUST:
 - A screen is a scroll container. If its panels (at minimum
   readable size) exceed the container height, the screen scrolls
   vertically; the deck itself does not page-scroll.
-- Scroll affordance MUST be visible: a fade / chevron /
-  scrollbar cue when a screen is scrollable and not yet at its
-  bottom. A reader MUST never wonder whether there is more.
+- Scroll affordance MUST be visible: the cue sits in the controls
+  band, immediately right of the step-count pill, reading "Scroll"
+  with a down chevron at the pill's height; it shows only when a
+  screen is scrollable and not yet at its bottom. A reader MUST
+  never wonder whether there is more (issue #208). The cue is
+  bare text, not a second chip: the pill is the control, the cue
+  is guidance. The cue stays visible while the bar is idle, with
+  the pill — it only ever appears when there is more to scroll,
+  and it hides itself at the bottom.
 - On a screen carrying the `dark` class, the chrome that sits on
-  the screen background MUST use the dark theme: the scroll cue
-  fades to the dark background, and the cue text and the section
-  label use the dark theme's muted (7.5:1 on the dark background,
-  AAA; 6.9:1 on the dark panel). The light muted (2.63:1 on dark)
-  MUST NOT be used there (issue #74).
+  the screen background MUST use the dark theme: the cue text and
+  the section label use the dark theme's muted (7.5:1 on the dark
+  background, AAA; 6.9:1 on the dark panel). The light muted (2.63:1
+  on dark) MUST NOT be used there (issue #74). The cue sits on the
+  deck background, which the renderer paints to match the screen,
+  so the dark muted applies to it there too (issue #208).
 - On a screen carrying the `dark` class, the panels MUST use the
   dark theme too: the panel background is the dark panel, and
   the panel text, blockquotes, code and links use the dark ink,
