@@ -266,9 +266,15 @@ describe('examples/walkdown-itself.md', () => {
     expect(deck.styles).toContain('text-align: left;');
     expect(deck.styles).not.toContain('text-align: center;');
     // Open Sans overrides the theme vars on .wd-deck itself,
-    // with !important — the renderer sets those vars as inline
-    // style, which only an !important rule beats.
-    expect(deck.styles).toContain('.wd-deck');
+    // with !important — the theme vars live in the renderer's
+    // #wd-theme layer as aliases reading the public vars
+    // (issue #75), so a public-var value set here wins over
+    // the theme default, and the !important keeps the deck
+    // font ahead of any other font rule in this block.
+    // Scoped off terracotta (issue #226): terracotta's voice
+    // is monospace, and the deck's Open Sans would mask the
+    // theme's font — under terracotta the rule does not apply.
+    expect(deck.styles).toContain(':host(:not([theme="terracotta"])) .wd-deck');
     expect(deck.styles).toContain("--wd-font-family-body: 'Open Sans'");
     expect(deck.styles).toContain("--wd-font-family-title: 'Open Sans'");
     expect(deck.styles).toContain('!important');
@@ -344,7 +350,7 @@ describe('examples/walkdown-itself.md', () => {
     expect(screen?.classNames).toEqual([]);
   });
 
-  it('the Themes section documents the three Proposal palettes with values, ratios, and preview links (issues #215, #218, #223)', () => {
+  it('the Themes section documents the three Proposal palettes with values, ratios, and preview links (issues #215, #218, #223, #226)', () => {
     // Appended at the end, so every earlier screen keeps its
     // position: the section is last, with four screens.
     expect(deck.sections[5]?.title).toBe('Themes');
@@ -373,6 +379,8 @@ describe('examples/walkdown-itself.md', () => {
     expect(intro?.panels[1]?.text).toContain('ocean');
     expect(intro?.panels[1]?.text).toContain('rose');
     expect(intro?.panels[1]?.text).toContain('terracotta');
+    // Refined in #226: terracotta is dark now, not light.
+    expect(intro?.panels[1]?.text).toContain('a dark terracotta');
     expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=ocean${deepLink}">ocean</a>`);
     expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=rose${deepLink}">rose</a>`);
     expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=terracotta${deepLink}">terracotta</a>`);
@@ -382,7 +390,9 @@ describe('examples/walkdown-itself.md', () => {
     // keeps the code spans, so the values are pinned there.)
     // Reworked in #223: ocean went dark, forest became rose,
     // sunset was renamed terracotta — the values below are the
-    // new palettes, not the #215 ones.
+    // new palettes, not the #215 ones. Refined in #226:
+    // terracotta went dark and monospaced, rose's panel
+    // borders went 2px.
     const [ocean, rose, terracotta] = [screens[23], screens[24], screens[25]];
     expect(ocean?.panels[0]?.blocks[0]?.html).toContain('<code>#0E2E28</code>');
     expect(ocean?.panels[1]?.blocks[0]?.html).toContain('<code>#7FC8B8</code>');
@@ -390,11 +400,13 @@ describe('examples/walkdown-itself.md', () => {
     expect(ocean?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=ocean${deepLink}">Preview ocean</a>`);
     expect(rose?.panels[0]?.blocks[0]?.html).toContain('<code>#FCEEF1</code>');
     expect(rose?.panels[1]?.blocks[0]?.html).toContain('<code>#A62B4F</code>');
+    expect(rose?.panels[1]?.text).toContain('2px');
     expect(rose?.panels[2]?.text).toContain('ink 9.4:1, accent 6.1:1, muted 5.0:1');
     expect(rose?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=rose${deepLink}">Preview rose</a>`);
-    expect(terracotta?.panels[0]?.blocks[0]?.html).toContain('<code>#FBF4EC</code>');
-    expect(terracotta?.panels[1]?.blocks[0]?.html).toContain('<code>#92400E</code>');
-    expect(terracotta?.panels[2]?.text).toContain('ink 11.6:1, accent 6.5:1, muted 5.6:1');
+    expect(terracotta?.panels[0]?.blocks[0]?.html).toContain('<code>#3A2413</code>');
+    expect(terracotta?.panels[0]?.text).toContain('monospace');
+    expect(terracotta?.panels[1]?.blocks[0]?.html).toContain('<code>#E8A06B</code>');
+    expect(terracotta?.panels[2]?.text).toContain('ink 13.3:1, accent 6.7:1, muted 8.3:1');
     expect(terracotta?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=terracotta${deepLink}">Preview terracotta</a>`);
     // The section documents the palettes; it does not change
     // the deck's own theme — the deck still opens in ocean.

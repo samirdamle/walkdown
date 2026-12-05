@@ -52,28 +52,44 @@ verified by computation and match exactly.
   muted was 2.63:1),
   border `#2E2E33`, accent ocean green (seafoam) `#7FC8B8` (9.2:1, AAA).
 - **Colours, ocean / rose / terracotta (Proposal, issues #164,
-  #223 — Samir has not settled these palettes).** Ocean is a
+  #223, #226 — Samir has not settled these palettes).** Ocean is a
   dark-scheme palette: dark ocean-green background `#0E2E28`,
   dark panels `#163B32`, very light blue ink `#D9EFFF`
   (12.3:1 on bg, AAA), muted `#A9C6C0` (8.0:1 on bg, AAA),
   border `#2E5D50`, accent seafoam `#7FC8B8` (6.4:1 on panel,
-  7.5:1 on bg, AAA). Rose and terracotta are light-scheme
-  palettes: white panels, a pale tinted background, a tinted
-  muted and border, and one accent each. Rose: background
-  `#FCEEF1`, ink `#6E2440` (9.4:1 on bg, AAA), muted `#8A5A6B`
-  (5.0:1 on bg, AA), border `#A8576F` dark rose, accent rose
-  `#A62B4F` (6.8:1 on panel, 6.1:1 on bg, AA). Terracotta:
-  background `#FBF4EC`, ink `#4A2C1A` brown (11.6:1 on bg,
-  AAA), muted `#7A5C44` (5.6:1 on bg, AA), border `#EADFCE`,
-  accent terracotta `#92400E` (7.1:1 on panel, 6.5:1 on bg,
-  AA). The scrollbar thumb stays `#7A7A7A` in all three
-  (3.4:1 on ocean, 3.8:1 on rose, 3.9:1 on terracotta —
-  non-text ≥3:1). The ratios are computed from the token
-  values, not asserted as strings — `tokens.test.ts`
-  recomputes the WCAG ratios for every theme. The demo deck
-  renders in `ocean` (frontmatter `theme: ocean`), and its
-  Examples section ends with a "Built-in themes" screen
-  naming all three.
+  7.5:1 on bg, AAA). Rose is a light-scheme palette: white
+  panels, a pale pink background, a tinted muted and border,
+  and one accent. Rose: background `#FCEEF1`, ink `#6E2440`
+  (9.4:1 on bg, AAA), muted `#8A5A6B` (5.0:1 on bg, AA),
+  border `#A8576F` dark rose, accent rose `#A62B4F` (6.8:1 on
+  panel, 6.1:1 on bg, AA). Terracotta is a dark-scheme palette
+  (issue #226): dark orange-brown background `#3A2413`, dark
+  panels `#4A2C16`, light cream ink `#FFF3E0` (13.3:1 on bg,
+  11.5:1 on panel, AAA), muted `#D8BFA6` (8.3:1 on bg, 7.2:1
+  on panel, AAA), border `#6B4A2E`, accent light terracotta
+  `#E8A06B` (5.8:1 on panel, 6.7:1 on bg, AAA). The scrollbar
+  thumb stays `#7A7A7A` in all three (3.4:1 on ocean, 3.8:1
+  on rose, 3.4:1 on terracotta — non-text ≥3:1). The ratios
+  are computed from the token values, not asserted as strings
+  — `tokens.test.ts` recomputes the WCAG ratios for every
+  theme. The demo deck renders in `ocean` (frontmatter
+  `theme: ocean`), and its Examples section ends with a
+  "Built-in themes" screen naming all three.
+- **Per-theme fonts and panel borders (Proposal, issue #226).**
+  Themes carry two dimensions beyond colour. The font-family
+  tokens carry one stack per theme: Inter everywhere except
+  terracotta, which renders body and title in the monospace
+  stack (`ui-monospace, "SF Mono", "Cascadia Code", Menlo,
+  Consolas, monospace`) — terracotta's monospace voice, Samir's
+  refinement; code is monospace everywhere already. The panel
+  border width is 2px in rose, 1px everywhere else, on
+  `.wd-panel` only — the other 1px hairlines (controls,
+  progress pill, nav menu, overview items) are not this token.
+  Both live in `policies/design-tokens.json` as per-theme
+  `values` maps; the generator emits one record per token and
+  fails loudly if any theme is missing, and the fit reads the
+  monospace themes so a monospace deck is fitted at the 0.6em
+  advance, not the 0.5em proportional average.
 - **Scrollbar thumb (Proposal, issue #80):** `#7A7A7A` in both
   themes — 4.10:1 on the light background, 4.12:1 on the dark
   background. One value for both themes because the thumb must
@@ -81,7 +97,7 @@ verified by computation and match exactly.
   deck shows dark screens); `#7A7A7A` is the maximin grey.
 - **One accent per theme:** ocean green `#2E7D6B` in light,
   seafoam `#7FC8B8` in dark and ocean, rose `#A62B4F` in rose,
-  terracotta `#92400E` in terracotta.
+  terracotta `#E8A06B` in terracotta.
 - **Fraunces titles is an opt-in theme.** Its body half (Inter)
   is now the default theme (Samir, 2026-11-27); opting in only
   swaps the title font to Fraunces. A deck opts in by linking the

@@ -62,6 +62,7 @@ import {
   startState,
   stateFromHash,
   THEMES,
+  themeAvgCharWidthEm,
   visiblePanelIndexes,
   zoomIn,
   zoomOut,
@@ -1143,7 +1144,16 @@ export class WalkdownDeckElement extends HTMLElement {
   /** Re-run the layout engine for the current screen (spec §7.2). Debounced by ResizeObserver's own cadence. */
   private _applyLayout(): void {
     if (this._facts === null) return;
-    this._layout.applyLayout(this._facts, this._state);
+    // The fit's average glyph advance is the theme's (issue
+    // #226): a monospace-body theme (terracotta) is fitted at
+    // 0.6em, not the 0.5em proportional average — the theme
+    // changes the font, so the fit must know the font, or it
+    // counts ~20% more characters per line than exist and
+    // picks a size that clips. The measurement pass
+    // (_fitMeasuredFont) still shrinks any residual overflow
+    // as the backstop; the estimator landing right first time
+    // is what keeps it from having to.
+    this._layout.applyLayout(this._facts, this._state, themeAvgCharWidthEm(this.theme));
   }
 
   private _updateScrollCue(): void {

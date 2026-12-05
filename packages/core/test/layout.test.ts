@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
+  AVG_CHAR_WIDTH_EM,
   BOLD_CHAR_WIDTH_EM,
   FONT_BODY_MAX_PX,
   HEADING_FONT_FACTORS,
   HERO_FONT_FACTOR,
+  MONO_CHAR_WIDTH_EM,
   VIDEO_ASPECT_RATIO,
   charsPerLine,
   clampPx,
@@ -17,6 +19,7 @@ import {
   longestHeadingWordLength,
   longestWordLength,
   spaceUnitPx,
+  themeAvgCharWidthEm,
   titleFactor,
   videoHeightPx,
 } from '../src/layout.js';
@@ -1683,5 +1686,105 @@ describe('scaling audit (§4.1/§5, issue #213)', () => {
     expect(IMAGE_MAX_HEIGHT_PX).toBe(1000);
     expect(NAV_MENU_MAX_HEIGHT_CSS).toBe('min(50vh, 1125px)');
     expect(navCapPx).toBe(1125);
+  });
+});
+
+describe('monospace fit (issue #226)', () => {
+  it('the estimator knows the two advances: 0.5em proportional, 0.6em monospace', () => {
+    // The constants are the estimator's two glyph widths: a
+    // proportional glyph averages 0.5em, a monospace glyph is
+    // 0.6em by construction. The 0.6em is not a new guess —
+    // the code comment in `codeSizePx` already asserts it
+    // (code at 0.85× has effective advance ~0.85 × 0.6em).
+    expect(AVG_CHAR_WIDTH_EM).toBe(0.5);
+    expect(MONO_CHAR_WIDTH_EM).toBe(0.6);
+    expect(themeAvgCharWidthEm('terracotta')).toBe(0.6);
+    for (const theme of ['light', 'dark', 'ocean', 'rose'] as const) {
+      expect(themeAvgCharWidthEm(theme)).toBe(0.5);
+    }
+    // The width follows MONOSPACE_THEMES, not a hard-coded
+    // theme name: a theme joins the monospace list by adopting
+    // the monospace stack (pinned in tokens.test.ts).
+    expect(walkdown.MONOSPACE_THEMES).toEqual(['terracotta']);
+  });
+
+  it('charsPerLine counts fewer characters per line in monospace', () => {
+    // A 381px column, 32px panel padding, 20px type: the
+    // content width is 317px — 31 characters at the 0.5em
+    // advance, 26 at the 0.6em advance. Fitting monospace at
+    // 0.5em would count five characters per line that do not
+    // exist and pick a size that clips.
+    expect(charsPerLine(381, 32, 20)).toBe(31);
+    expect(charsPerLine(381, 32, 20, 0.6)).toBe(26);
+    // The default is the proportional advance: omitting the
+    // width changes nothing for existing callers.
+    expect(charsPerLine(381, 32, 20, AVG_CHAR_WIDTH_EM)).toBe(31);
+  });
+
+  it('a monospace deck fits smaller than the same content in a proportional font', () => {
+    // Four panels of 200 characters, 3 columns of 381px: the
+    // proportional fit is 23.2px; the monospace fit is 21.1px
+    // — the same content needs more lines at the wider
+    // advance, so the fit shrinks. The monospace fit is still
+    // the largest fitting size: it fits at 21.1px, and 0.2px
+    // more does not.
+    const geo = {
+      containerHeight: 900,
+      columns: 3,
+      columnWidth: 381,
+      screenPadYPx: 35,
+      titlePx: 56,
+      gapTitlePx: 36,
+      padPanelPx: 32,
+      gapPanelPx: 28,
+    };
+    const fit = fitFontSize({ ...geo, contentLengths: [200, 200, 200, 200] });
+    const fitMono = fitFontSize({ ...geo, contentLengths: [200, 200, 200, 200], avgCharWidthEm: 0.6 });
+    expect(fit).toBe(23.2);
+    expect(fitMono).toBe(21.1);
+    expect(fitMono).toBeLessThan(fit);
+    expect(
+      estimateScreenHeight({ ...geo, columns: 3, columnWidth: 381, contentLengths: [200, 200, 200, 200], fontBodyPx: fitMono, avgCharWidthEm: 0.6 }),
+    ).toBeLessThanOrEqual(900);
+    expect(
+      estimateScreenHeight({ ...geo, columns: 3, columnWidth: 381, contentLengths: [200, 200, 200, 200], fontBodyPx: fitMono + 0.2, avgCharWidthEm: 0.6 }),
+    ).toBeGreaterThan(900);
+    // Omitting the width is the proportional fit.
+    expect(fitFontSize({ ...geo, contentLengths: [200, 200, 200, 200], avgCharWidthEm: 0.5 })).toBe(fit);
+  });
+
+  it('the longest-word bound is tighter in monospace, but the heading bound is not', () => {
+    // A 20-character word in a 381px column (317px content
+    // width): at 0.5em the word allows 31.7px, at 0.6em it
+    // allows 26.4px — the word bound follows the theme's
+    // advance, or a long monospace word clips at the fitted
+    // size. The heading bound does NOT take the theme width:
+    // headings render bold at the 0.65em advance, which
+    // already covers a 0.6em monospace word.
+    const geo = {
+      containerHeight: 900,
+      columns: 1,
+      columnWidth: 381,
+      screenPadYPx: 35,
+      titlePx: 56,
+      gapTitlePx: 36,
+      padPanelPx: 32,
+      gapPanelPx: 28,
+    };
+    expect(fitFontSize({ ...geo, contentLengths: [30], longestWordLength: 20 })).toBe(31.7);
+    expect(fitFontSize({ ...geo, contentLengths: [30], longestWordLength: 20, avgCharWidthEm: 0.6 })).toBe(26.4);
+    const heading = { ...geo, contentLengths: [30], longestHeadingWordLength: 10 };
+    expect(fitFontSize(heading)).toBe(fitFontSize({ ...heading, avgCharWidthEm: 0.6 }));
+  });
+
+  it('computeLayout threads the theme width through, and the default is unchanged', () => {
+    // Four panels of 200 characters at 1440×900: the
+    // proportional fit is 23.6px, the monospace fit 22.3px.
+    // Passing 0.5 explicitly is the default fit — omitting
+    // the width changes nothing for existing callers.
+    const base = { containerWidth: 1440, containerHeight: 900, panelCount: 4, contentLengths: [200, 200, 200, 200] };
+    expect(computeLayout(base).fontBodyPx).toBe(23.6);
+    expect(computeLayout({ ...base, avgCharWidthEm: 0.6 }).fontBodyPx).toBe(22.3);
+    expect(computeLayout({ ...base, avgCharWidthEm: 0.5 }).fontBodyPx).toBe(computeLayout(base).fontBodyPx);
   });
 });

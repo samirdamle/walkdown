@@ -236,6 +236,15 @@ export interface LayoutInput {
    */
   isHero?: boolean;
   /**
+   * Average glyph width, in em, for the text being fitted
+   * (issue #226) — see `FitFontSizeInput`: 0.5em for
+   * proportional body text, 0.6em for a monospace-body theme
+   * (`themeAvgCharWidthEm`). The renderer passes it from the
+   * deck's theme. Default 0.5 — omitting it changes nothing
+   * for existing callers.
+   */
+  avgCharWidthEm?: number;
+  /**
    * Length (characters) of the longest unbreakable word on
    * the screen (from `longestWordLength`, issue #143): it caps
    * the fit, so a single long word cannot clip at the fitted

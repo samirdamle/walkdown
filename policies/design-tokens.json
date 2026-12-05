@@ -16,7 +16,7 @@
     "Formulas are written in vw/vh for the full-screen case; the renderer MUST use container query units (cqw/cqh) when the deck is embedded in a page, card or iframe (design-policies \u00a70, spec \u00a77.2). Read vw as 1% of container width and vh as 1% of container height throughout.",
     "A dash (\u2014) in \u00a78 means the bound does not apply; it is null here.",
     "The 'title factor' and 'count factor' in the font preferred formulas are defined in design-policies \u00a72 (panel-count factors 1.00 / 0.92 / 0.84 / 0.78, gentler title factors). The layout engine applies them before clamping.",
-    "Built-in themes (issues #164, #223): `ocean`, `rose`, `terracotta` are Proposal themes — their palettes are proposed, not settled by Samir. Ocean went dark and forest became rose in the #223 rework (Samir's verdict: ocean and forest differed too little); sunset was renamed terracotta. Every text ratio below was verified by computation (a WCAG contrast function cross-checked against the six recorded light/dark ratios, which it reproduces exactly): ink 12.3/9.4/11.6:1 on bg (AAA), muted 8.0/5.0/5.6:1 (AAA/AA/AA), accent 7.5/6.1/6.5:1 (AAA/AA/AA), thumb 3.4/3.8/3.9:1 (non-text \u22653:1). The `themes` array is the theme list: the generator emits one COLORS entry per theme, in that order, and fails loudly if any colour token lacks a value for any listed theme."
+    "Built-in themes (issues #164, #223, #226): `ocean`, `rose`, `terracotta` are Proposal themes — their palettes are proposed, not settled by Samir. Ocean went dark and forest became rose in the #223 rework (Samir's verdict: ocean and forest differed too little); sunset was renamed terracotta; terracotta went dark and monospaced in the #226 rework (Samir's refinement). Every text ratio below was verified by computation (a WCAG contrast function cross-checked against the six recorded light/dark ratios, which it reproduces exactly): ink 12.3/9.4/13.3:1 on bg (AAA), muted 8.0/5.0/8.3:1 (AAA/AA/AAA), accent 7.5/6.1/6.7:1 (AAA/AA/AAA), thumb 3.4/3.8/3.4:1 (non-text \u22653:1). The `themes` array is the theme list: the generator emits one COLORS entry per theme, in that order, and fails loudly if any colour token lacks a value for any listed theme."
   ],
   "opt_in_themes": [
     {
@@ -61,12 +61,12 @@
     },
     {
       "name": "terracotta",
-      "notes": "Proposal theme (issues #164, #223). Renamed from sunset (issue #223): pale peach background, white panels, brown ink, terracotta accent.",
-      "scheme": "light",
+      "notes": "Proposal theme (issues #164, #223, #226). Renamed from sunset (issue #223): dark orange-brown background, dark panels, light cream ink, monospace voice, terracotta accent \u2014 reworked 2026-12-05 (issue #226): Samir's refinement made terracotta dark with a monospace font.",
+      "scheme": "dark",
       "status": "proposal"
     }
   ],
-  "token_count": 42,
+  "token_count": 43,
   "tokens": [
     {
       "enforcement": [
@@ -610,6 +610,7 @@
       "max": null,
       "min": null,
       "name": "--wd-font-family-body",
+      "notes": "Per-theme font (issue #226): Inter everywhere except terracotta, which renders in the monospace stack \u2014 Samir's refinement gave terracotta a monospace voice. The `preferred` is the default (Inter); the `values` map is what the theme layer emits.",
       "preferred": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
       "property": "Body / UI font stack",
       "settled_date": "2026-11-27",
@@ -617,7 +618,14 @@
       "status": "settled",
       "units": [
         "font-stack"
-      ]
+      ],
+      "values": {
+        "dark": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "light": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "ocean": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "rose": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "terracotta": "ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace"
+      }
     },
     {
       "enforcement": [
@@ -626,6 +634,7 @@
       "max": null,
       "min": null,
       "name": "--wd-font-family-title",
+      "notes": "Per-theme font (issue #226): Inter everywhere except terracotta, which renders in the monospace stack \u2014 Samir's refinement gave terracotta a monospace voice. The `preferred` is the default (Inter); the `values` map is what the theme layer emits.",
       "preferred": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
       "property": "Title font stack",
       "settled_date": "2026-11-27",
@@ -633,7 +642,14 @@
       "status": "settled",
       "units": [
         "font-stack"
-      ]
+      ],
+      "values": {
+        "dark": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "light": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "ocean": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "rose": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+        "terracotta": "ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace"
+      }
     },
     {
       "enforcement": [
@@ -672,7 +688,7 @@
         "light": "#FAFAF7",
         "ocean": "#0E2E28",
         "rose": "#FCEEF1",
-        "terracotta": "#FBF4EC"
+        "terracotta": "#3A2413"
       }
     },
     {
@@ -696,7 +712,7 @@
         "light": "#FFFFFF",
         "ocean": "#163B32",
         "rose": "#FFFFFF",
-        "terracotta": "#FFFFFF"
+        "terracotta": "#4A2C16"
       }
     },
     {
@@ -723,7 +739,7 @@
         },
         "terracotta": {
           "against": "--wd-color-bg",
-          "ratio": "11.6:1",
+          "ratio": "13.3:1",
           "wcag": "AAA"
         }
       },
@@ -747,7 +763,7 @@
         "light": "#1B1B18",
         "ocean": "#D9EFFF",
         "rose": "#6E2440",
-        "terracotta": "#4A2C1A"
+        "terracotta": "#FFF3E0"
       }
     },
     {
@@ -774,8 +790,8 @@
         },
         "terracotta": {
           "against": "--wd-color-bg",
-          "ratio": "5.6:1",
-          "wcag": "AA"
+          "ratio": "8.3:1",
+          "wcag": "AAA"
         }
       },
       "enforcement": [
@@ -800,7 +816,7 @@
         "light": "#5C5C57",
         "ocean": "#A9C6C0",
         "rose": "#8A5A6B",
-        "terracotta": "#7A5C44"
+        "terracotta": "#D8BFA6"
       }
     },
     {
@@ -824,7 +840,31 @@
         "light": "#E5E5DF",
         "ocean": "#2E5D50",
         "rose": "#A8576F",
-        "terracotta": "#EADFCE"
+        "terracotta": "#6B4A2E"
+      }
+    },
+    {
+      "enforcement": [
+        "css-var"
+      ],
+      "max": null,
+      "min": null,
+      "name": "--wd-panel-border-width",
+      "notes": "Panel border width, per theme (issue #226): 1px everywhere, 2px in rose \u2014 Samir's refinement made rose's panel borders thicker. Applies to .wd-panel only; the other 1px hairlines (controls, progress pill, nav menu, overview items) are not this token.",
+      "preferred": null,
+      "property": "Panel border width",
+      "settled_date": null,
+      "settled_source": null,
+      "status": "proposal",
+      "units": [
+        "px"
+      ],
+      "values": {
+        "dark": "1px",
+        "light": "1px",
+        "ocean": "1px",
+        "rose": "2px",
+        "terracotta": "1px"
       }
     },
     {
@@ -851,8 +891,8 @@
         },
         "terracotta": {
           "against": "--wd-color-bg",
-          "ratio": "6.5:1",
-          "wcag": "AA"
+          "ratio": "6.7:1",
+          "wcag": "AAA"
         }
       },
       "enforcement": [
@@ -862,7 +902,7 @@
       "max": null,
       "min": null,
       "name": "--wd-color-accent",
-      "notes": "One accent per theme: ocean green #2E7D6B in light, seafoam #7FC8B8 in dark and ocean, rose #A62B4F in rose, terracotta #92400E in terracotta. Each theme's accent is its single accent colour.",
+      "notes": "One accent per theme: ocean green #2E7D6B in light, seafoam #7FC8B8 in dark and ocean, rose #A62B4F in rose, terracotta #E8A06B in terracotta. Each theme's accent is its single accent colour.",
       "preferred": null,
       "property": "Accent (one accent only)",
       "settled_date": "2026-11-26",
@@ -876,7 +916,7 @@
         "light": "#2E7D6B",
         "ocean": "#7FC8B8",
         "rose": "#A62B4F",
-        "terracotta": "#92400E"
+        "terracotta": "#E8A06B"
       }
     },
     {
@@ -903,7 +943,7 @@
         },
         "terracotta": {
           "against": "--wd-color-bg",
-          "ratio": "3.9:1",
+          "ratio": "3.4:1",
           "wcag": "non-text ≥3:1"
         }
       },
@@ -913,7 +953,7 @@
       "max": null,
       "min": null,
       "name": "--wd-color-thumb",
-      "notes": "Scrollbar thumb (issue #80, F9). Same mid-grey in both themes: the thumb must clear 3:1 against BOTH backgrounds in either theme — a light deck shows dark screens (deck .dark background #18181C) as well as light ones — and #7A7A7A is the maximin: 4.10:1 on the light background, 4.12:1 on the dark background. The issue's suggested color-mix (ink 40% over transparent) was rejected: 2.48:1 on light, and 1.01:1 on a dark screen in a light deck (a regression from today's 14.0:1). The three Proposal palettes reuse #7A7A7A: 3.4:1 on ocean, 3.8:1 on rose, 3.9:1 on terracotta — all clear 3:1.",
+      "notes": "Scrollbar thumb (issue #80, F9). Same mid-grey in both themes: the thumb must clear 3:1 against BOTH backgrounds in either theme — a light deck shows dark screens (deck .dark background #18181C) as well as light ones — and #7A7A7A is the maximin: 4.10:1 on the light background, 4.12:1 on the dark background. The issue's suggested color-mix (ink 40% over transparent) was rejected: 2.48:1 on light, and 1.01:1 on a dark screen in a light deck (a regression from today's 14.0:1). The three Proposal palettes reuse #7A7A7A: 3.4:1 on ocean, 3.8:1 on rose, 3.4:1 on terracotta — all clear 3:1.",
       "preferred": null,
       "property": "Scrollbar thumb",
       "settled_date": null,
