@@ -342,6 +342,72 @@ describe('<walkdown-deck> with the sample deck', () => {
     expect(varOf(withBg, '--wd-font-body')).not.toBe('');
   });
 
+  it('a hero’s image background is not painted under a dark-scheme theme — the cover falls back to the theme background (issue #237)', () => {
+    // The defect: the demo cover's pale title-bg.svg never changed
+    // with the theme, while the hero title takes the theme ink —
+    // under terracotta the cream title sat on pale aqua at ≈ 1:1
+    // and vanished. The rule: a hero (single-panel) screen's
+    // image background is not painted under a dark scheme; the
+    // screen falls back to the theme background instead. Colour
+    // backgrounds and non-hero images still paint — the author
+    // owns those.
+    const heroImage = (theme: string) =>
+      createDeck(
+        `---\ntheme: ${theme}\n---\n\n<!-- reveal: all; background: ./images/title-bg.svg -->\n\n# T\n\n- One panel.\n`,
+      );
+    // Light scheme: the image paints, exactly as before.
+    const ocean = heroImage('ocean');
+    expect(screenEl(ocean).style.backgroundImage).toContain('title-bg.svg');
+    // Dark scheme: no image on the screen, and none synced to
+    // the deck either — the cover falls back to the theme bg.
+    const terra = heroImage('terracotta');
+    expect(screenEl(terra).style.backgroundImage).toBe('');
+    expect(deckEl(terra).style.backgroundImage).toBe('');
+    // Scope: a colour background still paints on a hero, and an
+    // image still paints on a non-hero screen, under the same
+    // dark theme.
+    const colour = createDeck(
+      '---\ntheme: terracotta\n---\n\n<!-- reveal: all; background: #0B2545 -->\n\n# T\n\n- One panel.\n',
+    );
+    expect(screenEl(colour).style.backgroundColor).toBe('rgb(11, 37, 69)');
+    const nonHero = createDeck(
+      '---\ntheme: terracotta\n---\n\n<!-- reveal: step; background: ./images/title-bg.svg -->\n\n# T\n\n- One\n\n- Two\n',
+    );
+    expect(screenEl(nonHero).style.backgroundImage).toContain('title-bg.svg');
+    // Contrast, recomputed from the token values (the tokens
+    // test's WCAG helper, kept local so this test stands alone):
+    // the title ink on the theme background is AAA, while the
+    // ink on the pale image it used to sit on is ≈ 1:1.
+    const luminance = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+    };
+    const ratio = (fg: string, bg: string): number => {
+      const hi = Math.max(luminance(fg), luminance(bg));
+      const lo = Math.min(luminance(fg), luminance(bg));
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    expect(ratio('#FFF3E0', '#3A2413')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio('#FFF3E0', '#EEF5F2')).toBeLessThan(4.5);
+    // And the theme layer still carries the terracotta
+    // fallbacks — the fix is the background, not the theme.
+    expect(themeVarOf(terra, '--wd-color-bg')).toBe('#3A2413');
+    expect(themeVarOf(terra, '--wd-color-ink')).toBe('#FFF3E0');
+    // A live theme change repaints the cover too (the ?theme=
+    // preview sets the attribute before load, but the attribute
+    // is public API): the sample deck's cover drops its image
+    // under terracotta and regains it under ocean.
+    const sample = createDeck(SAMPLE_DECK);
+    expect(screenEl(sample).style.backgroundImage).toContain('title-bg.svg');
+    sample.setAttribute('theme', 'terracotta');
+    expect(screenEl(sample).style.backgroundImage).toBe('');
+    sample.setAttribute('theme', 'ocean');
+    expect(screenEl(sample).style.backgroundImage).toContain('title-bg.svg');
+  });
+
   it('the showcase theme reaches the Shadow DOM as the deck stylesheet, sanitised (issue #155)', () => {
     const el = createDeck(SAMPLE_DECK);
     // _applyDeckStyles runs fire-and-forget, but the inline style
