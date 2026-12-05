@@ -237,7 +237,11 @@ describe('dark-screen panels (issue #111)', () => {
     const panel = /\.wd-panel \{[^}]*\}/.exec(DEFAULT_CSS);
     expect(panel).not.toBeNull();
     expect(panel![0]).toContain('background: var(--_wd-color-panel);');
-    expect(panel![0]).toContain('border: 1px solid var(--_wd-color-border);');
+    // The border width is a per-theme token (issue #226): the
+    // width comes from the theme layer's alias, 1px everywhere
+    // except rose (2px) — the colour still comes from the
+    // border alias.
+    expect(panel![0]).toContain('border: var(--_wd-panel-border-width) solid var(--_wd-color-border);');
     expect(panel![0]).not.toContain('#202024');
     // No second, hand-written copy of any dark value: each
     // appears exactly once in the CSS — in the alias block —
@@ -322,8 +326,10 @@ describe('theme vars in a stylesheet layer (issue #75)', () => {
     expect(themeVarsCss('dark')).toContain('--_wd-color-bg: var(--wd-color-bg, #18181C);');
     expect(themeVarsCss('light')).toContain('--_wd-color-accent: var(--wd-color-accent, #2E7D6B);');
     expect(themeVarsCss('dark')).toContain('--_wd-color-accent: var(--wd-color-accent, #7FC8B8);');
-    // Font families are theme-independent: the same alias line
-    // in both layers.
+    // Font families are theme-independent for light and dark:
+    // the same alias line in both layers. (Terracotta is the
+    // exception — monospace, issue #226 — pinned in the test
+    // below, not here.)
     for (const name of ['--wd-font-family-body', '--wd-font-family-title', '--wd-font-family-code']) {
       const line = (theme: Theme) =>
         themeVarsCss(theme)
@@ -358,16 +364,45 @@ describe('theme vars in a stylesheet layer (issue #75)', () => {
     }
   });
 
-  it('the built-in themes each get their own layer, with color-scheme from the theme scheme (issues #164, #223)', () => {
-    // A theme name is not a CSS value: ocean is a dark scheme
-    // (issue #223), so its layer declares color-scheme: dark,
-    // while rose and terracotta are light schemes — the UA
-    // surfaces match the scheme, not the name. The fallbacks
-    // are the theme's own palette.
+  it('per-theme fonts and panel border widths ride the theme layer (issue #226)', () => {
+    // Themes now carry font stacks and a panel border width,
+    // not just colours — and the layer emits them as aliases
+    // like every other theme var, so a deck stylesheet can
+    // override them the same way. Inter everywhere except
+    // terracotta (monospace, body AND title); the code stack
+    // is the same monospace stack in every theme; the border
+    // width is 2px in rose, 1px everywhere else.
+    const inter = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+    const mono = 'ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace';
+    for (const theme of ['light', 'dark', 'ocean', 'rose'] as const) {
+      const css = themeVarsCss(theme);
+      expect(css).toContain(`--_wd-font-family-body: var(--wd-font-family-body, ${inter});`);
+      expect(css).toContain(`--_wd-font-family-title: var(--wd-font-family-title, ${inter});`);
+      expect(css).toContain(`--_wd-font-family-code: var(--wd-font-family-code, ${mono});`);
+      expect(css).toContain(`--_wd-panel-border-width: var(--wd-panel-border-width, ${theme === 'rose' ? '2px' : '1px'});`);
+    }
+    const terracotta = themeVarsCss('terracotta');
+    expect(terracotta).toContain(`--_wd-font-family-body: var(--wd-font-family-body, ${mono});`);
+    expect(terracotta).toContain(`--_wd-font-family-title: var(--wd-font-family-title, ${mono});`);
+    expect(terracotta).toContain(`--_wd-font-family-code: var(--wd-font-family-code, ${mono});`);
+    expect(terracotta).toContain('--_wd-panel-border-width: var(--wd-panel-border-width, 1px);');
+    // The other 1px hairlines are NOT this token: controls,
+    // the progress pill, the nav menu and the overview items
+    // keep their hardcoded 1px in every theme.
+    expect(DEFAULT_CSS).toContain('border: 1px solid var(--_wd-color-border);');
+    expect(DEFAULT_CSS).not.toContain('border: var(--_wd-panel-border-width) solid var(--_wd-color-accent);');
+  });
+
+  it('the built-in themes each get their own layer, with color-scheme from the theme scheme (issues #164, #223, #226)', () => {
+    // A theme name is not a CSS value: ocean and terracotta
+    // are dark schemes (ocean in #223, terracotta in #226),
+    // so their layers declare color-scheme: dark, while rose
+    // is a light scheme — the UA surfaces match the scheme,
+    // not the name. The fallbacks are the theme's own palette.
     const palettes = {
       ocean: { bg: '#0E2E28', accent: '#7FC8B8', scheme: 'dark' },
       rose: { bg: '#FCEEF1', accent: '#A62B4F', scheme: 'light' },
-      terracotta: { bg: '#FBF4EC', accent: '#92400E', scheme: 'light' },
+      terracotta: { bg: '#3A2413', accent: '#E8A06B', scheme: 'dark' },
     } as const;
     for (const [theme, { bg, accent, scheme }] of Object.entries(palettes)) {
       const css = themeVarsCss(theme as Theme);

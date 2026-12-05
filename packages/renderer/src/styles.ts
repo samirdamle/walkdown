@@ -62,9 +62,12 @@ import { STACK_DISMISS_DISTANCE, STACK_DISMISS_ROTATE_DEG } from './stack.js';
 
 /**
  * Theme defaults as a stylesheet layer (spec §11.2, layer 1),
- * generated from `themeVars()` — the settled font/colour tokens
- * for the given theme. One private alias per theme var, each
- * reading the public var with the theme value as fallback:
+ * generated from `themeVars()` — the theme's font stacks,
+ * colours, and panel border width (issue #226: the font
+ * stacks are per-theme — monospace in terracotta — and the
+ * border width is 2px in rose). One private alias per theme
+ * var, each reading the public var with the theme value as
+ * fallback:
  *
  *   .wd-deck, .wd-deck * {
  *     --_wd-color-accent: var(--wd-color-accent, #2E7D6B);
@@ -376,7 +379,11 @@ export const DEFAULT_CSS = `
 
 .wd-panel {
   background: var(--_wd-color-panel);
-  border: 1px solid var(--_wd-color-border);
+  /* The border width is a per-theme token (--wd-panel-border-width, issue #226):
+     1px everywhere, 2px in rose. The theme layer emits the alias, so a panel
+     border is the theme's width — the other 1px hairlines (controls, progress
+     pill, nav menu, overview items) are NOT this token and stay 1px. */
+  border: var(--_wd-panel-border-width) solid var(--_wd-color-border);
   border-radius: var(--wd-radius-panel);
   padding: var(--wd-pad-panel);
   font-size: var(--wd-font-body);

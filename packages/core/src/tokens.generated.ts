@@ -74,6 +74,7 @@ export const TOKEN_META = {
   "--wd-color-ink": { property: "Primary text", status: "settled", min: null, preferred: null, max: null, units: "hex", settledDate: "2026-11-25", settledSource: "Samir adopted Neo's palette recommendation 2026-11-25" },
   "--wd-color-muted": { property: "Secondary text", status: "settled", min: null, preferred: null, max: null, units: "hex", settledDate: "2026-11-25", settledSource: "Samir adopted Neo's palette recommendation 2026-11-25" },
   "--wd-color-border": { property: "Borders / hairlines", status: "settled", min: null, preferred: null, max: null, units: "hex", settledDate: "2026-11-25", settledSource: "Samir adopted Neo's palette recommendation 2026-11-25" },
+  "--wd-panel-border-width": { property: "Panel border width", status: "proposal", min: null, preferred: null, max: null, units: "px", settledDate: null, settledSource: null },
   "--wd-color-accent": { property: "Accent (one accent only)", status: "settled", min: null, preferred: null, max: null, units: "hex", settledDate: "2026-11-26", settledSource: "Samir chose whole-theme ocean green 2026-11-26 (replaces amber/gold adopted 2026-11-25)" },
   "--wd-color-thumb": { property: "Scrollbar thumb", status: "proposal", min: null, preferred: null, max: null, units: "hex", settledDate: null, settledSource: null },
 } as const;
@@ -101,6 +102,7 @@ export const PROPOSAL_TOKENS: readonly string[] = [
   "--wd-stack-shade-step",
   "--wd-stack-visible-behind",
   "--wd-safe-area",
+  "--wd-panel-border-width",
   "--wd-color-thumb",
 ];
 
@@ -111,6 +113,41 @@ export const FONT_FAMILY_BODY = "Inter, system-ui, -apple-system, \"Segoe UI\", 
 export const FONT_FAMILY_TITLE = "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif";
 // --wd-font-family-code (settled; preferred)
 export const FONT_FAMILY_CODE = "ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace";
+// --wd-font-family-body (settled; per-theme values — the theme layer emits these, not the preferred)
+export const FONT_FAMILY_BODY_BY_THEME: Record<Theme, string> = {
+  light: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+  dark: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+  // PROPOSAL — theme "ocean"
+  ocean: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+  // PROPOSAL — theme "rose"
+  rose: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+  // PROPOSAL — theme "terracotta"
+  terracotta: "ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace",
+};
+// --wd-font-family-title (settled; per-theme values — the theme layer emits these, not the preferred)
+export const FONT_FAMILY_TITLE_BY_THEME: Record<Theme, string> = {
+  light: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+  dark: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+  // PROPOSAL — theme "ocean"
+  ocean: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+  // PROPOSAL — theme "rose"
+  rose: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+  // PROPOSAL — theme "terracotta"
+  terracotta: "ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace",
+};
+// PROPOSAL — --wd-panel-border-width (proposal; per-theme values — 2px in rose, 1px elsewhere)
+export const PANEL_BORDER_WIDTHS: Record<Theme, string> = {
+  light: "1px",
+  dark: "1px",
+  // PROPOSAL — theme "ocean"
+  ocean: "1px",
+  // PROPOSAL — theme "rose"
+  rose: "2px",
+  // PROPOSAL — theme "terracotta"
+  terracotta: "1px",
+};
+// PROPOSAL — Themes whose body font family is the monospace (code) stack — derived from the --wd-font-family-body values map (issue #226)
+export const MONOSPACE_THEMES: readonly Theme[] = ["terracotta"];
 // --wd-color-* (one entry per theme in design-tokens.json 'themes'; contrast ratios in the JSON; Proposal entries marked PROPOSAL)
 export const COLORS: Record<Theme, ColorSet> = {
   light: {
@@ -153,13 +190,13 @@ export const COLORS: Record<Theme, ColorSet> = {
   },
   // PROPOSAL — theme "terracotta"
   terracotta: {
-    bg: "#FBF4EC",
-    panel: "#FFFFFF",
-    ink: "#4A2C1A", // 11.6:1 on bg — AAA
-    muted: "#7A5C44", // 5.6:1 on bg — AA
-    border: "#EADFCE",
-    accent: "#92400E", // 6.5:1 on bg — AA
-    thumb: "#7A7A7A", // 3.9:1 on bg — non-text ≥3:1; PROPOSAL
+    bg: "#3A2413",
+    panel: "#4A2C16",
+    ink: "#FFF3E0", // 13.3:1 on bg — AAA
+    muted: "#D8BFA6", // 8.3:1 on bg — AAA
+    border: "#6B4A2E",
+    accent: "#E8A06B", // 6.7:1 on bg — AAA
+    thumb: "#7A7A7A", // 3.4:1 on bg — non-text ≥3:1; PROPOSAL
   },
 };
 // Theme names, in design-tokens.json 'themes' order — the single list the parser and the element validate theme names against
@@ -170,7 +207,7 @@ export const THEME_SCHEMES: Record<Theme, 'light' | 'dark'> = {
   dark: "dark",
   ocean: "dark",
   rose: "light",
-  terracotta: "light",
+  terracotta: "dark",
 };
 // PROPOSAL — Proposal themes — palettes Samir has not settled (issue #164)
 export const PROPOSAL_THEMES: readonly Theme[] = ["ocean", "rose", "terracotta"];

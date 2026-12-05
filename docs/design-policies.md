@@ -183,7 +183,9 @@ looks wrong, the formula is wrong — say so in review.
 **Panel body** (px) — content-fit **[Settled 2026-11-30]**. The engine
 chooses the largest size, 14px floor to 80px ceiling, whose
 estimated screen height fits the container (line-height 1.55,
-average glyph 0.5em wide, column count
+average glyph 0.5em wide — 0.6em for a monospace-body theme
+(issue #226): terracotta renders body text in the monospace
+stack, and a monospace advance is 0.6em — column count
 from the panel total). The fit applies no line-length cap:
 characters-per-line is whatever the content width inside
 the panel padding holds at the fitted size — the 60ch in
@@ -204,7 +206,17 @@ estimated at its rendered 1.15× size against the 720px hero
 box; and the longest unbreakable word on the screen caps the
 fit, so a single long word cannot clip — a fit that ignored
 any of the three returned the 80px ceiling for the first
-screen on a phone and clipped it. The longest HEADING word
+screen on a phone and clipped it. The estimate is honest
+about the font too (issue #226): the average advance is the
+theme's — 0.6em for a monospace-body theme, 0.5em otherwise —
+so a monospace deck counts fewer characters per line at the
+same size and fits smaller (a terracotta deck fitted at 0.5em
+would count ~20% more characters per line than exist and pick
+a size that clips, leaving the measurement pass to shrink it
+back). The longest-word bound follows the same advance; the
+heading bound does not need to — headings render bold at the
+0.65em advance, which already covers a 0.6em monospace word.
+The longest HEADING word
 caps it too, at the bold advance (issue #178): a heading
 renders bold at its level's explicit size (h2 1.25em), so its
 word is wider per character than body text — the hero's
@@ -908,10 +920,16 @@ Colour tokens (`--wd-color-*`) are not rows in this table:
 each carries one value per theme, and the values live in
 `policies/design-tokens.json` (source of truth) and
 `policies/README.md` (the palette, with contrast ratios).
-The theme list is `light` and `dark` (settled) plus `ocean`,
-`rose` and `terracotta` — PROPOSAL (issues #164, #223; Samir
-has not settled them): ocean is a dark scheme, rose and
-terracotta are light schemes. A theme composes
+The font-family tokens are the same kind of exception —
+each carries one stack per theme (Inter everywhere except
+terracotta, which renders in the monospace stack, issue
+#226) — and so is `--wd-panel-border-width` (1px everywhere,
+2px in rose, issue #226): per-theme values live in the JSON,
+not as §8 rows. The theme list is `light` and `dark`
+(settled) plus `ocean`, `rose` and `terracotta` — PROPOSAL
+(issues #164, #223, #226; Samir has not settled them):
+ocean and terracotta are dark schemes, rose is a light
+scheme. A theme composes
 with `class:` overrides: a class still wins over the theme
 for its screen, and `class: dark` always means the dark
 palette, whatever the deck theme is (spec §2.1, §11.2, §11.3).

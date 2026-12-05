@@ -175,12 +175,16 @@ stylesheets:
 ```
 
 - `theme` picks one of the built-in palettes (issues #164,
-  #223). `light` is the default. `dark` is the dark palette.
-  `ocean` is a dark-scheme palette — a dark ocean-green
-  background with a very light blue font — and `rose` and
-  `terracotta` are light-scheme palettes; all three are
+  #223, #226). `light` is the default. `dark` is the dark palette.
+  `ocean` and `terracotta` are dark-scheme palettes — ocean a
+  dark ocean-green background with a very light blue font,
+  terracotta a dark orange-brown background with a light cream
+  font in monospace (body and title both render in the
+  monospace stack, issue #226) — and `rose` is a light-scheme
+  palette with 2px panel borders (issue #226); all three are
   PROPOSAL: Samir has not settled them. Each theme is a token
-  set (background / panel / ink / muted / border / accent) from
+  set (background / panel / ink / muted / border / accent,
+  plus its font stacks and its panel border width) from
   `policies/design-tokens.json`; the generator fails loudly if
   any colour token lacks a value for any listed theme, and the
   `Theme` type in core is the same list, so a theme added in
@@ -189,7 +193,7 @@ stylesheets:
   and on background, muted on background — computed from the
   token values, not asserted as strings (the test recomputes
   the WCAG ratios): ocean 12.3 / 7.5 ink / accent on bg,
-  rose 9.4 / 6.1, terracotta 11.6 / 6.5. A `theme:` value that is
+  rose 9.4 / 6.1, terracotta 13.3 / 6.7. A `theme:` value that is
   not a built-in name MUST be ignored (the default `light`
   applies) and MUST NOT be an error (§3.3). A theme composes
   with `class:` overrides (§11.3): a class still wins over the
@@ -2145,9 +2149,9 @@ In load / application order, most deck-specific last:
   sets `color-scheme` on `.wd-deck`, so UA surfaces inside
   the deck (scrollbars, form controls, canvas) match the theme
   the deck chose. The value is the theme's *scheme*, not its
-  name: `light` and the light-scheme themes (`rose`,
-  `terracotta`) declare `color-scheme: light`; `dark` and the
-  dark-scheme theme (`ocean`) declare `color-scheme: dark`. This is NOT automatic
+  name: `light` and the light-scheme theme (`rose`) declare
+  `color-scheme: light`; `dark` and the dark-scheme themes
+  (`ocean`, `terracotta`) declare `color-scheme: dark`. This is NOT automatic
   `prefers-color-scheme` switching — the value follows the
   deck's explicit `theme` (§2.1), never the system
   preference. The demo page likewise declares

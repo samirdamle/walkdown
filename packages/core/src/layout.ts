@@ -20,8 +20,10 @@
  * size, §7.3, so the range keeps its 5.71× ratio), after
  * reserving the bottom controls' height plus clearance (see
  * `reservedBottomPx`). The estimate is conservative (average
- * glyph ≈ 0.5em, line-height 1.55); the renderer measures for
- * real and shrinks further if the estimate was optimistic.
+ * glyph ≈ 0.5em for proportional text, 0.6em for a
+ * monospace-body theme — `themeAvgCharWidthEm`, issue #226;
+ * line-height 1.55); the renderer measures for real and
+ * shrinks further if the estimate was optimistic.
  *
  * Degradation (§7.3, §7.5): type never goes below the floor
  * (14px at the default root, root-scaled above it) — when even
@@ -55,6 +57,7 @@ import {
   IMAGE_MAX_HEIGHT_VH,
   LINE_HEIGHT_BODY,
   LINE_HEIGHT_TITLE,
+  MONOSPACE_THEMES,
   PAD_PANEL_MAX_PX,
   PAD_PANEL_MIN_PX,
   PAD_PANEL_PX,
@@ -79,7 +82,7 @@ import {
   SPACE_VW,
 } from './tokens.js';
 import { zoomFactor } from './model.js';
-import type { LayoutInput, LayoutResult, Panel } from './types.js';
+import type { LayoutInput, LayoutResult, Panel, Theme } from './types.js';
 
 /** Re-exported so the public import path is unchanged (the constant now lives in tokens.generated.ts, from `--wd-font-body` max, Proposal). */
 export { FONT_BODY_MAX_PX };
@@ -103,7 +106,36 @@ export function fontScaleFactor(rootFontSizePx: number): number {
 }
 
 /** Average glyph width, in em — the estimation constant (§7.4). */
-const AVG_CHAR_WIDTH_EM = 0.5;
+export const AVG_CHAR_WIDTH_EM = 0.5;
+
+/**
+ * Average glyph width of MONOSPACE text, in em — the
+ * estimation constant for monospace-body themes (issue #226).
+ * A monospace advance is 0.6em by construction (every glyph
+ * the same width); the code comment in `codeSizePx` already
+ * asserts it (code at 0.85× has effective advance
+ * ~0.85 × 0.6em ≈ 0.51em, in line with the 0.5em average).
+ * The fit reads it through `themeAvgCharWidthEm`, never by
+ * naming a theme — a theme joins MONOSPACE_THEMES by adopting
+ * the monospace stack, and the estimator follows.
+ */
+export const MONO_CHAR_WIDTH_EM = 0.6;
+
+/**
+ * The estimator's average glyph width for a theme (issue
+ * #226): 0.6em when the theme's body font is the monospace
+ * stack, 0.5em otherwise. The renderer passes this into the
+ * fit, so a monospace deck is fitted at its real advance —
+ * fitting it at 0.5em would count ~20% more characters per
+ * line than exist and pick a size that clips, leaving the
+ * measurement pass to shrink it back down. The heading word
+ * bound needs no such parameter: headings render bold at the
+ * 0.65em bold advance, which already covers a 0.6em monospace
+ * word.
+ */
+export function themeAvgCharWidthEm(theme: Theme): number {
+  return MONOSPACE_THEMES.includes(theme) ? MONO_CHAR_WIDTH_EM : AVG_CHAR_WIDTH_EM;
+}
 
 /**
  * Average glyph width of BOLD text, in em — the estimation
@@ -221,6 +253,13 @@ export interface ScreenHeightEstimate {
   videoPanels?: boolean[];
   /** Fixed player height (CSS px) for a video panel — see `videoHeightPx`. */
   videoHeightPx?: number;
+  /**
+   * Average glyph width, in em, for the text being fitted
+   * (issue #226): 0.5em for proportional body text, 0.6em for
+   * a monospace-body theme (`themeAvgCharWidthEm`). Default
+   * 0.5 — omitting it changes nothing for existing callers.
+   */
+  avgCharWidthEm?: number;
   columns: number;
   columnWidth: number;
   screenPadYPx: number;
@@ -242,19 +281,26 @@ export interface ScreenHeightEstimate {
  * Characters per line of body text in a column (issue #211):
  * the estimator's line length — the content width inside the
  * panel padding, divided by the average glyph advance (0.5em
- * of the body size), floored, never below 1. This is the
- * function `estimateScreenHeight` counts lines with, factored
- * out so the layout-engine check (§2.3) can measure the same
- * value the fit used — one definition, not two that can drift.
+ * of the body size for proportional text, 0.6em for a
+ * monospace-body theme — `avgCharWidthEm`, issue #226),
+ * floored, never below 1. This is the function
+ * `estimateScreenHeight` counts lines with, factored out so
+ * the layout-engine check (§2.3) can measure the same value
+ * the fit used — one definition, not two that can drift.
  * It is a measurement, not an input: the fit does not cap or
  * target it (there is no 60ch cap in the estimator — see
  * design-policies §2.2, issue #211), so a short or long line
  * is the fit's output, and the check in `layout.test.ts` pins
  * what the fitted result actually is.
  */
-export function charsPerLine(columnWidth: number, padPanelPx: number, fontBodyPx: number): number {
+export function charsPerLine(
+  columnWidth: number,
+  padPanelPx: number,
+  fontBodyPx: number,
+  avgCharWidthEm: number = AVG_CHAR_WIDTH_EM,
+): number {
   const contentWidth = Math.max(1, columnWidth - 2 * padPanelPx);
-  return Math.max(1, Math.floor(contentWidth / (fontBodyPx * AVG_CHAR_WIDTH_EM)));
+  return Math.max(1, Math.floor(contentWidth / (fontBodyPx * avgCharWidthEm)));
 }
 
 export function estimateScreenHeight(e: ScreenHeightEstimate): number {
@@ -267,7 +313,14 @@ export function estimateScreenHeight(e: ScreenHeightEstimate): number {
   // characters-per-line is 8, and flooring at 10 made the
   // fit believe 50 characters were 5 lines when they are 7.
   // Both live in `charsPerLine` above; this is its one caller.
-  const cpl = charsPerLine(e.columnWidth, e.padPanelPx, e.fontBodyPx);
+  // The average glyph advance is the theme's
+  // (`avgCharWidthEm`, issue #226): a monospace deck counts
+  // fewer characters per line at the same size, so it needs
+  // more lines — the estimate must know the font, or it
+  // underestimates the height and the fit picks a size that
+  // clips (the measurement pass would shrink it back, but
+  // the fit's job is to land right first time).
+  const cpl = charsPerLine(e.columnWidth, e.padPanelPx, e.fontBodyPx, e.avgCharWidthEm ?? AVG_CHAR_WIDTH_EM);
   const panelHeights = (e.contentLengths.length > 0 ? e.contentLengths : [0]).map((len, i) => {
     // A video panel is a fixed-height player (issue #163), not
     // text: its height is the player height plus the panel
@@ -331,6 +384,17 @@ export interface FitFontSizeInput {
    * (no multiplier, every non-hero screen).
    */
   heroFactor?: number;
+  /**
+   * Average glyph width, in em, for the text being fitted
+   * (issue #226) — see `ScreenHeightEstimate`: 0.5em for
+   * proportional body text, 0.6em for a monospace-body theme.
+   * The body-word bound divides by it below, and the height
+   * estimate receives it. Default 0.5 — omitting it changes
+   * nothing for existing callers. The heading-word bound
+   * does NOT use it: headings render bold at the 0.65em bold
+   * advance, which already covers a 0.6em monospace word.
+   */
+  avgCharWidthEm?: number;
   /**
    * Longest unbreakable word on the screen, in characters
    * (from `longestWordLength`, issue #143). It caps the fit:
@@ -398,7 +462,15 @@ export function fitFontSize(input: FitFontSizeInput): number {
   const wordLength = input.longestWordLength ?? 0;
   const headingLength = input.longestHeadingWordLength ?? 0;
   const contentWidth = Math.max(1, input.columnWidth - 2 * input.padPanelPx);
-  const wordBound = Math.max(wordLength * AVG_CHAR_WIDTH_EM, headingLength * BOLD_CHAR_WIDTH_EM);
+  // The body word is measured at the theme's average advance
+  // (issue #226): a monospace word is 0.6em per character,
+  // so at the 0.5em default it would be allowed a size ~20%
+  // too large and clip. The heading word stays at the bold
+  // advance — 0.65em already covers a 0.6em monospace word.
+  // The height estimate receives the same width through the
+  // `{ ...input }` spread in `fits` below.
+  const avgCharWidthEm = input.avgCharWidthEm ?? AVG_CHAR_WIDTH_EM;
+  const wordBound = Math.max(wordLength * avgCharWidthEm, headingLength * BOLD_CHAR_WIDTH_EM);
   const wordCeiling = wordBound > 0 ? contentWidth / (wordBound * heroFactor) : ceiling;
   const effectiveCeiling = Math.min(ceiling, wordCeiling);
   const fits = (f: number): boolean =>
@@ -663,6 +735,11 @@ export function computeLayout(input: LayoutInput): LayoutResult {
     fontFloorPx: floorPx,
     fontCeilingPx: ceilingPx,
     heroFactor,
+    // The estimator's average glyph advance is the theme's
+    // (issue #226): 0.6em for a monospace-body theme, 0.5em
+    // otherwise — the renderer passes it, so the fit sizes
+    // monospace text at its real advance.
+    avgCharWidthEm: input.avgCharWidthEm,
     longestWordLength: input.longestWordLength ?? 0,
     longestHeadingWordLength: input.longestHeadingWordLength ?? 0,
   });
