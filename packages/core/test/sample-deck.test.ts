@@ -67,8 +67,8 @@ describe('examples/walkdown-itself.md', () => {
       'One panel, standing out',
       'Three palettes, still proposals',
       'Ocean',
-      'Forest',
-      'Sunset',
+      'Rose',
+      'Terracotta',
     ]);
   });
 
@@ -332,8 +332,8 @@ describe('examples/walkdown-itself.md', () => {
     expect(screen?.panels).toHaveLength(3);
     // One panel per new theme, each naming its frontmatter value.
     expect(screen?.panels[0]?.text).toContain('theme: ocean');
-    expect(screen?.panels[1]?.text).toContain('theme: forest');
-    expect(screen?.panels[2]?.text).toContain('theme: sunset');
+    expect(screen?.panels[1]?.text).toContain('theme: rose');
+    expect(screen?.panels[2]?.text).toContain('theme: terracotta');
     // The ocean panel says so: the deck renders in ocean, so the
     // reader is looking at the theme it describes.
     expect(screen?.panels[0]?.text).toContain('The theme you are looking at');
@@ -344,15 +344,15 @@ describe('examples/walkdown-itself.md', () => {
     expect(screen?.classNames).toEqual([]);
   });
 
-  it('the Themes section documents the three Proposal palettes with values, ratios, and preview links (issues #215, #218)', () => {
+  it('the Themes section documents the three Proposal palettes with values, ratios, and preview links (issues #215, #218, #223)', () => {
     // Appended at the end, so every earlier screen keeps its
     // position: the section is last, with four screens.
     expect(deck.sections[5]?.title).toBe('Themes');
     expect(deck.sections[5]?.screens.map((s) => s.title)).toEqual([
       'Three palettes, still proposals',
       'Ocean',
-      'Forest',
-      'Sunset',
+      'Rose',
+      'Terracotta',
     ]);
     expect(deck.sections[5]?.screens.map((s) => s.panels.length)).toEqual([3, 3, 3, 3]);
     // The intro names the settled pair and the three proposals,
@@ -371,28 +371,31 @@ describe('examples/walkdown-itself.md', () => {
     expect(intro?.panels[0]?.text).toContain('light');
     expect(intro?.panels[0]?.text).toContain('dark');
     expect(intro?.panels[1]?.text).toContain('ocean');
-    expect(intro?.panels[1]?.text).toContain('forest');
-    expect(intro?.panels[1]?.text).toContain('sunset');
+    expect(intro?.panels[1]?.text).toContain('rose');
+    expect(intro?.panels[1]?.text).toContain('terracotta');
     expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=ocean${deepLink}">ocean</a>`);
-    expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=forest${deepLink}">forest</a>`);
-    expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=sunset${deepLink}">sunset</a>`);
+    expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=rose${deepLink}">rose</a>`);
+    expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=terracotta${deepLink}">terracotta</a>`);
     // Each theme screen carries its palette values and its
     // recomputed contrast ratios, plus its own preview link.
     // (Panel `.text` strips the `#` from hex codes; the HTML
     // keeps the code spans, so the values are pinned there.)
-    const [ocean, forest, sunset] = [screens[23], screens[24], screens[25]];
-    expect(ocean?.panels[0]?.blocks[0]?.html).toContain('<code>#F2F7F5</code>');
-    expect(ocean?.panels[1]?.blocks[0]?.html).toContain('<code>#2E7D6B</code>');
-    expect(ocean?.panels[2]?.text).toContain('ink 15.9:1, accent 4.6:1, muted 6.5:1');
+    // Reworked in #223: ocean went dark, forest became rose,
+    // sunset was renamed terracotta — the values below are the
+    // new palettes, not the #215 ones.
+    const [ocean, rose, terracotta] = [screens[23], screens[24], screens[25]];
+    expect(ocean?.panels[0]?.blocks[0]?.html).toContain('<code>#0E2E28</code>');
+    expect(ocean?.panels[1]?.blocks[0]?.html).toContain('<code>#7FC8B8</code>');
+    expect(ocean?.panels[2]?.text).toContain('ink 12.3:1, accent 7.5:1, muted 8.0:1');
     expect(ocean?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=ocean${deepLink}">Preview ocean</a>`);
-    expect(forest?.panels[0]?.blocks[0]?.html).toContain('<code>#F3F7F0</code>');
-    expect(forest?.panels[1]?.blocks[0]?.html).toContain('<code>#2E7D32</code>');
-    expect(forest?.panels[2]?.text).toContain('ink 15.9:1, accent 4.7:1, muted 6.8:1');
-    expect(forest?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=forest${deepLink}">Preview forest</a>`);
-    expect(sunset?.panels[0]?.blocks[0]?.html).toContain('<code>#FBF4EC</code>');
-    expect(sunset?.panels[1]?.blocks[0]?.html).toContain('<code>#92400E</code>');
-    expect(sunset?.panels[2]?.text).toContain('ink 15.8:1, accent 6.5:1, muted 6.9:1');
-    expect(sunset?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=sunset${deepLink}">Preview sunset</a>`);
+    expect(rose?.panels[0]?.blocks[0]?.html).toContain('<code>#FCEEF1</code>');
+    expect(rose?.panels[1]?.blocks[0]?.html).toContain('<code>#A62B4F</code>');
+    expect(rose?.panels[2]?.text).toContain('ink 9.4:1, accent 6.1:1, muted 5.0:1');
+    expect(rose?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=rose${deepLink}">Preview rose</a>`);
+    expect(terracotta?.panels[0]?.blocks[0]?.html).toContain('<code>#FBF4EC</code>');
+    expect(terracotta?.panels[1]?.blocks[0]?.html).toContain('<code>#92400E</code>');
+    expect(terracotta?.panels[2]?.text).toContain('ink 11.6:1, accent 6.5:1, muted 5.6:1');
+    expect(terracotta?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=terracotta${deepLink}">Preview terracotta</a>`);
     // The section documents the palettes; it does not change
     // the deck's own theme — the deck still opens in ocean.
     expect(deck.theme).toBe('ocean');

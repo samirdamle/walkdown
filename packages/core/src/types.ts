@@ -10,7 +10,7 @@ export type RevealMode = 'step' | 'all';
 /** The direction a `stack` front card flies when dismissed (§4.2). Ignored by every other effect. */
 export type RevealDirection = 'left' | 'right' | 'up' | 'down';
 /** A built-in theme (issue #164): the names in design-tokens.json `themes`. The generator emits one COLORS entry per theme, and the typecheck fails if this union and the JSON disagree. */
-export type Theme = 'light' | 'dark' | 'ocean' | 'forest' | 'sunset';
+export type Theme = 'light' | 'dark' | 'ocean' | 'rose' | 'terracotta';
 /** How the bottom nav bar behaves (issue #169, §6.5): `auto` hides it by default and shows it on pointer activity; `always` keeps today's behaviour (visible, auto-hide after idle on desktop, never on touch). */
 export type ControlsMode = 'auto' | 'always';
 export type PanelKind = 'text' | 'image' | 'code' | 'quote' | 'video';

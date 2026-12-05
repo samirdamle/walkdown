@@ -243,9 +243,9 @@ defaults:
 
 # Built-in themes
 
-- `theme: ocean` — this deck: a pale sea-foam background with the ocean-green accent. The theme you are looking at.
-- `theme: forest` — a pale leaf background with a forest-green accent. Same ink, same white panels, a different mood.
-- `theme: sunset` — a pale peach background with a terracotta accent. One frontmatter line picks the whole palette; a `class:` on a screen still wins over the theme, like the showcase screen before this one.
+- `theme: ocean` — this deck: a dark ocean-green background with a very light blue font. The theme you are looking at.
+- `theme: rose` — a light pink background with a dark rose font. White panels, a different mood.
+- `theme: terracotta` — a pale peach background with a brown font and a terracotta accent. One frontmatter line picks the whole palette; a `class:` on a screen still wins over the theme, like the showcase screen before this one.
 
 ---
 
@@ -264,32 +264,32 @@ defaults:
 # Three palettes, still proposals
 
 - `light` and `dark` are settled — the palettes this deck has used since November.
-- `ocean`, `forest` and `sunset` are proposals: same ink, same white panels, a different mood each — and nobody has settled them yet, because until now only ocean was visible.
-- Preview them live: [ocean](?theme=ocean#/23/1), [forest](?theme=forest#/23/1), [sunset](?theme=sunset#/23/1) — one tap each, the whole deck re-paints in that palette, and each preview lands back here on this section (the cover keeps its own background).
+- `ocean`, `rose` and `terracotta` are proposals: a dark ocean, a light rose, a light terracotta — and nobody has settled them yet, because until now only ocean was visible.
+- Preview them live: [ocean](?theme=ocean#/23/1), [rose](?theme=rose#/23/1), [terracotta](?theme=terracotta#/23/1) — one tap each, the whole deck re-paints in that palette, and each preview lands back here on this section (the cover keeps its own background).
 
 ---
 
 # Ocean
 
-- Background `#F2F7F5`, panels `#FFFFFF`, ink `#1B1B18` — this deck's theme, the palette the demo opens in.
-- Muted `#4F5B57`, border `#D8E3DE`, accent `#2E7D6B` ocean green.
-- Contrast on the background: ink 15.9:1, accent 4.6:1, muted 6.5:1 — all AA. [Preview ocean](?theme=ocean#/23/1).
+- Background `#0E2E28`, panels `#163B32`, ink `#D9EFFF` — this deck's theme, the palette the demo opens in: a dark ocean green with a very light blue font.
+- Muted `#A9C6C0`, border `#2E5D50`, accent `#7FC8B8` seafoam.
+- Contrast on the background: ink 12.3:1, accent 7.5:1, muted 8.0:1 — all AA. [Preview ocean](?theme=ocean#/23/1).
 
 ---
 
-# Forest
+# Rose
 
-- Background `#F3F7F0`, panels `#FFFFFF`, ink `#1B1B18` — a pale leaf background with a forest-green accent.
-- Muted `#51584A`, border `#DCE3D2`, accent `#2E7D32` forest green.
-- Contrast on the background: ink 15.9:1, accent 4.7:1, muted 6.8:1 — all AA. [Preview forest](?theme=forest#/23/1).
+- Background `#FCEEF1`, panels `#FFFFFF`, ink `#6E2440` — a light pink background with a dark rose font.
+- Muted `#8A5A6B`, border `#A8576F` dark rose, accent `#A62B4F` rose.
+- Contrast on the background: ink 9.4:1, accent 6.1:1, muted 5.0:1 — all AA. [Preview rose](?theme=rose#/23/1).
 
 ---
 
-# Sunset
+# Terracotta
 
-- Background `#FBF4EC`, panels `#FFFFFF`, ink `#1B1B18` — a pale peach background with a terracotta accent.
-- Muted `#5D5347`, border `#EADFCE`, accent `#92400E` terracotta.
-- Contrast on the background: ink 15.8:1, accent 6.5:1, muted 6.9:1 — all AA. [Preview sunset](?theme=sunset#/23/1).
+- Background `#FBF4EC`, panels `#FFFFFF`, ink `#4A2C1A` — a pale peach background with a brown font.
+- Muted `#7A5C44`, border `#EADFCE`, accent `#92400E` terracotta.
+- Contrast on the background: ink 11.6:1, accent 6.5:1, muted 5.6:1 — all AA. [Preview terracotta](?theme=terracotta#/23/1).
 
 ```css
 /* Open Sans is this deck's default font — deck-scoped, not the

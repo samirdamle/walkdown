@@ -358,28 +358,29 @@ describe('theme vars in a stylesheet layer (issue #75)', () => {
     }
   });
 
-  it('the built-in themes each get their own layer, with color-scheme from the theme scheme (issue #164)', () => {
-    // A theme name is not a CSS value: ocean, forest and sunset
-    // are light schemes, so their layer declares
-    // color-scheme: light — the UA surfaces match the scheme,
-    // not the name. The fallbacks are the theme's own palette.
+  it('the built-in themes each get their own layer, with color-scheme from the theme scheme (issues #164, #223)', () => {
+    // A theme name is not a CSS value: ocean is a dark scheme
+    // (issue #223), so its layer declares color-scheme: dark,
+    // while rose and terracotta are light schemes — the UA
+    // surfaces match the scheme, not the name. The fallbacks
+    // are the theme's own palette.
     const palettes = {
-      ocean: { bg: '#F2F7F5', accent: '#2E7D6B' },
-      forest: { bg: '#F3F7F0', accent: '#2E7D32' },
-      sunset: { bg: '#FBF4EC', accent: '#92400E' },
+      ocean: { bg: '#0E2E28', accent: '#7FC8B8', scheme: 'dark' },
+      rose: { bg: '#FCEEF1', accent: '#A62B4F', scheme: 'light' },
+      terracotta: { bg: '#FBF4EC', accent: '#92400E', scheme: 'light' },
     } as const;
-    for (const [theme, { bg, accent }] of Object.entries(palettes)) {
+    for (const [theme, { bg, accent, scheme }] of Object.entries(palettes)) {
       const css = themeVarsCss(theme as Theme);
       expect(css).toContain(`--_wd-color-bg: var(--wd-color-bg, ${bg});`);
       expect(css).toContain(`--_wd-color-accent: var(--wd-color-accent, ${accent});`);
-      expect(css).toContain('.wd-deck {\n  color-scheme: light;\n}');
-      expect(css).not.toContain('color-scheme: dark');
+      expect(css).toContain(`.wd-deck {\n  color-scheme: ${scheme};\n}`);
+      expect(css).not.toContain(`color-scheme: ${scheme === 'dark' ? 'light' : 'dark'}`);
       expect(css.split('color-scheme:').length - 1).toBe(1);
     }
     // And the alias-per-var property holds for every theme, not
     // just light and dark: one private alias per theme var, with
     // the theme value as its fallback.
-    for (const theme of ['ocean', 'forest', 'sunset'] as const) {
+    for (const theme of ['ocean', 'rose', 'terracotta'] as const) {
       const css = themeVarsCss(theme);
       for (const [name, value] of Object.entries(themeVars(theme))) {
         expect(css).toContain(`--_${name.slice(2)}: var(${name}, ${value});`);

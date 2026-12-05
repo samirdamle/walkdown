@@ -55,9 +55,9 @@ is the contract between parser, layout engine, and renderer.
 Deck
  ├─ title?: string
  ├─ author?: string
- ├─ theme: 'light' | 'dark' | 'ocean' | 'forest' | 'sunset'
-                                        // default 'light'; ocean, forest and
-                                        // sunset are PROPOSAL palettes (§2.1)
+ ├─ theme: 'light' | 'dark' | 'ocean' | 'rose' | 'terracotta'
+                                        // default 'light'; ocean, rose and
+                                        // terracotta are PROPOSAL palettes (§2.1)
  ├─ stylesheets: string[]             // frontmatter §2.1, loaded §11.4
  ├─ styles: string                    // inline CSS block §2.8 ('' if none)
  └─ sections: Section[]                // one or more; a deck with no
@@ -154,7 +154,7 @@ only in v0.1. Known keys:
 | --- | ---- | ------- |
 | `title` | string | first `#` heading, or unset |
 | `author` | string | unset |
-| `theme` | `light` \| `dark` \| `ocean` \| `forest` \| `sunset` | `light` |
+| `theme` | `light` \| `dark` \| `ocean` \| `rose` \| `terracotta` | `light` |
 | `columns` | integer 1–4 | `3` (the token default cap, §7.2) |
 | `auto-advance` | seconds (number, optional `s` suffix) or `off` | none (the deck never advances on its own) |
 | `controls` | `auto` \| `always` | `auto` |
@@ -174,12 +174,13 @@ stylesheets:
 ---
 ```
 
-- `theme` picks one of the built-in palettes (issue #164).
-  `light` is the default. `dark` is the dark palette.
-  `ocean`, `forest` and `sunset` are light-scheme palettes —
-  white panels on a pale tinted background — and are PROPOSAL:
-  Samir has not settled them. Each theme is a token set
-  (background / panel / ink / muted / border / accent) from
+- `theme` picks one of the built-in palettes (issues #164,
+  #223). `light` is the default. `dark` is the dark palette.
+  `ocean` is a dark-scheme palette — a dark ocean-green
+  background with a very light blue font — and `rose` and
+  `terracotta` are light-scheme palettes; all three are
+  PROPOSAL: Samir has not settled them. Each theme is a token
+  set (background / panel / ink / muted / border / accent) from
   `policies/design-tokens.json`; the generator fails loudly if
   any colour token lacks a value for any listed theme, and the
   `Theme` type in core is the same list, so a theme added in
@@ -187,8 +188,8 @@ stylesheets:
   passes AA on the pairs that matter — ink and accent on panel
   and on background, muted on background — computed from the
   token values, not asserted as strings (the test recomputes
-  the WCAG ratios): ocean 15.9 / 4.6 ink / accent on bg,
-  forest 15.9 / 4.7, sunset 15.8 / 6.5. A `theme:` value that is
+  the WCAG ratios): ocean 12.3 / 7.5 ink / accent on bg,
+  rose 9.4 / 6.1, terracotta 11.6 / 6.5. A `theme:` value that is
   not a built-in name MUST be ignored (the default `light`
   applies) and MUST NOT be an error (§3.3). A theme composes
   with `class:` overrides (§11.3): a class still wins over the
@@ -1797,10 +1798,15 @@ lengths, container size) → CSS variables + column count. It MUST:
    a test, not a runtime assertion: the fitted line length
    is an output the engine cannot control, so a runtime
    throw on it would break decks instead of protecting
-   them. Amendment for Samir to rule on: accept the erosion
-   above 850px, or make the minimum column width
-   width-aware (210px of text + twice the pad — a fixed
-   minimum would need ~303px to hold at 1920px).
+   them. Accepted 2026-12-05 (issue #221; Samir: "go with
+   your expert recommendation"): the erosion above 850px
+   is the design, and the width-aware alternative was
+   rejected — it would drop columns on wide screens and
+   make the minimum a function of the fitted font size,
+   which is itself fitted from content width, which
+   depends on column count: a feedback loop in the layout
+   engine, to preserve a number only ever exact at the
+   14px floor.
 
 ### 7.3 Type floor and zoom
 
@@ -2139,9 +2145,9 @@ In load / application order, most deck-specific last:
   sets `color-scheme` on `.wd-deck`, so UA surfaces inside
   the deck (scrollbars, form controls, canvas) match the theme
   the deck chose. The value is the theme's *scheme*, not its
-  name: `light` and the light-scheme themes (`ocean`, `forest`,
-  `sunset`) declare `color-scheme: light`; `dark` declares
-  `color-scheme: dark`. This is NOT automatic
+  name: `light` and the light-scheme themes (`rose`,
+  `terracotta`) declare `color-scheme: light`; `dark` and the
+  dark-scheme theme (`ocean`) declare `color-scheme: dark`. This is NOT automatic
   `prefers-color-scheme` switching — the value follows the
   deck's explicit `theme` (§2.1), never the system
   preference. The demo page likewise declares
