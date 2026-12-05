@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SHADOW_BLUR_MAX_PX, SHADOW_BLUR_MIN_PX, SHADOW_BLUR_PX, SHADOW_BLUR_VW } from '@walkdown/core';
 import '../src/index.js';
 import type { WalkdownDeckElement } from '../src/element.js';
 import { LayoutController } from '../src/layout.js';
@@ -111,14 +112,14 @@ afterEach(() => {
 });
 
 describe('<walkdown-deck> with the sample deck', () => {
-  it('renders 22 screens / 74 steps, starting at the hero', () => {
+  it('renders 26 screens / 86 steps, starting at the hero', () => {
     const el = createDeck(SAMPLE_DECK);
-    expect(el.screens).toHaveLength(22);
-    expect(el.stepsTotal).toBe(74);
+    expect(el.screens).toHaveLength(26);
+    expect(el.stepsTotal).toBe(86);
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('Walkdown');
     expect(screenEl(el).classList.contains('wd-screen--hero')).toBe(true);
-    expect(progressText(el)).toBe('1 / 74');
+    expect(progressText(el)).toBe('1 / 86');
   });
 
   it('the smallest deck screen is not hero-centred (3 panels, code block full width)', () => {
@@ -399,9 +400,11 @@ describe('<walkdown-deck> with the sample deck', () => {
     expect(panel.textContent).toContain('Simple, magical presentation from Markdown');
     // The added h2 line plus the wider panel padding from
     // #138 keep the hero fit just below the ceiling at
-    // desktop: 79.5px, not 80px — the two-line hero is
-    // height-bound at 1440px once the padding grows to 36.8px.
-    expect(varOf(el, '--wd-font-body')).toBe('79.5px');
+    // desktop: 77.9px, not 80px — the two-line hero is
+    // height-bound at 1440px once the padding grows to 36.8px
+    // and, after the scaling audit (#213), the title gap
+    // grows to 42px and the screen padding to 61.6px.
+    expect(varOf(el, '--wd-font-body')).toBe('77.9px');
   });
 
   it('reveals panels in sequence order on the sequence screen', () => {
@@ -425,15 +428,15 @@ describe('<walkdown-deck> with the sample deck', () => {
     el.prev();
     expect(el.state.screenIndex).toBe(0);
     expect(el.state.stepIndex).toBe(0);
-    for (let i = 0; i < 73; i++) el.next();
-    expect(el.state.screenIndex).toBe(21);
+    for (let i = 0; i < 85; i++) el.next();
+    expect(el.state.screenIndex).toBe(25);
     expect(el.state.stepIndex).toBe(2); // last screen has 3 panels, all stepped
     el.next();
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     el.goToStart();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     el.goToEnd();
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     expect(el.state.stepIndex).toBe(2);
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(false);
   });
@@ -449,7 +452,7 @@ describe('<walkdown-deck> with the sample deck', () => {
     key(el, ' ');
     expect(el.state.screenIndex).toBe(1);
     key(el, 'End');
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     key(el, 'Home');
     expect(el.state.screenIndex).toBe(0);
     key(el, '+');
@@ -470,7 +473,7 @@ describe('<walkdown-deck> with the sample deck', () => {
   it('clamps an out-of-range deep link to the last step', () => {
     window.location.hash = '#/99/99';
     const el = createDeck(SAMPLE_DECK);
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     expect(el.state.stepIndex).toBe(2);
   });
 
@@ -526,7 +529,7 @@ describe('Start over button and zoom-in effect', () => {
     restart.click();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(true);
-    expect(progressText(el)).toBe('1 / 74');
+    expect(progressText(el)).toBe('1 / 86');
   });
 
   it('the Start over button is a native keyboard-operable button', () => {
@@ -1195,26 +1198,28 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     const el = createDeck(SAMPLE_DECK);
     el.setContainerSize(390, 844);
     expect(varOf(el, '--wd-font-body')).toBe('42.6px');
-    expect(progressText(el)).toBe('1 / 74');
+    expect(progressText(el)).toBe('1 / 86');
   });
 
   it('a heading caps the fit on a generic screen, not just a hero (issue #178)', () => {
     // Three panels at 1440px. Without the heading the fit
-    // is 44px — the 16-char body word bounds it. With the
+    // is 42.9px — the 16-char body word bounds it. With the
     // same 16-char word as an h2, it is 20 effective chars
-    // at the bold advance and the fit is 27.1px. (Both are
+    // at the bold advance and the fit is 26.4px. (Both are
     // lower than the #178 values, 45.6px / 28.1px, because
     // the wider panel padding from #138 narrows the content
     // width the word caps are computed against, 365.3px →
-    // 352.5px.)
+    // 352.5px — and the scaling audit (#213) narrows it
+    // further, to 343.5px, by letting the screen padding
+    // grow past 48px.)
     const withHeading = createDeck(
       '# Mixed\n\n## A verylongwordhere\n\nSome body text here.\n\n- Second panel here.\n\n- Third panel here.\n',
     );
-    expect(varOf(withHeading, '--wd-font-body')).toBe('27.1px');
+    expect(varOf(withHeading, '--wd-font-body')).toBe('26.4px');
     const withoutHeading = createDeck(
       '# Mixed\n\nA verylongwordhere\n\nSome body text here.\n\n- Second panel here.\n\n- Third panel here.\n',
     );
-    expect(varOf(withoutHeading, '--wd-font-body')).toBe('44px');
+    expect(varOf(withoutHeading, '--wd-font-body')).toBe('42.9px');
   });
 
   it('the layout re-runs when the webfonts settle (issue #143)', async () => {
@@ -1269,24 +1274,24 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     // the title (spec §4.1: top-of-screen markers only).
     const el = createDeck(`<!-- reveal: step -->\n\n# Mixed\n\n- Short.\n\n- ${long}\n`);
     // The fit is computed from the TOTAL content (short + long),
-    // once, at the first step — 26.2px, not the 80px ceiling
+    // once, at the first step — 25.7px, not the 80px ceiling
     // the first panel alone would allow. (The wider columns
     // from the removed 1200px cap — 655.6px here, not 586px —
-    // lift the fit; at 26.2px the estimate is 806.7px against
-    // 808.8px available, and at 26.3px it is 808.9px, so the
-    // binary search stops one tenth below the boundary and
-    // reads 26.2px. 26.2px, not the 27.9px from before #143:
-    // the honest estimator counts the content width inside
-    // the panel padding — 582px, not 655.6px — so the long
-    // panel needs more lines. The width-aware reserve
-    // fallback — the jsdom reserve is 91.2px, not 68px — is
-    // already in that number.)
+    // lift the fit; 25.7px, not the 26.2px from before the
+    // scaling audit (#213): the audit lets the title gap grow
+    // to 42px and the bottom reserve to 97.2px, which together
+    // shrink the available height by 12px. 25.7px, not the
+    // 27.9px from before #143: the honest estimator counts
+    // the content width inside the panel padding — 582px, not
+    // 655.6px — so the long panel needs more lines. The
+    // width-aware reserve fallback — the jsdom reserve is
+    // 97.2px, not 68px — is already in that number.)
     // Revealing the long panel must not change it.
-    expect(varOf(el, '--wd-font-body')).toBe('26.2px');
+    expect(varOf(el, '--wd-font-body')).toBe('25.7px');
     expect(panelVisible(el, 0)).toBe(true);
     expect(panelVisible(el, 1)).toBe(false);
     el.next();
-    expect(varOf(el, '--wd-font-body')).toBe('26.2px');
+    expect(varOf(el, '--wd-font-body')).toBe('25.7px');
     expect(panelVisible(el, 0)).toBe(true);
     expect(panelVisible(el, 1)).toBe(true);
   });
@@ -1294,16 +1299,18 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
   it('the fit reserves the bottom controls: a screen that fits the full viewport fits smaller with the reserve', () => {
     // ~950 characters in one panel fits the 900px viewport at
     // 20.5px without the reserve — but the fit shrinks once the
-    // controls' height + clearance is reserved (91.2px in
+    // controls' height + clearance is reserved (97.2px in
     // jsdom, where the controls have no layout to measure:
-    // the width-aware fallback height, 83.2px at the 1440px
-    // fallback width, + 8px half-space). (18.7px with the
+    // the width-aware fallback height, 88px at the 1440px
+    // fallback width, + 9.2px half-space — 83.2px + 8px before
+    // the scaling audit, #213, let the space unit grow past
+    // 16px). (18.7px with the
     // reserve, 20.5px without — not the 31px / 33.5px from
     // before #143: a one-panel screen is a hero, so the fit
     // now runs against the 720px hero box at the 1.15×
     // rendered size instead of the 1344px column at 1×.)
     const el = createDeck(`# One\n\n- ${'word '.repeat(190)}\n`);
-    expect(varOf(el, '--wd-reserve-bottom')).toBe('91.2px');
+    expect(varOf(el, '--wd-reserve-bottom')).toBe('97.2px');
     const size = parseFloat(varOf(el, '--wd-font-body'));
     expect(size).toBeCloseTo(18.7, 1);
     expect(size).toBeLessThan(20.5);
@@ -1389,8 +1396,16 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
   });
 
   it('panel shadow follows the §4.1 clamp formula (C2)', () => {
+    // The blur is the --wd-shadow-blur token (issue #213):
+    // the stylesheet interpolates the generated constants,
+    // so the shipped clamp is pinned to them, not to a
+    // hand-written literal — the old hardcoded 16px cap
+    // stopped the shadow growing at 1200px.
     const el = createDeck('# T\n\n- One.\n');
-    expect(cssOf(el)).toContain('box-shadow: 0 0 clamp(8px, 1vw + 4px, 16px) rgb(0 0 0 / 0.06);');
+    expect(cssOf(el)).toContain(
+      `box-shadow: 0 0 clamp(${SHADOW_BLUR_MIN_PX}px, ${SHADOW_BLUR_VW}vw + ${SHADOW_BLUR_PX}px, ${SHADOW_BLUR_MAX_PX}px) rgb(0 0 0 / 0.06);`,
+    );
+    expect(SHADOW_BLUR_MAX_PX).toBe(44);
     expect(cssOf(el)).not.toContain('box-shadow: 0 1px 2px');
   });
 
@@ -1487,7 +1502,9 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
     // jsdom has no layout, so the controls measure 0 and the
     // reserve is the width-aware fallback controls height +
     // clearance: 60px + 4px at phone width (space 8px),
-    // 83.2px + 8px at desktop (space 16px). The clearance is
+    // 88px + 9.2px at desktop (space 18.4px — 83.2px + 8px
+    // before the scaling audit, #213, let the space unit
+    // grow past 16px). The clearance is
     // space/2 at both widths — it scales with the screen
     // instead of a fixed 8px — and the reserve clears the
     // fallback controls height at each width (the old flat
@@ -1495,7 +1512,7 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
     // fallback is the same formula as the CSS one).
     for (const [w, h, reserve, controlsHeight] of [
       [360, 640, 64, 60],
-      [1440, 900, 91.2, 83.2],
+      [1440, 900, 97.2, 88],
     ] as const) {
       const el = createDeck('# T\n\n- One.\n');
       el.setContainerSize(w, h);
@@ -1643,6 +1660,7 @@ describe('navigation menu (§6.6)', () => {
       'Walking',
       'Customize',
       'Examples',
+      'Themes',
       'Last screen',
     ]);
     for (const item of menuItems(el)) {
@@ -1711,7 +1729,7 @@ describe('navigation menu (§6.6)', () => {
     expect(menu(el).hidden).toBe(true);
     indicator(el).click();
     menuItems(el).find((b) => b.textContent === 'Last screen')?.click();
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     expect(el.state.stepIndex).toBe(2);
     expect(menu(el).hidden).toBe(true);
   });
@@ -1800,12 +1818,12 @@ describe('navigation menu (§6.6)', () => {
     indicator(el).click();
     menuKey(el, 'Home');
     const seen: string[] = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 8; i++) {
       seen.push(shadowActive(el)?.textContent ?? '');
       menuKey(el, 'ArrowDown');
     }
-    expect(seen).toEqual(['First screen', 'Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Last screen']);
-    // After the seventh ArrowDown focus wrapped to the first item;
+    expect(seen).toEqual(['First screen', 'Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes', 'Last screen']);
+    // After the eighth ArrowDown focus wrapped to the first item;
     // ArrowUp from there lands back on the last.
     expect(shadowActive(el)?.textContent).toBe('First screen');
     menuKey(el, 'ArrowUp');
@@ -1903,8 +1921,8 @@ describe('navigation menu (§6.6)', () => {
   });
 
   it('the menu is capped in height and scrolls within itself, anchored one space above the controls', () => {
-    expect(DEFAULT_CSS).toContain('--wd-nav-menu-max-height: min(50vh, 420px)');
-    expect(DEFAULT_CSS).toContain('max-height: var(--wd-nav-menu-max-height, min(50vh, 420px))');
+    expect(DEFAULT_CSS).toContain('--wd-nav-menu-max-height: min(50vh, 1125px)');
+    expect(DEFAULT_CSS).toContain('max-height: var(--wd-nav-menu-max-height, min(50vh, 1125px))');
     expect(DEFAULT_CSS).toContain('overflow-y: auto');
     expect(DEFAULT_CSS).toContain(
       'bottom: calc(var(--wd-reserve-bottom) + var(--wd-space, 8px) / 2)',
@@ -1974,9 +1992,9 @@ describe('step-count indicator name (§6.6, issue #82)', () => {
     const btn = indicator(el);
     // No aria-label: the name comes from the button's content, so it
     // is exactly the visible text — a voice-control user saying
-    // "click 1 / 74" matches it (WCAG 2.5.3 Label in Name).
+    // "click 1 / 86" matches it (WCAG 2.5.3 Label in Name).
     expect(btn.hasAttribute('aria-label')).toBe(false);
-    expect(btn.textContent).toBe('1 / 74');
+    expect(btn.textContent).toBe('1 / 86');
     // jsdom does not compute accessible names, so the name is pinned
     // at the mechanism level: no label override + content IS the
     // visible text. The computed name itself wants a live check
@@ -1984,17 +2002,17 @@ describe('step-count indicator name (§6.6, issue #82)', () => {
     expect(btn.getAttribute('aria-describedby')).toBe('wd-progress-desc');
     const desc = description(el);
     expect(desc.classList.contains('wd-visually-hidden')).toBe(true);
-    expect(desc.textContent).toBe('Step 1 of 74. Activate to jump to a screen.');
+    expect(desc.textContent).toBe('Step 1 of 86. Activate to jump to a screen.');
   });
 
   it('the description follows the step as the deck walks', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'ArrowRight');
-    expect(progressText(el)).toBe('2 / 74');
-    expect(description(el).textContent).toBe('Step 2 of 74. Activate to jump to a screen.');
+    expect(progressText(el)).toBe('2 / 86');
+    expect(description(el).textContent).toBe('Step 2 of 86. Activate to jump to a screen.');
     el.jumpTo(14);
-    expect(progressText(el)).toBe('52 / 74');
-    expect(description(el).textContent).toBe('Step 52 of 74. Activate to jump to a screen.');
+    expect(progressText(el)).toBe('52 / 86');
+    expect(description(el).textContent).toBe('Step 52 of 86. Activate to jump to a screen.');
   });
 
   it('an empty deck clears the count and the description', () => {
@@ -2065,35 +2083,35 @@ describe('reveal auto-scroll (§7.4)', () => {
 
   const LONG_DECK = `<!-- reveal: step -->\n\n# Long\n\n- One\n\n- Two\n\n- Three\n\n- Four\n`;
   // Panel content tops (200px panels): 100 / 320 / 540 / 760.
-  // The reserve is 91.2px in jsdom (83.2px width-aware fallback
-  // controls height + 8px half-space at 1440px), so the visible
-  // window ends at scrollTop + 508.8.
+  // The reserve is 97.2px in jsdom (88px width-aware fallback
+  // controls height + 9.2px half-space at 1440px), so the visible
+  // window ends at scrollTop + 502.8.
   const PANEL_TOPS = [100, 320, 540, 760];
 
   it('scrolls just enough to bring a newly revealed panel below the fold into view', () => {
     const el = createDeck(LONG_DECK);
     const { scrollTo } = mockScrollingScreen(el, PANEL_TOPS);
-    el.next(); // panel 1: bottom 520, 11.2px past the window — nudges just enough
+    el.next(); // panel 1: bottom 520, 17.2px past the window — nudges just enough
     expect(scrollTo).toHaveBeenCalledTimes(1);
-    expect(scrollTo).toHaveBeenCalledWith({ top: 11.2, behavior: 'smooth' });
-    expect(screenEl(el).scrollTop).toBe(11.2);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 17.2, behavior: 'smooth' });
+    expect(screenEl(el).scrollTop).toBe(17.2);
     el.next(); // panel 2: bottom 740 — scrolls so its bottom clears the controls
     expect(scrollTo).toHaveBeenCalledTimes(2);
-    expect(scrollTo).toHaveBeenLastCalledWith({ top: 231.2, behavior: 'smooth' });
-    expect(screenEl(el).scrollTop).toBe(231.2);
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 237.2, behavior: 'smooth' });
+    expect(screenEl(el).scrollTop).toBe(237.2);
     el.next(); // panel 3: bottom 960 — scrolls again, from the new position
     expect(scrollTo).toHaveBeenCalledTimes(3);
-    expect(scrollTo).toHaveBeenLastCalledWith({ top: 451.2, behavior: 'smooth' });
-    expect(screenEl(el).scrollTop).toBe(451.2);
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 457.2, behavior: 'smooth' });
+    expect(screenEl(el).scrollTop).toBe(457.2);
   });
 
   it('does not move the scroll when the newly revealed panel is already fully visible', () => {
     const el = createDeck(LONG_DECK);
     // Panel 1 sits higher in this variant (top 300, bottom 500),
-    // so it is fully inside the 508.8px window — the standard
-    // tops put its bottom 11.2px past the fold.
+    // so it is fully inside the 502.8px window — the standard
+    // tops put its bottom 17.2px past the fold.
     const { scrollTo } = mockScrollingScreen(el, [100, 300, 540, 760]);
-    el.next(); // panel 1: bottom 500 ≤ 508.8 — fully visible
+    el.next(); // panel 1: bottom 500 ≤ 502.8 — fully visible
     expect(scrollTo).not.toHaveBeenCalled();
     expect(screenEl(el).scrollTop).toBe(0);
   });
@@ -2109,7 +2127,7 @@ describe('reveal auto-scroll (§7.4)', () => {
     screenEl(el).classList.remove('wd-screen--measuring');
     el.next(); // panel 3, measuring over — scrolls normally
     expect(scrollTo).toHaveBeenCalledTimes(1);
-    expect(scrollTo).toHaveBeenCalledWith({ top: 451.2, behavior: 'smooth' });
+    expect(scrollTo).toHaveBeenCalledWith({ top: 457.2, behavior: 'smooth' });
   });
 
   it('scrolls instantly under prefers-reduced-motion', () => {
@@ -2131,7 +2149,7 @@ describe('reveal auto-scroll (§7.4)', () => {
     el.next();
     el.next(); // panel 2 below the fold — instant, not smooth
     expect(scrollTo).not.toHaveBeenCalled();
-    expect(screenEl(el).scrollTop).toBe(231.2);
+    expect(screenEl(el).scrollTop).toBe(237.2);
   });
 
   it('scrolls up to a newly revealed panel above the fold on a sequence screen', () => {
@@ -2149,8 +2167,8 @@ describe('reveal auto-scroll (§7.4)', () => {
   it('does not scroll for the first panel of a newly entered screen', () => {
     const el = createDeck(`# One\n\n- Only.\n\n---\n\n<!-- reveal: step -->\n\n# Long\n\n- One\n\n- Two\n\n- Three\n\n- Four\n`);
     // Panel 1 sits higher in this variant (top 300, bottom 500),
-    // so it is fully inside the 508.8px window — the standard
-    // tops put its bottom 11.2px past the fold.
+    // so it is fully inside the 502.8px window — the standard
+    // tops put its bottom 17.2px past the fold.
     const { scrollTo } = mockScrollingScreen(el, [100, 300, 540, 760]);
     el.next(); // enters screen 2 at step 0 — first panel is at the top
     expect(el.state.screenIndex).toBe(1);
@@ -2158,7 +2176,7 @@ describe('reveal auto-scroll (§7.4)', () => {
     el.next(); // panel 1: bottom 500 — fully visible
     expect(scrollTo).not.toHaveBeenCalled();
     el.next(); // panel 2: below the fold — scrolls
-    expect(scrollTo).toHaveBeenCalledWith({ top: 231.2, behavior: 'smooth' });
+    expect(scrollTo).toHaveBeenCalledWith({ top: 237.2, behavior: 'smooth' });
   });
 });
 
@@ -2303,12 +2321,12 @@ describe('Space activates the focused control (§6.1, issue #73)', () => {
   it('Space on Start over does not go Next; clicking it restarts', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'End');
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     const btn = restartBtn(el);
     btn.focus();
     const ev = spaceOn(btn);
     expect(ev.defaultPrevented).toBe(false);
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     btn.click();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
@@ -2472,7 +2490,7 @@ describe('idle auto-hide (§6.5, issue #77) and hidden by default (issue #169)',
     // The hero has one step, so the tap walks to screen 2.
     expect(el.state.screenIndex).toBe(1);
     expect(isIdle(el)).toBe(true);
-    expect(progressText(el)).toBe('2 / 74');
+    expect(progressText(el)).toBe('2 / 86');
   });
 
   it('idle hide/show transitions never re-run layout (issue #203)', () => {
@@ -3476,14 +3494,17 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(ov.getAttribute('aria-label')).toBe('Overview');
     key(el, 'o');
     expect(ov.hidden).toBe(false);
-    expect(tiles(el)).toHaveLength(22);
+    expect(tiles(el)).toHaveLength(26);
     expect(tileTitle(el, 0)).toBe('Walkdown');
     expect(tileTitle(el, 3)).toBe('Bullets become panels');
     expect(tileTitle(el, 17)).toBe('A video, right here');
     expect(tileTitle(el, 21)).toBe('One panel, standing out');
+    expect(tileTitle(el, 22)).toBe('Three palettes, still proposals');
+    expect(tileTitle(el, 25)).toBe('Sunset');
     expect(tileSection(el, 0)).toBe('Intro');
     expect(tileSection(el, 9)).toBe('Customize');
     expect(tileSection(el, 15)).toBe('Examples');
+    expect(tileSection(el, 22)).toBe('Themes');
     // The number is the screen's 1-based position.
     expect(tiles(el)[0]?.querySelector('.wd-overview-tile-number')?.textContent).toBe('1');
     expect(tiles(el)[21]?.querySelector('.wd-overview-tile-number')?.textContent).toBe('22');
@@ -3559,7 +3580,7 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(shadowActive(el)).toBe(tiles(el)[3]);
     // Home/End jump to the first/last tile.
     gridKey(el, 'End');
-    expect(shadowActive(el)).toBe(tiles(el)[21]);
+    expect(shadowActive(el)).toBe(tiles(el)[25]);
     gridKey(el, 'Home');
     expect(shadowActive(el)).toBe(tiles(el)[0]);
     // PageDown/PageUp move one visible page (4 columns × 2
@@ -3697,7 +3718,7 @@ describe('overview grid (§6.10, issue #171)', () => {
   it('the grid survives a deck load, rebuilt for the new deck', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'o');
-    expect(tiles(el)).toHaveLength(22);
+    expect(tiles(el)).toHaveLength(26);
     el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
     expect(overview(el).hidden).toBe(false);
     expect(tiles(el)).toHaveLength(2);
@@ -4167,7 +4188,7 @@ describe('jump by number (§6.11, issue #172)', () => {
     const el = createDeck(SAMPLE_DECK);
     typeDigits(el, '99');
     key(el, 'Enter');
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     expect(el.state.stepIndex).toBe(0);
     typeDigits(el, '0');
     key(el, 'Enter');
@@ -4439,7 +4460,7 @@ describe('host focus delegates to the screen region (§6.1, issue #81)', () => {
     expect(firstFocusable(el)).toBe(screen);
     expect(screen.tabIndex).toBe(0);
     expect(screen.getAttribute('role')).toBe('region');
-    expect(screen.getAttribute('aria-label')?.startsWith('Screen 1 of 22')).toBe(true);
+    expect(screen.getAttribute('aria-label')?.startsWith('Screen 1 of 26')).toBe(true);
   });
 
   it('the screen region carries no aria-roledescription — it announces as "region", never "presentation" (§6.1, issue #91)', () => {
@@ -4668,7 +4689,7 @@ describe('presenter view (§6.7, issue #162)', () => {
     expect(el.openPresenter(PRESENTER_PAGE)).toBeNull();
     expect(el.presenterChannelName).toBeNull();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
-    expect(progressText(el)).toBe('1 / 74');
+    expect(progressText(el)).toBe('1 / 86');
   });
 
   it('local navigation broadcasts a state message to the presenter window', () => {
@@ -4724,7 +4745,7 @@ describe('presenter view (§6.7, issue #162)', () => {
     // applies the state: the joined element now shows the deck.
     joined.loadDeck(detail.deck as never);
     joined.applyRemoteState(detail.state as never);
-    expect(joined.screens).toHaveLength(22);
+    expect(joined.screens).toHaveLength(26);
     expect(joined.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
 

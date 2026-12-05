@@ -183,8 +183,15 @@ looks wrong, the formula is wrong — say so in review.
 **Panel body** (px) — content-fit **[Settled 2026-11-30]**. The engine
 chooses the largest size, 14px floor to 80px ceiling, whose
 estimated screen height fits the container (line-height 1.55,
-average glyph 0.5em wide, 60ch line-length cap, column count
-from the panel total). The floor and ceiling are the sizes at
+average glyph 0.5em wide, column count
+from the panel total). The fit applies no line-length cap:
+characters-per-line is whatever the content width inside
+the panel padding holds at the fitted size — the 60ch in
+the token table (§2.3) is the line-length ideal the
+layout-engine check measures against, not a fit input. (An
+earlier draft of this paragraph said "60ch line-length
+cap"; no such cap ever existed in code — corrected in
+issue #211.) The floor and ceiling are the sizes at
 the 16px default root: both scale with the user's root font
 size, factor (rootPx / 16), never below 1 (spec §7.3), so the
 14→80 range keeps its 5.71× ratio at any root. The renderer
@@ -221,9 +228,9 @@ Examples, 120 characters per panel:
 | Panels | 360 px | 768 px | 1440 px |
 | ------ | ------ | ------ | ------- |
 | 1 | 37.1 | 56.6 | 56.2 |
-| 2–3 | 24.2 | 32.5 | 47.4 |
-| 4–6 | 14.5 | 16.1 | 30 |
-| 7–8 | 14 | 14 | 23.5 |
+| 2–3 | 24.2 | 32.5 | 47 |
+| 4–6 | 14.5 | 16.1 | 29.7 |
+| 7–8 | 14 | 14 | 22.8 |
 
 The 768 px column is a portrait fit (768×800): since issue
 #200 it is a ONE-column layout, so its numbers are the
@@ -242,7 +249,7 @@ than shrinking text that is already unreadable. A
 
 And by amount of content, at 1440×900: one panel of 30
 characters → 80px (the ceiling); four panels of 200 characters
-each → 24.3px; eight panels of 900 characters at 360×640 →
+each → 23.6px; eight panels of 900 characters at 360×640 →
 14px, scrolling. Read the 360 px column as the fit doing its
 job: on a phone the fit is height-bound — one panel of 120
 characters reaches 37.1px, not the ceiling — and only a dense
@@ -261,9 +268,11 @@ and no 720px box, and far larger than the grid fit for the
 same content (24.2 / 32.5 / 47.4). The demo's stack screen
 (longest panel 98 chars) fits at 49px at 390×844 and 80px at
 1440×900 with the bottom reserve counted, where the grid fit
-gave 27.3px and 50.3px.
+gave 27.3px and 49px. (49px, not the 50.3px before the scaling
+audit: the title gap and screen padding now scale past 1200px,
+issue #213.)
 
-**Panel code** (px) — 0.85 × the body size above, floored at 14px: 1 panel → 31.5 / 48.1 / 47.8; 2–3 panels → 20.6 / 27.6 / 40.3; 4–6 → 14 / 14 / 25.5; 7–8 → 14 / 14 / 20 (360 / 768 / 1440 px).
+**Panel code** (px) — 0.85 × the body size above, floored at 14px: 1 panel → 31.5 / 48.1 / 47.8; 2–3 panels → 20.6 / 27.6 / 39.9; 4–6 → 14 / 14 / 25.2; 7–8 → 14 / 14 / 19.4 (360 / 768 / 1440 px).
 **Caption / small text** (px): 14 at every width — the floor
 raise makes its min and max coincide, so small text is a
 fixed 14px.
@@ -277,15 +286,34 @@ fixed 14px.
   the font size, so it needs no separate clamp. Titles are short
   and large, so 1.1 keeps a two-line title compact; any looser
   and a title starts to look like two separate thoughts.
-- **Line length [Settled 2026-11-25].** A hero or single-column screen:
-  45–75 characters per line, ideal 60. A multi-column panel:
-  at least 30 characters per line. Why: below ~30 characters,
-  words break awkwardly and the eye jumps lines too often;
-  above ~75, the eye loses its place coming back to the start
-  of the next line. The panel minimum is enforced by the
-  minimum column width (§4): a column narrower than 260px
-  cannot hold 30 characters of 14px text, so the engine drops
-  a column instead of narrowing one.
+- **Line length [Settled 2026-11-25; re-scoped 2026-12-04, issue #211].**
+  A hero or single-column screen: 45–75 characters per line,
+  ideal 60 — a design note for authors at reading size, NOT
+  enforced on the fitted result. The fit sizes type from the
+  total text (§2.2), so line length is its output: on the
+  demo deck (`examples/walkdown-itself.md`, measured with the
+  fit's own estimator) the hero holds 13–14ch at every
+  reference width, the stack 13–43ch, a phone at most 41ch
+  on any screen, and two dense screens reach 93ch at 768px.
+  None of those is a violation — a single column cannot hold
+  the range without a width cap or a font-size change, and
+  both were ruled out by the settled full-width decision
+  (2026-11-30). A multi-column panel: at least 30 characters
+  per line at the 14px floor — this half IS enforced, by the
+  minimum column width (§4) and pinned by the layout-engine
+  check (spec §7.2 rule 9): a 260px column holds 30ch at the
+  floor while the panel padding is ≤25px, i.e. up to 850px
+  wide; above that the fluid padding erodes it (29ch at
+  905px, 28 at 1200px, 26 at 1440px, 23 at 1920px). On the
+  demo deck every multi-column column clears 30ch at the
+  floor (narrowest 50ch at 1440px, 69ch at 1920px). Why the
+  numbers: below ~30 characters, words break awkwardly and
+  the eye jumps lines too often; above ~75, the eye loses
+  its place coming back to the start of the next line.
+  Amendment for Samir to rule on: accept the erosion above
+  850px, or make the minimum column width width-aware
+  (210px of text + twice the pad — a fixed minimum would
+  need ~303px to hold at 1920px).
 - **Letter-spacing [Proposal].** Body and captions: `0` — normal
   spacing reads best at text sizes. Screen titles above 32px:
   `-0.015em` — large type looks looser than it is, and a hair
@@ -325,13 +353,16 @@ and shrink together and the deck never has one tight corner and
 one loose one.
 
 **Base spacing unit [Proposal]:**
-`--wd-space: clamp(8px, 1vw + 4px, 16px)` — 8px at 360 px,
-12px at 768 px, 16px at 1440 px. Why this shape: spacing should
+`--wd-space: clamp(8px, 1vw + 4px, 44px)` — 8px at 360 px,
+12px at 768 px, 18.4px at 1440 px. Why this shape: spacing should
 grow with the screen, but slower than type — a phone needs
 nearly as much breathing room as a desktop in absolute terms,
 because the reader's thumb and eye are the same size. The unit
-grows by 2× across the tested range while type grows by ~1.4×;
-that difference is deliberate.
+grows by ~2.3× across the tested range while type grows by ~1.4×;
+that difference is deliberate. The 44px cap binds only above
+4000px wide (issue #213, the scaling audit): the old 16px cap
+bound at 1200px and froze the whole spacing system on every
+desktop wider than that.
 
 **Token scale [Proposal]** — multiples of the base unit:
 
@@ -352,10 +383,10 @@ unit (via a class or a theme variable), not individual gaps.
 
 | What | Formula | Min | 360 px | 768 px | 1440 px | Max |
 | ---- | ------- | --- | ------ | ------ | ------- | --- |
-| Screen padding, inline (left/right) | `clamp(16px, 4vw + 4px, 48px)` | 16px | 18px | 35px | 48px | 48px |
-| Screen padding, block (top/bottom) | `clamp(16px, 3vh + 8px, 48px)` | 16px | 27px | 39px | 35px | 48px |
+| Screen padding, inline (left/right) | `clamp(16px, 4vw + 4px, 164px)` | 16px | 18px | 35px | 62px | 164px |
+| Screen padding, block (top/bottom) | `clamp(16px, 3vh + 8px, 75px)` | 16px | 27px | 39px | 35px | 75px |
 | Gap between panels | `clamp(12px, 2vw + 4px, 84px)` | 12px | 12px | 19px | 33px | 84px |
-| Gap, title to panels | `clamp(16px, 2.5vw + 6px, 36px)` | 16px | 16px | 25px | 36px | 36px |
+| Gap, title to panels | `clamp(16px, 2.5vw + 6px, 106px)` | 16px | 16px | 25px | 42px | 106px |
 | Padding inside a panel | `clamp(16px, 2vw + 8px, 88px)` | 16px | 16px | 23px | 37px | 88px |
 
 Block padding is computed at the assumed heights of §0
@@ -367,7 +398,10 @@ it protects.
 Why these numbers: screen padding is the largest spacing in the
 system, because it is the frame around the whole screen — it
 must read as a frame, not as an accident, so it starts at 16px
-even on a phone and grows to 48px, then stops. Panel gaps are
+even on a phone and grows to 164px, then stops — the old 48px
+cap bound at 1100px wide (inline) and 1333px tall (block), so
+the frame stopped growing on every desktop (issue #213, the
+scaling audit). Panel gaps are
 smaller than screen padding at every width, so panels read as
 belonging to the screen rather than floating in it. Inside-panel
 padding is generous (16–88px) because a card's job is to give
@@ -393,8 +427,10 @@ shrink toward its floor; only then does the layout degrade
 
 - **Minimum column width [Proposal]: 260px.** A text panel
   narrower than this cannot hold 30 characters per line (§2.3)
-  at the 14px body floor, so the engine drops a column instead
-  of narrowing one. The spec's settled range is roughly
+  at the 14px body floor, while the panel padding is ≤25px
+  (width ≤850px; above that the fluid padding erodes it —
+  26ch at 1440px, 23ch at 1920px — see §2.3, issue #211), so
+  the engine drops a column instead of narrowing one. The spec's settled range is roughly
   240–280px (§7.2); 260px is the policy value inside it, and
   240px is the absolute floor — a column is never built below
   240px. The minimum is measured on the width the columns
@@ -464,7 +500,10 @@ shrink toward its floor; only then does the layout degrade
   The fit pays for the room: wider padding and gap narrow the
   text columns, so at 1440px the fitted body sizes drop a
   little (57 → 56.2, 48.7 → 47.4, 31.3 → 30, 24.3 → 23.5 for
-  the §2.2 rows) and at 1920px more on dense screens
+  the §2.2 rows) — and a little more after the scaling audit
+  (#213), which lets the title gap (36 → 42px) and the screen
+  padding (48 → 61.6px) scale past 1200px too (56.2,
+  47, 29.7, 22.8) — and at 1920px more on dense screens
   (34.8 → 28.6 for eight panels); a phone is unchanged.
 - **Corner radius [Settled 2026-11-30]:**
   `clamp(8px, 1.5vw + 3px, 64px)` — 8px at 360 px, 15px at
@@ -481,9 +520,14 @@ shrink toward its floor; only then does the layout degrade
   read as a set.
 - **Border and shadow [Proposal].** A panel has a subtle border
   (`1px`, low-contrast against the panel background) and a soft
-  shadow (blur `clamp(8px, 1vw + 4px, 16px)`, offset 0, low
-  opacity). One border, one shadow, everywhere — no per-kind
-  chrome. The panel's *kind* (§4.4) changes its content
+  shadow (blur `clamp(8px, 1vw + 4px, 44px)` — token
+  `--wd-shadow-blur`, offset 0, low opacity). One border, one
+  shadow, everywhere — no per-kind chrome. The blur was a
+  hardcoded literal in the stylesheet until the scaling audit
+  (#213) tokenized it and raised the cap from 16px (which
+  bound at 1200px) to 44px (which binds at 4000px); the min
+  and preferred are unchanged, so the shadow is identical
+  below 1200px. The panel's *kind* (§4.4) changes its content
   treatment, not its frame, so the deck reads as one family.
 
 ### 4.2 Grid behaviour — 1–8 panels per screen
@@ -544,8 +588,9 @@ larger type, centred, more breathing room. The policies:
   the cap stops a hero on a tall monitor becoming a void with
   one line in the middle of it.
 - Type uses the 1-panel row of §2.2 (the largest sizes), and
-  the title-to-panel gap uses its maximum (36px) — a hero is
-  allowed the most air in the system.
+  the title-to-panel gap runs at its full formula value (106px
+  at 4000px and above) — a hero is allowed the most air in
+  the system.
 
 ### 4.4 Panel kinds
 
@@ -589,14 +634,18 @@ scroll affordance (§6.2) must say so.
   spirit, policy in number].** An image never exceeds the
   width of the panel it sits in. There is no exception: an
   image wider than its panel is a layout bug, not a feature.
-- **Max-height [Settled 2026-11-25]: `min(45vh, 420px)`.** At 640px
-  viewport height that is 288px; at 900px, 405px; at 1024px
-  and above, the 420px cap binds. Why 45vh: an image should
+- **Max-height [Settled 2026-11-25]: `min(45vh, 1000px)`.** At 640px
+  viewport height that is 288px; at 900px, 405px; at 1024px,
+  461px; at 2160px, 972px; at 2222px and above, the 1000px cap
+  binds. Why 45vh: an image should
   never eat more than about half the screen's height, or the
   screen stops being a presentation and becomes a photo with
-  a caption lost underneath it. Why the 420px cap: on a tall
+  a caption lost underneath it. Why the 1000px cap: on a tall
   monitor, 45vh keeps growing long after the image has stopped
-  needing to. Hero images (a single image panel on a screen)
+  needing to. (The cap was 420px — binding at 933px tall —
+  until the scaling audit, issue #213, raised it to 1000px;
+  the raise is a Settled-value change, so Samir's ruling on it
+  is the merge of that PR.) Hero images (a single image panel on a screen)
   may use `min(60vh, 560px)` instead — a hero is allowed to
   be mostly image.
 - **Minimum useful size [Proposal]: 200px wide and 120px
@@ -882,25 +931,26 @@ palette, whatever the deck theme is (spec §2.1, §11.2, §11.3).
 | `--wd-font-floor` | Absolute type floor | 14px | — | — | px | **Settled** | Layout-engine check; validator rule |
 | `--wd-line-height-body` | Body line-height | 1.5 | 1.55 | 1.6 | unitless | Proposal | CSS var |
 | `--wd-line-height-title` | Title line-height | 1.05 | 1.1 | 1.15 | unitless | Proposal | CSS var |
-| `--wd-line-length` | Line length, hero / single column | 45ch | 60ch | 75ch | ch | Settled 2026-11-25 | Layout-engine check |
-| `--wd-line-length-panel` | Line length, multi-column panel | 30ch | — | — | ch | Settled 2026-11-25 | Layout-engine check (via min column width) |
+| `--wd-line-length` | Line length, hero / single column | 45ch | 60ch | 75ch | ch | Settled 2026-11-25; re-scoped 2026-12-04 (#211) | Design note — not enforced (see §2.3) |
+| `--wd-line-length-panel` | Line length, multi-column panel | 30ch | — | — | ch | Settled 2026-11-25 | Layout-engine check (via min column width; holds at the 14px floor up to 850px — see §2.3) |
 | `--wd-zoom-step` | Zoom multiplier per step | — | ×1.1 | ±4 steps | factor | Settled 2026-11-25 | Layout-engine check |
-| `--wd-space` | Base spacing unit | 8px | `1vw + 4px` | 16px | px / vw | Proposal | CSS var + clamp |
-| `--wd-space-screen-x` | Screen padding, inline | 16px | `4vw + 4px` | 48px | px / vw | Proposal | CSS var + clamp; fixture screenshot |
-| `--wd-space-screen-y` | Screen padding, block | 16px | `3vh + 8px` | 48px | px / vh | Proposal | CSS var + clamp; fixture screenshot |
+| `--wd-space` | Base spacing unit | 8px | `1vw + 4px` | 44px | px / vw | Proposal | CSS var + clamp |
+| `--wd-space-screen-x` | Screen padding, inline | 16px | `4vw + 4px` | 164px | px / vw | Proposal | CSS var + clamp; fixture screenshot |
+| `--wd-space-screen-y` | Screen padding, block | 16px | `3vh + 8px` | 75px | px / vh | Proposal | CSS var + clamp; fixture screenshot |
 | `--wd-gap-panel` | Gap between panels | 12px | `2vw + 4px` | 84px | px / vw | Proposal | CSS var + clamp |
-| `--wd-gap-title` | Gap, title to panels | 16px | `2.5vw + 6px` | 36px | px / vw | Proposal | CSS var + clamp |
+| `--wd-gap-title` | Gap, title to panels | 16px | `2.5vw + 6px` | 106px | px / vw | Proposal | CSS var + clamp |
 | `--wd-pad-panel` | Padding inside a panel | 16px | `2vw + 8px` | 88px | px / vw | Proposal | CSS var + clamp |
 | `--wd-radius-panel` | Panel corner radius | 8px | `1.5vw + 3px` | 64px | px / vw | Settled 2026-11-30 | CSS var + clamp |
+| `--wd-shadow-blur` | Shadow blur, panel and nav menu | 8px | `1vw + 4px` | 44px | px / vw | Proposal | CSS var + clamp |
 | `--wd-panel-min-width` | Minimum column width | 240px | 260px | — | px | Proposal (range Settled) | Layout-engine check |
 | `--wd-cols-max` | Maximum columns | — | 3 | 3 | count | Settled 2026-11-25 | Layout-engine check |
 | `--wd-portrait-single-col-max-width` | Portrait single-column max width | — | 1024px | — | px | Proposal | Layout-engine check |
 | `--wd-hero-max-width` | Hero panel max-width | — | — | 720px | px | Settled 2026-11-25 | Layout-engine check |
 | `--wd-hero-min-height` | Hero panel min-height | 240px | `45vh` | 520px | px / vh | Settled 2026-11-25 | CSS var + clamp |
-| `--wd-image-max-height` | Image max-height | — | `min(45vh, 420px)` | 420px | px / vh | Settled 2026-11-25 | CSS var; layout-engine check |
+| `--wd-image-max-height` | Image max-height | — | `min(45vh, 1000px)` | 1000px | px / vh | Settled 2026-11-25; cap raised 2026-12-05 (#213) | CSS var; layout-engine check |
 | `--wd-image-min-size` | Image minimum useful size | 200×120px | — | — | px | Proposal | Layout-engine check |
 | `--wd-code-max-height` | Code block max-height | — | `40vh` | — | vh | Proposal | CSS var |
-| `--wd-nav-menu-max-height` | Navigation menu max-height | — | `min(50vh, 420px)` | 420px | px / vh | Proposal | CSS var |
+| `--wd-nav-menu-max-height` | Navigation menu max-height | — | `min(50vh, 1125px)` | 1125px | px / vh | Proposal | CSS var |
 | `--wd-stack-offset` | Stack peek offset per level | — | `10px` | — | px | Proposal | CSS var |
 | `--wd-stack-scale-step` | Stack scale-down per level | — | `0.03` | — | unitless | Proposal | CSS var |
 | `--wd-stack-shade-step` | Stack brightness loss per level | — | `0.07` | — | unitless | Proposal | CSS var |
@@ -939,7 +989,7 @@ item).
    *Superseded 2026-12-01 (issue #154): the default stays 3,
    but an author may raise the cap to 4 with `columns:` —
    the "four columns is a question for v0.2" line is answered.*
-4. **Image max-height: `min(45vh, 420px)` (§5).** *Settled value: as written.* A taller cap (60vh) would let images
+4. **Image max-height: `min(45vh, 1000px)` (§5).** *Settled value: as written — the cap was 420px until the scaling audit (issue #213) raised it to 1000px; Samir's ruling on that change is the merge of the audit's PR.* A taller cap (60vh) would let images
    dominate; a shorter one (35vh) would make image panels
    feel cramped.
 5. **Corner radius scaling with the container (§4.1).**
@@ -954,18 +1004,24 @@ item).
    keyboard hints. The column table in §4.2 is an outcome
    of the min-width rule, not a breakpoint rule.
 7. **Hero max-width 720px and min-height `45vh` (§4.3).**
-   *Settled value: as written.* A wider hero would
-   push hero lines past the 75ch maximum; a taller one
-   would leave too much empty space on tall monitors.
+   *Settled value: as written.* A wider hero would make
+   the title card sprawl across the full width instead of
+   reading as one centred unit; a taller one would leave
+   too much empty space on tall monitors. (The 75ch
+   line-length bound does not constrain the hero — at
+   720px it holds 13–14ch; issue #211.)
 8. **Zoom step: ×1.1 multiplicative, ±4 steps (§2.4).**
    *Settled value: as written, confirming the spec's
    "~10%".* The alternative is additive 10% steps, which
    feel progressively smaller as you zoom in.
 9. **Line length: 45–75ch for hero / single-column text,
    30ch minimum for multi-column panels (§2.3).**
-   *Settled value: as written.* The panel minimum is
-   the one that constrains the grid — raising it would force
-   wider minimum columns.
+   *Settled value: as written; re-scoped 2026-12-04 (issue
+   #211): the 45–75ch range is a design note, not enforced
+   on the fitted result (the hero holds 13–14ch, a phone at
+   most 41ch, dense screens reach 93ch). The panel minimum
+   is the enforced half, and it is the one that constrains
+   the grid — raising it would force wider minimum columns.*
 10. **Image focal point.** `object-fit: cover` crops from the
     centre in v0.1 (§5). Should v0.1 let an author set a
     focal point (e.g. `object-position` via a class), or is

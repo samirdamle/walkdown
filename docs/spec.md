@@ -462,7 +462,7 @@ a remote .mp4, a non-video host — MUST render as a text panel
 with the URL as a link, never an embed (the link allowlist above
 still applies, so a `javascript:` URL renders as plain text).
 The player is 16:9 at full panel width, capped at the image
-max-height (`min(45vh, 420px)`), and loads lazily — the iframe
+max-height (`min(45vh, 1000px)`), and loads lazily — the iframe
 and the `<video>` carry `loading="lazy"`, the `<video>` also
 `preload="metadata"`, so nothing downloads until the screen is
 showing and the reader presses play. A local clip MAY ship a
@@ -1080,7 +1080,7 @@ through it — the way Start and End are reached on screen.
   screen like the rest of the chrome (§7). The menu MUST
   NOT overlap the controls bar.
 - **Scrolling:** the menu's height is capped at
-  `--wd-nav-menu-max-height` (`min(50vh, 420px)`) and it
+  `--wd-nav-menu-max-height` (`min(50vh, 1125px)`) and it
   scrolls within itself (`overflow-y: auto`), so a deck with
   many Sections never grows the menu past the screen.
 - **Item size and current highlight:** each item is a touch
@@ -1693,7 +1693,7 @@ lengths, container size) → CSS variables + column count. It MUST:
    character than body text and bounding it at the body
    average clips it. A video panel
    counts at its fixed player height — 16:9 at full panel
-   width, capped at the image max-height (`min(45vh, 420px)`)
+   width, capped at the image max-height (`min(45vh, 1000px)`)
    — not at its (empty) text length, so the player never
    overflows the screen it was fitted for. On a stack screen
    the fit sizes type from the text panels only (rule 8): the
@@ -1770,6 +1770,37 @@ lengths, container size) → CSS variables + column count. It MUST:
    the font for a pile that fits. A later, taller front card
    that still overflows at the floor scrolls internally, as
    usual (§7.4).
+9. Measure line length — and pin what it is, not what the
+   token wishes it were (issue #211). The estimator counts
+   characters-per-line from the content width inside the
+   panel padding at the fitted body size
+   (`charsPerLine(columnWidth, padPanelPx, fontBodyPx)` in
+   `packages/core/src/layout.ts` — the function the height
+   estimate counts lines with, exported from the package
+   index with the four `LINE_LENGTH_*` constants). The
+   single-column range `--wd-line-length` (45–75ch, ideal
+   60) is a design note (design-policies §2.3), NOT asserted
+   by the engine: the fit sizes type from the total text
+   (rule 4), so line length is its output, and on the demo
+   deck it does not hold — the hero holds 13–14ch at every
+   reference width, the stack 13–43ch, a phone at most 41ch
+   on any screen, and two dense screens reach 93ch at 768px.
+   The panel half IS checked, by the test suite's
+   layout-engine check (`packages/core/test/layout.test.ts`,
+   "line length (§2.3, issue #211)"): a 260px minimum column
+   holds at least `--wd-line-length-panel` (30ch) at the
+   14px floor up to 850px wide, eroding above that as the
+   fluid panel padding grows (29ch at 905px, 28 at 1200px,
+   26 at 1440px, 23 at 1920px), and every multi-column
+   column of the demo deck clears 30ch at the floor
+   (narrowest 50ch at 1440px, 69ch at 1920px). The check is
+   a test, not a runtime assertion: the fitted line length
+   is an output the engine cannot control, so a runtime
+   throw on it would break decks instead of protecting
+   them. Amendment for Samir to rule on: accept the erosion
+   above 850px, or make the minimum column width
+   width-aware (210px of text + twice the pad — a fixed
+   minimum would need ~303px to hold at 1920px).
 
 ### 7.3 Type floor and zoom
 
@@ -1792,8 +1823,8 @@ lengths, container size) → CSS variables + column count. It MUST:
 - **Code follows the fitted body size (Samir's decision 2026-11-30, issue #136): 0.85 × the fitted body size, floored at 14px.**
   Code is not a viewport clamp: inline code and code blocks
   render at 0.85 × the screen's fitted body size — 68px when
-  the body fits at the 80px ceiling, 20.7px when it fits at
-  24.3px, 14px at the floor — and never above the body. The
+  the body fits at the 80px ceiling, 20.1px when it fits at
+  23.6px, 14px at the floor — and never above the body. The
   ratio keeps code's effective advance (~0.85 × 0.6em ≈ 0.51em
   per character) in line with the fit's 0.5em assumption, so
   the fit stays honest on code-heavy panels. Root scaling and

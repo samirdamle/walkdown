@@ -55,7 +55,28 @@
        page title; that is the default for embeds. -->
   <walkdown-deck src="../examples/walkdown-itself.md" document-title></walkdown-deck>
   <script type="module">
+    import { THEMES } from '@walkdown/core';
     import '@walkdown/renderer';
+
+    // Preview override (issue #215, demo-only): `?theme=` sets the
+    // deck's theme for this page load, so the Proposal palettes
+    // (ocean / forest / sunset) can be judged on the live demo.
+    // The element's `theme` attribute wins over the deck's
+    // frontmatter `theme:` and the theme layer refreshes on the
+    // change — but an unknown attribute value falls back to
+    // `light` inside the renderer, so the value is validated
+    // here and an unknown one is ignored (the deck keeps its
+    // own theme, ocean). This is NOT a theme-switcher UI —
+    // spec §2.1 ("no theme-switcher UI in v0.1") stands: there
+    // is no control here, only a URL Samir can open. The
+    // attribute is set before the deck loads (the fetch is
+    // async; the first render happens after it resolves), so
+    // the first paint is already in the preview theme — no
+    // flash of ocean.
+    const theme = new URLSearchParams(window.location.search).get('theme');
+    if (theme !== null && THEMES.includes(theme)) {
+      document.querySelector('walkdown-deck')?.setAttribute('theme', theme);
+    }
   </script>
 </body>
 </html>

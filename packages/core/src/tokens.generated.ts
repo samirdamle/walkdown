@@ -44,22 +44,23 @@ export const TOKEN_META = {
   "--wd-line-length": { property: "Line length, hero / single column", status: "settled", min: "45ch", preferred: "60ch", max: "75ch", units: "ch", settledDate: "2026-11-25", settledSource: "design-policies §9.9" },
   "--wd-line-length-panel": { property: "Line length, multi-column panel", status: "settled", min: "30ch", preferred: null, max: null, units: "ch", settledDate: "2026-11-25", settledSource: "design-policies §9.9 (enforced via min column width)" },
   "--wd-zoom-step": { property: "Zoom multiplier per step", status: "settled", min: null, preferred: "×1.1", max: "±4 steps", units: "factor", settledDate: "2026-11-25", settledSource: "design-policies §9.8 (confirms spec's '~10%')" },
-  "--wd-space": { property: "Base spacing unit", status: "proposal", min: "8px", preferred: "1vw + 4px", max: "16px", units: "px / vw", settledDate: null, settledSource: null },
-  "--wd-space-screen-x": { property: "Screen padding, inline", status: "proposal", min: "16px", preferred: "4vw + 4px", max: "48px", units: "px / vw", settledDate: null, settledSource: null },
-  "--wd-space-screen-y": { property: "Screen padding, block", status: "proposal", min: "16px", preferred: "3vh + 8px", max: "48px", units: "px / vh", settledDate: null, settledSource: null },
+  "--wd-space": { property: "Base spacing unit", status: "proposal", min: "8px", preferred: "1vw + 4px", max: "44px", units: "px / vw", settledDate: null, settledSource: null },
+  "--wd-space-screen-x": { property: "Screen padding, inline", status: "proposal", min: "16px", preferred: "4vw + 4px", max: "164px", units: "px / vw", settledDate: null, settledSource: null },
+  "--wd-space-screen-y": { property: "Screen padding, block", status: "proposal", min: "16px", preferred: "3vh + 8px", max: "75px", units: "px / vh", settledDate: null, settledSource: null },
   "--wd-gap-panel": { property: "Gap between panels", status: "proposal", min: "12px", preferred: "2vw + 4px", max: "84px", units: "px / vw", settledDate: null, settledSource: null },
-  "--wd-gap-title": { property: "Gap, title to panels", status: "proposal", min: "16px", preferred: "2.5vw + 6px", max: "36px", units: "px / vw", settledDate: null, settledSource: null },
+  "--wd-gap-title": { property: "Gap, title to panels", status: "proposal", min: "16px", preferred: "2.5vw + 6px", max: "106px", units: "px / vw", settledDate: null, settledSource: null },
   "--wd-pad-panel": { property: "Padding inside a panel", status: "proposal", min: "16px", preferred: "2vw + 8px", max: "88px", units: "px / vw", settledDate: null, settledSource: null },
   "--wd-radius-panel": { property: "Panel corner radius", status: "settled", min: "8px", preferred: "1.5vw + 3px", max: "64px", units: "px / vw", settledDate: "2026-11-30", settledSource: "Samir's decision 2026-11-30 (presentation/projector scale; supersedes the 18px settled max)" },
+  "--wd-shadow-blur": { property: "Shadow blur, panel and nav menu", status: "proposal", min: "8px", preferred: "1vw + 4px", max: "44px", units: "px / vw", settledDate: null, settledSource: null },
   "--wd-panel-min-width": { property: "Minimum column width", status: "proposal", min: "240px", preferred: "260px", max: null, units: "px", settledDate: null, settledSource: null },
   "--wd-cols-max": { property: "Maximum columns", status: "settled", min: null, preferred: "3", max: "3", units: "count", settledDate: "2026-11-25", settledSource: "design-policies §9.3 (3 for v0.1)" },
   "--wd-portrait-single-col-max-width": { property: "Portrait single-column max width", status: "proposal", min: null, preferred: "1024px", max: null, units: "px", settledDate: null, settledSource: null },
   "--wd-hero-max-width": { property: "Hero panel max-width", status: "settled", min: null, preferred: null, max: "720px", units: "px", settledDate: "2026-11-25", settledSource: "design-policies §9.7" },
   "--wd-hero-min-height": { property: "Hero panel min-height", status: "settled", min: "240px", preferred: "45vh", max: "520px", units: "px / vh", settledDate: "2026-11-25", settledSource: "design-policies §9.7" },
-  "--wd-image-max-height": { property: "Image max-height", status: "settled", min: null, preferred: "min(45vh, 420px)", max: "420px", units: "px / vh", settledDate: "2026-11-25", settledSource: "design-policies §9.4" },
+  "--wd-image-max-height": { property: "Image max-height", status: "settled", min: null, preferred: "min(45vh, 1000px)", max: "1000px", units: "px / vh", settledDate: "2026-11-25", settledSource: "design-policies §9.4" },
   "--wd-image-min-size": { property: "Image minimum useful size", status: "proposal", min: "200×120px", preferred: null, max: null, units: "px", settledDate: null, settledSource: null },
   "--wd-code-max-height": { property: "Code block max-height", status: "proposal", min: null, preferred: "40vh", max: null, units: "vh", settledDate: null, settledSource: null },
-  "--wd-nav-menu-max-height": { property: "Navigation menu max-height", status: "proposal", min: null, preferred: "min(50vh, 420px)", max: "420px", units: "px / vh", settledDate: null, settledSource: null },
+  "--wd-nav-menu-max-height": { property: "Navigation menu max-height", status: "proposal", min: null, preferred: "min(50vh, 1125px)", max: "1125px", units: "px / vh", settledDate: null, settledSource: null },
   "--wd-stack-offset": { property: "Stack peek offset per level", status: "proposal", min: null, preferred: "10px", max: null, units: "px", settledDate: null, settledSource: null },
   "--wd-stack-scale-step": { property: "Stack scale-down per level", status: "proposal", min: null, preferred: "0.03", max: null, units: "unitless", settledDate: null, settledSource: null },
   "--wd-stack-shade-step": { property: "Stack brightness loss per level", status: "proposal", min: null, preferred: "0.07", max: null, units: "unitless", settledDate: null, settledSource: null },
@@ -89,6 +90,7 @@ export const PROPOSAL_TOKENS: readonly string[] = [
   "--wd-gap-panel",
   "--wd-gap-title",
   "--wd-pad-panel",
+  "--wd-shadow-blur",
   "--wd-panel-min-width",
   "--wd-portrait-single-col-max-width",
   "--wd-image-min-size",
@@ -207,7 +209,7 @@ export const SPACE_VW = 1;
 // PROPOSAL — --wd-space (proposal; preferred px term)
 export const SPACE_PX = 4;
 // PROPOSAL — --wd-space (proposal; max)
-export const SPACE_MAX_PX = 16;
+export const SPACE_MAX_PX = 44;
 // PROPOSAL — --wd-space-screen-x (proposal; min)
 export const SPACE_SCREEN_X_MIN_PX = 16;
 // PROPOSAL — --wd-space-screen-x (proposal; preferred vw term)
@@ -215,7 +217,7 @@ export const SPACE_SCREEN_X_VW = 4;
 // PROPOSAL — --wd-space-screen-x (proposal; preferred px term)
 export const SPACE_SCREEN_X_PX = 4;
 // PROPOSAL — --wd-space-screen-x (proposal; max)
-export const SPACE_SCREEN_X_MAX_PX = 48;
+export const SPACE_SCREEN_X_MAX_PX = 164;
 // PROPOSAL — --wd-space-screen-y (proposal; min)
 export const SPACE_SCREEN_Y_MIN_PX = 16;
 // PROPOSAL — --wd-space-screen-y (proposal; preferred vh term)
@@ -223,7 +225,7 @@ export const SPACE_SCREEN_Y_VH = 3;
 // PROPOSAL — --wd-space-screen-y (proposal; preferred px term)
 export const SPACE_SCREEN_Y_PX = 8;
 // PROPOSAL — --wd-space-screen-y (proposal; max)
-export const SPACE_SCREEN_Y_MAX_PX = 48;
+export const SPACE_SCREEN_Y_MAX_PX = 75;
 // PROPOSAL — --wd-gap-panel (proposal; min)
 export const GAP_PANEL_MIN_PX = 12;
 // PROPOSAL — --wd-gap-panel (proposal; preferred vw term)
@@ -239,7 +241,7 @@ export const GAP_TITLE_VW = 2.5;
 // PROPOSAL — --wd-gap-title (proposal; preferred px term)
 export const GAP_TITLE_PX = 6;
 // PROPOSAL — --wd-gap-title (proposal; max)
-export const GAP_TITLE_MAX_PX = 36;
+export const GAP_TITLE_MAX_PX = 106;
 // PROPOSAL — --wd-pad-panel (proposal; min)
 export const PAD_PANEL_MIN_PX = 16;
 // PROPOSAL — --wd-pad-panel (proposal; preferred vw term)
@@ -256,6 +258,14 @@ export const RADIUS_VW = 1.5;
 export const RADIUS_PX = 3;
 // --wd-radius-panel (settled; max)
 export const RADIUS_MAX_PX = 64;
+// PROPOSAL — --wd-shadow-blur (proposal; min)
+export const SHADOW_BLUR_MIN_PX = 8;
+// PROPOSAL — --wd-shadow-blur (proposal; preferred vw term)
+export const SHADOW_BLUR_VW = 1;
+// PROPOSAL — --wd-shadow-blur (proposal; preferred px term)
+export const SHADOW_BLUR_PX = 4;
+// PROPOSAL — --wd-shadow-blur (proposal; max)
+export const SHADOW_BLUR_MAX_PX = 44;
 // PROPOSAL — --wd-panel-min-width (proposal; preferred — the 240–280px range is settled, the 260px preferred is a proposal)
 export const PANEL_MIN_WIDTH_PX = 260;
 // --wd-cols-max (settled; preferred)
@@ -273,7 +283,7 @@ export const HERO_MAX_HEIGHT_PX = 520;
 // --wd-image-max-height (settled; preferred vh term)
 export const IMAGE_MAX_HEIGHT_VH = 45;
 // --wd-image-max-height (settled; preferred px term)
-export const IMAGE_MAX_HEIGHT_PX = 420;
+export const IMAGE_MAX_HEIGHT_PX = 1000;
 // --wd-line-length (settled; min)
 export const LINE_LENGTH_MIN_CH = 45;
 // --wd-line-length (settled; preferred)
@@ -283,7 +293,7 @@ export const LINE_LENGTH_MAX_CH = 75;
 // --wd-line-length-panel (settled; min)
 export const LINE_LENGTH_PANEL_MIN_CH = 30;
 // PROPOSAL — --wd-nav-menu-max-height (PROPOSAL; preferred) — Proposal value: change it only by changing the token and re-running npm run tokens
-export const NAV_MENU_MAX_HEIGHT_CSS = "min(50vh, 420px)";
+export const NAV_MENU_MAX_HEIGHT_CSS = "min(50vh, 1125px)";
 // PROPOSAL — --wd-stack-offset (proposal; preferred)
 export const STACK_OFFSET_PX = 10;
 // PROPOSAL — --wd-stack-scale-step (proposal; preferred)

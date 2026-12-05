@@ -13,32 +13,32 @@ describe('examples/walkdown-itself.md', () => {
   const deck = parseDeck(SAMPLE_DECK);
   const screens = flatScreens(deck);
 
-  it('parses to 22 screens in 5 Sections', () => {
-    expect(screens).toHaveLength(22);
-    expect(deck.sections.map((s) => s.title)).toEqual(['Intro', 'How it works', 'Walking', 'Customize', 'Examples']);
-    expect(deck.sections.map((s) => s.screens.length)).toEqual([3, 4, 2, 6, 7]);
+  it('parses to 26 screens in 6 Sections', () => {
+    expect(screens).toHaveLength(26);
+    expect(deck.sections.map((s) => s.title)).toEqual(['Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes']);
+    expect(deck.sections.map((s) => s.screens.length)).toEqual([3, 4, 2, 6, 7, 4]);
   });
 
-  it('parses to 74 panels and 74 steps', () => {
+  it('parses to 86 panels and 86 steps', () => {
     const panelCount = screens.reduce((sum, s) => sum + s.panels.length, 0);
-    expect(panelCount).toBe(74);
-    expect(totalSteps(deck)).toBe(74);
+    expect(panelCount).toBe(86);
+    expect(totalSteps(deck)).toBe(86);
   });
 
   it('the hero screen carries speaker notes; no other screen does (issue #162)', () => {
     expect(screens[0]?.notes).toBe(
       'Welcome the room: this deck explains Walkdown itself. The whole deck is one Markdown file — this screen is its first line.',
     );
-    expect(screens.slice(1).map((s) => s.notes)).toEqual(Array(21).fill(undefined));
+    expect(screens.slice(1).map((s) => s.notes)).toEqual(Array(25).fill(undefined));
   });
 
   it('the title screen carries a background image; no other screen does (issue #166)', () => {
     expect(screens[0]?.background).toEqual({ kind: 'image', value: './images/title-bg.svg' });
-    expect(screens.slice(1).map((s) => s.background)).toEqual(Array(21).fill(undefined));
+    expect(screens.slice(1).map((s) => s.background)).toEqual(Array(25).fill(undefined));
   });
 
   it('has the right panel counts per screen', () => {
-    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 3, 3, 4, 4, 3, 3, 3, 3, 3, 3, 2, 3, 3]);
+    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 3, 3, 4, 4, 3, 3, 3, 3, 3, 3, 2, 3, 3, 3, 3, 3, 3]);
   });
 
   it('has the right screen titles', () => {
@@ -65,6 +65,10 @@ describe('examples/walkdown-itself.md', () => {
       'Back to default',
       'Built in themes',
       'One panel, standing out',
+      'Three palettes, still proposals',
+      'Ocean',
+      'Forest',
+      'Sunset',
     ]);
   });
 
@@ -338,6 +342,50 @@ describe('examples/walkdown-itself.md', () => {
     // renders in the deck theme.
     expect(screens[18]?.classNames).toEqual(['showcase']);
     expect(screen?.classNames).toEqual([]);
+  });
+
+  it('the Themes section documents the three Proposal palettes with values, ratios, and preview links (issue #215)', () => {
+    // Appended at the end, so every earlier screen keeps its
+    // position: the section is last, with four screens.
+    expect(deck.sections[5]?.title).toBe('Themes');
+    expect(deck.sections[5]?.screens.map((s) => s.title)).toEqual([
+      'Three palettes, still proposals',
+      'Ocean',
+      'Forest',
+      'Sunset',
+    ]);
+    expect(deck.sections[5]?.screens.map((s) => s.panels.length)).toEqual([3, 3, 3, 3]);
+    // The intro names the settled pair and the three proposals,
+    // and links all three previews.
+    const intro = screens[22];
+    expect(intro?.panels[0]?.text).toContain('light');
+    expect(intro?.panels[0]?.text).toContain('dark');
+    expect(intro?.panels[1]?.text).toContain('ocean');
+    expect(intro?.panels[1]?.text).toContain('forest');
+    expect(intro?.panels[1]?.text).toContain('sunset');
+    expect(intro?.panels[2]?.blocks[0]?.html).toContain('<a href="?theme=ocean">ocean</a>');
+    expect(intro?.panels[2]?.blocks[0]?.html).toContain('<a href="?theme=forest">forest</a>');
+    expect(intro?.panels[2]?.blocks[0]?.html).toContain('<a href="?theme=sunset">sunset</a>');
+    // Each theme screen carries its palette values and its
+    // recomputed contrast ratios, plus its own preview link.
+    // (Panel `.text` strips the `#` from hex codes; the HTML
+    // keeps the code spans, so the values are pinned there.)
+    const [ocean, forest, sunset] = [screens[23], screens[24], screens[25]];
+    expect(ocean?.panels[0]?.blocks[0]?.html).toContain('<code>#F2F7F5</code>');
+    expect(ocean?.panels[1]?.blocks[0]?.html).toContain('<code>#2E7D6B</code>');
+    expect(ocean?.panels[2]?.text).toContain('ink 15.9:1, accent 4.6:1, muted 6.5:1');
+    expect(ocean?.panels[2]?.blocks[0]?.html).toContain('<a href="?theme=ocean">Preview ocean</a>');
+    expect(forest?.panels[0]?.blocks[0]?.html).toContain('<code>#F3F7F0</code>');
+    expect(forest?.panels[1]?.blocks[0]?.html).toContain('<code>#2E7D32</code>');
+    expect(forest?.panels[2]?.text).toContain('ink 15.9:1, accent 4.7:1, muted 6.8:1');
+    expect(forest?.panels[2]?.blocks[0]?.html).toContain('<a href="?theme=forest">Preview forest</a>');
+    expect(sunset?.panels[0]?.blocks[0]?.html).toContain('<code>#FBF4EC</code>');
+    expect(sunset?.panels[1]?.blocks[0]?.html).toContain('<code>#92400E</code>');
+    expect(sunset?.panels[2]?.text).toContain('ink 15.8:1, accent 6.5:1, muted 6.9:1');
+    expect(sunset?.panels[2]?.blocks[0]?.html).toContain('<a href="?theme=sunset">Preview sunset</a>');
+    // The section documents the palettes; it does not change
+    // the deck's own theme — the deck still opens in ocean.
+    expect(deck.theme).toBe('ocean');
   });
 
   it('the links screen exercises plain, titled, and balanced-paren links (issues #106, #107)', () => {

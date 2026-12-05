@@ -4,8 +4,8 @@
  * A bird's-eye grid of the deck's screens — one tile per
  * screen — opened with `O`, for jumping to a screen you can
  * picture. The tiles are title tiles (screen number, title,
- * Section), not live mini-renders: rendering 22 screens at
- * small scale on every open would mean 22 render passes
+ * Section), not live mini-renders: rendering 26 screens at
+ * small scale on every open would mean 26 render passes
  * against the fit (and static snapshots of video panels,
  * timers, and stack piles to keep inert), while the titles
  * are what a presenter navigates by — every demo screen has

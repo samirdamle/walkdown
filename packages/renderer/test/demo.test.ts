@@ -52,6 +52,24 @@ describe('demo page', () => {
     expect(html).toContain('<link rel="preconnect" href="https://fonts.googleapis.com">');
     expect(html).toContain('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>');
   });
+
+  it('previews any built-in theme via ?theme= (issue #215)', () => {
+    // Demo-only override, so the Proposal palettes can be
+    // judged on the live demo: the module script reads the
+    // query param, validates it against the built-in list, and
+    // sets the element's `theme` attribute — which wins over
+    // the deck's frontmatter `theme:`. An unknown value is
+    // ignored, never set: the renderer would fall back to
+    // `light` for an unknown attribute value, so setting it
+    // blindly would override the deck's ocean with light.
+    // This is NOT a theme-switcher UI (spec §2.1: none in
+    // v0.1) — there is no control here, only a URL.
+    const html = demoPage();
+    expect(html).toContain(`import { THEMES } from '@walkdown/core';`);
+    expect(html).toContain(`new URLSearchParams(window.location.search).get('theme')`);
+    expect(html).toContain('THEMES.includes(theme)');
+    expect(html).toContain(`document.querySelector('walkdown-deck')?.setAttribute('theme', theme);`);
+  });
 });
 
 describe('presenter view button (§6.7, issue #162; removed, issue #190)', () => {
