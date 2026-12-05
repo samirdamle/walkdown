@@ -394,13 +394,14 @@ describe('theme vars in a stylesheet layer (issue #75)', () => {
   });
 
   it('the built-in themes each get their own layer, with color-scheme from the theme scheme (issues #164, #223, #226)', () => {
-    // A theme name is not a CSS value: ocean and terracotta
-    // are dark schemes (ocean in #223, terracotta in #226),
-    // so their layers declare color-scheme: dark, while rose
-    // is a light scheme — the UA surfaces match the scheme,
-    // not the name. The fallbacks are the theme's own palette.
+    // A theme name is not a CSS value: terracotta is a dark
+    // scheme (in #226), so its layer declares color-scheme:
+    // dark, while ocean (light again in #227, from Samir's
+    // photo) and rose are light schemes — the UA surfaces
+    // match the scheme, not the name. The fallbacks are the
+    // theme's own palette.
     const palettes = {
-      ocean: { bg: '#0E2E28', accent: '#7FC8B8', scheme: 'dark' },
+      ocean: { bg: '#A9DCD8', accent: '#005A7A', scheme: 'light' },
       rose: { bg: '#FCEEF1', accent: '#A62B4F', scheme: 'light' },
       terracotta: { bg: '#3A2413', accent: '#E8A06B', scheme: 'dark' },
     } as const;

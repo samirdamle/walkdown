@@ -16,7 +16,7 @@
     "Formulas are written in vw/vh for the full-screen case; the renderer MUST use container query units (cqw/cqh) when the deck is embedded in a page, card or iframe (design-policies \u00a70, spec \u00a77.2). Read vw as 1% of container width and vh as 1% of container height throughout.",
     "A dash (\u2014) in \u00a78 means the bound does not apply; it is null here.",
     "The 'title factor' and 'count factor' in the font preferred formulas are defined in design-policies \u00a72 (panel-count factors 1.00 / 0.92 / 0.84 / 0.78, gentler title factors). The layout engine applies them before clamping.",
-    "Built-in themes (issues #164, #223, #226): `ocean`, `rose`, `terracotta` are Proposal themes — their palettes are proposed, not settled by Samir. Ocean went dark and forest became rose in the #223 rework (Samir's verdict: ocean and forest differed too little); sunset was renamed terracotta; terracotta went dark and monospaced in the #226 rework (Samir's refinement). Every text ratio below was verified by computation (a WCAG contrast function cross-checked against the six recorded light/dark ratios, which it reproduces exactly): ink 12.3/9.4/13.3:1 on bg (AAA), muted 8.0/5.0/8.3:1 (AAA/AA/AAA), accent 7.5/6.1/6.7:1 (AAA/AA/AAA), thumb 3.4/3.8/3.4:1 (non-text \u22653:1). The `themes` array is the theme list: the generator emits one COLORS entry per theme, in that order, and fails loudly if any colour token lacks a value for any listed theme."
+    "Built-in themes (issues #164, #223, #226, #227): `ocean`, `rose`, `terracotta` are Proposal themes — their palettes are proposed, not settled by Samir. Ocean went dark and forest became rose in the #223 rework (Samir's verdict: ocean and forest differed too little); sunset was renamed terracotta; terracotta went dark and monospaced in the #226 rework (Samir's refinement); ocean was re-derived from Samir's photo of turquoise shallows and white sand in the #227 rework and went light again (issue #227). Every text ratio below was verified by computation (a WCAG contrast function cross-checked against the six recorded light/dark ratios, which it reproduces exactly): ink 8.0/9.4/13.3:1 on bg (AAA), muted 5.3/5.0/8.3:1 (AA/AA/AAA), accent 5.1/6.1/6.7:1 (AA/AA/AAA), thumb 4.6/3.8/3.4:1 (non-text \u22653:1). The `themes` array is the theme list: the generator emits one COLORS entry per theme, in that order, and fails loudly if any colour token lacks a value for any listed theme."
   ],
   "opt_in_themes": [
     {
@@ -49,8 +49,8 @@
     },
     {
       "name": "ocean",
-      "notes": "Proposal theme (issues #164, #223). Dark ocean-green background, dark panels, very light blue ink, seafoam accent — reworked 2026-12-05 (issue #223): Samir's verdict was that ocean and forest differed too little, so ocean went dark. The demo deck's theme.",
-      "scheme": "dark",
+      "notes": "Proposal theme (issues #164, #223, #227). Pale aqua background, sand-white panels, deep ocean-navy ink, deep ocean-blue accent — reworked 2026-12-05 (issue #227): Samir's photo of turquoise shallows and white sand; ocean went light again, its colours taken from the photo (sampled medians: deep ocean #027AB3, turquoise shallows #63C1C9, pale aqua #B1D5D5, sand #E5D8CF). The demo deck's theme.",
+      "scheme": "light",
       "status": "proposal"
     },
     {
@@ -686,7 +686,7 @@
       "values": {
         "dark": "#18181C",
         "light": "#FAFAF7",
-        "ocean": "#0E2E28",
+        "ocean": "#A9DCD8",
         "rose": "#FCEEF1",
         "terracotta": "#3A2413"
       }
@@ -710,7 +710,7 @@
       "values": {
         "dark": "#202024",
         "light": "#FFFFFF",
-        "ocean": "#163B32",
+        "ocean": "#FBF8F0",
         "rose": "#FFFFFF",
         "terracotta": "#4A2C16"
       }
@@ -729,7 +729,7 @@
         },
         "ocean": {
           "against": "--wd-color-bg",
-          "ratio": "12.3:1",
+          "ratio": "8.0:1",
           "wcag": "AAA"
         },
         "rose": {
@@ -761,7 +761,7 @@
       "values": {
         "dark": "#F5F5F0",
         "light": "#1B1B18",
-        "ocean": "#D9EFFF",
+        "ocean": "#003B52",
         "rose": "#6E2440",
         "terracotta": "#FFF3E0"
       }
@@ -780,8 +780,8 @@
         },
         "ocean": {
           "against": "--wd-color-bg",
-          "ratio": "8.0:1",
-          "wcag": "AAA"
+          "ratio": "5.3:1",
+          "wcag": "AA"
         },
         "rose": {
           "against": "--wd-color-bg",
@@ -814,7 +814,7 @@
       "values": {
         "dark": "#A9A9A0",
         "light": "#5C5C57",
-        "ocean": "#A9C6C0",
+        "ocean": "#2F565E",
         "rose": "#8A5A6B",
         "terracotta": "#D8BFA6"
       }
@@ -838,7 +838,7 @@
       "values": {
         "dark": "#2E2E33",
         "light": "#E5E5DF",
-        "ocean": "#2E5D50",
+        "ocean": "#8CCBC5",
         "rose": "#A8576F",
         "terracotta": "#6B4A2E"
       }
@@ -881,8 +881,8 @@
         },
         "ocean": {
           "against": "--wd-color-bg",
-          "ratio": "7.5:1",
-          "wcag": "AAA"
+          "ratio": "5.1:1",
+          "wcag": "AA"
         },
         "rose": {
           "against": "--wd-color-bg",
@@ -902,7 +902,7 @@
       "max": null,
       "min": null,
       "name": "--wd-color-accent",
-      "notes": "One accent per theme: ocean green #2E7D6B in light, seafoam #7FC8B8 in dark and ocean, rose #A62B4F in rose, terracotta #E8A06B in terracotta. Each theme's accent is its single accent colour.",
+      "notes": "One accent per theme: ocean green #2E7D6B in light, seafoam #7FC8B8 in dark, deep ocean blue #005A7A in ocean, rose #A62B4F in rose, terracotta #E8A06B in terracotta. Each theme's accent is its single accent colour.",
       "preferred": null,
       "property": "Accent (one accent only)",
       "settled_date": "2026-11-26",
@@ -914,7 +914,7 @@
       "values": {
         "dark": "#7FC8B8",
         "light": "#2E7D6B",
-        "ocean": "#7FC8B8",
+        "ocean": "#005A7A",
         "rose": "#A62B4F",
         "terracotta": "#E8A06B"
       }
@@ -933,7 +933,7 @@
         },
         "ocean": {
           "against": "--wd-color-bg",
-          "ratio": "3.4:1",
+          "ratio": "4.6:1",
           "wcag": "non-text ≥3:1"
         },
         "rose": {
@@ -953,7 +953,7 @@
       "max": null,
       "min": null,
       "name": "--wd-color-thumb",
-      "notes": "Scrollbar thumb (issue #80, F9). Same mid-grey in both themes: the thumb must clear 3:1 against BOTH backgrounds in either theme — a light deck shows dark screens (deck .dark background #18181C) as well as light ones — and #7A7A7A is the maximin: 4.10:1 on the light background, 4.12:1 on the dark background. The issue's suggested color-mix (ink 40% over transparent) was rejected: 2.48:1 on light, and 1.01:1 on a dark screen in a light deck (a regression from today's 14.0:1). The three Proposal palettes reuse #7A7A7A: 3.4:1 on ocean, 3.8:1 on rose, 3.4:1 on terracotta — all clear 3:1.",
+      "notes": "Scrollbar thumb (issue #80, F9). Same mid-grey in both themes: the thumb must clear 3:1 against BOTH backgrounds in either theme — a light deck shows dark screens (deck .dark background #18181C) as well as light ones — and #7A7A7A is the maximin: 4.10:1 on the light background, 4.12:1 on the dark background. The issue's suggested color-mix (ink 40% over transparent) was rejected: 2.48:1 on light, and 1.01:1 on a dark screen in a light deck (a regression from today's 14.0:1). Rose and terracotta reuse #7A7A7A (3.8:1 on rose, 3.4:1 on terracotta); ocean uses #5A5A5A (4.6:1) — the standard grey fails on ocean’s pale aqua background at 2.8:1 (issue #227). All clear 3:1.",
       "preferred": null,
       "property": "Scrollbar thumb",
       "settled_date": null,
@@ -965,7 +965,7 @@
       "values": {
         "dark": "#7A7A7A",
         "light": "#7A7A7A",
-        "ocean": "#7A7A7A",
+        "ocean": "#5A5A5A",
         "rose": "#7A7A7A",
         "terracotta": "#7A7A7A"
       }

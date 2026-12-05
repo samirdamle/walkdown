@@ -170,13 +170,13 @@ export const COLORS: Record<Theme, ColorSet> = {
   },
   // PROPOSAL — theme "ocean"
   ocean: {
-    bg: "#0E2E28",
-    panel: "#163B32",
-    ink: "#D9EFFF", // 12.3:1 on bg — AAA
-    muted: "#A9C6C0", // 8.0:1 on bg — AAA
-    border: "#2E5D50",
-    accent: "#7FC8B8", // 7.5:1 on bg — AAA
-    thumb: "#7A7A7A", // 3.4:1 on bg — non-text ≥3:1; PROPOSAL
+    bg: "#A9DCD8",
+    panel: "#FBF8F0",
+    ink: "#003B52", // 8.0:1 on bg — AAA
+    muted: "#2F565E", // 5.3:1 on bg — AA
+    border: "#8CCBC5",
+    accent: "#005A7A", // 5.1:1 on bg — AA
+    thumb: "#5A5A5A", // 4.6:1 on bg — non-text ≥3:1; PROPOSAL
   },
   // PROPOSAL — theme "rose"
   rose: {
@@ -205,7 +205,7 @@ export const THEMES: readonly Theme[] = ["light", "dark", "ocean", "rose", "terr
 export const THEME_SCHEMES: Record<Theme, 'light' | 'dark'> = {
   light: "light",
   dark: "dark",
-  ocean: "dark",
+  ocean: "light",
   rose: "light",
   terracotta: "dark",
 };
