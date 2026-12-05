@@ -301,4 +301,37 @@ describe('one token source', () => {
       expect(ratio(c.thumb, c.bg), `${theme} thumb on bg`).toBeGreaterThanOrEqual(3);
     }
   });
+
+  it('the three Proposal palettes recompute to their recorded ratios (issue #215)', () => {
+    // The AA test above only bounds the ratios; this one pins
+    // the exact recorded values for ocean / forest / sunset, so
+    // the numbers the demo deck quotes — and the PR body tables
+    // — are the computed ones, not copy. Same WCAG 2.x relative
+    // luminance as the AA test (kept local so each test stands
+    // alone).
+    const luminance = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+    };
+    const ratio = (fg: string, bg: string): number => {
+      const hi = Math.max(luminance(fg), luminance(bg));
+      const lo = Math.min(luminance(fg), luminance(bg));
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const expected: Record<string, { ink: number; accent: number; muted: number }> = {
+      ocean: { ink: 15.9, accent: 4.6, muted: 6.5 },
+      forest: { ink: 15.9, accent: 4.7, muted: 6.8 },
+      sunset: { ink: 15.8, accent: 6.5, muted: 6.9 },
+    };
+    for (const theme of PROPOSAL_THEMES) {
+      const c = COLORS[theme];
+      const e = expected[theme];
+      expect(ratio(c.ink, c.bg), `${theme} ink on bg`).toBeCloseTo(e?.ink ?? 0, 1);
+      expect(ratio(c.accent, c.bg), `${theme} accent on bg`).toBeCloseTo(e?.accent ?? 0, 1);
+      expect(ratio(c.muted, c.bg), `${theme} muted on bg`).toBeCloseTo(e?.muted ?? 0, 1);
+    }
+  });
 });
