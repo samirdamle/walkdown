@@ -257,6 +257,40 @@ defaults:
 - This one carries its own class — `class: highlight` on the bullet itself — and wins: it is bright, with an accent edge, while its neighbours stay dim. <!-- class: highlight -->
 - A per-panel class never leaks: the panels around it are unchanged — the class lives on this card only.
 
+---
+
+<!-- section: Themes -->
+
+# Three palettes, still proposals
+
+- `light` and `dark` are settled — the palettes this deck has used since November.
+- `ocean`, `forest` and `sunset` are proposals: same ink, same white panels, a different mood each — and nobody has settled them yet, because until now only ocean was visible.
+- Preview them live: [ocean](?theme=ocean), [forest](?theme=forest), [sunset](?theme=sunset) — one tap each, the whole deck re-paints in that palette.
+
+---
+
+# Ocean
+
+- Background `#F2F7F5`, panels `#FFFFFF`, ink `#1B1B18` — this deck's theme, the palette the demo opens in.
+- Muted `#4F5B57`, border `#D8E3DE`, accent `#2E7D6B` ocean green.
+- Contrast on the background: ink 15.9:1, accent 4.6:1, muted 6.5:1 — all AA. [Preview ocean](?theme=ocean).
+
+---
+
+# Forest
+
+- Background `#F3F7F0`, panels `#FFFFFF`, ink `#1B1B18` — a pale leaf background with a forest-green accent.
+- Muted `#51584A`, border `#DCE3D2`, accent `#2E7D32` forest green.
+- Contrast on the background: ink 15.9:1, accent 4.7:1, muted 6.8:1 — all AA. [Preview forest](?theme=forest).
+
+---
+
+# Sunset
+
+- Background `#FBF4EC`, panels `#FFFFFF`, ink `#1B1B18` — a pale peach background with a terracotta accent.
+- Muted `#5D5347`, border `#EADFCE`, accent `#92400E` terracotta.
+- Contrast on the background: ink 15.8:1, accent 6.5:1, muted 6.9:1 — all AA. [Preview sunset](?theme=sunset).
+
 ```css
 /* Open Sans is this deck's default font — deck-scoped, not the
    renderer default (the renderer stays on its system stack).

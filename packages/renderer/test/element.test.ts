@@ -112,14 +112,14 @@ afterEach(() => {
 });
 
 describe('<walkdown-deck> with the sample deck', () => {
-  it('renders 22 screens / 74 steps, starting at the hero', () => {
+  it('renders 26 screens / 86 steps, starting at the hero', () => {
     const el = createDeck(SAMPLE_DECK);
-    expect(el.screens).toHaveLength(22);
-    expect(el.stepsTotal).toBe(74);
+    expect(el.screens).toHaveLength(26);
+    expect(el.stepsTotal).toBe(86);
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('Walkdown');
     expect(screenEl(el).classList.contains('wd-screen--hero')).toBe(true);
-    expect(progressText(el)).toBe('1 / 74');
+    expect(progressText(el)).toBe('1 / 86');
   });
 
   it('the smallest deck screen is not hero-centred (3 panels, code block full width)', () => {
@@ -428,15 +428,15 @@ describe('<walkdown-deck> with the sample deck', () => {
     el.prev();
     expect(el.state.screenIndex).toBe(0);
     expect(el.state.stepIndex).toBe(0);
-    for (let i = 0; i < 73; i++) el.next();
-    expect(el.state.screenIndex).toBe(21);
+    for (let i = 0; i < 85; i++) el.next();
+    expect(el.state.screenIndex).toBe(25);
     expect(el.state.stepIndex).toBe(2); // last screen has 3 panels, all stepped
     el.next();
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     el.goToStart();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     el.goToEnd();
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     expect(el.state.stepIndex).toBe(2);
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(false);
   });
@@ -452,7 +452,7 @@ describe('<walkdown-deck> with the sample deck', () => {
     key(el, ' ');
     expect(el.state.screenIndex).toBe(1);
     key(el, 'End');
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     key(el, 'Home');
     expect(el.state.screenIndex).toBe(0);
     key(el, '+');
@@ -473,7 +473,7 @@ describe('<walkdown-deck> with the sample deck', () => {
   it('clamps an out-of-range deep link to the last step', () => {
     window.location.hash = '#/99/99';
     const el = createDeck(SAMPLE_DECK);
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     expect(el.state.stepIndex).toBe(2);
   });
 
@@ -529,7 +529,7 @@ describe('Start over button and zoom-in effect', () => {
     restart.click();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(true);
-    expect(progressText(el)).toBe('1 / 74');
+    expect(progressText(el)).toBe('1 / 86');
   });
 
   it('the Start over button is a native keyboard-operable button', () => {
@@ -1198,7 +1198,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     const el = createDeck(SAMPLE_DECK);
     el.setContainerSize(390, 844);
     expect(varOf(el, '--wd-font-body')).toBe('42.6px');
-    expect(progressText(el)).toBe('1 / 74');
+    expect(progressText(el)).toBe('1 / 86');
   });
 
   it('a heading caps the fit on a generic screen, not just a hero (issue #178)', () => {
@@ -1660,6 +1660,7 @@ describe('navigation menu (§6.6)', () => {
       'Walking',
       'Customize',
       'Examples',
+      'Themes',
       'Last screen',
     ]);
     for (const item of menuItems(el)) {
@@ -1728,7 +1729,7 @@ describe('navigation menu (§6.6)', () => {
     expect(menu(el).hidden).toBe(true);
     indicator(el).click();
     menuItems(el).find((b) => b.textContent === 'Last screen')?.click();
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     expect(el.state.stepIndex).toBe(2);
     expect(menu(el).hidden).toBe(true);
   });
@@ -1817,12 +1818,12 @@ describe('navigation menu (§6.6)', () => {
     indicator(el).click();
     menuKey(el, 'Home');
     const seen: string[] = [];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 8; i++) {
       seen.push(shadowActive(el)?.textContent ?? '');
       menuKey(el, 'ArrowDown');
     }
-    expect(seen).toEqual(['First screen', 'Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Last screen']);
-    // After the seventh ArrowDown focus wrapped to the first item;
+    expect(seen).toEqual(['First screen', 'Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes', 'Last screen']);
+    // After the eighth ArrowDown focus wrapped to the first item;
     // ArrowUp from there lands back on the last.
     expect(shadowActive(el)?.textContent).toBe('First screen');
     menuKey(el, 'ArrowUp');
@@ -1991,9 +1992,9 @@ describe('step-count indicator name (§6.6, issue #82)', () => {
     const btn = indicator(el);
     // No aria-label: the name comes from the button's content, so it
     // is exactly the visible text — a voice-control user saying
-    // "click 1 / 74" matches it (WCAG 2.5.3 Label in Name).
+    // "click 1 / 86" matches it (WCAG 2.5.3 Label in Name).
     expect(btn.hasAttribute('aria-label')).toBe(false);
-    expect(btn.textContent).toBe('1 / 74');
+    expect(btn.textContent).toBe('1 / 86');
     // jsdom does not compute accessible names, so the name is pinned
     // at the mechanism level: no label override + content IS the
     // visible text. The computed name itself wants a live check
@@ -2001,17 +2002,17 @@ describe('step-count indicator name (§6.6, issue #82)', () => {
     expect(btn.getAttribute('aria-describedby')).toBe('wd-progress-desc');
     const desc = description(el);
     expect(desc.classList.contains('wd-visually-hidden')).toBe(true);
-    expect(desc.textContent).toBe('Step 1 of 74. Activate to jump to a screen.');
+    expect(desc.textContent).toBe('Step 1 of 86. Activate to jump to a screen.');
   });
 
   it('the description follows the step as the deck walks', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'ArrowRight');
-    expect(progressText(el)).toBe('2 / 74');
-    expect(description(el).textContent).toBe('Step 2 of 74. Activate to jump to a screen.');
+    expect(progressText(el)).toBe('2 / 86');
+    expect(description(el).textContent).toBe('Step 2 of 86. Activate to jump to a screen.');
     el.jumpTo(14);
-    expect(progressText(el)).toBe('52 / 74');
-    expect(description(el).textContent).toBe('Step 52 of 74. Activate to jump to a screen.');
+    expect(progressText(el)).toBe('52 / 86');
+    expect(description(el).textContent).toBe('Step 52 of 86. Activate to jump to a screen.');
   });
 
   it('an empty deck clears the count and the description', () => {
@@ -2320,12 +2321,12 @@ describe('Space activates the focused control (§6.1, issue #73)', () => {
   it('Space on Start over does not go Next; clicking it restarts', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'End');
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     const btn = restartBtn(el);
     btn.focus();
     const ev = spaceOn(btn);
     expect(ev.defaultPrevented).toBe(false);
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     btn.click();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
@@ -2489,7 +2490,7 @@ describe('idle auto-hide (§6.5, issue #77) and hidden by default (issue #169)',
     // The hero has one step, so the tap walks to screen 2.
     expect(el.state.screenIndex).toBe(1);
     expect(isIdle(el)).toBe(true);
-    expect(progressText(el)).toBe('2 / 74');
+    expect(progressText(el)).toBe('2 / 86');
   });
 
   it('idle hide/show transitions never re-run layout (issue #203)', () => {
@@ -3493,14 +3494,17 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(ov.getAttribute('aria-label')).toBe('Overview');
     key(el, 'o');
     expect(ov.hidden).toBe(false);
-    expect(tiles(el)).toHaveLength(22);
+    expect(tiles(el)).toHaveLength(26);
     expect(tileTitle(el, 0)).toBe('Walkdown');
     expect(tileTitle(el, 3)).toBe('Bullets become panels');
     expect(tileTitle(el, 17)).toBe('A video, right here');
     expect(tileTitle(el, 21)).toBe('One panel, standing out');
+    expect(tileTitle(el, 22)).toBe('Three palettes, still proposals');
+    expect(tileTitle(el, 25)).toBe('Sunset');
     expect(tileSection(el, 0)).toBe('Intro');
     expect(tileSection(el, 9)).toBe('Customize');
     expect(tileSection(el, 15)).toBe('Examples');
+    expect(tileSection(el, 22)).toBe('Themes');
     // The number is the screen's 1-based position.
     expect(tiles(el)[0]?.querySelector('.wd-overview-tile-number')?.textContent).toBe('1');
     expect(tiles(el)[21]?.querySelector('.wd-overview-tile-number')?.textContent).toBe('22');
@@ -3576,7 +3580,7 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(shadowActive(el)).toBe(tiles(el)[3]);
     // Home/End jump to the first/last tile.
     gridKey(el, 'End');
-    expect(shadowActive(el)).toBe(tiles(el)[21]);
+    expect(shadowActive(el)).toBe(tiles(el)[25]);
     gridKey(el, 'Home');
     expect(shadowActive(el)).toBe(tiles(el)[0]);
     // PageDown/PageUp move one visible page (4 columns × 2
@@ -3714,7 +3718,7 @@ describe('overview grid (§6.10, issue #171)', () => {
   it('the grid survives a deck load, rebuilt for the new deck', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'o');
-    expect(tiles(el)).toHaveLength(22);
+    expect(tiles(el)).toHaveLength(26);
     el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
     expect(overview(el).hidden).toBe(false);
     expect(tiles(el)).toHaveLength(2);
@@ -4184,7 +4188,7 @@ describe('jump by number (§6.11, issue #172)', () => {
     const el = createDeck(SAMPLE_DECK);
     typeDigits(el, '99');
     key(el, 'Enter');
-    expect(el.state.screenIndex).toBe(21);
+    expect(el.state.screenIndex).toBe(25);
     expect(el.state.stepIndex).toBe(0);
     typeDigits(el, '0');
     key(el, 'Enter');
@@ -4456,7 +4460,7 @@ describe('host focus delegates to the screen region (§6.1, issue #81)', () => {
     expect(firstFocusable(el)).toBe(screen);
     expect(screen.tabIndex).toBe(0);
     expect(screen.getAttribute('role')).toBe('region');
-    expect(screen.getAttribute('aria-label')?.startsWith('Screen 1 of 22')).toBe(true);
+    expect(screen.getAttribute('aria-label')?.startsWith('Screen 1 of 26')).toBe(true);
   });
 
   it('the screen region carries no aria-roledescription — it announces as "region", never "presentation" (§6.1, issue #91)', () => {
@@ -4685,7 +4689,7 @@ describe('presenter view (§6.7, issue #162)', () => {
     expect(el.openPresenter(PRESENTER_PAGE)).toBeNull();
     expect(el.presenterChannelName).toBeNull();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
-    expect(progressText(el)).toBe('1 / 74');
+    expect(progressText(el)).toBe('1 / 86');
   });
 
   it('local navigation broadcasts a state message to the presenter window', () => {
@@ -4741,7 +4745,7 @@ describe('presenter view (§6.7, issue #162)', () => {
     // applies the state: the joined element now shows the deck.
     joined.loadDeck(detail.deck as never);
     joined.applyRemoteState(detail.state as never);
-    expect(joined.screens).toHaveLength(22);
+    expect(joined.screens).toHaveLength(26);
     expect(joined.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
 
