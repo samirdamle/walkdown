@@ -52,12 +52,16 @@ verified by computation and match exactly.
   muted was 2.63:1),
   border `#2E2E33`, accent ocean green (seafoam) `#7FC8B8` (9.2:1, AAA).
 - **Colours, ocean / rose / terracotta (Proposal, issues #164,
-  #223, #226 — Samir has not settled these palettes).** Ocean is a
-  dark-scheme palette: dark ocean-green background `#0E2E28`,
-  dark panels `#163B32`, very light blue ink `#D9EFFF`
-  (12.3:1 on bg, AAA), muted `#A9C6C0` (8.0:1 on bg, AAA),
-  border `#2E5D50`, accent seafoam `#7FC8B8` (6.4:1 on panel,
-  7.5:1 on bg, AAA). Rose is a light-scheme palette: white
+  #223, #226, #227 — Samir has not settled these palettes).** Ocean is a
+  light-scheme palette (issue #227): pale aqua background `#A9DCD8`,
+  sand-white panels `#FBF8F0`, deep ocean-navy ink `#003B52`
+  (8.0:1 on bg, AAA; 11.3:1 on panel), muted `#2F565E` (5.3:1 on bg, AA;
+  7.6:1 on panel), border `#8CCBC5`, accent deep ocean blue `#005A7A`
+  (7.2:1 on panel, 5.1:1 on bg, AA) — its colours taken from Samir's
+  photo of turquoise shallows and white sand (sampled medians: deep
+  ocean `#027AB3`, turquoise `#63C1C9`, pale aqua `#B1D5D5`, sand
+  `#E5D8CF`); the sampled `#027AB3` was rejected as the accent at
+  3.1:1 on this background. Rose is a light-scheme palette: white
   panels, a pale pink background, a tinted muted and border,
   and one accent. Rose: background `#FCEEF1`, ink `#6E2440`
   (9.4:1 on bg, AAA), muted `#8A5A6B` (5.0:1 on bg, AA),
@@ -68,8 +72,10 @@ verified by computation and match exactly.
   11.5:1 on panel, AAA), muted `#D8BFA6` (8.3:1 on bg, 7.2:1
   on panel, AAA), border `#6B4A2E`, accent light terracotta
   `#E8A06B` (5.8:1 on panel, 6.7:1 on bg, AAA). The scrollbar
-  thumb stays `#7A7A7A` in all three (3.4:1 on ocean, 3.8:1
-  on rose, 3.4:1 on terracotta — non-text ≥3:1). The ratios
+  thumb stays `#7A7A7A` in rose and terracotta (3.8:1 on rose, 3.4:1
+  on terracotta); ocean uses `#5A5A5A` (4.6:1) — the standard grey
+  fails on ocean's pale aqua background at 2.8:1 (issue #227). All
+  clear the non-text 3:1 bar. The ratios
   are computed from the token values, not asserted as strings
   — `tokens.test.ts` recomputes the WCAG ratios for every
   theme. The demo deck renders in `ocean` (frontmatter
@@ -96,7 +102,7 @@ verified by computation and match exactly.
   clear 3:1 against both backgrounds in either theme (a light
   deck shows dark screens); `#7A7A7A` is the maximin grey.
 - **One accent per theme:** ocean green `#2E7D6B` in light,
-  seafoam `#7FC8B8` in dark and ocean, rose `#A62B4F` in rose,
+  seafoam `#7FC8B8` in dark, deep ocean blue `#005A7A` in ocean, rose `#A62B4F` in rose,
   terracotta `#E8A06B` in terracotta.
 - **Fraunces titles is an opt-in theme.** Its body half (Inter)
   is now the default theme (Samir, 2026-11-27); opting in only

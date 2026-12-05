@@ -175,14 +175,15 @@ stylesheets:
 ```
 
 - `theme` picks one of the built-in palettes (issues #164,
-  #223, #226). `light` is the default. `dark` is the dark palette.
-  `ocean` and `terracotta` are dark-scheme palettes — ocean a
-  dark ocean-green background with a very light blue font,
-  terracotta a dark orange-brown background with a light cream
-  font in monospace (body and title both render in the
-  monospace stack, issue #226) — and `rose` is a light-scheme
-  palette with 2px panel borders (issue #226); all three are
-  PROPOSAL: Samir has not settled them. Each theme is a token
+  #223, #226, #227). `light` is the default. `dark` is the dark palette.
+  `ocean` is a light-scheme palette — a pale aqua background
+  with a deep ocean-navy font, its colours taken from Samir's
+  photo of turquoise shallows and white sand (issue #227) —
+  and `rose` is a light-scheme palette with 2px panel borders
+  (issue #226); `terracotta` is a dark-scheme palette — a dark
+  orange-brown background with a light cream font in monospace
+  (body and title both render in the monospace stack, issue
+  #226). All three are PROPOSAL: Samir has not settled them. Each theme is a token
   set (background / panel / ink / muted / border / accent,
   plus its font stacks and its panel border width) from
   `policies/design-tokens.json`; the generator fails loudly if
@@ -192,7 +193,7 @@ stylesheets:
   passes AA on the pairs that matter — ink and accent on panel
   and on background, muted on background — computed from the
   token values, not asserted as strings (the test recomputes
-  the WCAG ratios): ocean 12.3 / 7.5 ink / accent on bg,
+  the WCAG ratios): ocean 8.0 / 5.1 ink / accent on bg,
   rose 9.4 / 6.1, terracotta 13.3 / 6.7. A `theme:` value that is
   not a built-in name MUST be ignored (the default `light`
   applies) and MUST NOT be an error (§3.3). A theme composes
@@ -2149,9 +2150,9 @@ In load / application order, most deck-specific last:
   sets `color-scheme` on `.wd-deck`, so UA surfaces inside
   the deck (scrollbars, form controls, canvas) match the theme
   the deck chose. The value is the theme's *scheme*, not its
-  name: `light` and the light-scheme theme (`rose`) declare
-  `color-scheme: light`; `dark` and the dark-scheme themes
-  (`ocean`, `terracotta`) declare `color-scheme: dark`. This is NOT automatic
+  name: `light` and the light-scheme themes (`ocean`, `rose`) declare
+  `color-scheme: light`; `dark` and the dark-scheme theme
+  (`terracotta`) declare `color-scheme: dark`. This is NOT automatic
   `prefers-color-scheme` switching — the value follows the
   deck's explicit `theme` (§2.1), never the system
   preference. The demo page likewise declares

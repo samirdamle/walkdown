@@ -654,16 +654,17 @@ describe('zoom and layout', () => {
 });
 
 describe('themes and stylesheets', () => {
-  it('the sample deck renders in its ocean theme (issues #164, #223)', () => {
+  it('the sample deck renders in its ocean theme (issues #164, #223, #227)', () => {
     // The demo deck's frontmatter is `theme: ocean`: the whole
-    // deck renders in the ocean palette — dark ocean green
-    // since #223, with a very light blue font and the seafoam
-    // accent. The background is what tells it apart from light.
+    // deck renders in the ocean palette — pale aqua shallows
+    // and white sand since #227, with a deep ocean-navy font
+    // and the deep ocean-blue accent. The background is what
+    // tells it apart from light.
     const el = createDeck(SAMPLE_DECK);
-    expect(themeVarOf(el, '--wd-color-bg')).toBe('#0E2E28');
-    expect(themeVarOf(el, '--wd-color-panel')).toBe('#163B32');
-    expect(themeVarOf(el, '--wd-color-ink')).toBe('#D9EFFF');
-    expect(themeVarOf(el, '--wd-color-accent')).toBe('#7FC8B8');
+    expect(themeVarOf(el, '--wd-color-bg')).toBe('#A9DCD8');
+    expect(themeVarOf(el, '--wd-color-panel')).toBe('#FBF8F0');
+    expect(themeVarOf(el, '--wd-color-ink')).toBe('#003B52');
+    expect(themeVarOf(el, '--wd-color-accent')).toBe('#005A7A');
     expect(themeVarOf(el, '--wd-font-family-title')).toContain('Inter');
     expect(themeVarOf(el, '--wd-font-family-body')).toContain('Inter');
   });
@@ -825,13 +826,15 @@ describe('themes and stylesheets', () => {
     expect(themeVarOf(el, '--wd-color-bg')).toBe('#18181C');
   });
 
-  it('switches to each built-in theme from frontmatter theme: (issues #164, #223, #226)', () => {
+  it('switches to each built-in theme from frontmatter theme: (issues #164, #223, #226, #227)', () => {
     // Reworked in #223: ocean went dark (dark panels, very
     // light blue ink), forest became rose, sunset was renamed
     // terracotta (brown ink). Refined in #226: terracotta went
     // dark (dark panels, light cream ink) and monospaced.
+    // Reworked in #227: ocean went light again (pale aqua
+    // background, sand panels, deep navy ink), from Samir's photo.
     const palettes = {
-      ocean: { bg: '#0E2E28', panel: '#163B32', ink: '#D9EFFF', accent: '#7FC8B8' },
+      ocean: { bg: '#A9DCD8', panel: '#FBF8F0', ink: '#003B52', accent: '#005A7A' },
       rose: { bg: '#FCEEF1', panel: '#FFFFFF', ink: '#6E2440', accent: '#A62B4F' },
       terracotta: { bg: '#3A2413', panel: '#4A2C16', ink: '#FFF3E0', accent: '#E8A06B' },
     } as const;
@@ -868,16 +871,17 @@ describe('themes and stylesheets', () => {
     // deck theme layer still carries the ocean fallbacks, and the
     // static dark-panel rule still pins the dark literals — the
     // class is not the deck theme, even now that ocean itself
-    // is dark (issue #223): the wiring is what this pins, not
-    // the palettes coinciding.
+    // is light again (issue #227): the wiring is what this pins,
+    // not the palettes coinciding — and since ocean is light, a
+    // dark screen under it is visibly distinct.
     // jsdom does not compute shadow-DOM stylesheet rules, so the
     // rendered dark panels themselves want a live-demo check;
     // what a test can pin is the wiring.
     const el = createDeck(SAMPLE_DECK);
     el.jumpTo(9);
     expect(screenEl(el).classList.contains('dark')).toBe(true);
-    expect(themeVarOf(el, '--wd-color-bg')).toBe('#0E2E28');
-    expect(themeVarOf(el, '--wd-color-accent')).toBe('#7FC8B8');
+    expect(themeVarOf(el, '--wd-color-bg')).toBe('#A9DCD8');
+    expect(themeVarOf(el, '--wd-color-accent')).toBe('#005A7A');
   });
 
   it('loads the external stylesheet into the Shadow DOM, in order', async () => {

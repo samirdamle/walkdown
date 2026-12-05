@@ -186,10 +186,11 @@ describe('one token source', () => {
       light: { bg: '#FAFAF7', panel: '#FFFFFF', ink: '#1B1B18', muted: '#5C5C57', border: '#E5E5DF', accent: '#2E7D6B', thumb: '#7A7A7A' },
       dark: { bg: '#18181C', panel: '#202024', ink: '#F5F5F0', muted: '#A9A9A0', border: '#2E2E33', accent: '#7FC8B8', thumb: '#7A7A7A' },
       // Proposal themes (issue #164, reworked issue #223, refined
-      // issue #226): a dark ocean, a light rose, a dark terracotta
-      // — white panels except ocean and terracotta, each with its
-      // own ink, a tinted muted and border, and one accent each.
-      ocean: { bg: '#0E2E28', panel: '#163B32', ink: '#D9EFFF', muted: '#A9C6C0', border: '#2E5D50', accent: '#7FC8B8', thumb: '#7A7A7A' },
+      // issue #226, reworked issue #227): a light ocean (from
+      // Samir's photo), a light rose, a dark terracotta — white
+      // panels except terracotta, each with its own ink, a tinted
+      // muted and border, and one accent each.
+      ocean: { bg: '#A9DCD8', panel: '#FBF8F0', ink: '#003B52', muted: '#2F565E', border: '#8CCBC5', accent: '#005A7A', thumb: '#5A5A5A' },
       rose: { bg: '#FCEEF1', panel: '#FFFFFF', ink: '#6E2440', muted: '#8A5A6B', border: '#A8576F', accent: '#A62B4F', thumb: '#7A7A7A' },
       terracotta: { bg: '#3A2413', panel: '#4A2C16', ink: '#FFF3E0', muted: '#D8BFA6', border: '#6B4A2E', accent: '#E8A06B', thumb: '#7A7A7A' },
     });
@@ -262,12 +263,13 @@ describe('one token source', () => {
     // here without the JSON fails the drift test above.
     expect(THEMES).toEqual(['light', 'dark', 'ocean', 'rose', 'terracotta']);
     expect(Object.keys(COLORS)).toEqual([...THEMES]);
-    expect(THEME_SCHEMES).toEqual({ light: 'light', dark: 'dark', ocean: 'dark', rose: 'light', terracotta: 'dark' });
+    expect(THEME_SCHEMES).toEqual({ light: 'light', dark: 'dark', ocean: 'light', rose: 'light', terracotta: 'dark' });
     // Only light and dark are settled: the three new palettes
     // are proposals Samir has not settled (issue #164, reworked
     // issue #223 — ocean went dark, forest became rose, sunset
     // was renamed terracotta — refined issue #226 — terracotta
-    // went dark and monospaced).
+    // went dark and monospaced — reworked issue #227 — ocean
+    // went light again, from Samir's photo).
     expect(PROPOSAL_THEMES).toEqual(['ocean', 'rose', 'terracotta']);
     const generated = readFileSync(GENERATED_PATH, 'utf8');
     expect(generated).toContain('// PROPOSAL — theme "ocean"');
@@ -313,14 +315,15 @@ describe('one token source', () => {
     }
   });
 
-  it('the three Proposal palettes recompute to their recorded ratios (issues #215, #223, #226)', () => {
+  it('the three Proposal palettes recompute to their recorded ratios (issues #215, #223, #226, #227)', () => {
     // The AA test above only bounds the ratios; this one pins
     // the exact recorded values for ocean / rose / terracotta, so
     // the numbers the demo deck quotes — and the PR body tables
     // — are the computed ones, not copy. Same WCAG 2.x relative
     // luminance as the AA test (kept local so each test stands
     // alone). Reworked in #223: ocean went dark, forest became
-    // rose, sunset was renamed terracotta.
+    // rose, sunset was renamed terracotta. Reworked in #227:
+    // ocean went light again, from Samir's photo.
     const luminance = (hex: string): number => {
       const [r, g, b] = [1, 3, 5].map((i) => {
         const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -334,7 +337,7 @@ describe('one token source', () => {
       return (hi + 0.05) / (lo + 0.05);
     };
     const expected: Record<string, { ink: number; accent: number; muted: number }> = {
-      ocean: { ink: 12.3, accent: 7.5, muted: 8.0 },
+      ocean: { ink: 8.0, accent: 5.1, muted: 5.3 },
       rose: { ink: 9.4, accent: 6.1, muted: 5.0 },
       terracotta: { ink: 13.3, accent: 6.7, muted: 8.3 },
     };

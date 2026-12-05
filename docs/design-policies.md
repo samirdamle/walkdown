@@ -927,9 +927,11 @@ terracotta, which renders in the monospace stack, issue
 2px in rose, issue #226): per-theme values live in the JSON,
 not as §8 rows. The theme list is `light` and `dark`
 (settled) plus `ocean`, `rose` and `terracotta` — PROPOSAL
-(issues #164, #223, #226; Samir has not settled them):
-ocean and terracotta are dark schemes, rose is a light
-scheme. A theme composes
+(issues #164, #223, #226, #227; Samir has not settled them):
+terracotta is a dark scheme, ocean and rose are light
+schemes — ocean went light again in the #227 rework, its
+colours taken from Samir's photo of turquoise shallows and
+white sand. A theme composes
 with `class:` overrides: a class still wins over the theme
 for its screen, and `class: dark` always means the dark
 palette, whatever the deck theme is (spec §2.1, §11.2, §11.3).

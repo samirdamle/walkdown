@@ -350,7 +350,7 @@ describe('examples/walkdown-itself.md', () => {
     expect(screen?.classNames).toEqual([]);
   });
 
-  it('the Themes section documents the three Proposal palettes with values, ratios, and preview links (issues #215, #218, #223, #226)', () => {
+  it('the Themes section documents the three Proposal palettes with values, ratios, and preview links (issues #215, #218, #223, #226, #227)', () => {
     // Appended at the end, so every earlier screen keeps its
     // position: the section is last, with four screens.
     expect(deck.sections[5]?.title).toBe('Themes');
@@ -380,6 +380,8 @@ describe('examples/walkdown-itself.md', () => {
     expect(intro?.panels[1]?.text).toContain('rose');
     expect(intro?.panels[1]?.text).toContain('terracotta');
     // Refined in #226: terracotta is dark now, not light.
+    // Reworked in #227: ocean is light again, from Samir's photo.
+    expect(intro?.panels[1]?.text).toContain('a light ocean');
     expect(intro?.panels[1]?.text).toContain('a dark terracotta');
     expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=ocean${deepLink}">ocean</a>`);
     expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=rose${deepLink}">rose</a>`);
@@ -392,11 +394,12 @@ describe('examples/walkdown-itself.md', () => {
     // sunset was renamed terracotta — the values below are the
     // new palettes, not the #215 ones. Refined in #226:
     // terracotta went dark and monospaced, rose's panel
-    // borders went 2px.
+    // borders went 2px. Reworked in #227: ocean went light
+    // again, from Samir's photo.
     const [ocean, rose, terracotta] = [screens[23], screens[24], screens[25]];
-    expect(ocean?.panels[0]?.blocks[0]?.html).toContain('<code>#0E2E28</code>');
-    expect(ocean?.panels[1]?.blocks[0]?.html).toContain('<code>#7FC8B8</code>');
-    expect(ocean?.panels[2]?.text).toContain('ink 12.3:1, accent 7.5:1, muted 8.0:1');
+    expect(ocean?.panels[0]?.blocks[0]?.html).toContain('<code>#A9DCD8</code>');
+    expect(ocean?.panels[1]?.blocks[0]?.html).toContain('<code>#005A7A</code>');
+    expect(ocean?.panels[2]?.text).toContain('ink 8.0:1, accent 5.1:1, muted 5.3:1');
     expect(ocean?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=ocean${deepLink}">Preview ocean</a>`);
     expect(rose?.panels[0]?.blocks[0]?.html).toContain('<code>#FCEEF1</code>');
     expect(rose?.panels[1]?.blocks[0]?.html).toContain('<code>#A62B4F</code>');
