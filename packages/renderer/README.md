@@ -54,12 +54,13 @@ el.markdown = await (await fetch('deck.md')).text();
 ## Themes
 
 The deck's frontmatter `theme:` (`light` | `dark` | `ocean` |
-`forest` | `sunset`, default `light`) drives the palette; a
+`rose` | `terracotta`, default `light`) drives the palette; a
 `theme` attribute on the element overrides it. `light` and
-`dark` are settled; `ocean`, `forest` and `sunset` are
-light-scheme palettes, PROPOSAL (issue #164). The theme layer
+`dark` are settled; `ocean`, `rose` and `terracotta` are
+PROPOSAL (issues #164, #223) — ocean is a dark scheme, rose
+and terracotta are light schemes. The theme layer
 declares `color-scheme` from the theme's scheme, not its name
-— `light` for the three light-scheme themes, `dark` for dark.
+— `light` for the light-scheme themes, `dark` for dark.
 There is no automatic `prefers-color-scheme` switching in v0.1
 — the deck author chooses, explicitly.
 `prefers-reduced-motion` is honoured: no enter/exit animation

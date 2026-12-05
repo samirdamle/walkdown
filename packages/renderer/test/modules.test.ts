@@ -99,7 +99,7 @@ describe('DeckFacts (facts.ts)', () => {
     // the built-in-themes screen (issue #164) — 68, and screen
     // 21 ('One panel, standing out') 71. The Themes section
     // (issue #215) is appended after it: screen 22 has 74 steps
-    // before it, and the last screen (25, 'Sunset') 83.
+    // before it, and the last screen (25, 'Terracotta') 83.
     expect(facts.stepsBefore(19)).toBe(66);
     expect(facts.stepsBefore(20)).toBe(68);
     expect(facts.stepsBefore(21)).toBe(71);

@@ -179,12 +179,13 @@ describe('one token source', () => {
     expect(COLORS).toEqual({
       light: { bg: '#FAFAF7', panel: '#FFFFFF', ink: '#1B1B18', muted: '#5C5C57', border: '#E5E5DF', accent: '#2E7D6B', thumb: '#7A7A7A' },
       dark: { bg: '#18181C', panel: '#202024', ink: '#F5F5F0', muted: '#A9A9A0', border: '#2E2E33', accent: '#7FC8B8', thumb: '#7A7A7A' },
-      // Proposal themes (issue #164): pale tinted backgrounds,
-      // white panels, the same ink, a tinted muted and border,
-      // and one accent each.
-      ocean: { bg: '#F2F7F5', panel: '#FFFFFF', ink: '#1B1B18', muted: '#4F5B57', border: '#D8E3DE', accent: '#2E7D6B', thumb: '#7A7A7A' },
-      forest: { bg: '#F3F7F0', panel: '#FFFFFF', ink: '#1B1B18', muted: '#51584A', border: '#DCE3D2', accent: '#2E7D32', thumb: '#7A7A7A' },
-      sunset: { bg: '#FBF4EC', panel: '#FFFFFF', ink: '#1B1B18', muted: '#5D5347', border: '#EADFCE', accent: '#92400E', thumb: '#7A7A7A' },
+      // Proposal themes (issue #164, reworked issue #223): a
+      // dark ocean, a light rose, a light terracotta — white
+      // panels except ocean, each with its own ink, a tinted
+      // muted and border, and one accent each.
+      ocean: { bg: '#0E2E28', panel: '#163B32', ink: '#D9EFFF', muted: '#A9C6C0', border: '#2E5D50', accent: '#7FC8B8', thumb: '#7A7A7A' },
+      rose: { bg: '#FCEEF1', panel: '#FFFFFF', ink: '#6E2440', muted: '#8A5A6B', border: '#A8576F', accent: '#A62B4F', thumb: '#7A7A7A' },
+      terracotta: { bg: '#FBF4EC', panel: '#FFFFFF', ink: '#4A2C1A', muted: '#7A5C44', border: '#EADFCE', accent: '#92400E', thumb: '#7A7A7A' },
     });
     expect(FONT_FLOOR_PX).toBe(14);
     expect(ZOOM_STEP).toBe(1.1);
@@ -252,16 +253,18 @@ describe('one token source', () => {
     // hand-written list. A theme added to the JSON without its
     // colour values fails the generator loudly; a theme added
     // here without the JSON fails the drift test above.
-    expect(THEMES).toEqual(['light', 'dark', 'ocean', 'forest', 'sunset']);
+    expect(THEMES).toEqual(['light', 'dark', 'ocean', 'rose', 'terracotta']);
     expect(Object.keys(COLORS)).toEqual([...THEMES]);
-    expect(THEME_SCHEMES).toEqual({ light: 'light', dark: 'dark', ocean: 'light', forest: 'light', sunset: 'light' });
+    expect(THEME_SCHEMES).toEqual({ light: 'light', dark: 'dark', ocean: 'dark', rose: 'light', terracotta: 'light' });
     // Only light and dark are settled: the three new palettes
-    // are proposals Samir has not settled (issue #164).
-    expect(PROPOSAL_THEMES).toEqual(['ocean', 'forest', 'sunset']);
+    // are proposals Samir has not settled (issue #164, reworked
+    // issue #223 — ocean went dark, forest became rose, sunset
+    // was renamed terracotta).
+    expect(PROPOSAL_THEMES).toEqual(['ocean', 'rose', 'terracotta']);
     const generated = readFileSync(GENERATED_PATH, 'utf8');
     expect(generated).toContain('// PROPOSAL — theme "ocean"');
-    expect(generated).toContain('// PROPOSAL — theme "forest"');
-    expect(generated).toContain('// PROPOSAL — theme "sunset"');
+    expect(generated).toContain('// PROPOSAL — theme "rose"');
+    expect(generated).toContain('// PROPOSAL — theme "terracotta"');
     expect(generated).not.toContain('// PROPOSAL — theme "light"');
     expect(generated).not.toContain('// PROPOSAL — theme "dark"');
   });
@@ -302,13 +305,14 @@ describe('one token source', () => {
     }
   });
 
-  it('the three Proposal palettes recompute to their recorded ratios (issue #215)', () => {
+  it('the three Proposal palettes recompute to their recorded ratios (issues #215, #223)', () => {
     // The AA test above only bounds the ratios; this one pins
-    // the exact recorded values for ocean / forest / sunset, so
+    // the exact recorded values for ocean / rose / terracotta, so
     // the numbers the demo deck quotes — and the PR body tables
     // — are the computed ones, not copy. Same WCAG 2.x relative
     // luminance as the AA test (kept local so each test stands
-    // alone).
+    // alone). Reworked in #223: ocean went dark, forest became
+    // rose, sunset was renamed terracotta.
     const luminance = (hex: string): number => {
       const [r, g, b] = [1, 3, 5].map((i) => {
         const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -322,9 +326,9 @@ describe('one token source', () => {
       return (hi + 0.05) / (lo + 0.05);
     };
     const expected: Record<string, { ink: number; accent: number; muted: number }> = {
-      ocean: { ink: 15.9, accent: 4.6, muted: 6.5 },
-      forest: { ink: 15.9, accent: 4.7, muted: 6.8 },
-      sunset: { ink: 15.8, accent: 6.5, muted: 6.9 },
+      ocean: { ink: 12.3, accent: 7.5, muted: 8.0 },
+      rose: { ink: 9.4, accent: 6.1, muted: 5.0 },
+      terracotta: { ink: 11.6, accent: 6.5, muted: 5.6 },
     };
     for (const theme of PROPOSAL_THEMES) {
       const c = COLORS[theme];
