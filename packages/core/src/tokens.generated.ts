@@ -133,47 +133,47 @@ export const COLORS: Record<Theme, ColorSet> = {
   },
   // PROPOSAL — theme "ocean"
   ocean: {
-    bg: "#F2F7F5",
-    panel: "#FFFFFF",
-    ink: "#1B1B18", // 15.9:1 on bg — AAA
-    muted: "#4F5B57", // 6.5:1 on bg — AA
-    border: "#D8E3DE",
-    accent: "#2E7D6B", // 4.6:1 on bg — AA
-    thumb: "#7A7A7A", // 4.0:1 on bg — non-text ≥3:1; PROPOSAL
+    bg: "#0E2E28",
+    panel: "#163B32",
+    ink: "#D9EFFF", // 12.3:1 on bg — AAA
+    muted: "#A9C6C0", // 8.0:1 on bg — AAA
+    border: "#2E5D50",
+    accent: "#7FC8B8", // 7.5:1 on bg — AAA
+    thumb: "#7A7A7A", // 3.4:1 on bg — non-text ≥3:1; PROPOSAL
   },
-  // PROPOSAL — theme "forest"
-  forest: {
-    bg: "#F3F7F0",
+  // PROPOSAL — theme "rose"
+  rose: {
+    bg: "#FCEEF1",
     panel: "#FFFFFF",
-    ink: "#1B1B18", // 15.9:1 on bg — AAA
-    muted: "#51584A", // 6.8:1 on bg — AA
-    border: "#DCE3D2",
-    accent: "#2E7D32", // 4.7:1 on bg — AA
-    thumb: "#7A7A7A", // 4.0:1 on bg — non-text ≥3:1; PROPOSAL
+    ink: "#6E2440", // 9.4:1 on bg — AAA
+    muted: "#8A5A6B", // 5.0:1 on bg — AA
+    border: "#A8576F",
+    accent: "#A62B4F", // 6.1:1 on bg — AA
+    thumb: "#7A7A7A", // 3.8:1 on bg — non-text ≥3:1; PROPOSAL
   },
-  // PROPOSAL — theme "sunset"
-  sunset: {
+  // PROPOSAL — theme "terracotta"
+  terracotta: {
     bg: "#FBF4EC",
     panel: "#FFFFFF",
-    ink: "#1B1B18", // 15.8:1 on bg — AAA
-    muted: "#5D5347", // 6.9:1 on bg — AA
+    ink: "#4A2C1A", // 11.6:1 on bg — AAA
+    muted: "#7A5C44", // 5.6:1 on bg — AA
     border: "#EADFCE",
     accent: "#92400E", // 6.5:1 on bg — AA
     thumb: "#7A7A7A", // 3.9:1 on bg — non-text ≥3:1; PROPOSAL
   },
 };
 // Theme names, in design-tokens.json 'themes' order — the single list the parser and the element validate theme names against
-export const THEMES: readonly Theme[] = ["light", "dark", "ocean", "forest", "sunset"];
+export const THEMES: readonly Theme[] = ["light", "dark", "ocean", "rose", "terracotta"];
 // The CSS color-scheme each theme takes — the theme name itself is not a CSS value (spec §11.2)
 export const THEME_SCHEMES: Record<Theme, 'light' | 'dark'> = {
   light: "light",
   dark: "dark",
-  ocean: "light",
-  forest: "light",
-  sunset: "light",
+  ocean: "dark",
+  rose: "light",
+  terracotta: "light",
 };
 // PROPOSAL — Proposal themes — palettes Samir has not settled (issue #164)
-export const PROPOSAL_THEMES: readonly Theme[] = ["ocean", "forest", "sunset"];
+export const PROPOSAL_THEMES: readonly Theme[] = ["ocean", "rose", "terracotta"];
 // --wd-font-floor (settled; min)
 export const FONT_FLOOR_PX = 14;
 // --wd-zoom-step (settled; preferred)

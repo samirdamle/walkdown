@@ -16,7 +16,7 @@
     "Formulas are written in vw/vh for the full-screen case; the renderer MUST use container query units (cqw/cqh) when the deck is embedded in a page, card or iframe (design-policies \u00a70, spec \u00a77.2). Read vw as 1% of container width and vh as 1% of container height throughout.",
     "A dash (\u2014) in \u00a78 means the bound does not apply; it is null here.",
     "The 'title factor' and 'count factor' in the font preferred formulas are defined in design-policies \u00a72 (panel-count factors 1.00 / 0.92 / 0.84 / 0.78, gentler title factors). The layout engine applies them before clamping.",
-    "Built-in themes (issue #164): `ocean`, `forest`, `sunset` are Proposal themes — their palettes are proposed in the #164 PR, not settled by Samir. Every text ratio below was verified by computation (a WCAG contrast function cross-checked against the six recorded light/dark ratios, which it reproduces exactly): ink 15.9/15.9/15.8:1 on bg (AAA), muted 6.5/6.8/6.9:1 (AA), accent 4.6/4.7/6.5:1 (AA), thumb 4.0/4.0/3.9:1 (non-text \u22653:1). The `themes` array is the theme list: the generator emits one COLORS entry per theme, in that order, and fails loudly if any colour token lacks a value for any listed theme."
+    "Built-in themes (issues #164, #223): `ocean`, `rose`, `terracotta` are Proposal themes — their palettes are proposed, not settled by Samir. Ocean went dark and forest became rose in the #223 rework (Samir's verdict: ocean and forest differed too little); sunset was renamed terracotta. Every text ratio below was verified by computation (a WCAG contrast function cross-checked against the six recorded light/dark ratios, which it reproduces exactly): ink 12.3/9.4/11.6:1 on bg (AAA), muted 8.0/5.0/5.6:1 (AAA/AA/AA), accent 7.5/6.1/6.5:1 (AAA/AA/AA), thumb 3.4/3.8/3.9:1 (non-text \u22653:1). The `themes` array is the theme list: the generator emits one COLORS entry per theme, in that order, and fails loudly if any colour token lacks a value for any listed theme."
   ],
   "opt_in_themes": [
     {
@@ -49,19 +49,19 @@
     },
     {
       "name": "ocean",
-      "notes": "Proposal theme (issue #164). Pale sea-foam background, white panels, the ocean-green accent. The demo deck's theme.",
+      "notes": "Proposal theme (issues #164, #223). Dark ocean-green background, dark panels, very light blue ink, seafoam accent — reworked 2026-12-05 (issue #223): Samir's verdict was that ocean and forest differed too little, so ocean went dark. The demo deck's theme.",
+      "scheme": "dark",
+      "status": "proposal"
+    },
+    {
+      "name": "rose",
+      "notes": "Proposal theme (issue #223). Replaces forest: light pink background, white panels, dark rose ink, dark rose panel borders, rose accent.",
       "scheme": "light",
       "status": "proposal"
     },
     {
-      "name": "forest",
-      "notes": "Proposal theme (issue #164). Pale leaf background, white panels, forest-green accent.",
-      "scheme": "light",
-      "status": "proposal"
-    },
-    {
-      "name": "sunset",
-      "notes": "Proposal theme (issue #164). Pale peach background, white panels, terracotta accent.",
+      "name": "terracotta",
+      "notes": "Proposal theme (issues #164, #223). Renamed from sunset (issue #223): pale peach background, white panels, brown ink, terracotta accent.",
       "scheme": "light",
       "status": "proposal"
     }
@@ -669,10 +669,10 @@
       ],
       "values": {
         "dark": "#18181C",
-        "forest": "#F3F7F0",
         "light": "#FAFAF7",
-        "ocean": "#F2F7F5",
-        "sunset": "#FBF4EC"
+        "ocean": "#0E2E28",
+        "rose": "#FCEEF1",
+        "terracotta": "#FBF4EC"
       }
     },
     {
@@ -693,10 +693,10 @@
       ],
       "values": {
         "dark": "#202024",
-        "forest": "#FFFFFF",
         "light": "#FFFFFF",
-        "ocean": "#FFFFFF",
-        "sunset": "#FFFFFF"
+        "ocean": "#163B32",
+        "rose": "#FFFFFF",
+        "terracotta": "#FFFFFF"
       }
     },
     {
@@ -706,11 +706,6 @@
           "ratio": "16.2:1",
           "wcag": "AAA"
         },
-        "forest": {
-          "against": "--wd-color-bg",
-          "ratio": "15.9:1",
-          "wcag": "AAA"
-        },
         "light": {
           "against": "--wd-color-bg",
           "ratio": "16.5:1",
@@ -718,12 +713,17 @@
         },
         "ocean": {
           "against": "--wd-color-bg",
-          "ratio": "15.9:1",
+          "ratio": "12.3:1",
           "wcag": "AAA"
         },
-        "sunset": {
+        "rose": {
           "against": "--wd-color-bg",
-          "ratio": "15.8:1",
+          "ratio": "9.4:1",
+          "wcag": "AAA"
+        },
+        "terracotta": {
+          "against": "--wd-color-bg",
+          "ratio": "11.6:1",
           "wcag": "AAA"
         }
       },
@@ -744,10 +744,10 @@
       ],
       "values": {
         "dark": "#F5F5F0",
-        "forest": "#1B1B18",
         "light": "#1B1B18",
-        "ocean": "#1B1B18",
-        "sunset": "#1B1B18"
+        "ocean": "#D9EFFF",
+        "rose": "#6E2440",
+        "terracotta": "#4A2C1A"
       }
     },
     {
@@ -757,11 +757,6 @@
           "ratio": "7.5:1",
           "wcag": "AAA"
         },
-        "forest": {
-          "against": "--wd-color-bg",
-          "ratio": "6.8:1",
-          "wcag": "AA"
-        },
         "light": {
           "against": "--wd-color-bg",
           "ratio": "6.4:1",
@@ -769,12 +764,17 @@
         },
         "ocean": {
           "against": "--wd-color-bg",
-          "ratio": "6.5:1",
+          "ratio": "8.0:1",
+          "wcag": "AAA"
+        },
+        "rose": {
+          "against": "--wd-color-bg",
+          "ratio": "5.0:1",
           "wcag": "AA"
         },
-        "sunset": {
+        "terracotta": {
           "against": "--wd-color-bg",
-          "ratio": "6.9:1",
+          "ratio": "5.6:1",
           "wcag": "AA"
         }
       },
@@ -797,10 +797,10 @@
       ],
       "values": {
         "dark": "#A9A9A0",
-        "forest": "#51584A",
         "light": "#5C5C57",
-        "ocean": "#4F5B57",
-        "sunset": "#5D5347"
+        "ocean": "#A9C6C0",
+        "rose": "#8A5A6B",
+        "terracotta": "#7A5C44"
       }
     },
     {
@@ -821,10 +821,10 @@
       ],
       "values": {
         "dark": "#2E2E33",
-        "forest": "#DCE3D2",
         "light": "#E5E5DF",
-        "ocean": "#D8E3DE",
-        "sunset": "#EADFCE"
+        "ocean": "#2E5D50",
+        "rose": "#A8576F",
+        "terracotta": "#EADFCE"
       }
     },
     {
@@ -834,11 +834,6 @@
           "ratio": "9.2:1",
           "wcag": "AAA"
         },
-        "forest": {
-          "against": "--wd-color-bg",
-          "ratio": "4.7:1",
-          "wcag": "AA"
-        },
         "light": {
           "against": "--wd-color-bg",
           "ratio": "4.7:1",
@@ -846,10 +841,15 @@
         },
         "ocean": {
           "against": "--wd-color-bg",
-          "ratio": "4.6:1",
+          "ratio": "7.5:1",
+          "wcag": "AAA"
+        },
+        "rose": {
+          "against": "--wd-color-bg",
+          "ratio": "6.1:1",
           "wcag": "AA"
         },
-        "sunset": {
+        "terracotta": {
           "against": "--wd-color-bg",
           "ratio": "6.5:1",
           "wcag": "AA"
@@ -862,7 +862,7 @@
       "max": null,
       "min": null,
       "name": "--wd-color-accent",
-      "notes": "One accent per theme: ocean green #2E7D6B in light and ocean, seafoam #7FC8B8 in dark, forest green #2E7D32 in forest, terracotta #92400E in sunset. Each theme's accent is its single accent colour.",
+      "notes": "One accent per theme: ocean green #2E7D6B in light, seafoam #7FC8B8 in dark and ocean, rose #A62B4F in rose, terracotta #92400E in terracotta. Each theme's accent is its single accent colour.",
       "preferred": null,
       "property": "Accent (one accent only)",
       "settled_date": "2026-11-26",
@@ -873,10 +873,10 @@
       ],
       "values": {
         "dark": "#7FC8B8",
-        "forest": "#2E7D32",
         "light": "#2E7D6B",
-        "ocean": "#2E7D6B",
-        "sunset": "#92400E"
+        "ocean": "#7FC8B8",
+        "rose": "#A62B4F",
+        "terracotta": "#92400E"
       }
     },
     {
@@ -886,11 +886,6 @@
           "ratio": "4.1:1",
           "wcag": "non-text ≥3:1"
         },
-        "forest": {
-          "against": "--wd-color-bg",
-          "ratio": "4.0:1",
-          "wcag": "non-text ≥3:1"
-        },
         "light": {
           "against": "--wd-color-bg",
           "ratio": "4.1:1",
@@ -898,10 +893,15 @@
         },
         "ocean": {
           "against": "--wd-color-bg",
-          "ratio": "4.0:1",
+          "ratio": "3.4:1",
           "wcag": "non-text ≥3:1"
         },
-        "sunset": {
+        "rose": {
+          "against": "--wd-color-bg",
+          "ratio": "3.8:1",
+          "wcag": "non-text ≥3:1"
+        },
+        "terracotta": {
           "against": "--wd-color-bg",
           "ratio": "3.9:1",
           "wcag": "non-text ≥3:1"
@@ -913,7 +913,7 @@
       "max": null,
       "min": null,
       "name": "--wd-color-thumb",
-      "notes": "Scrollbar thumb (issue #80, F9). Same mid-grey in both themes: the thumb must clear 3:1 against BOTH backgrounds in either theme — a light deck shows dark screens (deck .dark background #18181C) as well as light ones — and #7A7A7A is the maximin: 4.10:1 on the light background, 4.12:1 on the dark background. The issue's suggested color-mix (ink 40% over transparent) was rejected: 2.48:1 on light, and 1.01:1 on a dark screen in a light deck (a regression from today's 14.0:1). The three new light-scheme themes reuse #7A7A7A: 4.0:1 on ocean, 4.0:1 on forest, 3.9:1 on sunset — all clear 3:1.",
+      "notes": "Scrollbar thumb (issue #80, F9). Same mid-grey in both themes: the thumb must clear 3:1 against BOTH backgrounds in either theme — a light deck shows dark screens (deck .dark background #18181C) as well as light ones — and #7A7A7A is the maximin: 4.10:1 on the light background, 4.12:1 on the dark background. The issue's suggested color-mix (ink 40% over transparent) was rejected: 2.48:1 on light, and 1.01:1 on a dark screen in a light deck (a regression from today's 14.0:1). The three Proposal palettes reuse #7A7A7A: 3.4:1 on ocean, 3.8:1 on rose, 3.9:1 on terracotta — all clear 3:1.",
       "preferred": null,
       "property": "Scrollbar thumb",
       "settled_date": null,
@@ -924,10 +924,10 @@
       ],
       "values": {
         "dark": "#7A7A7A",
-        "forest": "#7A7A7A",
         "light": "#7A7A7A",
         "ocean": "#7A7A7A",
-        "sunset": "#7A7A7A"
+        "rose": "#7A7A7A",
+        "terracotta": "#7A7A7A"
       }
     }
   ]

@@ -32,15 +32,17 @@ stylesheets:
   });
 
   it('parses every built-in theme; an unknown theme is ignored, never an error (issue #164)', () => {
-    // The three new themes resolve, each to its own palette name.
-    for (const theme of ['ocean', 'forest', 'sunset'] as const) {
+    // The three new themes resolve, each to its own palette name
+    // (reworked issue #223: ocean went dark, forest became rose,
+    // sunset was renamed terracotta).
+    for (const theme of ['ocean', 'rose', 'terracotta'] as const) {
       const deck = parseDeck(`---\ntheme: ${theme}\n---\n\n# T\n\n- One\n`);
       expect(deck.theme).toBe(theme);
     }
     // Case-insensitive, like the other frontmatter enums — and
     // quoted values work too (stripQuotes).
     expect(parseTheme('OCEAN')).toBe('ocean');
-    expect(parseTheme('"sunset"')).toBe('sunset');
+    expect(parseTheme('"terracotta"')).toBe('terracotta');
     expect(parseTheme('light')).toBe('light');
     expect(parseTheme('dark')).toBe('dark');
     // Unknown values fall back to the default: no error, no

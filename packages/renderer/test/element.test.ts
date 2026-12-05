@@ -653,16 +653,16 @@ describe('zoom and layout', () => {
 });
 
 describe('themes and stylesheets', () => {
-  it('the sample deck renders in its ocean theme (issue #164)', () => {
+  it('the sample deck renders in its ocean theme (issues #164, #223)', () => {
     // The demo deck's frontmatter is `theme: ocean`: the whole
-    // deck renders in the pale sea-foam palette. The accent is
-    // the same ocean green as light; the background is what
-    // tells them apart.
+    // deck renders in the ocean palette — dark ocean green
+    // since #223, with a very light blue font and the seafoam
+    // accent. The background is what tells it apart from light.
     const el = createDeck(SAMPLE_DECK);
-    expect(themeVarOf(el, '--wd-color-bg')).toBe('#F2F7F5');
-    expect(themeVarOf(el, '--wd-color-panel')).toBe('#FFFFFF');
-    expect(themeVarOf(el, '--wd-color-ink')).toBe('#1B1B18');
-    expect(themeVarOf(el, '--wd-color-accent')).toBe('#2E7D6B');
+    expect(themeVarOf(el, '--wd-color-bg')).toBe('#0E2E28');
+    expect(themeVarOf(el, '--wd-color-panel')).toBe('#163B32');
+    expect(themeVarOf(el, '--wd-color-ink')).toBe('#D9EFFF');
+    expect(themeVarOf(el, '--wd-color-accent')).toBe('#7FC8B8');
     expect(themeVarOf(el, '--wd-font-family-title')).toContain('Inter');
     expect(themeVarOf(el, '--wd-font-family-body')).toContain('Inter');
   });
@@ -783,17 +783,20 @@ describe('themes and stylesheets', () => {
     expect(themeVarOf(el, '--wd-color-bg')).toBe('#18181C');
   });
 
-  it('switches to each built-in theme from frontmatter theme: (issue #164)', () => {
+  it('switches to each built-in theme from frontmatter theme: (issues #164, #223)', () => {
+    // Reworked in #223: ocean went dark (dark panels, very
+    // light blue ink), forest became rose, sunset was renamed
+    // terracotta (brown ink).
     const palettes = {
-      ocean: { bg: '#F2F7F5', accent: '#2E7D6B' },
-      forest: { bg: '#F3F7F0', accent: '#2E7D32' },
-      sunset: { bg: '#FBF4EC', accent: '#92400E' },
+      ocean: { bg: '#0E2E28', panel: '#163B32', ink: '#D9EFFF', accent: '#7FC8B8' },
+      rose: { bg: '#FCEEF1', panel: '#FFFFFF', ink: '#6E2440', accent: '#A62B4F' },
+      terracotta: { bg: '#FBF4EC', panel: '#FFFFFF', ink: '#4A2C1A', accent: '#92400E' },
     } as const;
-    for (const [theme, { bg, accent }] of Object.entries(palettes)) {
+    for (const [theme, { bg, panel, ink, accent }] of Object.entries(palettes)) {
       const el = createDeck(`---\ntheme: ${theme}\n---\n\n# T\n\n- One panel.\n`);
       expect(themeVarOf(el, '--wd-color-bg')).toBe(bg);
-      expect(themeVarOf(el, '--wd-color-panel')).toBe('#FFFFFF');
-      expect(themeVarOf(el, '--wd-color-ink')).toBe('#1B1B18');
+      expect(themeVarOf(el, '--wd-color-panel')).toBe(panel);
+      expect(themeVarOf(el, '--wd-color-ink')).toBe(ink);
       expect(themeVarOf(el, '--wd-color-accent')).toBe(accent);
     }
   });
@@ -802,10 +805,10 @@ describe('themes and stylesheets', () => {
     const el = document.createElement('walkdown-deck') as WalkdownDeckElement;
     document.body.appendChild(el);
     const theme = el.shadowRoot?.querySelector('#wd-theme') as HTMLStyleElement;
-    el.setAttribute('theme', 'forest');
-    expect(theme.textContent).toContain('--_wd-color-bg: var(--wd-color-bg, #F3F7F0);');
-    expect(theme.textContent).toContain('--_wd-color-accent: var(--wd-color-accent, #2E7D32);');
-    el.setAttribute('theme', 'sunset');
+    el.setAttribute('theme', 'rose');
+    expect(theme.textContent).toContain('--_wd-color-bg: var(--wd-color-bg, #FCEEF1);');
+    expect(theme.textContent).toContain('--_wd-color-accent: var(--wd-color-accent, #A62B4F);');
+    el.setAttribute('theme', 'terracotta');
     expect(theme.textContent).toContain('--_wd-color-bg: var(--wd-color-bg, #FBF4EC);');
     expect(theme.textContent).toContain('--_wd-color-accent: var(--wd-color-accent, #92400E);');
     // Unknown → light, never a half-themed layer: the old
@@ -820,16 +823,18 @@ describe('themes and stylesheets', () => {
     // The Customize section carries `class: dark`. Under the
     // ocean deck theme the screen still gets the dark class, the
     // deck theme layer still carries the ocean fallbacks, and the
-    // static dark-panel rule still pins the dark literals — so
-    // the dark screen does not become a pale ocean screen.
+    // static dark-panel rule still pins the dark literals — the
+    // class is not the deck theme, even now that ocean itself
+    // is dark (issue #223): the wiring is what this pins, not
+    // the palettes coinciding.
     // jsdom does not compute shadow-DOM stylesheet rules, so the
     // rendered dark panels themselves want a live-demo check;
     // what a test can pin is the wiring.
     const el = createDeck(SAMPLE_DECK);
     el.jumpTo(9);
     expect(screenEl(el).classList.contains('dark')).toBe(true);
-    expect(themeVarOf(el, '--wd-color-bg')).toBe('#F2F7F5');
-    expect(themeVarOf(el, '--wd-color-accent')).toBe('#2E7D6B');
+    expect(themeVarOf(el, '--wd-color-bg')).toBe('#0E2E28');
+    expect(themeVarOf(el, '--wd-color-accent')).toBe('#7FC8B8');
   });
 
   it('loads the external stylesheet into the Shadow DOM, in order', async () => {
@@ -3500,7 +3505,7 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(tileTitle(el, 17)).toBe('A video, right here');
     expect(tileTitle(el, 21)).toBe('One panel, standing out');
     expect(tileTitle(el, 22)).toBe('Three palettes, still proposals');
-    expect(tileTitle(el, 25)).toBe('Sunset');
+    expect(tileTitle(el, 25)).toBe('Terracotta');
     expect(tileSection(el, 0)).toBe('Intro');
     expect(tileSection(el, 9)).toBe('Customize');
     expect(tileSection(el, 15)).toBe('Examples');

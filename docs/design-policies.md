@@ -909,8 +909,9 @@ each carries one value per theme, and the values live in
 `policies/design-tokens.json` (source of truth) and
 `policies/README.md` (the palette, with contrast ratios).
 The theme list is `light` and `dark` (settled) plus `ocean`,
-`forest` and `sunset` — three light-scheme palettes, PROPOSAL
-(issue #164; Samir has not settled them). A theme composes
+`rose` and `terracotta` — PROPOSAL (issues #164, #223; Samir
+has not settled them): ocean is a dark scheme, rose and
+terracotta are light schemes. A theme composes
 with `class:` overrides: a class still wins over the theme
 for its screen, and `class: dark` always means the dark
 palette, whatever the deck theme is (spec §2.1, §11.2, §11.3).
