@@ -183,8 +183,15 @@ looks wrong, the formula is wrong — say so in review.
 **Panel body** (px) — content-fit **[Settled 2026-11-30]**. The engine
 chooses the largest size, 14px floor to 80px ceiling, whose
 estimated screen height fits the container (line-height 1.55,
-average glyph 0.5em wide, 60ch line-length cap, column count
-from the panel total). The floor and ceiling are the sizes at
+average glyph 0.5em wide, column count
+from the panel total). The fit applies no line-length cap:
+characters-per-line is whatever the content width inside
+the panel padding holds at the fitted size — the 60ch in
+the token table (§2.3) is the line-length ideal the
+layout-engine check measures against, not a fit input. (An
+earlier draft of this paragraph said "60ch line-length
+cap"; no such cap ever existed in code — corrected in
+issue #211.) The floor and ceiling are the sizes at
 the 16px default root: both scale with the user's root font
 size, factor (rootPx / 16), never below 1 (spec §7.3), so the
 14→80 range keeps its 5.71× ratio at any root. The renderer
@@ -277,15 +284,34 @@ fixed 14px.
   the font size, so it needs no separate clamp. Titles are short
   and large, so 1.1 keeps a two-line title compact; any looser
   and a title starts to look like two separate thoughts.
-- **Line length [Settled 2026-11-25].** A hero or single-column screen:
-  45–75 characters per line, ideal 60. A multi-column panel:
-  at least 30 characters per line. Why: below ~30 characters,
-  words break awkwardly and the eye jumps lines too often;
-  above ~75, the eye loses its place coming back to the start
-  of the next line. The panel minimum is enforced by the
-  minimum column width (§4): a column narrower than 260px
-  cannot hold 30 characters of 14px text, so the engine drops
-  a column instead of narrowing one.
+- **Line length [Settled 2026-11-25; re-scoped 2026-12-04, issue #211].**
+  A hero or single-column screen: 45–75 characters per line,
+  ideal 60 — a design note for authors at reading size, NOT
+  enforced on the fitted result. The fit sizes type from the
+  total text (§2.2), so line length is its output: on the
+  demo deck (`examples/walkdown-itself.md`, measured with the
+  fit's own estimator) the hero holds 13–14ch at every
+  reference width, the stack 13–43ch, a phone at most 41ch
+  on any screen, and two dense screens reach 93ch at 768px.
+  None of those is a violation — a single column cannot hold
+  the range without a width cap or a font-size change, and
+  both were ruled out by the settled full-width decision
+  (2026-11-30). A multi-column panel: at least 30 characters
+  per line at the 14px floor — this half IS enforced, by the
+  minimum column width (§4) and pinned by the layout-engine
+  check (spec §7.2 rule 9): a 260px column holds 30ch at the
+  floor while the panel padding is ≤25px, i.e. up to 850px
+  wide; above that the fluid padding erodes it (29ch at
+  905px, 28 at 1200px, 26 at 1440px, 23 at 1920px). On the
+  demo deck every multi-column column clears 30ch at the
+  floor (narrowest 50ch at 1440px, 69ch at 1920px). Why the
+  numbers: below ~30 characters, words break awkwardly and
+  the eye jumps lines too often; above ~75, the eye loses
+  its place coming back to the start of the next line.
+  Amendment for Samir to rule on: accept the erosion above
+  850px, or make the minimum column width width-aware
+  (210px of text + twice the pad — a fixed minimum would
+  need ~303px to hold at 1920px).
 - **Letter-spacing [Proposal].** Body and captions: `0` — normal
   spacing reads best at text sizes. Screen titles above 32px:
   `-0.015em` — large type looks looser than it is, and a hair
@@ -393,8 +419,10 @@ shrink toward its floor; only then does the layout degrade
 
 - **Minimum column width [Proposal]: 260px.** A text panel
   narrower than this cannot hold 30 characters per line (§2.3)
-  at the 14px body floor, so the engine drops a column instead
-  of narrowing one. The spec's settled range is roughly
+  at the 14px body floor, while the panel padding is ≤25px
+  (width ≤850px; above that the fluid padding erodes it —
+  26ch at 1440px, 23ch at 1920px — see §2.3, issue #211), so
+  the engine drops a column instead of narrowing one. The spec's settled range is roughly
   240–280px (§7.2); 260px is the policy value inside it, and
   240px is the absolute floor — a column is never built below
   240px. The minimum is measured on the width the columns
@@ -882,8 +910,8 @@ palette, whatever the deck theme is (spec §2.1, §11.2, §11.3).
 | `--wd-font-floor` | Absolute type floor | 14px | — | — | px | **Settled** | Layout-engine check; validator rule |
 | `--wd-line-height-body` | Body line-height | 1.5 | 1.55 | 1.6 | unitless | Proposal | CSS var |
 | `--wd-line-height-title` | Title line-height | 1.05 | 1.1 | 1.15 | unitless | Proposal | CSS var |
-| `--wd-line-length` | Line length, hero / single column | 45ch | 60ch | 75ch | ch | Settled 2026-11-25 | Layout-engine check |
-| `--wd-line-length-panel` | Line length, multi-column panel | 30ch | — | — | ch | Settled 2026-11-25 | Layout-engine check (via min column width) |
+| `--wd-line-length` | Line length, hero / single column | 45ch | 60ch | 75ch | ch | Settled 2026-11-25; re-scoped 2026-12-04 (#211) | Design note — not enforced (see §2.3) |
+| `--wd-line-length-panel` | Line length, multi-column panel | 30ch | — | — | ch | Settled 2026-11-25 | Layout-engine check (via min column width; holds at the 14px floor up to 850px — see §2.3) |
 | `--wd-zoom-step` | Zoom multiplier per step | — | ×1.1 | ±4 steps | factor | Settled 2026-11-25 | Layout-engine check |
 | `--wd-space` | Base spacing unit | 8px | `1vw + 4px` | 16px | px / vw | Proposal | CSS var + clamp |
 | `--wd-space-screen-x` | Screen padding, inline | 16px | `4vw + 4px` | 48px | px / vw | Proposal | CSS var + clamp; fixture screenshot |
@@ -954,18 +982,24 @@ item).
    keyboard hints. The column table in §4.2 is an outcome
    of the min-width rule, not a breakpoint rule.
 7. **Hero max-width 720px and min-height `45vh` (§4.3).**
-   *Settled value: as written.* A wider hero would
-   push hero lines past the 75ch maximum; a taller one
-   would leave too much empty space on tall monitors.
+   *Settled value: as written.* A wider hero would make
+   the title card sprawl across the full width instead of
+   reading as one centred unit; a taller one would leave
+   too much empty space on tall monitors. (The 75ch
+   line-length bound does not constrain the hero — at
+   720px it holds 13–14ch; issue #211.)
 8. **Zoom step: ×1.1 multiplicative, ±4 steps (§2.4).**
    *Settled value: as written, confirming the spec's
    "~10%".* The alternative is additive 10% steps, which
    feel progressively smaller as you zoom in.
 9. **Line length: 45–75ch for hero / single-column text,
    30ch minimum for multi-column panels (§2.3).**
-   *Settled value: as written.* The panel minimum is
-   the one that constrains the grid — raising it would force
-   wider minimum columns.
+   *Settled value: as written; re-scoped 2026-12-04 (issue
+   #211): the 45–75ch range is a design note, not enforced
+   on the fitted result (the hero holds 13–14ch, a phone at
+   most 41ch, dense screens reach 93ch). The panel minimum
+   is the enforced half, and it is the one that constrains
+   the grid — raising it would force wider minimum columns.*
 10. **Image focal point.** `object-fit: cover` crops from the
     centre in v0.1 (§5). Should v0.1 let an author set a
     focal point (e.g. `object-position` via a class), or is

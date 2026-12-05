@@ -130,9 +130,18 @@ Before emitting variables, the layout engine MUST assert:
 - Column count is at most `--wd-cols-max` (3); content width is
   uncapped — the content fills the container width minus screen
   padding.
-- Line length is within `--wd-line-length` (45–75ch) for
-  hero / single-column text, and at least
-  `--wd-line-length-panel` (30ch) in multi-column panels.
+- Line length: the single-column range `--wd-line-length`
+  (45–75ch) is a design note, NOT asserted — the fit sizes
+  type from the total text, so line length is its output
+  (the hero holds 13–14ch, a phone at most 41ch, dense
+  screens reach 93ch; design-policies §2.3, issue #211).
+  What IS asserted, by the test suite's layout-engine check
+  (spec §7.2 rule 9), is the panel half: a multi-column
+  column holds at least `--wd-line-length-panel` (30ch) at
+  the 14px floor, up to 850px wide; above that the fluid
+  panel padding erodes it (29ch at 905px, 28 at 1200px, 26
+  at 1440px, 23 at 1920px), and every multi-column column
+  of the demo deck clears 30ch at the floor.
 - Hero dimensions respect `--wd-hero-max-width` (720px) and
   `--wd-hero-min-height` (240px – 520px).
 - Images respect `--wd-image-max-height` and are at least

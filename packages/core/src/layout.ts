@@ -238,6 +238,25 @@ export interface ScreenHeightEstimate {
  * would clip, overestimating only scrolls sooner. The
  * renderer measures for real and corrects it.
  */
+/**
+ * Characters per line of body text in a column (issue #211):
+ * the estimator's line length — the content width inside the
+ * panel padding, divided by the average glyph advance (0.5em
+ * of the body size), floored, never below 1. This is the
+ * function `estimateScreenHeight` counts lines with, factored
+ * out so the layout-engine check (§2.3) can measure the same
+ * value the fit used — one definition, not two that can drift.
+ * It is a measurement, not an input: the fit does not cap or
+ * target it (there is no 60ch cap in the estimator — see
+ * design-policies §2.2, issue #211), so a short or long line
+ * is the fit's output, and the check in `layout.test.ts` pins
+ * what the fitted result actually is.
+ */
+export function charsPerLine(columnWidth: number, padPanelPx: number, fontBodyPx: number): number {
+  const contentWidth = Math.max(1, columnWidth - 2 * padPanelPx);
+  return Math.max(1, Math.floor(contentWidth / (fontBodyPx * AVG_CHAR_WIDTH_EM)));
+}
+
 export function estimateScreenHeight(e: ScreenHeightEstimate): number {
   // The line width is the content width INSIDE the panel
   // padding — a character at the panel's edge is not
@@ -247,8 +266,8 @@ export function estimateScreenHeight(e: ScreenHeightEstimate): number {
   // large fitted size on a narrow screen the real
   // characters-per-line is 8, and flooring at 10 made the
   // fit believe 50 characters were 5 lines when they are 7.
-  const contentWidth = Math.max(1, e.columnWidth - 2 * e.padPanelPx);
-  const charsPerLine = Math.max(1, Math.floor(contentWidth / (e.fontBodyPx * AVG_CHAR_WIDTH_EM)));
+  // Both live in `charsPerLine` above; this is its one caller.
+  const cpl = charsPerLine(e.columnWidth, e.padPanelPx, e.fontBodyPx);
   const panelHeights = (e.contentLengths.length > 0 ? e.contentLengths : [0]).map((len, i) => {
     // A video panel is a fixed-height player (issue #163), not
     // text: its height is the player height plus the panel
@@ -258,7 +277,7 @@ export function estimateScreenHeight(e: ScreenHeightEstimate): number {
     if (e.videoPanels?.[i] === true && (e.videoHeightPx ?? 0) > 0) {
       return (e.videoHeightPx ?? 0) + 2 * e.padPanelPx;
     }
-    const lines = Math.max(1, Math.ceil(len / charsPerLine));
+    const lines = Math.max(1, Math.ceil(len / cpl));
     return lines * e.fontBodyPx * LINE_HEIGHT_BODY + 2 * e.padPanelPx;
   });
   const rows = Math.ceil(panelHeights.length / e.columns);
