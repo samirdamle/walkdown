@@ -344,7 +344,7 @@ describe('examples/walkdown-itself.md', () => {
     expect(screen?.classNames).toEqual([]);
   });
 
-  it('the Themes section documents the three Proposal palettes with values, ratios, and preview links (issue #215)', () => {
+  it('the Themes section documents the three Proposal palettes with values, ratios, and preview links (issues #215, #218)', () => {
     // Appended at the end, so every earlier screen keeps its
     // position: the section is last, with four screens.
     expect(deck.sections[5]?.title).toBe('Themes');
@@ -358,14 +358,24 @@ describe('examples/walkdown-itself.md', () => {
     // The intro names the settled pair and the three proposals,
     // and links all three previews.
     const intro = screens[22];
+    // The preview links deep-link back to this intro screen
+    // (issue #218): a bare `?theme=` reloads the deck at the
+    // cover, whose fixed `title-bg.svg` background is
+    // theme-independent, so the repaint was invisible until the
+    // reader advanced past it. The target is derived from the
+    // parsed deck, not hardcoded — if the section moves, the
+    // links must move with it and this test says so.
+    const introIndex = screens.findIndex((s) => s.title === 'Three palettes, still proposals');
+    expect(introIndex).toBe(22);
+    const deepLink = `#/${introIndex + 1}/1`;
     expect(intro?.panels[0]?.text).toContain('light');
     expect(intro?.panels[0]?.text).toContain('dark');
     expect(intro?.panels[1]?.text).toContain('ocean');
     expect(intro?.panels[1]?.text).toContain('forest');
     expect(intro?.panels[1]?.text).toContain('sunset');
-    expect(intro?.panels[2]?.blocks[0]?.html).toContain('<a href="?theme=ocean">ocean</a>');
-    expect(intro?.panels[2]?.blocks[0]?.html).toContain('<a href="?theme=forest">forest</a>');
-    expect(intro?.panels[2]?.blocks[0]?.html).toContain('<a href="?theme=sunset">sunset</a>');
+    expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=ocean${deepLink}">ocean</a>`);
+    expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=forest${deepLink}">forest</a>`);
+    expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=sunset${deepLink}">sunset</a>`);
     // Each theme screen carries its palette values and its
     // recomputed contrast ratios, plus its own preview link.
     // (Panel `.text` strips the `#` from hex codes; the HTML
@@ -374,15 +384,15 @@ describe('examples/walkdown-itself.md', () => {
     expect(ocean?.panels[0]?.blocks[0]?.html).toContain('<code>#F2F7F5</code>');
     expect(ocean?.panels[1]?.blocks[0]?.html).toContain('<code>#2E7D6B</code>');
     expect(ocean?.panels[2]?.text).toContain('ink 15.9:1, accent 4.6:1, muted 6.5:1');
-    expect(ocean?.panels[2]?.blocks[0]?.html).toContain('<a href="?theme=ocean">Preview ocean</a>');
+    expect(ocean?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=ocean${deepLink}">Preview ocean</a>`);
     expect(forest?.panels[0]?.blocks[0]?.html).toContain('<code>#F3F7F0</code>');
     expect(forest?.panels[1]?.blocks[0]?.html).toContain('<code>#2E7D32</code>');
     expect(forest?.panels[2]?.text).toContain('ink 15.9:1, accent 4.7:1, muted 6.8:1');
-    expect(forest?.panels[2]?.blocks[0]?.html).toContain('<a href="?theme=forest">Preview forest</a>');
+    expect(forest?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=forest${deepLink}">Preview forest</a>`);
     expect(sunset?.panels[0]?.blocks[0]?.html).toContain('<code>#FBF4EC</code>');
     expect(sunset?.panels[1]?.blocks[0]?.html).toContain('<code>#92400E</code>');
     expect(sunset?.panels[2]?.text).toContain('ink 15.8:1, accent 6.5:1, muted 6.9:1');
-    expect(sunset?.panels[2]?.blocks[0]?.html).toContain('<a href="?theme=sunset">Preview sunset</a>');
+    expect(sunset?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=sunset${deepLink}">Preview sunset</a>`);
     // The section documents the palettes; it does not change
     // the deck's own theme — the deck still opens in ocean.
     expect(deck.theme).toBe('ocean');
