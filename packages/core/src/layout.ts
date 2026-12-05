@@ -431,7 +431,7 @@ export const VIDEO_ASPECT_RATIO = 16 / 9;
 /**
  * Fixed player height for a video panel (issue #163): 16:9 at
  * full panel content width (column width minus both paddings),
- * capped at the image max-height (`min(45vh, 420px)`) — the
+ * capped at the image max-height (`min(45vh, 1000px)`) — the
  * same cap the CSS applies to the player box, so the fit and
  * the render agree. Rounded UP to one decimal: the estimate
  * must never be optimistic about a fixed height, or the

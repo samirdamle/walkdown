@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { COLORS, HEADING_FONT_FACTORS, HERO_FONT_FACTOR, VIDEO_ASPECT_RATIO, bottomReservePx, computeLayout, controlsHeightFallbackPx, controlSizePx, longestHeadingWordLength, longestWordLength, NAV_MENU_MAX_HEIGHT_CSS, parseDeck, SPACE_MIN_PX, themeVars } from '@walkdown/core';
+import { COLORS, HEADING_FONT_FACTORS, HERO_FONT_FACTOR, SHADOW_BLUR_MAX_PX, SHADOW_BLUR_MIN_PX, SHADOW_BLUR_PX, SHADOW_BLUR_VW, VIDEO_ASPECT_RATIO, bottomReservePx, computeLayout, controlsHeightFallbackPx, controlSizePx, longestHeadingWordLength, longestWordLength, NAV_MENU_MAX_HEIGHT_CSS, parseDeck, SPACE_MIN_PX, themeVars } from '@walkdown/core';
 import type { Theme } from '@walkdown/core';
 import { DEFAULT_CSS, themeVarsCss } from '../src/styles.js';
 
 /**
- * The two values in the stylesheet that come from the tokens,
+ * The three values in the stylesheet that come from the tokens,
  * and the one formula the stylesheet shares with TS.
  * styles.ts interpolates the generated constants; these tests
  * pin the shipped CSS to them, so a hand edit to either side
@@ -15,11 +15,32 @@ import { DEFAULT_CSS, themeVarsCss } from '../src/styles.js';
  */
 describe('generated token values in the stylesheet', () => {
   it('the nav-menu cap is the generated token value (Proposal)', () => {
-    expect(NAV_MENU_MAX_HEIGHT_CSS).toBe('min(50vh, 420px)');
+    expect(NAV_MENU_MAX_HEIGHT_CSS).toBe('min(50vh, 1125px)');
     expect(DEFAULT_CSS).toContain(`--wd-nav-menu-max-height: ${NAV_MENU_MAX_HEIGHT_CSS};`);
     expect(DEFAULT_CSS).toContain(`max-height: var(--wd-nav-menu-max-height, ${NAV_MENU_MAX_HEIGHT_CSS});`);
     // No second, hand-written copy of the value may hide in the CSS.
-    expect(DEFAULT_CSS.split('min(50vh, 420px)').length - 1).toBe(2);
+    expect(DEFAULT_CSS.split('min(50vh, 1125px)').length - 1).toBe(2);
+  });
+
+  it('the shadow blur is the generated token value (Proposal, issue #213)', () => {
+    // The blur was a hardcoded clamp(8px, 1vw + 4px, 16px) in
+    // two places — the panel and the nav menu — and the 16px
+    // cap stopped it scaling at 1200px wide, like the space
+    // unit and the title gap. The scaling audit tokenized it
+    // (--wd-shadow-blur, §4.1) and raised the cap to bind at
+    // ~4000px; the min and preferred are unchanged, so the
+    // shadow is identical below 1200px. Parse the clamp out
+    // of the shipped CSS and assert it agrees with the
+    // constants, so a change to either side without the other
+    // fails here instead of shipping a mismatch.
+    expect([SHADOW_BLUR_MIN_PX, SHADOW_BLUR_VW, SHADOW_BLUR_PX, SHADOW_BLUR_MAX_PX]).toEqual([8, 1, 4, 44]);
+    const shadow = `box-shadow: 0 0 clamp(${SHADOW_BLUR_MIN_PX}px, ${SHADOW_BLUR_VW}vw + ${SHADOW_BLUR_PX}px, ${SHADOW_BLUR_MAX_PX}px) rgb(0 0 0 / 0.06);`;
+    expect(DEFAULT_CSS).toContain(shadow);
+    // Exactly two occurrences: the panel and the nav menu —
+    // one shadow, everywhere, no per-kind chrome (§4.1).
+    expect(DEFAULT_CSS.split(shadow).length - 1).toBe(2);
+    // No hand-written copy of the old value may hide in the CSS.
+    expect(DEFAULT_CSS).not.toContain('clamp(8px, 1vw + 4px, 16px)');
   });
 
   it('the reserve fallback uses the generated space-unit floor', () => {
@@ -899,13 +920,15 @@ describe('slide-in travel (issue #168)', () => {
     expect(dense390).toBe(14);
     expect(panelEm * dense390).toBe(28);
     expect(screenEm * dense390).toBe(21);
-    // Hero, 1440x900: body 79.5px — one tenth below the 80px
+    // Hero, 1440x900: body 77.9px — 2.1px below the 80px
     // ceiling (the wider panel padding from #138 makes the
-    // two-line hero height-bound at 1440px), panel type 91.4.
+    // two-line hero height-bound at 1440px, and the scaling
+    // audit's wider title gap and screen padding, #213, drop
+    // it a further 1.6px), panel type 89.6.
     const hero1440 = fit(0, 1440, 900);
-    expect(hero1440).toBe(79.5);
-    expect(panelEm * hero1440 * HERO_FONT_FACTOR).toBeCloseTo(182.85, 2);
-    expect(screenEm * hero1440).toBeCloseTo(119.25, 2);
+    expect(hero1440).toBe(77.9);
+    expect(panelEm * hero1440 * HERO_FONT_FACTOR).toBeCloseTo(179.17, 2);
+    expect(screenEm * hero1440).toBeCloseTo(116.85, 2);
   });
 });
 

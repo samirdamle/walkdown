@@ -196,7 +196,7 @@ export interface LayoutInput {
   /**
    * A video panel's fixed height (CSS px, issue #163): a video
    * is 16:9 at full panel width, capped at the image max-height
-   * (`min(45vh, 420px)`) — so the fit reserves exactly the height
+   * (`min(45vh, 1000px)`) — so the fit reserves exactly the height
    * the player renders at, and the video never crushes the type
    * to the floor on a wide screen. The renderer passes true for
    * panels whose kind is `video`; the layout computes the height

@@ -27,11 +27,12 @@
  * The host element fills its container; a deck can be embedded
  * in a page, a card, or an iframe and still adapt (§7.2).
  *
- * Two values in this stylesheet are generated from
+ * Three values in this stylesheet are generated from
  * `policies/design-tokens.json` (via `@walkdown/core`) rather
  * than hard-coded: the nav-menu cap (`--wd-nav-menu-max-height`,
- * a Proposal token) and the space-unit floor used in the
- * bottom-reserve fallback (`--wd-space` min) — plus the stack
+ * a Proposal token), the space-unit floor used in the
+ * bottom-reserve fallback (`--wd-space` min), and the shadow
+ * blur (`--wd-shadow-blur`, §4.1, a Proposal token) — plus the stack
  * pile values (`--wd-stack-*`, all Proposal tokens, spec §4.2)
  * and the dismiss distance/rotation the pile CSS shares with
  * the WAAPI choreography in stack.ts. A third group is the
@@ -44,6 +45,10 @@
 import {
   COLORS,
   NAV_MENU_MAX_HEIGHT_CSS,
+  SHADOW_BLUR_MAX_PX,
+  SHADOW_BLUR_MIN_PX,
+  SHADOW_BLUR_PX,
+  SHADOW_BLUR_VW,
   SPACE_MIN_PX,
   STACK_OFFSET_PX,
   STACK_SCALE_STEP,
@@ -134,8 +139,8 @@ export const DEFAULT_CSS = `
      1440px desktop, capped at 56px. */
   --wd-control-size: clamp(44px, 3vw + 8px, 56px);
   /* Nav menu cap (§6.6, token --wd-nav-menu-max-height):
-     half the viewport, at most 420px like the image cap.
-     Generated from the token (a Proposal — see
+     half the viewport, at most 1125px (the image cap is
+     1000px). Generated from the token (a Proposal — see
      NAV_MENU_MAX_HEIGHT_CSS); do not hard-code a new value
      here, change the token and re-run npm run tokens. */
   --wd-nav-menu-max-height: ${NAV_MENU_MAX_HEIGHT_CSS};
@@ -376,9 +381,10 @@ export const DEFAULT_CSS = `
   padding: var(--wd-pad-panel);
   font-size: var(--wd-font-body);
   line-height: var(--wd-line-height-body);
-  /* Shadow blur follows design-policies §4.1, so it scales
-     with the screen like every other panel dimension. */
-  box-shadow: 0 0 clamp(8px, 1vw + 4px, 16px) rgb(0 0 0 / 0.06);
+  /* Shadow blur is a token (--wd-shadow-blur, §4.1 Proposal),
+     so it scales with the screen like every other panel
+     dimension; change the token, not this line. */
+  box-shadow: 0 0 clamp(${SHADOW_BLUR_MIN_PX}px, ${SHADOW_BLUR_VW}vw + ${SHADOW_BLUR_PX}px, ${SHADOW_BLUR_MAX_PX}px) rgb(0 0 0 / 0.06);
   min-width: 0;
   overflow-wrap: break-word;
 }
@@ -916,7 +922,7 @@ export const DEFAULT_CSS = `
   background: var(--_wd-color-panel);
   border: 1px solid var(--_wd-color-border);
   border-radius: var(--wd-radius-panel);
-  box-shadow: 0 0 clamp(8px, 1vw + 4px, 16px) rgb(0 0 0 / 0.06);
+  box-shadow: 0 0 clamp(${SHADOW_BLUR_MIN_PX}px, ${SHADOW_BLUR_VW}vw + ${SHADOW_BLUR_PX}px, ${SHADOW_BLUR_MAX_PX}px) rgb(0 0 0 / 0.06);
   padding: calc(var(--wd-space) * 0.5);
   z-index: 4;
 }

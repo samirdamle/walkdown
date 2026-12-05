@@ -66,7 +66,7 @@
       "status": "proposal"
     }
   ],
-  "token_count": 41,
+  "token_count": 42,
   "tokens": [
     {
       "enforcement": [
@@ -238,7 +238,7 @@
       "enforcement": [
         "css-var-clamp"
       ],
-      "max": "16px",
+      "max": "44px",
       "min": "8px",
       "name": "--wd-space",
       "preferred": "1vw + 4px",
@@ -256,7 +256,7 @@
         "css-var-clamp",
         "fixture-screenshot"
       ],
-      "max": "48px",
+      "max": "164px",
       "min": "16px",
       "name": "--wd-space-screen-x",
       "preferred": "4vw + 4px",
@@ -274,7 +274,7 @@
         "css-var-clamp",
         "fixture-screenshot"
       ],
-      "max": "48px",
+      "max": "75px",
       "min": "16px",
       "name": "--wd-space-screen-y",
       "preferred": "3vh + 8px",
@@ -308,7 +308,7 @@
       "enforcement": [
         "css-var-clamp"
       ],
-      "max": "36px",
+      "max": "106px",
       "min": "16px",
       "name": "--wd-gap-title",
       "preferred": "2.5vw + 6px",
@@ -350,6 +350,23 @@
       "settled_date": "2026-11-30",
       "settled_source": "Samir's decision 2026-11-30 (presentation/projector scale; supersedes the 18px settled max)",
       "status": "settled",
+      "units": [
+        "px",
+        "vw"
+      ]
+    },
+    {
+      "enforcement": [
+        "css-var-clamp"
+      ],
+      "max": "44px",
+      "min": "8px",
+      "name": "--wd-shadow-blur",
+      "preferred": "1vw + 4px",
+      "property": "Shadow blur, panel and nav menu",
+      "settled_date": null,
+      "settled_source": null,
+      "status": "proposal",
       "units": [
         "px",
         "vw"
@@ -443,10 +460,10 @@
         "css-var",
         "layout-engine-check"
       ],
-      "max": "420px",
+      "max": "1000px",
       "min": null,
       "name": "--wd-image-max-height",
-      "preferred": "min(45vh, 420px)",
+      "preferred": "min(45vh, 1000px)",
       "property": "Image max-height",
       "settled_date": "2026-11-25",
       "settled_source": "design-policies \u00a79.4",
@@ -492,10 +509,10 @@
       "enforcement": [
         "css-var"
       ],
-      "max": "420px",
+      "max": "1125px",
       "min": null,
       "name": "--wd-nav-menu-max-height",
-      "preferred": "min(50vh, 420px)",
+      "preferred": "min(50vh, 1125px)",
       "property": "Navigation menu max-height",
       "settled_date": null,
       "settled_source": null,
