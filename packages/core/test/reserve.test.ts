@@ -21,9 +21,12 @@ describe('bottom reserve (§7.2)', () => {
     // 16px space), 88px at 1920px. These are the same values
     // the pre-unification measured path produced — the
     // unification moves where the formula lives, never its value.
+    // The reserve adds half the space unit on top of the
+    // controls: 4px at phone width, 9.2px at 1440px (space
+    // 18.4 after #213), 11.6px at 1920px (space 23.2).
     expect(bottomReservePx(60, 360)).toBe(64);
-    expect(bottomReservePx(83.2, 1440)).toBeCloseTo(91.2, 1);
-    expect(bottomReservePx(88, 1920)).toBe(96);
+    expect(bottomReservePx(83.2, 1440)).toBeCloseTo(92.4, 1);
+    expect(bottomReservePx(88, 1920)).toBeCloseTo(99.6, 1);
   });
 
   it('the fallback is the true minimum controls height: 60px, not 56', () => {
@@ -41,11 +44,13 @@ describe('bottom reserve (§7.2)', () => {
 
   it('the width-aware fallback controls height grows with the viewport', () => {
     // Button size clamp(44px, 3vw + 8px, 56px) + 2× space:
-    // 44 + 16 at phone width, 51.2 + 32 at desktop, 56 + 32
-    // at 1920px. The old flat 60 was only the phone value.
+    // 44 + 16 at phone width, 51.2 + 36.8 at desktop, 56 +
+    // 46.4 at 1920px. The old flat 60 was only the phone value.
+    // (51.2 + 32 and 56 + 32 before #213, when the space unit
+    // capped at 16px.)
     expect(controlsHeightFallbackPx(360)).toBe(60);
-    expect(controlsHeightFallbackPx(1440)).toBeCloseTo(83.2, 5);
-    expect(controlsHeightFallbackPx(1920)).toBe(88);
+    expect(controlsHeightFallbackPx(1440)).toBeCloseTo(88, 5);
+    expect(controlsHeightFallbackPx(1920)).toBeCloseTo(102.4, 5);
     expect(controlSizePx(0)).toBe(44);
     expect(controlSizePx(360)).toBe(44);
     expect(controlSizePx(1440)).toBeCloseTo(51.2, 5);
@@ -56,15 +61,15 @@ describe('bottom reserve (§7.2)', () => {
     // CSS fallback on .wd-deck: control size + 2.5× space.
     // The TS fallback used to be the flat 60px minimum, so
     // the two agreed only at phone width (64px) and the TS
-    // one under-cleared above 400px (68px against 91.2px at
+    // one under-cleared above 400px (68px against 97.2px at
     // 1440px). Width-aware, they are the same formula in two
     // languages at every width — including phone width, where
     // nothing changes.
     for (const [w, expected] of [
       [360, 64],
       [768, 73.25],
-      [1440, 91.2],
-      [1920, 96],
+      [1440, 97.2],
+      [1920, 114],
     ] as const) {
       expect(fallbackReservePx(w)).toBeCloseTo(expected, 5);
       expect(fallbackReservePx(w)).toBeCloseTo(controlSizePx(w) + 2.5 * spaceUnitPx(w), 5);

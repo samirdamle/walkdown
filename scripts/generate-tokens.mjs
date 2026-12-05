@@ -372,6 +372,7 @@ function derive(tokens, jsonThemes) {
   clamp('GAP_TITLE', '--wd-gap-title');
   clamp('PAD_PANEL', '--wd-pad-panel');
   clamp('RADIUS', '--wd-radius-panel');
+  clamp('SHADOW_BLUR', '--wd-shadow-blur');
 
   const panelMin = get('--wd-panel-min-width');
   out.push({

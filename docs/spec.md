@@ -462,7 +462,7 @@ a remote .mp4, a non-video host — MUST render as a text panel
 with the URL as a link, never an embed (the link allowlist above
 still applies, so a `javascript:` URL renders as plain text).
 The player is 16:9 at full panel width, capped at the image
-max-height (`min(45vh, 420px)`), and loads lazily — the iframe
+max-height (`min(45vh, 1000px)`), and loads lazily — the iframe
 and the `<video>` carry `loading="lazy"`, the `<video>` also
 `preload="metadata"`, so nothing downloads until the screen is
 showing and the reader presses play. A local clip MAY ship a
@@ -1080,7 +1080,7 @@ through it — the way Start and End are reached on screen.
   screen like the rest of the chrome (§7). The menu MUST
   NOT overlap the controls bar.
 - **Scrolling:** the menu's height is capped at
-  `--wd-nav-menu-max-height` (`min(50vh, 420px)`) and it
+  `--wd-nav-menu-max-height` (`min(50vh, 1125px)`) and it
   scrolls within itself (`overflow-y: auto`), so a deck with
   many Sections never grows the menu past the screen.
 - **Item size and current highlight:** each item is a touch
@@ -1693,7 +1693,7 @@ lengths, container size) → CSS variables + column count. It MUST:
    character than body text and bounding it at the body
    average clips it. A video panel
    counts at its fixed player height — 16:9 at full panel
-   width, capped at the image max-height (`min(45vh, 420px)`)
+   width, capped at the image max-height (`min(45vh, 1000px)`)
    — not at its (empty) text length, so the player never
    overflows the screen it was fitted for. On a stack screen
    the fit sizes type from the text panels only (rule 8): the
@@ -1823,8 +1823,8 @@ lengths, container size) → CSS variables + column count. It MUST:
 - **Code follows the fitted body size (Samir's decision 2026-11-30, issue #136): 0.85 × the fitted body size, floored at 14px.**
   Code is not a viewport clamp: inline code and code blocks
   render at 0.85 × the screen's fitted body size — 68px when
-  the body fits at the 80px ceiling, 20.7px when it fits at
-  24.3px, 14px at the floor — and never above the body. The
+  the body fits at the 80px ceiling, 20.1px when it fits at
+  23.6px, 14px at the floor — and never above the body. The
   ratio keeps code's effective advance (~0.85 × 0.6em ≈ 0.51em
   per character) in line with the fit's 0.5em assumption, so
   the fit stays honest on code-heavy panels. Root scaling and

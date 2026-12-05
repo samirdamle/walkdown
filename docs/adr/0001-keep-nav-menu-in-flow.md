@@ -92,7 +92,7 @@ the retrieved guides:
 5. **The problem it solves is narrow and already mitigated.**
    Clipping happens only when an embedded deck is shorter than the
    menu's rendered height. The menu is already capped at
-   `min(50vh, 420px)` with internal scroll (§6.6,
+   `min(50vh, 1125px)` with internal scroll (§6.6,
    `--wd-nav-menu-max-height`), so every item stays reachable by
    keyboard and wheel even when the top is visually cut. The demo
    (full-viewport) never clips.

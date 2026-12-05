@@ -47,6 +47,10 @@ import {
   RADIUS_MIN_PX,
   RADIUS_PX,
   RADIUS_VW,
+  SHADOW_BLUR_MAX_PX,
+  SHADOW_BLUR_MIN_PX,
+  SHADOW_BLUR_PX,
+  SHADOW_BLUR_VW,
   COLS_MAX,
   SPACE_MAX_PX,
   SPACE_MIN_PX,
@@ -89,7 +93,7 @@ describe('one token source', () => {
     expect(generateTokens(json)).toBe(readFileSync(GENERATED_PATH, 'utf8'));
   });
 
-  it('the JSON and §8 agree: 31 §8 rows + 10 font/colour tokens = 41', () => {
+  it('the JSON and §8 agree: 32 §8 rows + 10 font/colour tokens = 42', () => {
     const json = loadTokens();
     const doc = readFileSync(SECTION_8_PATH, 'utf8');
     const sec8 = doc.split('## 8.')[1].split('## 9.')[0];
@@ -97,7 +101,7 @@ describe('one token source', () => {
     // The old count note said 26 rows / 35 total — the table
     // actually has 27 rows (it gained one without the note
     // being updated). This test locks the true count.
-    expect(rows).toHaveLength(31);
+    expect(rows).toHaveLength(32);
     const section8 = new Map<string, { min: string; max: string; units: string; status: string; pref: string }>();
     for (const row of rows) {
       const cells = row
@@ -109,8 +113,8 @@ describe('one token source', () => {
         .map((c) => c.trim().replace(/`/g, '').replace(/\*\*/g, ''));
       section8.set(cells[0], { min: cells[2], pref: cells[3], max: cells[4], units: cells[5], status: cells[6] });
     }
-    expect(json.token_count).toBe(41);
-    expect(json.tokens).toHaveLength(41);
+    expect(json.token_count).toBe(42);
+    expect(json.tokens).toHaveLength(42);
     const fontColour = [
       '--wd-color-accent',
       '--wd-color-bg',
@@ -192,27 +196,29 @@ describe('one token source', () => {
     expect(FONT_SMALL_PX).toBe(14);
     expect(LINE_HEIGHT_BODY).toBe(1.55);
     expect(LINE_HEIGHT_TITLE).toBe(1.1);
-    expect([SPACE_MIN_PX, SPACE_VW, SPACE_PX, SPACE_MAX_PX]).toEqual([8, 1, 4, 16]);
-    expect([SPACE_SCREEN_X_MIN_PX, SPACE_SCREEN_X_VW, SPACE_SCREEN_X_PX, SPACE_SCREEN_X_MAX_PX]).toEqual([16, 4, 4, 48]);
-    expect([SPACE_SCREEN_Y_MIN_PX, SPACE_SCREEN_Y_VH, SPACE_SCREEN_Y_PX, SPACE_SCREEN_Y_MAX_PX]).toEqual([16, 3, 8, 48]);
+    expect([SPACE_MIN_PX, SPACE_VW, SPACE_PX, SPACE_MAX_PX]).toEqual([8, 1, 4, 44]);
+    expect([SPACE_SCREEN_X_MIN_PX, SPACE_SCREEN_X_VW, SPACE_SCREEN_X_PX, SPACE_SCREEN_X_MAX_PX]).toEqual([16, 4, 4, 164]);
+    expect([SPACE_SCREEN_Y_MIN_PX, SPACE_SCREEN_Y_VH, SPACE_SCREEN_Y_PX, SPACE_SCREEN_Y_MAX_PX]).toEqual([16, 3, 8, 75]);
     expect([GAP_PANEL_MIN_PX, GAP_PANEL_VW, GAP_PANEL_PX, GAP_PANEL_MAX_PX]).toEqual([12, 2, 4, 84]);
-    expect([GAP_TITLE_MIN_PX, GAP_TITLE_VW, GAP_TITLE_PX, GAP_TITLE_MAX_PX]).toEqual([16, 2.5, 6, 36]);
+    expect([GAP_TITLE_MIN_PX, GAP_TITLE_VW, GAP_TITLE_PX, GAP_TITLE_MAX_PX]).toEqual([16, 2.5, 6, 106]);
     expect([PAD_PANEL_MIN_PX, PAD_PANEL_VW, PAD_PANEL_PX, PAD_PANEL_MAX_PX]).toEqual([16, 2, 8, 88]);
     expect([RADIUS_MIN_PX, RADIUS_VW, RADIUS_PX, RADIUS_MAX_PX]).toEqual([8, 1.5, 3, 64]);
+    expect([SHADOW_BLUR_MIN_PX, SHADOW_BLUR_VW, SHADOW_BLUR_PX, SHADOW_BLUR_MAX_PX]).toEqual([8, 1, 4, 44]);
     expect(PANEL_MIN_WIDTH_PX).toBe(260);
     expect(COLS_MAX).toBe(3);
     expect(PORTRAIT_SINGLE_COL_MAX_WIDTH_PX).toBe(1024);
     expect([HERO_MAX_WIDTH_PX, HERO_MIN_HEIGHT_PX, HERO_MIN_HEIGHT_VH, HERO_MAX_HEIGHT_PX]).toEqual([720, 240, 45, 520]);
-    expect([IMAGE_MAX_HEIGHT_VH, IMAGE_MAX_HEIGHT_PX]).toEqual([45, 420]);
+    expect([IMAGE_MAX_HEIGHT_VH, IMAGE_MAX_HEIGHT_PX]).toEqual([45, 1000]);
     expect([LINE_LENGTH_MIN_CH, LINE_LENGTH_IDEAL_CH, LINE_LENGTH_MAX_CH]).toEqual([45, 60, 75]);
     expect(LINE_LENGTH_PANEL_MIN_CH).toBe(30);
-    expect(NAV_MENU_MAX_HEIGHT_CSS).toBe('min(50vh, 420px)');
+    expect(NAV_MENU_MAX_HEIGHT_CSS).toBe('min(50vh, 1125px)');
     expect([STACK_OFFSET_PX, STACK_SCALE_STEP, STACK_SHADE_STEP, STACK_VISIBLE_BEHIND]).toEqual([10, 0.03, 0.07, 2]);
   });
 
   it('Proposal tokens are marked, Settled tokens are not', () => {
-    expect(PROPOSAL_TOKENS).toHaveLength(21);
+    expect(PROPOSAL_TOKENS).toHaveLength(22);
     expect(PROPOSAL_TOKENS).toContain('--wd-nav-menu-max-height');
+    expect(PROPOSAL_TOKENS).toContain('--wd-shadow-blur');
     expect(PROPOSAL_TOKENS).toContain('--wd-portrait-single-col-max-width');
     expect(PROPOSAL_TOKENS).toContain('--wd-stack-offset');
     expect(PROPOSAL_TOKENS).toContain('--wd-stack-scale-step');
@@ -231,6 +237,7 @@ describe('one token source', () => {
     expect(TOKEN_META['--wd-portrait-single-col-max-width'].status).toBe('proposal');
     const generated = readFileSync(GENERATED_PATH, 'utf8');
     expect(generated).toContain('// PROPOSAL — --wd-nav-menu-max-height');
+    expect(generated).toContain('// PROPOSAL — --wd-shadow-blur');
     expect(generated).toContain('// PROPOSAL — --wd-stack-offset');
     expect(generated).toContain('// PROPOSAL — --wd-portrait-single-col-max-width');
     expect(generated).toContain('thumb: "#7A7A7A", // 4.1:1 on bg — non-text ≥3:1; PROPOSAL');
