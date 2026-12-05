@@ -538,7 +538,15 @@ function parsePanels(lines: string[]): Panel[] {
    */
   let pendingClassNames: string[] = [];
   const push = (blocks: Block[], kindLines: string[]) => {
-    const text = blocks.map((b) => b.text).join('\n');
+    // A block with no text (a video block, a code block whose
+    // fences plainText strips) contributes nothing to the
+    // panel's text: filtering it keeps a multi-block panel's
+    // text exactly its readable content, with no stray blank
+    // lines from the empty blocks.
+    const text = blocks
+      .map((b) => b.text)
+      .filter((t) => t !== '')
+      .join('\n');
     panels.push({
       kind: panelKindFor(kindLines, blocks[0]?.type ?? 'paragraph'),
       blocks,
@@ -603,8 +611,55 @@ function parsePanels(lines: string[]): Panel[] {
       const inside = (block.inside ?? '').trim();
       if (/^video\s*:/i.test(inside)) {
         const url = inside.slice('video'.length).replace(/^:\s*/, '').trim();
-        const blocks = videoMarkerBlocks((block.lines[0] ?? '').trim(), url);
-        if (blocks !== null) push(blocks, block.lines);
+        const vBlocks = videoMarkerBlocks((block.lines[0] ?? '').trim(), url);
+        if (vBlocks !== null && vBlocks[0]?.type === 'video') {
+          // Attached content (§2.5, issue #234): the paragraph
+          // and fenced code block that follow the marker with
+          // no blank line between join the video's panel — a
+          // caption and its snippet sit in the same card as the
+          // player, so the reader sees each video together with
+          // the line that explains it. A blank line ends the
+          // panel, like it ends a paragraph; any other block
+          // (another video, a heading, a list, a comment) ends
+          // it too.
+          const panelBlocks = [...vBlocks];
+          let j = b + 1;
+          while (j < blocks.length) {
+            const next = blocks[j];
+            if (next === undefined || next.type === 'blank') break;
+            if (next.type === 'text') {
+              const { lines: paraLines, next: after } = readParagraph(j);
+              panelBlocks.push(makeBlock('paragraph', paraLines.join('\n')));
+              j = after;
+              continue;
+            }
+            if (next.type === 'fence') {
+              // M2 fence, like the fence branch below: any
+              // ```-starting line opens, the first ```-only
+              // line closes; an unclosed fence runs to the end
+              // of the screen (§3.3).
+              const fenceLines = [...next.lines];
+              j++;
+              while (j < blocks.length) {
+                const f = blocks[j];
+                if (f === undefined) break;
+                fenceLines.push(...f.lines);
+                j++;
+                if (f.type === 'fence' && f.close) break;
+              }
+              panelBlocks.push(makeBlock('code', fenceLines.join('\n')));
+              continue;
+            }
+            break;
+          }
+          push(panelBlocks, block.lines);
+          b = j;
+          continue;
+        }
+        // A non-allowlisted URL is a text panel, not a video
+        // panel, so it never opens one for attached content —
+        // its blocks go through `push` on their own, as before.
+        if (vBlocks !== null) push(vBlocks, block.lines);
         b++;
         continue;
       }

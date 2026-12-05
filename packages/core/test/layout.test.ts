@@ -1293,6 +1293,28 @@ describe('video panel fit (§7.2, issue #163)', () => {
     expect(estimateScreenHeight({ ...base, videoPanels: [true, false], videoHeightPx: 205.5 })).toBeCloseTo(380.5, 1);
   });
 
+  it('a captioned video panel counts the player plus its caption lines (issue #234)', () => {
+    // A 46-char caption at 40px body is 3 lines (18 chars per
+    // line in a 429.3px column, as in the test above): the video
+    // row is 205.5 + 3×62 + 64 padding — the caption, not just
+    // the player. Without the video the same screen is 361px
+    // (the 3-line caption row binds); with a bare player the
+    // old value holds (380.5px, pinned above).
+    const base = {
+      fontBodyPx: 40,
+      contentLengths: [46, 10],
+      columns: 2,
+      columnWidth: 429.3,
+      screenPadYPx: 20,
+      titlePx: 50,
+      gapTitlePx: 16,
+      padPanelPx: 32,
+      gapPanelPx: 28,
+    };
+    expect(estimateScreenHeight(base)).toBeCloseTo(361, 1);
+    expect(estimateScreenHeight({ ...base, videoPanels: [true, false], videoHeightPx: 205.5 })).toBeCloseTo(566.5, 1);
+  });
+
   it('the demo video screen fits smaller on a phone and tablet, and the videos still do not bind on a desktop', () => {
     // Three panels (two videos + a 200-char text panel), reserve
     // 64: on a phone and a tablet the two fixed video rows bind

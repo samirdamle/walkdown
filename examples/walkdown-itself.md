@@ -217,14 +217,13 @@ defaults:
 # A video, right here
 
 <!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw -->
-
-<!-- video: ./videos/walkdown-sample.mp4 -->
-
-- Embed an online video (YouTube or Vimeo) with:
+Embed an online video (YouTube or Vimeo) with:
 ```html
 <!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw -->
 ```
-- Embed a local video file with:
+
+<!-- video: ./videos/walkdown-sample.mp4 -->
+Embed a local video file with:
 ```html
 <!-- video: ./videos/walkdown-sample.mp4 -->
 ```
