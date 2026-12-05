@@ -310,10 +310,18 @@ fixed 14px.
   numbers: below ~30 characters, words break awkwardly and
   the eye jumps lines too often; above ~75, the eye loses
   its place coming back to the start of the next line.
-  Amendment for Samir to rule on: accept the erosion above
-  850px, or make the minimum column width width-aware
-  (210px of text + twice the pad — a fixed minimum would
-  need ~303px to hold at 1920px).
+  Accepted 2026-12-05 (issue #221; Samir: "go with your
+  expert recommendation"): the erosion above 850px is the
+  design. The width-aware alternative was rejected: it
+  would drop columns on wide screens, and it makes the
+  minimum a function of the fitted font size, which is
+  itself fitted from content width, which depends on
+  column count — a feedback loop in the layout engine, to
+  preserve a number only ever exact at the 14px floor.
+  The 30ch floor guards readability where it matters —
+  narrow screens, where it holds; on wide screens the
+  panels are physically large with big type, so 23–29ch
+  lines still read fine.
 - **Letter-spacing [Proposal].** Body and captions: `0` — normal
   spacing reads best at text sizes. Screen titles above 32px:
   `-0.015em` — large type looks looser than it is, and a hair
@@ -932,7 +940,7 @@ palette, whatever the deck theme is (spec §2.1, §11.2, §11.3).
 | `--wd-line-height-body` | Body line-height | 1.5 | 1.55 | 1.6 | unitless | Proposal | CSS var |
 | `--wd-line-height-title` | Title line-height | 1.05 | 1.1 | 1.15 | unitless | Proposal | CSS var |
 | `--wd-line-length` | Line length, hero / single column | 45ch | 60ch | 75ch | ch | Settled 2026-11-25; re-scoped 2026-12-04 (#211) | Design note — not enforced (see §2.3) |
-| `--wd-line-length-panel` | Line length, multi-column panel | 30ch | — | — | ch | Settled 2026-11-25 | Layout-engine check (via min column width; holds at the 14px floor up to 850px — see §2.3) |
+| `--wd-line-length-panel` | Line length, multi-column panel | 30ch | — | — | ch | Settled 2026-11-25 | Layout-engine check (via min column width; holds at the 14px floor up to 850px, erosion above accepted (issue #221) — see §2.3) |
 | `--wd-zoom-step` | Zoom multiplier per step | — | ×1.1 | ±4 steps | factor | Settled 2026-11-25 | Layout-engine check |
 | `--wd-space` | Base spacing unit | 8px | `1vw + 4px` | 44px | px / vw | Proposal | CSS var + clamp |
 | `--wd-space-screen-x` | Screen padding, inline | 16px | `4vw + 4px` | 164px | px / vw | Proposal | CSS var + clamp; fixture screenshot |
@@ -1021,7 +1029,15 @@ item).
    on the fitted result (the hero holds 13–14ch, a phone at
    most 41ch, dense screens reach 93ch). The panel minimum
    is the enforced half, and it is the one that constrains
-   the grid — raising it would force wider minimum columns.*
+   the grid — raising it would force wider minimum columns.
+   It holds to 850px wide; above that it erodes (29ch at
+   905px, 28 at 1200px, 26 at 1440px, 23 at 1920px), and
+   that erosion is accepted behaviour (2026-12-05, issue
+   #221): the 30ch floor guards readability where it
+   matters — narrow screens, where it holds — and the
+   width-aware alternative was rejected (it would drop
+   columns on wide screens and put a font-size↔column-width
+   feedback loop in the layout engine).*
 10. **Image focal point.** `object-fit: cover` crops from the
     centre in v0.1 (§5). Should v0.1 let an author set a
     focal point (e.g. `object-position` via a class), or is

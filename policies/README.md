@@ -140,8 +140,9 @@ Before emitting variables, the layout engine MUST assert:
   column holds at least `--wd-line-length-panel` (30ch) at
   the 14px floor, up to 850px wide; above that the fluid
   panel padding erodes it (29ch at 905px, 28 at 1200px, 26
-  at 1440px, 23 at 1920px), and every multi-column column
-  of the demo deck clears 30ch at the floor.
+  at 1440px, 23 at 1920px), and that erosion is accepted
+  behaviour (issue #221, 2026-12-05). Every multi-column
+  column of the demo deck clears 30ch at the floor.
 - Hero dimensions respect `--wd-hero-max-width` (720px) and
   `--wd-hero-min-height` (240px – 520px).
 - Images respect `--wd-image-max-height` and are at least
