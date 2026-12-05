@@ -62,6 +62,7 @@ import {
   startState,
   stateFromHash,
   THEMES,
+  THEME_SCHEMES,
   themeAvgCharWidthEm,
   visiblePanelIndexes,
   zoomIn,
@@ -951,6 +952,21 @@ export class WalkdownDeckElement extends HTMLElement {
     if (name === 'theme' && value !== null) {
       this._themeOverride = (THEMES as readonly string[]).includes(value) ? (value as Theme) : 'light';
       this._applyThemeVars();
+      // A theme change can flip the hero rule (issue #237):
+      // re-apply the current screen's background so a cover
+      // painted under a light theme drops its image when the
+      // theme goes dark — and regains it when the theme goes
+      // light again. No re-render: only the background layers
+      // repaint, so no animation restarts and no state moves.
+      // Before a deck loads there is no screen to repaint; the
+      // load path paints it with the override already in place.
+      if (this._deck !== null) {
+        const screen = this.screens[this._state.screenIndex];
+        if (screen !== undefined) {
+          this._applyScreenBackground(screen);
+          this._syncDeckBackground();
+        }
+      }
       this._applyLayout();
     }
     if (name === 'document-title' && value !== null) {
@@ -1497,6 +1513,30 @@ export class WalkdownDeckElement extends HTMLElement {
     }
     if (bg.kind === 'color') {
       this.screenEl.style.backgroundColor = bg.value;
+      this.screenEl.style.backgroundImage = '';
+      this.screenEl.style.backgroundSize = '';
+      this.screenEl.style.backgroundPosition = '';
+      this.screenEl.style.backgroundRepeat = '';
+      return;
+    }
+    // A hero screen's image background is not painted under a
+    // dark-scheme theme (issue #237, §4.2): the hero title and
+    // section label sit directly on the screen background, and
+    // the theme only guarantees the ink against the theme
+    // background — not against an image. A light image under a
+    // dark theme leaves the title unreadable: the demo cover's
+    // pale title-bg.svg under terracotta put cream #FFF3E0 on
+    // pale aqua, ≈ 1.0:1. The screen falls back to the theme
+    // background instead (all five properties cleared, exactly
+    // as for a screen with no background), so the title stays
+    // legible — cream on the terracotta background is 13.3:1.
+    // Colour backgrounds still paint: a colour is the author's
+    // explicit choice. Image backgrounds on non-hero screens
+    // still paint too: there the author owns the contrast, as
+    // §4.2 says. A hero is a single-panel screen (§7.4) — the
+    // same condition that toggles .wd-screen--hero in _render.
+    if (bg.kind === 'image' && screen.panels.length === 1 && THEME_SCHEMES[this.theme] === 'dark') {
+      this.screenEl.style.backgroundColor = '';
       this.screenEl.style.backgroundImage = '';
       this.screenEl.style.backgroundSize = '';
       this.screenEl.style.backgroundPosition = '';

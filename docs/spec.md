@@ -689,7 +689,18 @@ Rules:
   not lighten panels or text over a background — an author
   choosing a dark image MUST make the title and panels readable
   on it (a light panel over the image, or a `class:` that
-  restyles the screen). Entering a background-image screen
+  restyles the screen). **Exception (§7.4, issue #237): a hero
+  (single-panel) screen's image background is not painted under
+  a dark-scheme theme** — the hero title's colour is the theme's,
+  not the author's, so a light image under a dark theme leaves
+  the title unreadable (the demo cover's pale title-bg.svg under
+  terracotta put cream `#FFF3E0` on pale aqua, ≈ 1.0:1); the
+  screen falls back to the theme background instead, and the
+  title stays legible (cream on the terracotta background is
+  13.3:1). Colour backgrounds still paint on heroes, and image
+  backgrounds still paint on non-hero screens: a colour is the
+  author's explicit choice, and on other screens the author
+  owns the contrast. Entering a background-image screen
   MUST NOT bring back the white flash: the deck-background sync
   (§8, issue #159) paints the deck with the same image while
   the screen fades in, so the bleed-through matches the
