@@ -6,8 +6,10 @@ import {
   FONT_CODE_MIN_PX,
   FONT_CODE_RATIO,
   FONT_FAMILY_BODY,
+  FONT_FAMILY_BODY_BY_THEME,
   FONT_FAMILY_CODE,
   FONT_FAMILY_TITLE,
+  FONT_FAMILY_TITLE_BY_THEME,
   FONT_FLOOR_PX,
   FONT_SMALL_PX,
   FONT_TITLE_MAX_PX,
@@ -34,11 +36,13 @@ import {
   LINE_LENGTH_MAX_CH,
   LINE_LENGTH_MIN_CH,
   LINE_LENGTH_PANEL_MIN_CH,
+  MONOSPACE_THEMES,
   NAV_MENU_MAX_HEIGHT_CSS,
   PAD_PANEL_MAX_PX,
   PAD_PANEL_MIN_PX,
   PAD_PANEL_PX,
   PAD_PANEL_VW,
+  PANEL_BORDER_WIDTHS,
   PANEL_MIN_WIDTH_PX,
   PORTRAIT_SINGLE_COL_MAX_WIDTH_PX,
   PROPOSAL_THEMES,
@@ -76,6 +80,7 @@ import {
   ZOOM_STEP,
 } from '../src/tokens.generated.js';
 import { generateTokens, loadTokens, parseFormula } from '../../../scripts/generate-tokens.mjs';
+import { themeVars } from '../src/tokens.js';
 
 const GENERATED_PATH = new URL('../src/tokens.generated.ts', import.meta.url);
 const SECTION_8_PATH = new URL('../../../docs/design-policies.md', import.meta.url);
@@ -93,7 +98,7 @@ describe('one token source', () => {
     expect(generateTokens(json)).toBe(readFileSync(GENERATED_PATH, 'utf8'));
   });
 
-  it('the JSON and §8 agree: 32 §8 rows + 10 font/colour tokens = 42', () => {
+  it('the JSON and §8 agree: 32 §8 rows + 11 font/colour/border tokens = 43', () => {
     const json = loadTokens();
     const doc = readFileSync(SECTION_8_PATH, 'utf8');
     const sec8 = doc.split('## 8.')[1].split('## 9.')[0];
@@ -113,8 +118,8 @@ describe('one token source', () => {
         .map((c) => c.trim().replace(/`/g, '').replace(/\*\*/g, ''));
       section8.set(cells[0], { min: cells[2], pref: cells[3], max: cells[4], units: cells[5], status: cells[6] });
     }
-    expect(json.token_count).toBe(42);
-    expect(json.tokens).toHaveLength(42);
+    expect(json.token_count).toBe(43);
+    expect(json.tokens).toHaveLength(43);
     const fontColour = [
       '--wd-color-accent',
       '--wd-color-bg',
@@ -126,6 +131,7 @@ describe('one token source', () => {
       '--wd-font-family-body',
       '--wd-font-family-code',
       '--wd-font-family-title',
+      '--wd-panel-border-width',
     ];
     for (const t of json.tokens) {
       if (fontColour.includes(t.name)) {
@@ -179,13 +185,14 @@ describe('one token source', () => {
     expect(COLORS).toEqual({
       light: { bg: '#FAFAF7', panel: '#FFFFFF', ink: '#1B1B18', muted: '#5C5C57', border: '#E5E5DF', accent: '#2E7D6B', thumb: '#7A7A7A' },
       dark: { bg: '#18181C', panel: '#202024', ink: '#F5F5F0', muted: '#A9A9A0', border: '#2E2E33', accent: '#7FC8B8', thumb: '#7A7A7A' },
-      // Proposal themes (issue #164, reworked issue #223): a
-      // dark ocean, a light rose, a light terracotta — white
-      // panels except ocean, each with its own ink, a tinted
+      // Proposal themes (issue #164, reworked issue #223, refined
+      // issue #226, reworked issue #227): a light ocean (from
+      // Samir's photo), a light rose, a dark terracotta — white
+      // panels except terracotta, each with its own ink, a tinted
       // muted and border, and one accent each.
-      ocean: { bg: '#0E2E28', panel: '#163B32', ink: '#D9EFFF', muted: '#A9C6C0', border: '#2E5D50', accent: '#7FC8B8', thumb: '#7A7A7A' },
+      ocean: { bg: '#A9DCD8', panel: '#FBF8F0', ink: '#003B52', muted: '#2F565E', border: '#8CCBC5', accent: '#005A7A', thumb: '#5A5A5A' },
       rose: { bg: '#FCEEF1', panel: '#FFFFFF', ink: '#6E2440', muted: '#8A5A6B', border: '#A8576F', accent: '#A62B4F', thumb: '#7A7A7A' },
-      terracotta: { bg: '#FBF4EC', panel: '#FFFFFF', ink: '#4A2C1A', muted: '#7A5C44', border: '#EADFCE', accent: '#92400E', thumb: '#7A7A7A' },
+      terracotta: { bg: '#3A2413', panel: '#4A2C16', ink: '#FFF3E0', muted: '#D8BFA6', border: '#6B4A2E', accent: '#E8A06B', thumb: '#7A7A7A' },
     });
     expect(FONT_FLOOR_PX).toBe(14);
     expect(ZOOM_STEP).toBe(1.1);
@@ -217,7 +224,8 @@ describe('one token source', () => {
   });
 
   it('Proposal tokens are marked, Settled tokens are not', () => {
-    expect(PROPOSAL_TOKENS).toHaveLength(22);
+    expect(PROPOSAL_TOKENS).toHaveLength(23);
+    expect(PROPOSAL_TOKENS).toContain('--wd-panel-border-width');
     expect(PROPOSAL_TOKENS).toContain('--wd-nav-menu-max-height');
     expect(PROPOSAL_TOKENS).toContain('--wd-shadow-blur');
     expect(PROPOSAL_TOKENS).toContain('--wd-portrait-single-col-max-width');
@@ -255,11 +263,13 @@ describe('one token source', () => {
     // here without the JSON fails the drift test above.
     expect(THEMES).toEqual(['light', 'dark', 'ocean', 'rose', 'terracotta']);
     expect(Object.keys(COLORS)).toEqual([...THEMES]);
-    expect(THEME_SCHEMES).toEqual({ light: 'light', dark: 'dark', ocean: 'dark', rose: 'light', terracotta: 'light' });
+    expect(THEME_SCHEMES).toEqual({ light: 'light', dark: 'dark', ocean: 'light', rose: 'light', terracotta: 'dark' });
     // Only light and dark are settled: the three new palettes
     // are proposals Samir has not settled (issue #164, reworked
     // issue #223 — ocean went dark, forest became rose, sunset
-    // was renamed terracotta).
+    // was renamed terracotta — refined issue #226 — terracotta
+    // went dark and monospaced — reworked issue #227 — ocean
+    // went light again, from Samir's photo).
     expect(PROPOSAL_THEMES).toEqual(['ocean', 'rose', 'terracotta']);
     const generated = readFileSync(GENERATED_PATH, 'utf8');
     expect(generated).toContain('// PROPOSAL — theme "ocean"');
@@ -305,14 +315,15 @@ describe('one token source', () => {
     }
   });
 
-  it('the three Proposal palettes recompute to their recorded ratios (issues #215, #223)', () => {
+  it('the three Proposal palettes recompute to their recorded ratios (issues #215, #223, #226, #227)', () => {
     // The AA test above only bounds the ratios; this one pins
     // the exact recorded values for ocean / rose / terracotta, so
     // the numbers the demo deck quotes — and the PR body tables
     // — are the computed ones, not copy. Same WCAG 2.x relative
     // luminance as the AA test (kept local so each test stands
     // alone). Reworked in #223: ocean went dark, forest became
-    // rose, sunset was renamed terracotta.
+    // rose, sunset was renamed terracotta. Reworked in #227:
+    // ocean went light again, from Samir's photo.
     const luminance = (hex: string): number => {
       const [r, g, b] = [1, 3, 5].map((i) => {
         const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -326,9 +337,9 @@ describe('one token source', () => {
       return (hi + 0.05) / (lo + 0.05);
     };
     const expected: Record<string, { ink: number; accent: number; muted: number }> = {
-      ocean: { ink: 12.3, accent: 7.5, muted: 8.0 },
+      ocean: { ink: 8.0, accent: 5.1, muted: 5.3 },
       rose: { ink: 9.4, accent: 6.1, muted: 5.0 },
-      terracotta: { ink: 11.6, accent: 6.5, muted: 5.6 },
+      terracotta: { ink: 13.3, accent: 6.7, muted: 8.3 },
     };
     for (const theme of PROPOSAL_THEMES) {
       const c = COLORS[theme];
@@ -337,5 +348,54 @@ describe('one token source', () => {
       expect(ratio(c.accent, c.bg), `${theme} accent on bg`).toBeCloseTo(e?.accent ?? 0, 1);
       expect(ratio(c.muted, c.bg), `${theme} muted on bg`).toBeCloseTo(e?.muted ?? 0, 1);
     }
+  });
+
+  it('per-theme fonts and panel border widths come from the JSON (issue #226)', () => {
+    // Themes now carry two dimensions beyond colour: the font
+    // stacks and the panel border width. Both come from the
+    // JSON per-theme `values` maps, via the generator — a
+    // theme added without its font or border-width values
+    // fails the generator loudly, and a theme's font changing
+    // without its entry here fails this test. The `preferred`
+    // stays the default (Inter); these records are what the
+    // theme layer emits.
+    const inter = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+    const mono = 'ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace';
+    expect(FONT_FAMILY_BODY).toBe(inter);
+    expect(FONT_FAMILY_TITLE).toBe(inter);
+    expect(FONT_FAMILY_CODE).toBe(mono);
+    expect(Object.keys(FONT_FAMILY_BODY_BY_THEME)).toEqual([...THEMES]);
+    expect(Object.keys(FONT_FAMILY_TITLE_BY_THEME)).toEqual([...THEMES]);
+    expect(Object.keys(PANEL_BORDER_WIDTHS)).toEqual([...THEMES]);
+    for (const theme of THEMES) {
+      // Inter everywhere except terracotta — the only theme
+      // with a monospace voice — for body AND title.
+      const expectedFont = theme === 'terracotta' ? mono : inter;
+      expect(FONT_FAMILY_BODY_BY_THEME[theme], `${theme} body font`).toBe(expectedFont);
+      expect(FONT_FAMILY_TITLE_BY_THEME[theme], `${theme} title font`).toBe(expectedFont);
+      // 1px everywhere, 2px in rose — panel borders only.
+      expect(PANEL_BORDER_WIDTHS[theme], `${theme} panel border`).toBe(theme === 'rose' ? '2px' : '1px');
+    }
+    // MONOSPACE_THEMES is derived from the body-font map, not
+    // hand-written: the theme that adopts the monospace stack
+    // joins this list on regeneration.
+    expect(MONOSPACE_THEMES).toEqual(['terracotta']);
+    expect(MONOSPACE_THEMES.every((t) => FONT_FAMILY_BODY_BY_THEME[t] === mono)).toBe(true);
+    // themeVars() emits the per-theme font and border width
+    // alongside the colours — the theme layer's aliases come
+    // from this record, so a missing entry here is a missing
+    // alias in the deck.
+    const terracottaVars = themeVars('terracotta');
+    expect(terracottaVars['--wd-font-family-body']).toBe(mono);
+    expect(terracottaVars['--wd-font-family-title']).toBe(mono);
+    expect(terracottaVars['--wd-font-family-code']).toBe(mono);
+    expect(terracottaVars['--wd-panel-border-width']).toBe('1px');
+    expect(terracottaVars['--wd-color-bg']).toBe('#3A2413');
+    const roseVars = themeVars('rose');
+    expect(roseVars['--wd-font-family-body']).toBe(inter);
+    expect(roseVars['--wd-panel-border-width']).toBe('2px');
+    const oceanVars = themeVars('ocean');
+    expect(oceanVars['--wd-font-family-body']).toBe(inter);
+    expect(oceanVars['--wd-panel-border-width']).toBe('1px');
   });
 });

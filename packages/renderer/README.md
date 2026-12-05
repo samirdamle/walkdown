@@ -57,8 +57,10 @@ The deck's frontmatter `theme:` (`light` | `dark` | `ocean` |
 `rose` | `terracotta`, default `light`) drives the palette; a
 `theme` attribute on the element overrides it. `light` and
 `dark` are settled; `ocean`, `rose` and `terracotta` are
-PROPOSAL (issues #164, #223) — ocean is a dark scheme, rose
-and terracotta are light schemes. The theme layer
+PROPOSAL (issues #164, #223, #226) — ocean and terracotta are
+dark schemes, rose is a light scheme. Terracotta renders body
+and title in the monospace stack, and rose's panel borders are
+2px (issue #226). The theme layer
 declares `color-scheme` from the theme's scheme, not its name
 — `light` for the light-scheme themes, `dark` for dark.
 There is no automatic `prefers-color-scheme` switching in v0.1

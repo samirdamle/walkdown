@@ -33,6 +33,13 @@
  * - Tokens the code does not consume numerically (`--wd-image-min-size`,
  *   `--wd-code-max-height`, `--wd-safe-area`) are recorded in TOKEN_META
  *   only — listed in NO_NUMERIC_CONSTANT below, with the reason.
+ * - Per-theme string tokens (`--wd-font-family-body/title`,
+ *   `--wd-panel-border-width`) carry a `values` map: the generator
+ *   emits one `Record<Theme, string>` per token and fails loudly if
+ *   any theme is missing from the map. The font maps also decide
+ *   MONOSPACE_THEMES — the themes whose body font is the monospace
+ *   (code) stack — which the fit reads to size monospace text
+ *   honestly (issue #226).
  * - Proposal tokens are marked twice: in PROPOSAL_TOKENS, and with a
  *   `// PROPOSAL` comment on every constant they produce. A Proposal
  *   value must never look Settled in generated code.
@@ -235,6 +242,12 @@ function derive(tokens, jsonThemes) {
   };
   const out = [];
 
+  // The theme list comes from the JSON (`themes`), validated
+  // once here and reused by every per-theme derivation below
+  // (colours, font families, border widths) — one validation,
+  // not one per derivation that can drift.
+  const themes = validateThemes(jsonThemes);
+
   const fonts = ['--wd-font-family-body', '--wd-font-family-title', '--wd-font-family-code'].map(get);
   out.push({
     name: 'FONT_FAMILY_BODY',
@@ -252,18 +265,100 @@ function derive(tokens, jsonThemes) {
     comment: `--wd-font-family-code (settled; preferred)`,
   });
 
+  /**
+   * One line per theme for a per-theme string record, in JSON
+   * theme order — Proposal themes carry the marker, mirroring
+   * the COLORS entries below.
+   */
+  const themeRecordLines = (valuesByTheme) =>
+    themes
+      .map((t) => {
+        const v = valuesByTheme[t.name];
+        if (typeof v !== 'string' || v === '') {
+          throw new Error(`per-theme values: missing or empty value for theme "${t.name}"`);
+        }
+        const marker = t.status === 'proposal' ? `  // PROPOSAL — theme "${t.name}"\n` : '';
+        return `${marker}  ${t.name}: ${jsString(v)},`;
+      })
+      .join('\n');
+  /**
+   * Validate a token's per-theme `values` map: every listed
+   * theme must be present. A theme the JSON lacks is a build
+   * failure, never a silent fallback to the preferred — the
+   * same rule as for colour tokens below.
+   */
+  const perThemeValues = (tokenName) => {
+    const t = get(tokenName);
+    if (!t.values) throw new Error(`${tokenName}: needs a per-theme values map (issue #226)`);
+    for (const theme of themes) {
+      if (t.values[theme.name] === undefined) {
+        throw new Error(`${tokenName}: per-theme values need a value for theme "${theme.name}"`);
+      }
+    }
+    return t.values;
+  };
+  // Per-theme fonts (issue #226): the body and title stacks
+  // vary by theme — Inter everywhere except terracotta, which
+  // renders in the monospace stack. The `preferred` above
+  // stays the default (Inter); these records are what the
+  // theme layer (`themeVars`) emits.
+  for (const [constName, tokenName] of [
+    ['FONT_FAMILY_BODY_BY_THEME', '--wd-font-family-body'],
+    ['FONT_FAMILY_TITLE_BY_THEME', '--wd-font-family-title'],
+  ]) {
+    const values = perThemeValues(tokenName);
+    out.push({
+      name: constName,
+      type: 'Record<Theme, string>',
+      value: `{\n${themeRecordLines(values)}\n}`,
+      comment: `${tokenName} (settled; per-theme values — the theme layer emits these, not the preferred)`,
+    });
+  }
+  // Per-theme panel border width (issue #226): 1px everywhere,
+  // 2px in rose. A string record, not a number — the code
+  // consumes it as a CSS length, never as arithmetic.
+  {
+    const t = get('--wd-panel-border-width');
+    const values = perThemeValues('--wd-panel-border-width');
+    for (const theme of themes) {
+      if (!/^\d+px$/.test(values[theme.name])) {
+        throw new Error(`--wd-panel-border-width: value for "${theme.name}" ${JSON.stringify(values[theme.name])} is not Npx`);
+      }
+    }
+    out.push({
+      name: 'PANEL_BORDER_WIDTHS',
+      type: 'Record<Theme, string>',
+      value: `{\n${themeRecordLines(values)}\n}`,
+      comment: `--wd-panel-border-width (proposal; per-theme values — 2px in rose, 1px elsewhere)`,
+      proposal: t.status === 'proposal',
+    });
+  }
+  // Monospace-body themes (issue #226): the themes whose body
+  // font family IS the monospace (code) stack. Derived from
+  // the --wd-font-family-body values map, never hand-written —
+  // a theme that adopts the monospace stack joins this list on
+  // regeneration. The fit reads it (themeAvgCharWidthEm) so a
+  // monospace deck is fitted at the 0.6em advance, not the
+  // 0.5em proportional average.
+  out.push({
+    name: 'MONOSPACE_THEMES',
+    type: 'readonly Theme[]',
+    value: `[${themes.filter((t) => perThemeValues('--wd-font-family-body')[t.name] === fonts[2].preferred).map((t) => jsString(t.name)).join(', ')}]`,
+    comment: `Themes whose body font family is the monospace (code) stack — derived from the --wd-font-family-body values map (issue #226)`,
+    proposal: true,
+  });
+
   const colorNames = ['bg', 'panel', 'ink', 'muted', 'border', 'accent', 'thumb'];
   const colorTokens = colorNames.map((key) => get(`--wd-color-${key}`));
-  // The theme list comes from the JSON (`themes`): every colour
-  // token MUST carry a value for every listed theme, and the
-  // generator emits one COLORS entry per theme, in JSON order.
+  // Every colour token MUST carry a value for every listed
+  // theme (validated at the top of derive), and the generator
+  // emits one COLORS entry per theme, in JSON order.
   // A theme's scheme ('light' | 'dark') is what `color-scheme`
   // takes — the theme name itself is not a CSS value — so the
   // generator also emits THEME_SCHEMES. Proposal themes are
   // marked like Proposal tokens: their COLORS entries carry a
   // `// PROPOSAL` comment and their names land in
   // PROPOSAL_THEMES.
-  const themes = validateThemes(jsonThemes);
   for (const t of colorTokens) {
     for (const theme of themes) {
       if (!t.values || t.values[theme.name] === undefined) {

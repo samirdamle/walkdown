@@ -37,11 +37,12 @@ function panelVisible(el: WalkdownDeckElement, i: number): boolean {
 function varOf(el: WalkdownDeckElement, name: string): string {
   return deckEl(el).style.getPropertyValue(name).trim();
 }
-/** The nine theme vars (core themeVars) — the ones that must never be inline style (§11.2). */
+/** The ten theme vars (core themeVars) — the ones that must never be inline style (§11.2). */
 const THEME_VAR_NAMES = [
   '--wd-font-family-body',
   '--wd-font-family-title',
   '--wd-font-family-code',
+  '--wd-panel-border-width',
   '--wd-color-bg',
   '--wd-color-panel',
   '--wd-color-ink',
@@ -653,16 +654,17 @@ describe('zoom and layout', () => {
 });
 
 describe('themes and stylesheets', () => {
-  it('the sample deck renders in its ocean theme (issues #164, #223)', () => {
+  it('the sample deck renders in its ocean theme (issues #164, #223, #227)', () => {
     // The demo deck's frontmatter is `theme: ocean`: the whole
-    // deck renders in the ocean palette — dark ocean green
-    // since #223, with a very light blue font and the seafoam
-    // accent. The background is what tells it apart from light.
+    // deck renders in the ocean palette — pale aqua shallows
+    // and white sand since #227, with a deep ocean-navy font
+    // and the deep ocean-blue accent. The background is what
+    // tells it apart from light.
     const el = createDeck(SAMPLE_DECK);
-    expect(themeVarOf(el, '--wd-color-bg')).toBe('#0E2E28');
-    expect(themeVarOf(el, '--wd-color-panel')).toBe('#163B32');
-    expect(themeVarOf(el, '--wd-color-ink')).toBe('#D9EFFF');
-    expect(themeVarOf(el, '--wd-color-accent')).toBe('#7FC8B8');
+    expect(themeVarOf(el, '--wd-color-bg')).toBe('#A9DCD8');
+    expect(themeVarOf(el, '--wd-color-panel')).toBe('#FBF8F0');
+    expect(themeVarOf(el, '--wd-color-ink')).toBe('#003B52');
+    expect(themeVarOf(el, '--wd-color-accent')).toBe('#005A7A');
     expect(themeVarOf(el, '--wd-font-family-title')).toContain('Inter');
     expect(themeVarOf(el, '--wd-font-family-body')).toContain('Inter');
   });
@@ -681,7 +683,12 @@ describe('themes and stylesheets', () => {
     // inline override itself must survive sanitising and land
     // in the shadow DOM, ready for when the font does load.
     const inline = el.shadowRoot?.querySelector('#wd-inline') as HTMLStyleElement;
-    expect(inline.textContent).toContain('.wd-deck');
+    // Scoped off terracotta (issue #226): the deck's Open Sans
+    // would mask terracotta's monospace voice, so under
+    // terracotta this rule does not apply — the scope is on the
+    // host, whose `theme` attribute carries the preview theme
+    // too. Under every other theme the deck font wins.
+    expect(inline.textContent).toContain(':host(:not([theme="terracotta"])) .wd-deck');
     expect(inline.textContent).toContain("--wd-font-family-body: 'Open Sans'");
     expect(inline.textContent).toContain("--wd-font-family-title: 'Open Sans'");
     expect(inline.textContent).toContain('!important');
@@ -690,11 +697,47 @@ describe('themes and stylesheets', () => {
     expect(inline.textContent).toContain('text-align: left;');
     expect(inline.textContent).not.toContain('text-align: center;');
     // The deck still renders with the default theme underneath.
-    // (The !important in the deck file is now removable — the
-    // theme layer no longer sets inline style — but the deck
-    // file itself is left as-is here; removal is a follow-up.)
+    // (The !important in the deck file stays by design: the
+    // theme layer no longer sets inline style, so a plain rule
+    // would win over the theme default — the !important keeps
+    // the deck font ahead of any other font rule in this block.)
     expect(themeVarOf(el, '--wd-font-family-title')).toContain('Inter');
     expect(panelVisible(el, 0)).toBe(true);
+  });
+
+  it('a terracotta deck renders monospace in a dark scheme, a rose deck gets 2px panel borders (issue #226)', () => {
+    // Terracotta's voice is monospace (body AND title) on a
+    // dark scheme — the theme layer carries the mono stack as
+    // the fallback, and color-scheme: dark themes the UA
+    // surfaces to match. Rose keeps Inter but its panel
+    // border width is 2px; the sample deck (ocean) is still
+    // Inter with 1px borders. jsdom does not compute
+    // shadow-DOM stylesheet rules, so the rendered type itself
+    // wants a live-demo check; what a test can pin is the layer.
+    const mono = 'ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace';
+    const terra = createDeck('---\ntheme: terracotta\n---\n\n# T\n\n- One panel.\n');
+    expect(themeVarOf(terra, '--wd-font-family-body')).toBe(mono);
+    expect(themeVarOf(terra, '--wd-font-family-title')).toBe(mono);
+    expect(themeVarOf(terra, '--wd-font-family-code')).toBe(mono);
+    expect(themeVarOf(terra, '--wd-color-bg')).toBe('#3A2413');
+    expect(themeVarOf(terra, '--wd-panel-border-width')).toBe('1px');
+    const theme = terra.shadowRoot?.querySelector('#wd-theme') as HTMLStyleElement;
+    expect(theme.textContent).toContain('color-scheme: dark;');
+    const rose = createDeck('---\ntheme: rose\n---\n\n# T\n\n- One panel.\n');
+    expect(themeVarOf(rose, '--wd-font-family-body')).toContain('Inter');
+    expect(themeVarOf(rose, '--wd-panel-border-width')).toBe('2px');
+    const ocean = createDeck(SAMPLE_DECK);
+    expect(themeVarOf(ocean, '--wd-font-family-body')).toContain('Inter');
+    expect(themeVarOf(ocean, '--wd-panel-border-width')).toBe('1px');
+    // And the deck's own Open Sans override yields under
+    // terracotta: the sample deck in terracotta carries the
+    // mono theme fallbacks, not the Inter ones the ocean deck
+    // has — the scoped rule does not apply there.
+    const sampleTerra = createDeck(SAMPLE_DECK);
+    sampleTerra.setAttribute('theme', 'terracotta');
+    expect(themeVarOf(sampleTerra, '--wd-font-family-body')).toBe(mono);
+    const inline = sampleTerra.shadowRoot?.querySelector('#wd-inline') as HTMLStyleElement;
+    expect(inline.textContent).toContain(':host(:not([theme="terracotta"])) .wd-deck');
   });
 
   it('sets no theme var as inline style — the theme lives in the #wd-theme layer (§11.2)', () => {
@@ -783,14 +826,17 @@ describe('themes and stylesheets', () => {
     expect(themeVarOf(el, '--wd-color-bg')).toBe('#18181C');
   });
 
-  it('switches to each built-in theme from frontmatter theme: (issues #164, #223)', () => {
+  it('switches to each built-in theme from frontmatter theme: (issues #164, #223, #226, #227)', () => {
     // Reworked in #223: ocean went dark (dark panels, very
     // light blue ink), forest became rose, sunset was renamed
-    // terracotta (brown ink).
+    // terracotta (brown ink). Refined in #226: terracotta went
+    // dark (dark panels, light cream ink) and monospaced.
+    // Reworked in #227: ocean went light again (pale aqua
+    // background, sand panels, deep navy ink), from Samir's photo.
     const palettes = {
-      ocean: { bg: '#0E2E28', panel: '#163B32', ink: '#D9EFFF', accent: '#7FC8B8' },
+      ocean: { bg: '#A9DCD8', panel: '#FBF8F0', ink: '#003B52', accent: '#005A7A' },
       rose: { bg: '#FCEEF1', panel: '#FFFFFF', ink: '#6E2440', accent: '#A62B4F' },
-      terracotta: { bg: '#FBF4EC', panel: '#FFFFFF', ink: '#4A2C1A', accent: '#92400E' },
+      terracotta: { bg: '#3A2413', panel: '#4A2C16', ink: '#FFF3E0', accent: '#E8A06B' },
     } as const;
     for (const [theme, { bg, panel, ink, accent }] of Object.entries(palettes)) {
       const el = createDeck(`---\ntheme: ${theme}\n---\n\n# T\n\n- One panel.\n`);
@@ -809,8 +855,8 @@ describe('themes and stylesheets', () => {
     expect(theme.textContent).toContain('--_wd-color-bg: var(--wd-color-bg, #FCEEF1);');
     expect(theme.textContent).toContain('--_wd-color-accent: var(--wd-color-accent, #A62B4F);');
     el.setAttribute('theme', 'terracotta');
-    expect(theme.textContent).toContain('--_wd-color-bg: var(--wd-color-bg, #FBF4EC);');
-    expect(theme.textContent).toContain('--_wd-color-accent: var(--wd-color-accent, #92400E);');
+    expect(theme.textContent).toContain('--_wd-color-bg: var(--wd-color-bg, #3A2413);');
+    expect(theme.textContent).toContain('--_wd-color-accent: var(--wd-color-accent, #E8A06B);');
     // Unknown → light, never a half-themed layer: the old
     // validation fell back to light too, and the new themes do
     // not change that contract.
@@ -825,16 +871,17 @@ describe('themes and stylesheets', () => {
     // deck theme layer still carries the ocean fallbacks, and the
     // static dark-panel rule still pins the dark literals — the
     // class is not the deck theme, even now that ocean itself
-    // is dark (issue #223): the wiring is what this pins, not
-    // the palettes coinciding.
+    // is light again (issue #227): the wiring is what this pins,
+    // not the palettes coinciding — and since ocean is light, a
+    // dark screen under it is visibly distinct.
     // jsdom does not compute shadow-DOM stylesheet rules, so the
     // rendered dark panels themselves want a live-demo check;
     // what a test can pin is the wiring.
     const el = createDeck(SAMPLE_DECK);
     el.jumpTo(9);
     expect(screenEl(el).classList.contains('dark')).toBe(true);
-    expect(themeVarOf(el, '--wd-color-bg')).toBe('#0E2E28');
-    expect(themeVarOf(el, '--wd-color-accent')).toBe('#7FC8B8');
+    expect(themeVarOf(el, '--wd-color-bg')).toBe('#A9DCD8');
+    expect(themeVarOf(el, '--wd-color-accent')).toBe('#005A7A');
   });
 
   it('loads the external stylesheet into the Shadow DOM, in order', async () => {

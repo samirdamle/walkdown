@@ -243,7 +243,7 @@ defaults:
 
 # Built-in themes
 
-- `theme: ocean` — this deck: a dark ocean-green background with a very light blue font. The theme you are looking at.
+- `theme: ocean` — this deck: a pale aqua background with a deep ocean-navy font, the colours of Samir's photo — turquoise shallows and white sand. The theme you are looking at.
 - `theme: rose` — a light pink background with a dark rose font. White panels, a different mood.
 - `theme: terracotta` — a pale peach background with a brown font and a terracotta accent. One frontmatter line picks the whole palette; a `class:` on a screen still wins over the theme, like the showcase screen before this one.
 
@@ -264,32 +264,32 @@ defaults:
 # Three palettes, still proposals
 
 - `light` and `dark` are settled — the palettes this deck has used since November.
-- `ocean`, `rose` and `terracotta` are proposals: a dark ocean, a light rose, a light terracotta — and nobody has settled them yet, because until now only ocean was visible.
+- `ocean`, `rose` and `terracotta` are proposals: a light ocean (from Samir's photo), a light rose, a dark terracotta — and nobody has settled them yet, because until now only ocean was visible.
 - Preview them live: [ocean](?theme=ocean#/23/1), [rose](?theme=rose#/23/1), [terracotta](?theme=terracotta#/23/1) — one tap each, the whole deck re-paints in that palette, and each preview lands back here on this section (the cover keeps its own background).
 
 ---
 
 # Ocean
 
-- Background `#0E2E28`, panels `#163B32`, ink `#D9EFFF` — this deck's theme, the palette the demo opens in: a dark ocean green with a very light blue font.
-- Muted `#A9C6C0`, border `#2E5D50`, accent `#7FC8B8` seafoam.
-- Contrast on the background: ink 12.3:1, accent 7.5:1, muted 8.0:1 — all AA. [Preview ocean](?theme=ocean#/23/1).
+- Background `#A9DCD8`, panels `#FBF8F0`, ink `#003B52` — this deck's theme, the palette the demo opens in: pale aqua shallows and white sand, with a deep ocean-navy font — the colours of Samir's photo.
+- Muted `#2F565E`, border `#8CCBC5`, accent `#005A7A` deep ocean blue (the photo's vivid `#027AB3` was too light to read here at 3.1:1, so the accent is that blue darkened).
+- Contrast on the background: ink 8.0:1, accent 5.1:1, muted 5.3:1 — all AA. [Preview ocean](?theme=ocean#/23/1).
 
 ---
 
 # Rose
 
 - Background `#FCEEF1`, panels `#FFFFFF`, ink `#6E2440` — a light pink background with a dark rose font.
-- Muted `#8A5A6B`, border `#A8576F` dark rose, accent `#A62B4F` rose.
+- Muted `#8A5A6B`, border `#A8576F` dark rose, accent `#A62B4F` rose. Panel borders are 2px here, not 1px — the only theme with thicker borders; every other hairline in the deck stays 1px.
 - Contrast on the background: ink 9.4:1, accent 6.1:1, muted 5.0:1 — all AA. [Preview rose](?theme=rose#/23/1).
 
 ---
 
 # Terracotta
 
-- Background `#FBF4EC`, panels `#FFFFFF`, ink `#4A2C1A` — a pale peach background with a brown font.
-- Muted `#7A5C44`, border `#EADFCE`, accent `#92400E` terracotta.
-- Contrast on the background: ink 11.6:1, accent 6.5:1, muted 5.6:1 — all AA. [Preview terracotta](?theme=terracotta#/23/1).
+- Background `#3A2413`, panels `#4A2C16`, ink `#FFF3E0` — a dark orange-brown background with a light cream font. This theme speaks in monospace — body and title both render in the monospace stack, the only theme that does.
+- Muted `#D8BFA6`, border `#6B4A2E`, accent `#E8A06B` light terracotta.
+- Contrast on the background: ink 13.3:1, accent 6.7:1, muted 8.3:1 — all AAA. [Preview terracotta](?theme=terracotta#/23/1).
 
 ```css
 /* Open Sans is this deck's default font — deck-scoped, not the
@@ -297,11 +297,19 @@ defaults:
    The font itself loads from the Google Fonts URL in
    frontmatter; if it cannot load, the stack below falls back
    to the system stack and the deck still renders.
-   The theme vars live as inline style on .wd-deck (the
-   renderer sets them there on every layout pass), so only an
-   !important rule on .wd-deck itself beats them — a :host
-   rule would lose to the inline style. */
-.wd-deck {
+   The theme vars live in the renderer's #wd-theme layer as
+   aliases reading the public vars with the theme value as
+   fallback (issue #75) — so a public-var value set here wins
+   over the theme default without !important; the !important
+   stays so this deck font also beats any other font rule in
+   this block. The rule is scoped off terracotta (issue
+   #226): terracotta's voice is monospace, and the deck's
+   Open Sans would mask the theme's font — under terracotta
+   the rule does not apply and the theme's monospace stack
+   shows. The host's `theme` attribute carries the preview
+   theme too (`?theme=` sets it on the element), so the
+   scoping works for the preview links as well. */
+:host(:not([theme="terracotta"])) .wd-deck {
   --wd-font-family-body: 'Open Sans', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
   --wd-font-family-title: 'Open Sans', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
 }

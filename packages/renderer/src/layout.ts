@@ -7,7 +7,7 @@
  * only tells it the current facts and state; the fitted
  * body size lives here, never in the element.
  */
-import { bottomReservePx, codeSizePx, computeLayout, controlsHeightFallbackPx, FONT_FLOOR_PX, fontScaleFactor, longestHeadingWordLength, longestWordLength } from '@walkdown/core';
+import { AVG_CHAR_WIDTH_EM, bottomReservePx, codeSizePx, computeLayout, controlsHeightFallbackPx, FONT_FLOOR_PX, fontScaleFactor, longestHeadingWordLength, longestWordLength } from '@walkdown/core';
 import type { WalkState } from '@walkdown/core';
 import type { DeckFacts } from './facts.js';
 import { isStackScreen } from './stack.js';
@@ -100,7 +100,7 @@ export class LayoutController {
   }
 
   /** Re-run the layout engine for the current screen (spec §7.2). Debounced by ResizeObserver's own cadence. */
-  applyLayout(facts: DeckFacts, state: WalkState): void {
+  applyLayout(facts: DeckFacts, state: WalkState, avgCharWidthEm: number = AVG_CHAR_WIDTH_EM): void {
     const screen = facts.screen(state.screenIndex);
     if (screen === undefined) return;
     const { width, height } = this.measureContainer();
@@ -155,6 +155,13 @@ export class LayoutController {
       // than body text — the hero's "Walkdown" (h2) is the
       // binding word, not "presentation".
       isHero: screen.panels.length === 1,
+      // The estimator's average glyph advance is the theme's
+      // (issue #226): 0.6em for a monospace-body theme, 0.5em
+      // otherwise — the element passes `themeAvgCharWidthEm`
+      // of the deck's theme, so a monospace deck is fitted at
+      // its real advance and the fit lands right first time
+      // instead of leaving the measurement pass to shrink it.
+      avgCharWidthEm,
       longestWordLength: longestWordLength(screen.panels.map((p) => p.text)),
       longestHeadingWordLength: longestHeadingWordLength(screen.panels),
     });
