@@ -220,7 +220,14 @@ defaults:
 
 <!-- video: ./videos/walkdown-sample.mp4 -->
 
-- The video plays here, not in another tab: a `video:` marker embeds it — the YouTube video, and a local clip made for this deck (two seconds, dark blue). Raw HTML is still not part of the format, so the marker is the way a video arrives — and the player loads lazily, only when this screen is showing.
+- Embed an online video (YouTube or Vimeo) with:
+```html
+<!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw -->
+```
+- Embed a local video file with:
+```html
+<!-- video: ./videos/walkdown-sample.mp4 -->
+```
 
 ---
 
