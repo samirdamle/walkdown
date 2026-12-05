@@ -1196,6 +1196,91 @@ describe('video markers (issue #163)', () => {
     expect(panel?.kind).toBe('video');
     expect(panel?.blocks[0]?.html).toContain('src="https://www.youtube-nocookie.com/embed/jNQXAC9IVRw"');
   });
+
+  it('a caption paragraph and a code block attached to a video marker join its panel (issue #234)', () => {
+    const deck = parseDeck(
+      '# T\n\n<!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw -->\nEmbed an online video with:\n```html\n<!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw -->\n```\n\n<!-- video: ./videos/clip.mp4 -->\nEmbed a local video file with:\n```html\n<!-- video: ./videos/clip.mp4 -->\n```\n',
+    );
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels).toHaveLength(2);
+    // The YouTube panel: player, caption, snippet — one card.
+    const youTube = screen?.panels[0];
+    expect(youTube?.kind).toBe('video');
+    expect(youTube?.blocks.map((b) => b.type)).toEqual(['video', 'paragraph', 'code']);
+    expect(youTube?.text).toBe('Embed an online video with:');
+    expect(youTube?.blocks[1]?.html).toBe('<p>Embed an online video with:</p>');
+    expect(youTube?.blocks[2]?.html).toBe(
+      '<pre><code class="language-html">&lt;!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw --&gt;</code></pre>',
+    );
+    // No iframe or <video> inside the code block: the marker
+    // shown as code is text, not a second player.
+    expect(youTube?.blocks[2]?.html).not.toContain('<iframe');
+    expect(youTube?.blocks[2]?.html).not.toContain('<video');
+    // The local panel: the same shape, its own caption.
+    const local = screen?.panels[1];
+    expect(local?.kind).toBe('video');
+    expect(local?.blocks.map((b) => b.type)).toEqual(['video', 'paragraph', 'code']);
+    expect(local?.text).toBe('Embed a local video file with:');
+    expect(local?.blocks[2]?.html).toBe(
+      '<pre><code class="language-html">&lt;!-- video: ./videos/clip.mp4 --&gt;</code></pre>',
+    );
+  });
+
+  it('a blank line between a video marker and its caption ends the video panel (issue #234)', () => {
+    const deck = parseDeck('# T\n\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\n\nCaption here.\n');
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels).toHaveLength(2);
+    expect(screen?.panels[0]?.kind).toBe('video');
+    expect(screen?.panels[0]?.blocks).toHaveLength(1);
+    expect(screen?.panels[1]?.kind).toBe('text');
+    expect(screen?.panels[1]?.text).toBe('Caption here.');
+  });
+
+  it('a list after a video marker is its own panel, not attached content (issue #234)', () => {
+    const deck = parseDeck('# T\n\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\n- Caption\n');
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels).toHaveLength(2);
+    expect(screen?.panels[0]?.kind).toBe('video');
+    expect(screen?.panels[0]?.blocks).toHaveLength(1);
+    expect(screen?.panels[1]?.kind).toBe('text');
+  });
+
+  it('a heading after a video marker is its own panel (issue #234)', () => {
+    const deck = parseDeck('# T\n\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\n## Head\n\nBody.\n');
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels).toHaveLength(2);
+    expect(screen?.panels[0]?.kind).toBe('video');
+    expect(screen?.panels[0]?.blocks).toHaveLength(1);
+    expect(screen?.panels[1]?.blocks.map((b) => b.type)).toEqual(['heading', 'paragraph']);
+  });
+
+  it('a non-allowlisted video marker does not open a panel for attached content (issue #234)', () => {
+    const deck = parseDeck('# T\n\n<!-- video: https://example.com/clip.mp4 -->\nCaption here.\n');
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels).toHaveLength(2);
+    expect(screen?.panels[0]?.kind).toBe('text');
+    expect(screen?.panels[1]?.kind).toBe('text');
+  });
+
+  it('an unclosed fence after a video marker still joins its panel, to the end of the screen (issue #234)', () => {
+    const deck = parseDeck(
+      '# T\n\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\nCaption.\n```html\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\n',
+    );
+    const screen = flatScreens(deck)[0];
+    expect(screen?.panels).toHaveLength(1);
+    expect(screen?.panels[0]?.blocks.map((b) => b.type)).toEqual(['video', 'paragraph', 'code']);
+  });
+
+  it('a per-panel reveal marker before a video marker applies to the whole grouped panel (issue #234)', () => {
+    const deck = parseDeck(
+      '# T\n\n<!-- reveal: effect: zoom-in; duration: 1s -->\n\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\nCaption.\n',
+    );
+    const panel = flatScreens(deck)[0]?.panels[0];
+    expect(panel?.kind).toBe('video');
+    expect(panel?.effect).toBe('zoom-in');
+    expect(panel?.durationMs).toBe(1000);
+    expect(panel?.blocks.map((b) => b.type)).toEqual(['video', 'paragraph']);
+  });
 });
 
 describe('per-panel classes (issue #165, §4.2)', () => {

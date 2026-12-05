@@ -198,9 +198,11 @@ export interface LayoutInput {
    * is 16:9 at full panel width, capped at the image max-height
    * (`min(45vh, 1000px)`) — so the fit reserves exactly the height
    * the player renders at, and the video never crushes the type
-   * to the floor on a wide screen. The renderer passes true for
-   * panels whose kind is `video`; the layout computes the height
-   * itself (it knows the column width). Default: no video panels.
+   * to the floor on a wide screen. A captioned video panel
+   * (issue #234) reserves that height plus its caption text.
+   * The renderer passes true for panels whose kind is `video`;
+   * the layout computes the height itself (it knows the column
+   * width). Default: no video panels.
    * On a stack screen the pile sizes type from its text panels
    * only — the pile stretches and scrolls, so a video card's
    * fixed height is handled by the pile, not the fit.

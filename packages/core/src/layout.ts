@@ -248,7 +248,9 @@ export interface ScreenHeightEstimate {
   /**
    * Which panels are video panels (issue #163), parallel to
    * `contentLengths`: a video panel's height is its fixed player
-   * height (`videoHeightPx`), not a text-derived height.
+   * height (`videoHeightPx`) plus the height of its caption
+   * text, when it has one (issue #234) — a bare player has no
+   * text, so for it the fixed height is the whole height.
    */
   videoPanels?: boolean[];
   /** Fixed player height (CSS px) for a video panel — see `videoHeightPx`. */
@@ -324,11 +326,21 @@ export function estimateScreenHeight(e: ScreenHeightEstimate): number {
   const panelHeights = (e.contentLengths.length > 0 ? e.contentLengths : [0]).map((len, i) => {
     // A video panel is a fixed-height player (issue #163), not
     // text: its height is the player height plus the panel
-    // padding, whatever the fitted size. Its text length is 0,
-    // so without this the fit would believe the panel is one
-    // empty line tall and the video would overflow the screen.
+    // padding, whatever the fitted size — plus the height of
+    // its caption when it has one (issue #234: a paragraph and
+    // a code block may ride in the video's panel). Its text
+    // length is 0 for a bare player, so without the fixed height
+    // the fit would believe the panel is one empty line tall
+    // and the video would overflow the screen; with a caption
+    // the fixed height alone would undercount by the caption,
+    // so the caption's lines count at body size like any text.
+    // The code block in the panel adds one line at code size
+    // (0.85× body); the estimator counts a code panel as one
+    // body line already, and the measurement pass (§7.4) is
+    // the authority for the last line either way.
     if (e.videoPanels?.[i] === true && (e.videoHeightPx ?? 0) > 0) {
-      return (e.videoHeightPx ?? 0) + 2 * e.padPanelPx;
+      const lines = Math.ceil(len / cpl);
+      return (e.videoHeightPx ?? 0) + lines * e.fontBodyPx * LINE_HEIGHT_BODY + 2 * e.padPanelPx;
     }
     const lines = Math.max(1, Math.ceil(len / cpl));
     return lines * e.fontBodyPx * LINE_HEIGHT_BODY + 2 * e.padPanelPx;

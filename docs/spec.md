@@ -330,6 +330,13 @@ Panels are the top-level blocks of a screen, in document order.
   (§3.2): the URL becomes a player — a YouTube/Vimeo URL an
   `<iframe>`, a local .mp4/.webm a `<video>`. A non-allowlisted
   URL is a text panel with the URL as a link, never an embed.
+  A paragraph and a fenced code block that follow the marker
+  with no blank line between join the video's panel (issue
+  #234) — a caption and its snippet sit in the same card as
+  the player. A blank line ends the panel, like it ends a
+  paragraph; any other block (another video, a heading, a
+  list, a comment) ends it too. A `video:` marker inside a
+  list item is literal text, not a player.
 - A list item MAY contain inline Markdown (bold, italic, code,
   links) and at most one block element (one paragraph, one image,
   or one code block) in v0.1. Further blocks inside one item are
@@ -456,7 +463,9 @@ pair in the source is not rewritten into emphasis:
 source intact (issue #128).
 
 A video marker is a `<!-- video: <url> -->` comment line on its
-own (§2.5, issue #163): the URL becomes a player. A YouTube URL
+own (§2.5, issue #163): the URL becomes a player. The paragraph
+and fenced code block that follow it with no blank line between
+join the same panel (§2.5, issue #234). A YouTube URL
 (`youtube.com/watch`, `youtu.be`, `/embed/`, `/v/`, `/shorts/`)
 or a Vimeo URL (`vimeo.com`, `player.vimeo.com/video/`) renders
 an `<iframe>` to the privacy-enhanced embed
