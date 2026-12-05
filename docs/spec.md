@@ -1797,10 +1797,15 @@ lengths, container size) → CSS variables + column count. It MUST:
    a test, not a runtime assertion: the fitted line length
    is an output the engine cannot control, so a runtime
    throw on it would break decks instead of protecting
-   them. Amendment for Samir to rule on: accept the erosion
-   above 850px, or make the minimum column width
-   width-aware (210px of text + twice the pad — a fixed
-   minimum would need ~303px to hold at 1920px).
+   them. Accepted 2026-12-05 (issue #221; Samir: "go with
+   your expert recommendation"): the erosion above 850px
+   is the design, and the width-aware alternative was
+   rejected — it would drop columns on wide screens and
+   make the minimum a function of the fitted font size,
+   which is itself fitted from content width, which
+   depends on column count: a feedback loop in the layout
+   engine, to preserve a number only ever exact at the
+   14px floor.
 
 ### 7.3 Type floor and zoom
 

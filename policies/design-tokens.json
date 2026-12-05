@@ -209,6 +209,7 @@
       "max": null,
       "min": "30ch",
       "name": "--wd-line-length-panel",
+      "notes": "Holds ≥30ch at the 14px floor only up to 850px wide; above that the fluid panel padding erodes it (29ch at 905px, 28 at 1200px, 26 at 1440px, 23 at 1920px) — accepted behaviour (issue #221, 2026-12-05). The width-aware minimum was rejected: it would drop columns on wide screens and put a font-size↔column-width feedback loop in the layout engine.",
       "preferred": null,
       "property": "Line length, multi-column panel",
       "settled_date": "2026-11-25",
