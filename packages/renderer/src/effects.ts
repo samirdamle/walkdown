@@ -13,9 +13,10 @@ export function animatePanelIn(el: HTMLElement, panel: Panel, screen: Screen, fo
   const effect = panel.effect ?? screen.reveal.effect;
   if (effect === 'none') return;
   // Reduced motion (§7.5, §8): never add the enter class. Under reduced
-  // motion the CSS sets `animation: none`, so `animationend` never fires
-  // and a class added here would linger forever — replaying the enter
-  // animation if the user toggles reduced motion off mid-session.
+  // motion the enter animations are not applied at all (they opt in
+  // under no-preference), so `animationend` never fires and a class
+  // added here would linger forever — replaying the enter animation
+  // if the user toggles reduced motion off mid-session.
   if (prefersReducedMotion()) return;
   const cls =
     effect === 'slide-in'

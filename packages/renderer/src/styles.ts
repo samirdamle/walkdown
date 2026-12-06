@@ -559,23 +559,20 @@ export const DEFAULT_CSS = `
   to { opacity: 1; transform: translateX(0); }
 }
 
-.wd-panel.wd-enter--fade-in { animation: wd-fade-in var(--wd-anim-duration, 300ms) ease-out; }
-.wd-panel.wd-enter--slide-in-forward { animation: wd-slide-in-forward var(--wd-anim-duration, 300ms) ease-out; }
-.wd-panel.wd-enter--slide-in-backward { animation: wd-slide-in-backward var(--wd-anim-duration, 300ms) ease-out; }
-.wd-panel.wd-enter--zoom-in { animation: wd-zoom-in var(--wd-anim-duration, 300ms) ease-out; }
-.wd-screen.wd-screen-enter--forward { animation: wd-screen-in-forward 200ms ease-out; }
-.wd-screen.wd-screen-enter--backward { animation: wd-screen-in-backward 200ms ease-out; }
-
-/* Reduced motion (§7.5 rung 4, §8): no enter/exit animation at all. Steps still advance. */
-@media (prefers-reduced-motion: reduce) {
-  .wd-panel[class*="wd-enter"],
-  .wd-screen[class*="wd-screen-enter"] {
-    animation: none;
-  }
-  .wd-screen { scroll-behavior: auto; }
+/* Enter animations (§7.5 rung 4, §8): opt in to motion. The animations
+   only exist under no-preference, so under reduced motion there is no
+   animation at all and steps still advance. The keyframes above are
+   inert without an animation property. */
+@media (prefers-reduced-motion: no-preference) {
+  .wd-panel.wd-enter--fade-in { animation: wd-fade-in var(--wd-anim-duration, 300ms) ease-out; }
+  .wd-panel.wd-enter--slide-in-forward { animation: wd-slide-in-forward var(--wd-anim-duration, 300ms) ease-out; }
+  .wd-panel.wd-enter--slide-in-backward { animation: wd-slide-in-backward var(--wd-anim-duration, 300ms) ease-out; }
+  .wd-panel.wd-enter--zoom-in { animation: wd-zoom-in var(--wd-anim-duration, 300ms) ease-out; }
+  .wd-screen.wd-screen-enter--forward { animation: wd-screen-in-forward 200ms ease-out; }
+  .wd-screen.wd-screen-enter--backward { animation: wd-screen-in-backward 200ms ease-out; }
 }
 
-/* Measuring at rest (issue #203): the measurement pass reads scrollWidth/scrollHeight while an enter animation may be at its from transform — a transformed panel extends the screen's scrollable overflow, so the pass would shrink the type for a transform, not for content. While wd-screen--measuring is on, enter animations are off and the pass measures the rest state. The class is added and removed synchronously, before any paint, so a pass in the same task as the render never shows the suppressed state; a pass in a later task (resize, webfont load) can replay an in-flight enter animation from its start — rare, and the animation still ends in its natural state, since no fill mode holds opacity 0. Mirrors the reduced-motion rule above. */
+/* Measuring at rest (issue #203): the measurement pass reads scrollWidth/scrollHeight while an enter animation may be at its from transform — a transformed panel extends the screen's scrollable overflow, so the pass would shrink the type for a transform, not for content. While wd-screen--measuring is on, enter animations are off and the pass measures the rest state. The class is added and removed synchronously, before any paint, so a pass in the same task as the render never shows the suppressed state; a pass in a later task (resize, webfont load) can replay an in-flight enter animation from its start — rare, and the animation still ends in its natural state, since no fill mode holds opacity 0. Mirrors the opt-in rule above: the enter animations only exist under no-preference, and this suppresses them during measurement regardless of preference. */
 .wd-screen--measuring .wd-panel[class*="wd-enter"],
 .wd-screen--measuring[class*="wd-screen-enter"] {
   animation: none;
@@ -595,7 +592,11 @@ export const DEFAULT_CSS = `
   height: 100%;
   width: 0%;
   background: var(--_wd-color-accent);
-  transition: width 200ms ease-out;
+  /* No transition by default: under reduced motion the bar jumps to
+     its new width (§7.5 rung 4, §8). The transition opts in below. */
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wd-progress-bar { transition: width 200ms ease-out; }
 }
 
 /* --- Scroll cue (§7.4, issue #208): a reader must never wonder
