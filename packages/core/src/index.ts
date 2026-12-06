@@ -42,6 +42,7 @@ export {
 } from './layout.js';
 export { bottomReservePx, CONTROLS_HEIGHT_FALLBACK_PX, controlsHeightFallbackPx, controlSizePx, fallbackReservePx } from './reserve.js';
 export { renderInline, renderBlocks, plainText, isSafeLinkUrl } from './markdown.js';
+export { renderStatic } from './static.js';
 export { classifyVideoUrl, videoEmbedHtml } from './video.js';
 export type { VideoEmbed } from './video.js';
 export { parseBackground } from './background.js';

@@ -1965,6 +1965,16 @@ Applied in order; each rung MUST still look designed:
 5. **No-JS / print:** the deck renders as a linear document —
    screens as sections, panels as cards / list items, all
    visible. A printed deck is a handout, not a blank page.
+   The linear document is a pure function over the parsed
+   model (core `renderStatic`, issue #246): every panel
+   renders (no stepping without JS), speaker notes never
+   appear, and the block HTML is reused verbatim — so a
+   `javascript:` URL is plain text and a video marker is the
+   same player markup as the walking deck. Screen backgrounds
+   are not painted in it (presentation, not content). The demo
+   page carries the render inside `<noscript>`, generated at
+   build time (`scripts/build-noscript.mjs`); the build fails
+   if the embedded payload is stale.
 
 What degradation MUST NEVER do: clip text, overlap panels, drop
 a panel, or show a horizontal scrollbar on the screen. If a rung
