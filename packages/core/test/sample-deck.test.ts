@@ -350,7 +350,7 @@ describe('examples/walkdown-itself.md', () => {
     expect(screen?.classNames).toEqual([]);
   });
 
-  it('the Themes section documents the three settled palettes with values, ratios, and preview links (issues #215, #218, #223, #226, #227, #241)', () => {
+  it('the Themes section documents the three settled palettes with values, ratios, and preview links (issues #215, #218, #223, #226, #227, #241, #243)', () => {
     // Appended at the end, so every earlier screen keeps its
     // position: the section is last, with four screens.
     expect(deck.sections[5]?.title).toBe('Themes');
@@ -392,6 +392,12 @@ describe('examples/walkdown-itself.md', () => {
     expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=ocean${deepLink}">ocean</a>`);
     expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=rose${deepLink}">rose</a>`);
     expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=terracotta${deepLink}">terracotta</a>`);
+    // Reworded in #243 (issue #243): since #238 a hero image
+    // background is not painted under a dark-scheme theme, so the
+    // cover keeps its own background only under light themes and
+    // goes dark with the deck under a dark theme.
+    expect(intro?.panels[2]?.text).toContain('keeps its own background under light themes');
+    expect(intro?.panels[2]?.text).toContain('goes dark with the deck');
     // Each theme screen carries its palette values and its
     // recomputed contrast ratios, plus its own preview link.
     // (Panel `.text` strips the `#` from hex codes; the HTML
