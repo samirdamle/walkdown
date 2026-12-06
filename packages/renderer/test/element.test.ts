@@ -3617,7 +3617,7 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(tileTitle(el, 3)).toBe('Bullets become panels');
     expect(tileTitle(el, 17)).toBe('A video, right here');
     expect(tileTitle(el, 21)).toBe('One panel, standing out');
-    expect(tileTitle(el, 22)).toBe('Three palettes, still proposals');
+    expect(tileTitle(el, 22)).toBe('Three palettes, settled');
     expect(tileTitle(el, 25)).toBe('Terracotta');
     expect(tileSection(el, 0)).toBe('Intro');
     expect(tileSection(el, 9)).toBe('Customize');
