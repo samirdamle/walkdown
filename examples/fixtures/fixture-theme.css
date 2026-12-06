@@ -1,0 +1,6 @@
+/* Fixture stylesheet for the styled deck (spec §9).
+   Referenced by examples/fixtures/styled.md as ./fixture-theme.css. */
+.dark { background: #18181c; color: #f5f5f0; }
+.card { border: 2px solid #2e7d6b; }
+.card.highlight { border-color: #a62b4f; }
+.lead { font-size: 1.25em; }
