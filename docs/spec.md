@@ -1472,8 +1472,8 @@ to a screen visually — so the grid is the visual jump.
   custom overlays was checked and deliberately not
   applied: the component cannot inert the host page, and
   making the deck inert would blur focus out of it and
-  risk breaking the keyboard jump path; focusin-close is
-  the containment, as for the menu (§6.6).
+  risk breaking the keyboard jump path; focusout-close (on the
+  shadow root, issue #268) is the containment, as for the menu (§6.6).
 - **Shortcut help:** `O` is documented here and in §6.1;
   the shortcut table (§6.12) lists it.
 
@@ -1597,8 +1597,8 @@ answers `?` with a static list of every shortcut (issue
   container, `tabindex="-1"` — the list is static text, so
   there is no close element to focus); closing returns focus
   to the screen region (the menu's focus pattern, §6.6). Tab
-  leaving the overlay closes it via focusin (the overview's
-  containment pattern, §6.10): the overlay owns the focus
+  leaving the overlay closes it via focusout on the shadow root
+  (the overview's containment pattern, §6.10, issue #268): the overlay owns the focus
   while open, so focus moving anywhere outside it — another
   deck element or outside the deck — closes it. A click
   anywhere on the overlay closes it: the list is static text,
@@ -1634,7 +1634,8 @@ answers `?` with a static list of every shortcut (issue
   overlays was checked and deliberately not applied: the
   component cannot inert the host page, and making the deck
   inert would blur focus out of it and risk breaking the
-  keyboard un-help path; focusin-close is the containment,
+  keyboard un-help path; focusout-close (on the shadow root,
+  issue #268) is the containment,
   as for the menu (§6.6) and the overview (§6.10). The
   `role="status"` live region of the jump pill (§6.11) is
   untouched: a pending number is cleared when the help

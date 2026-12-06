@@ -1000,6 +1000,11 @@ export class WalkdownDeckElement extends HTMLElement {
     this.restartBtn.addEventListener('click', this._onRestartClick);
     document.addEventListener('pointerdown', this._onDocumentPointerDown);
     document.addEventListener('focusin', this._onDocumentFocusIn);
+    // The shadow root's own focusout is the overlays' real exit
+    // path (issue #268): the document-level `focusin` never
+    // fires for focus moves inside the shadow DOM, and no
+    // `focusin` fires at all when focus falls to `<body>`.
+    this.shadow.addEventListener('focusout', this._onShadowFocusOut);
     document.addEventListener('visibilitychange', this._onVisibilityChange);
     this.screenEl.addEventListener('wheel', this._onWheel, { passive: true });
     window.addEventListener('hashchange', this._onHashChange);
@@ -1057,6 +1062,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this.restartBtn.removeEventListener('click', this._onRestartClick);
     document.removeEventListener('pointerdown', this._onDocumentPointerDown);
     document.removeEventListener('focusin', this._onDocumentFocusIn);
+    this.shadow.removeEventListener('focusout', this._onShadowFocusOut);
     document.removeEventListener('visibilitychange', this._onVisibilityChange);
     this.screenEl.removeEventListener('wheel', this._onWheel);
     window.removeEventListener('hashchange', this._onHashChange);
@@ -1674,12 +1680,48 @@ export class WalkdownDeckElement extends HTMLElement {
     this._navMenu.handleOutsidePointerDown(e);
   };
 
-  /** Focus landing outside the menu (and outside the indicator) closes it (§6.6). */
+  /** Focus landing outside the menu (and outside the indicator) closes it (§6.6). This is the backstop for focus landing on an element outside the deck — the shadow-root focusout handler below is the real exit path (issue #268). */
   private _onDocumentFocusIn = (e: FocusEvent): void => {
     this._navMenu.handleFocusIn(e);
     this._overview.handleFocusIn(e);
     this._help.handleFocusIn(e);
   };
+
+  /**
+   * Focus leaving an open overlay closes it (§6.6/§6.10/§6.12, issue #268).
+   * The document-level `focusin` close never fires for focus moves inside
+   * the deck's shadow DOM — Chromium only delivers those to listeners
+   * inside the tree — and no `focusin` fires at all when focus falls to
+   * `<body>`. So the exit is caught here, on the shadow root's `focusout`,
+   * where the real destination is `relatedTarget` (null when focus leaves
+   * the tab order for `<body>`). A null destination with the window
+   * blurred (alt-tab) is not a Tab-out: `document.hasFocus()` is false
+   * then, and the overlay stays up for the presenter's return. The close
+   * yanks focus back to the trigger / screen region, which cancels the
+   * Tab's pending destination — the close runs during the focusout
+   * dispatch, before the new element is focused (probed in Chromium 141).
+   * (`ShadowRoot.addEventListener` only types `slotchange`, so the
+   * handler takes `Event` and narrows it here.)
+   */
+  private _onShadowFocusOut = (e: Event): void => {
+    const focusEvent = e as FocusEvent;
+    if (focusEvent.relatedTarget === null && !this._documentHasFocus()) return;
+    this._navMenu.handleFocusOut(focusEvent);
+    this._overview.handleFocusOut(focusEvent);
+    this._help.handleFocusOut(focusEvent);
+  };
+
+  /**
+   * `document.hasFocus()`, guarded: a missing document (or a throw) reads
+   * as focused, so a Tab-out still closes the overlay.
+   */
+  private _documentHasFocus(): boolean {
+    try {
+      return typeof document !== 'undefined' && document.hasFocus();
+    } catch {
+      return true;
+    }
+  }
 
   // --- Input ------------------------------------------------------------
 
@@ -1771,8 +1813,8 @@ export class WalkdownDeckElement extends HTMLElement {
     // pressed with focus outside the grid (e.g. on the screen
     // region) would otherwise reach this handler and walk
     // the deck. Route those keys to the grid here instead.
-    // Tab is left alone: it leaves the grid, and the focusin
-    // handler closes it (§6.10). The resume keys' default
+    // Tab is left alone: it leaves the grid, and the focusout
+    // handler closes it (§6.10, issue #268). The resume keys' default
     // action is prevented here only when they cannot navigate
     // the grid (no candidate) — the grid's handler prevents
     // its own keys, so a prevented key never walks twice.
@@ -1814,7 +1856,7 @@ export class WalkdownDeckElement extends HTMLElement {
         return;
       }
       if (e.key === 'Tab') {
-        // Let Tab move focus normally; the focusin handler
+        // Let Tab move focus normally; the focusout handler
         // closes the grid as focus leaves it.
         return;
       }
@@ -1829,7 +1871,7 @@ export class WalkdownDeckElement extends HTMLElement {
     // While the shortcut help is open (§6.12, issue #173),
     // the help owns the keys (the overview's pattern, §6.10):
     // Escape and `?` close it; B/W close it AND blank (the
-    // #171 rule); Tab leaves and the focusin handler closes
+    // #171 rule); Tab leaves and the focusout handler closes
     // it; everything else is swallowed, so no arrow walks
     // the deck while the presenter reads the list — and the
     // list itself is static text, so there is nothing else
@@ -1851,7 +1893,7 @@ export class WalkdownDeckElement extends HTMLElement {
         return;
       }
       if (e.key === 'Tab') {
-        // Let Tab move focus normally; the focusin handler
+        // Let Tab move focus normally; the focusout handler
         // closes the help as focus leaves it.
         return;
       }

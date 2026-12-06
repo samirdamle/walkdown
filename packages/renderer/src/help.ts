@@ -14,7 +14,7 @@
 // overlay must stay inside the deck box for embedded decks,
 // the top layer would escape it, and it must match the
 // menu/blank/overview custom-div overlays. Containment is
-// the focusin-close, as for the menu and the overview.
+// the focusout-close, as for the menu and the overview.
 
 import { SHORTCUTS } from './shortcuts.js';
 
@@ -77,9 +77,10 @@ export class ShortcutHelp {
     // Focus moves into the overlay on open (the container
     // itself, tabindex="-1" in the markup — the list is
     // static text, so there is no close element to focus).
-    // The focusin that focus() dispatches reaches
-    // `handleFocusIn` with the container as its composed-path
-    // target, so it does not close the help it just opened.
+    // The focusout that focus() dispatches leaves the screen
+    // region for the container — inside the help — so the
+    // shadow-root focusout handler does not close the help
+    // it just opened.
     this.el.focus();
     this.callbacks.onOpen?.();
   }
@@ -114,6 +115,10 @@ export class ShortcutHelp {
    * (§6.10's pattern): focus on the help container is inside
    * it, so the focusin that open()'s focus() dispatches does
    * not close it — but any Tab out of it does.
+   * This is the backstop for focus landing on an element
+   * outside the deck (issue #268): the document-level
+   * `focusin` never fires for focus moves inside the deck's
+   * shadow DOM, so the real exit path is `handleFocusOut`.
    */
   handleFocusIn(e: FocusEvent): void {
     if (!this._isOpen) return;
@@ -123,6 +128,27 @@ export class ShortcutHelp {
     if (!this.el.contains(target)) {
       this.close();
     }
+  }
+
+  /**
+   * Focus leaving the overlay closes it (§6.12, issue #268).
+   * The document-level `focusin` close never fires for focus
+   * moves inside the deck's shadow DOM — Chromium only
+   * delivers those to listeners inside the tree — and no
+   * `focusin` fires at all when focus falls to `<body>`. So
+   * the exit is caught on the shadow root's `focusout`, where
+   * the destination is `relatedTarget` (null when focus leaves
+   * the tab order). Focus staying inside the overlay keeps it
+   * open. Closing returns focus to the screen region, like
+   * every other close path (§6.12); the close runs during
+   * the focusout dispatch, so the yank cancels the Tab's
+   * pending destination.
+   */
+  handleFocusOut(e: FocusEvent): void {
+    if (!this._isOpen) return;
+    const next = e.relatedTarget as Node | null;
+    if (next !== null && this.el.contains(next)) return;
+    this.close();
   }
 
   private _sync(): void {
