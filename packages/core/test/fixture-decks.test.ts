@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseDeck } from '../src/parser.js';
 import { flatScreens, totalSteps } from '../src/model.js';
+import { COLORS } from '../src/tokens.generated.js';
 
 /**
  * The spec §9 fixture decks (Phase 4, issue #248): eight decks that
@@ -60,7 +61,25 @@ describe('spec §9 fixture decks', () => {
     expect(screen.panels).toHaveLength(1);
     expect(screen.reveal).toEqual({ mode: 'all', sequence: [0], effect: 'fade-in', durationMs: 300, direction: 'left' });
     expect(screen.classNames).toEqual(['hero']);
-    expect(screen.background).toEqual({ kind: 'color', value: '#0B2545' });
+    expect(screen.background).toEqual({ kind: 'color', value: '#CFE6DD' });
+    // The title sits directly on the colour background, so the
+    // background must be light enough for the light-theme ink to
+    // read (§4.2; issue #260: the dark #0B2545 gave 1.12:1 and the
+    // title was invisible). Same WCAG 2.x relative luminance as
+    // the token tests (kept local so each test stands alone).
+    const luminance = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+    };
+    const ratio = (fg: string, bg: string): number => {
+      const hi = Math.max(luminance(fg), luminance(bg));
+      const lo = Math.min(luminance(fg), luminance(bg));
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    expect(ratio(COLORS.light.ink, screen.background.value)).toBeGreaterThanOrEqual(4.5);
     expect(screen.maxColumns).toBeUndefined();
     expect(screen.autoAdvanceMs).toBeUndefined();
     // The hero panel is one grouped panel: an h2 lead-in plus the

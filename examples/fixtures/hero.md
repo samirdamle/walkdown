@@ -3,7 +3,7 @@ title: Hero
 author: Fixture
 ---
 
-<!-- reveal: all; class: hero; background: #0B2545 -->
+<!-- reveal: all; class: hero; background: #CFE6DD -->
 
 # Hero
 
