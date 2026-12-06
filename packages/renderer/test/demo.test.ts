@@ -125,6 +125,102 @@ describe('no-JS fallback (spec §7.5 rung 5, issue #246)', () => {
   });
 });
 
+describe('print stylesheet (spec §7.5 rung 5, issue #247)', () => {
+  /**
+   * Extract the `@media print { ... }` block from the demo
+   * page's stylesheet, by brace matching — the block holds
+   * nested rules, so a regex would stop at the first `}`.
+   */
+  function printBlock(): string {
+    const html = demoPage();
+    const start = html.indexOf('@media print');
+    expect(start).toBeGreaterThan(-1);
+    let depth = 0;
+    for (let i = start; i < html.length; i++) {
+      if (html[i] === '{') depth++;
+      if (html[i] === '}') {
+        depth--;
+        if (depth === 0) return html.slice(start, i + 1);
+      }
+    }
+    throw new Error('demo page: unterminated @media print block');
+  }
+
+  it('prints the linear document as a handout: one @page, one print block, static selectors only', () => {
+    // The print rules live in the demo page (not the renderer)
+    // and touch only the static document — the walking deck's
+    // print behaviour is unchanged. Exactly one @page and one
+    // @media print block: a second copy would be drift.
+    const html = demoPage();
+    expect(html.split('@page').length - 1).toBe(1);
+    expect(html).toContain('@page { margin: 2cm; }');
+    expect(html.split('@media print').length - 1).toBe(1);
+    // No selector outside the static document: no renderer
+    // classes (.wd-screen, .wd-panel), no unqualified
+    // walkdown-deck rule — with JS off the element is already
+    // hidden by walkdown-deck:not(:defined) above, and with JS
+    // on it prints as it always has.
+    const block = printBlock();
+    expect(block).not.toContain('.wd-screen');
+    expect(block).not.toContain('.wd-panel');
+    expect(block).not.toContain('walkdown-deck');
+    // Rule selectors are single lines; the character class
+    // excludes newlines so a match never starts inside a
+    // multi-line comment and runs on into the next rule.
+    for (const selector of block.match(/^[ \t]*[^{\n]+(?=\{)/gm) ?? []) {
+      const trimmed = selector.trim();
+      if (trimmed.startsWith('@media')) continue;
+      expect(trimmed.startsWith('.wd-static')).toBe(true);
+    }
+  });
+
+  it('never splits a panel or orphans a heading', () => {
+    // A panel is the unit of the handout: it stays whole on
+    // one page. A heading never sits alone at the bottom of a
+    // page. Screens flow — a break per screen would waste
+    // pages. Legacy page-break-* included: the fragmentation
+    // properties are the standard now, but older engines only
+    // honour the legacy names.
+    const block = printBlock();
+    expect(block).toContain('.wd-static-panel { break-inside: avoid; page-break-inside: avoid; }');
+    expect(block).toContain(
+      '.wd-static-deck-title, .wd-static-section-title, .wd-static-screen-title { break-after: avoid; page-break-after: avoid; }',
+    );
+    expect(block).toContain('.wd-static-panel p, .wd-static-panel li { orphans: 3; widows: 3; }');
+    expect(block).not.toContain('.wd-static-screen { break-before');
+    expect(block).not.toContain('.wd-static-screen { break-inside: avoid');
+  });
+
+  it('flattens colours to black on white and shows link URLs', () => {
+    // Print-safe values: the static document's greys and
+    // borders go black/white — the theme colours never reach
+    // the handout. Links print their URL after the text, so
+    // the handout is useful off the screen; long URLs wrap.
+    const block = printBlock();
+    expect(block).toContain('.wd-static-deck { max-width: none; padding: 0; color: #000; background: #fff; }');
+    expect(block).toContain('.wd-static-panel { background: #fff; border-color: #999; color: #000; }');
+    expect(block).toContain('.wd-static-deck a { color: #000; }');
+    expect(block).toContain(
+      `.wd-static-deck a[href]::after { content: " (" attr(href) ")"; font-size: .85em; overflow-wrap: anywhere; }`,
+    );
+  });
+
+  it('wraps code and hides video players in print', () => {
+    // Screen code scrolls horizontally — meaningless on
+    // paper, so it wraps instead of clipping. A video player
+    // prints as an empty box with player chrome (the local
+    // video's "0:00 / 0:02" timestamp, the iframe's blank
+    // frame), so both are hidden; the code block beneath
+    // them already gives the URL. Images keep their place.
+    const block = printBlock();
+    expect(block).toContain(
+      '.wd-static-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; }',
+    );
+    expect(block).toContain('.wd-static-panel iframe, .wd-static-panel video { display: none; }');
+    expect(block).toContain('.wd-static-panel img { break-inside: avoid; max-width: 100%; }');
+  });
+});
+
 describe('presenter view button (§6.7, issue #162; removed, issue #190)', () => {
   it('the demo page has no Presenter view button (removed, issue #190)', () => {
     // The button was the demo chrome's way to open the presenter

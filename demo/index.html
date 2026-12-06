@@ -47,6 +47,44 @@
     .wd-static-panel img, .wd-static-panel video, .wd-static-panel iframe { max-width: 100%; }
     .wd-static-panel iframe { width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; }
     .wd-static-panel pre { overflow-x: auto; }
+    /* Print handout (issue #247, spec §7.5 rung 5): the linear
+       document prints as a handout. These rules live in the
+       demo page (not the renderer) and touch only the static
+       document — the walking deck's print behaviour is
+       unchanged: with JS on the deck element is defined and
+       prints as it always has; with JS off it is already
+       hidden by walkdown-deck:not(:defined) above, so no
+       deck-element rule is needed here. */
+    @page { margin: 2cm; }
+    @media print {
+      /* Flatten to print-safe values: black on white, no
+         backgrounds (browsers drop them by default anyway),
+         panels kept as bordered cards. */
+      .wd-static-deck { max-width: none; padding: 0; color: #000; background: #fff; }
+      .wd-static-section-title { color: #000; }
+      .wd-static-panel { background: #fff; border-color: #999; color: #000; }
+      /* A panel never splits across a page break, and a
+         heading never orphans at the bottom of a page.
+         Screens flow — a break per screen would waste pages. */
+      .wd-static-panel { break-inside: avoid; page-break-inside: avoid; }
+      .wd-static-deck-title, .wd-static-section-title, .wd-static-screen-title { break-after: avoid; page-break-after: avoid; }
+      .wd-static-panel p, .wd-static-panel li { orphans: 3; widows: 3; }
+      /* Links show their URL, so the handout is useful off
+         the screen; long URLs wrap instead of overflowing. */
+      .wd-static-deck a { color: #000; }
+      .wd-static-deck a[href]::after { content: " (" attr(href) ")"; font-size: .85em; overflow-wrap: anywhere; }
+      /* Code wraps instead of clipping: the screen rule
+         scrolls it horizontally, which has no meaning on
+         paper. */
+      .wd-static-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; }
+      /* Images keep their place; a video player prints as an
+         empty box with player chrome (the local video's
+         "0:00 / 0:02" timestamp, the iframe's blank frame),
+         so both are hidden — the code block beneath them
+         already gives the URL. */
+      .wd-static-panel img { break-inside: avoid; max-width: 100%; }
+      .wd-static-panel iframe, .wd-static-panel video { display: none; }
+    }
   </style>
   <!--
     Walkdown demo (Phase 3). The first real deck:
