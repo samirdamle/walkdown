@@ -224,6 +224,20 @@ export const DEFAULT_CSS = `
      background itself, not the track. */
   scrollbar-color: var(--_wd-color-thumb) transparent;
 }
+/* Focus ring for the screen region (issue #270): the same
+   2px accent ring the controls get, so a keyboard user
+   always sees where focus is — the region is the deck's
+   delegating tab stop (§6.1) and focus lands here on every
+   screen change (issue #79). The offset is -2px, inset: the
+   screen fills the deck, so an outward ring would clip at
+   the deck edge — the same reason the menu items and the
+   help overlay use -2px. Accent is theme-aware, so the ring
+   reads on every theme's background, including dark screens
+   where the old 1px UA-default outline was near-invisible. */
+.wd-screen:focus-visible {
+  outline: 2px solid var(--_wd-color-accent);
+  outline-offset: -2px;
+}
 
 /* Bottom clearance (§7.2, issue #38): a trailing in-flow
    spacer, NOT bottom padding on the screen. The controls
@@ -464,6 +478,18 @@ export const DEFAULT_CSS = `
   object-fit: contain;
 }
 .wd-panel a { color: var(--_wd-color-accent); }
+/* Focus ring for panel links (issue #270): the same 2px
+   accent ring the controls get. Before this a focused link
+   showed the UA-default 1px outline — near-invisible on a
+   dark screen — even though :focus-visible matched. The
+   offset is +2px, outward like the controls: a link sits
+   inside a panel with room around it. Only the revealed
+   panel's link is tabbable; this only changes which outline
+   that tabbable link gets. */
+.wd-panel a:focus-visible {
+  outline: 2px solid var(--_wd-color-accent);
+  outline-offset: 2px;
+}
 /* Panel headings have EXPLICIT sizes (issue #178) — never
    the browser's default. Before this, the rule set no
    font-size, so an h2 fell back to the UA default 1.5em and

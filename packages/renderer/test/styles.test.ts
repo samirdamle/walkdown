@@ -705,6 +705,53 @@ describe('screen overscroll behavior (issue #88)', () => {
   });
 });
 
+describe('focus ring on panel links and the screen region (issue #270)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('a focused panel link shows the 2px accent ring, like a control', () => {
+    // Before this a focused link showed the UA-default 1px
+    // outline — near-invisible on a dark screen — even
+    // though :focus-visible matched. The ring is the same
+    // accent the controls use, and the offset is outward
+    // (+2px) like the controls: a link sits inside a panel
+    // with room around it.
+    const link = ruleBlock('.wd-panel a:focus-visible {');
+    expect(link).toContain('outline: 2px solid var(--_wd-color-accent);');
+    expect(link).toContain('outline-offset: 2px;');
+  });
+
+  it('the focused screen region shows the 2px accent ring, inset', () => {
+    // The region is the deck's delegating tab stop (§6.1) and
+    // focus lands here on every screen change, so a keyboard
+    // user must see where focus is. The offset is -2px,
+    // inset: the screen fills the deck, so an outward ring
+    // would clip at the deck edge — the same reason the menu
+    // items and the help overlay use -2px.
+    const screen = ruleBlock('.wd-screen:focus-visible {');
+    expect(screen).toContain('outline: 2px solid var(--_wd-color-accent);');
+    expect(screen).toContain('outline-offset: -2px;');
+  });
+
+  it('the ring is theme-aware: it uses the accent token, not a fixed colour', () => {
+    // A fixed colour could vanish on some theme's
+    // background; the accent token is per-theme, so the ring
+    // reads on light and dark screens alike. Both new rules
+    // — and only these two besides the controls — carry it.
+    expect(DEFAULT_CSS).toContain('.wd-panel a:focus-visible {');
+    expect(DEFAULT_CSS).toContain('.wd-screen:focus-visible {');
+    const accentRings = DEFAULT_CSS.split(
+      'outline: 2px solid var(--_wd-color-accent);',
+    ).length - 1;
+    // Controls, menu items, overview tiles, help, end note,
+    // panel links, screen region: one ring rule each.
+    expect(accentRings).toBe(7);
+  });
+});
+
 describe('double-tap zoom on the chrome buttons (issue #144)', () => {
   it('the Previous / Next, nav-menu and Start over buttons carry touch-action: manipulation', () => {
     // Double-tapping Previous / Next zoomed the page: the
