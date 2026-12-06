@@ -926,8 +926,10 @@ terracotta, which renders in the monospace stack, issue
 #226) — and so is `--wd-panel-border-width` (1px everywhere,
 2px in rose, issue #226): per-theme values live in the JSON,
 not as §8 rows. The theme list is `light` and `dark`
-(settled) plus `ocean`, `rose` and `terracotta` — PROPOSAL
-(issues #164, #223, #226, #227; Samir has not settled them):
+(settled) plus `ocean`, `rose` and `terracotta` — **Settled
+2026-12-05** (issues #164, #223, #226, #227; settled by
+Samir's eye verdict on the live demo, issue #215: good for
+now, will update later):
 terracotta is a dark scheme, ocean and rose are light
 schemes — ocean went light again in the #227 rework, its
 colours taken from Samir's photo of turquoise shallows and

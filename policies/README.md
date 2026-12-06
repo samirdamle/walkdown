@@ -51,8 +51,9 @@ verified by computation and match exactly.
   muted used for the chrome on dark screens, where the light
   muted was 2.63:1),
   border `#2E2E33`, accent ocean green (seafoam) `#7FC8B8` (9.2:1, AAA).
-- **Colours, ocean / rose / terracotta (Proposal, issues #164,
-  #223, #226, #227 — Samir has not settled these palettes).** Ocean is a
+- **Colours, ocean / rose / terracotta (Settled 2026-12-05, issues #164,
+  #223, #226, #227 — Samir's eye verdict on the live demo, issue #215: good for
+  now, will update later).** Ocean is a
   light-scheme palette (issue #227): pale aqua background `#A9DCD8`,
   sand-white panels `#FBF8F0`, deep ocean-navy ink `#003B52`
   (8.0:1 on bg, AAA; 11.3:1 on panel), muted `#2F565E` (5.3:1 on bg, AA;

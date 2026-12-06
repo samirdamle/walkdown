@@ -49,21 +49,27 @@
     },
     {
       "name": "ocean",
-      "notes": "Proposal theme (issues #164, #223, #227). Pale aqua background, sand-white panels, deep ocean-navy ink, deep ocean-blue accent — reworked 2026-12-05 (issue #227): Samir's photo of turquoise shallows and white sand; ocean went light again, its colours taken from the photo (sampled medians: deep ocean #027AB3, turquoise shallows #63C1C9, pale aqua #B1D5D5, sand #E5D8CF). The demo deck's theme.",
+      "notes": "Settled theme (issues #164, #223, #227; settled 2026-12-05, issue #215). Pale aqua background, sand-white panels, deep ocean-navy ink, deep ocean-blue accent — reworked 2026-12-05 (issue #227): Samir's photo of turquoise shallows and white sand; ocean went light again, its colours taken from the photo (sampled medians: deep ocean #027AB3, turquoise shallows #63C1C9, pale aqua #B1D5D5, sand #E5D8CF). The demo deck's theme.",
       "scheme": "light",
-      "status": "proposal"
+      "status": "settled",
+      "settled_date": "2026-12-05",
+      "settled_source": "Samir's eye verdict on the live demo (2026-12-05): good for now, will update later"
     },
     {
       "name": "rose",
-      "notes": "Proposal theme (issue #223). Replaces forest: light pink background, white panels, dark rose ink, dark rose panel borders, rose accent.",
+      "notes": "Settled theme (issue #223; settled 2026-12-05, issue #215). Replaces forest: light pink background, white panels, dark rose ink, dark rose panel borders, rose accent.",
       "scheme": "light",
-      "status": "proposal"
+      "status": "settled",
+      "settled_date": "2026-12-05",
+      "settled_source": "Samir's eye verdict on the live demo (2026-12-05): good for now, will update later"
     },
     {
       "name": "terracotta",
-      "notes": "Proposal theme (issues #164, #223, #226). Renamed from sunset (issue #223): dark orange-brown background, dark panels, light cream ink, monospace voice, terracotta accent \u2014 reworked 2026-12-05 (issue #226): Samir's refinement made terracotta dark with a monospace font.",
+      "notes": "Settled theme (issues #164, #223, #226; settled 2026-12-05, issue #215). Renamed from sunset (issue #223): dark orange-brown background, dark panels, light cream ink, monospace voice, terracotta accent \u2014 reworked 2026-12-05 (issue #226): Samir's refinement made terracotta dark with a monospace font.",
       "scheme": "dark",
-      "status": "proposal"
+      "status": "settled",
+      "settled_date": "2026-12-05",
+      "settled_source": "Samir's eye verdict on the live demo (2026-12-05): good for now, will update later"
     }
   ],
   "token_count": 43,
