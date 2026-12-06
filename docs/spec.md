@@ -2074,19 +2074,27 @@ A renderer conforms to this spec when, for every fixture deck:
   directions; notes never appear in the deck itself (§4.4).
 - the no-JS render is a readable linear document.
 
-Fixture decks (to be written in Phase 2, against this spec):
+Fixture decks (written against this spec; the eight in
+`examples/fixtures/` were added in Phase 4, issue #248, and
+are asserted by `packages/core/test/fixture-decks.test.ts`):
 
 - `examples/walkdown-itself.md` — the first real deck, a deck
   explaining Walkdown itself (brief §15.10). It is also the
   demo deck on GitHub Pages.
-- A 1-panel hero deck, a 3-panel deck, a 6-panel deck, a
-  stepped-reveal deck (with `effect` / `duration` / `sequence`),
-  a long-content deck that must scroll internally, and a
-  multi-Section deck.
-- A defaults-cascade deck (frontmatter defaults overridden by
-  a Section and by a screen, with the resolved settings
-  asserted per §4.3), and a styled deck (external stylesheet
-  + trailing ```css block + `class:` / `panel-class:`).
+- `examples/fixtures/hero.md` — a 1-panel hero deck;
+  `examples/fixtures/three-panels.md` — a 3-panel deck;
+  `examples/fixtures/six-panels.md` — a 6-panel deck;
+  `examples/fixtures/stepped-reveal.md` — a stepped-reveal
+  deck (with `effect` / `duration` / `sequence`);
+  `examples/fixtures/long-content.md` — a long-content deck
+  that must scroll internally; `examples/fixtures/multi-section.md`
+  — a multi-Section deck.
+- `examples/fixtures/defaults-cascade.md` — a defaults-cascade
+  deck (frontmatter defaults overridden by a Section and by a
+  screen, with the resolved settings asserted per §4.3), and
+  `examples/fixtures/styled.md` — a styled deck (external
+  stylesheet + trailing ```css block + `class:` /
+  `panel-class:`).
 
 Screenshot review at every phase: a human eye is the gate for
 "beautiful", not a test. Tests prove correctness; screenshots
