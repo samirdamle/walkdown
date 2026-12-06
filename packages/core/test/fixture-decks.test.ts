@@ -197,6 +197,36 @@ describe('spec §9 fixture decks', () => {
     expect(screens.map((s) => s.classNames)).toEqual([[], [], ['dark'], [], []]);
     expect(screens.map((s) => s.reveal.mode)).toEqual(['all', 'all', 'all', 'all', 'all']);
     expect(totalSteps(deck)).toBe(5);
+    // Beta's screen is genuinely dark (issue #261): the fixture
+    // defines the `.dark` background rule its class needs — the
+    // same rule the demo deck's walkdown-theme.css carries — so
+    // the screen goes dark with its panels instead of floating
+    // dark panels on a light screen.
+    expect(deck.styles).toBe('.dark { background: #18181c; color: #f5f5f0; }');
+    // The section label on a dark screen wears the renderer's
+    // dark muted (styles.ts: `.wd-screen.dark .wd-section-label`).
+    // Before this rule the label sat on the light deck background
+    // at 2.26:1 — the D screenshot pass measured exactly that —
+    // and after it the same label on the dark background is AAA.
+    // Same WCAG 2.x relative luminance as tokens.test.ts (kept
+    // local so each test stands alone).
+    const luminance = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+    };
+    const ratio = (fg: string, bg: string): number => {
+      const hi = Math.max(luminance(fg), luminance(bg));
+      const lo = Math.min(luminance(fg), luminance(bg));
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const darkBg = /\.dark\s*\{\s*background:\s*(#[0-9a-f]{6})/.exec(deck.styles)?.[1];
+    expect(darkBg).toBe('#18181c');
+    expect(ratio(COLORS.dark.muted, COLORS.light.bg)).toBeCloseTo(2.26, 1);
+    expect(ratio(COLORS.dark.muted, darkBg ?? '')).toBeCloseTo(7.5, 1);
+    expect(ratio(COLORS.dark.muted, darkBg ?? ''), 'BETA label on the dark Beta screen').toBeGreaterThanOrEqual(4.5);
   });
 
   it('defaults-cascade: deck → Section → screen, per property (§4.3)', () => {
