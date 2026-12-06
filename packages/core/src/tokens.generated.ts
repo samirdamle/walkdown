@@ -117,33 +117,24 @@ export const FONT_FAMILY_CODE = "ui-monospace, \"SF Mono\", \"Cascadia Code\", M
 export const FONT_FAMILY_BODY_BY_THEME: Record<Theme, string> = {
   light: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
   dark: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-  // PROPOSAL — theme "ocean"
   ocean: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-  // PROPOSAL — theme "rose"
   rose: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-  // PROPOSAL — theme "terracotta"
   terracotta: "ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace",
 };
 // --wd-font-family-title (settled; per-theme values — the theme layer emits these, not the preferred)
 export const FONT_FAMILY_TITLE_BY_THEME: Record<Theme, string> = {
   light: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
   dark: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-  // PROPOSAL — theme "ocean"
   ocean: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-  // PROPOSAL — theme "rose"
   rose: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-  // PROPOSAL — theme "terracotta"
   terracotta: "ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace",
 };
 // PROPOSAL — --wd-panel-border-width (proposal; per-theme values — 2px in rose, 1px elsewhere)
 export const PANEL_BORDER_WIDTHS: Record<Theme, string> = {
   light: "1px",
   dark: "1px",
-  // PROPOSAL — theme "ocean"
   ocean: "1px",
-  // PROPOSAL — theme "rose"
   rose: "2px",
-  // PROPOSAL — theme "terracotta"
   terracotta: "1px",
 };
 // PROPOSAL — Themes whose body font family is the monospace (code) stack — derived from the --wd-font-family-body values map (issue #226)
@@ -168,7 +159,6 @@ export const COLORS: Record<Theme, ColorSet> = {
     accent: "#7FC8B8", // 9.2:1 on bg — AAA
     thumb: "#7A7A7A", // 4.1:1 on bg — non-text ≥3:1; PROPOSAL
   },
-  // PROPOSAL — theme "ocean"
   ocean: {
     bg: "#A9DCD8",
     panel: "#FBF8F0",
@@ -178,7 +168,6 @@ export const COLORS: Record<Theme, ColorSet> = {
     accent: "#005A7A", // 5.1:1 on bg — AA
     thumb: "#5A5A5A", // 4.6:1 on bg — non-text ≥3:1; PROPOSAL
   },
-  // PROPOSAL — theme "rose"
   rose: {
     bg: "#FCEEF1",
     panel: "#FFFFFF",
@@ -188,7 +177,6 @@ export const COLORS: Record<Theme, ColorSet> = {
     accent: "#A62B4F", // 6.1:1 on bg — AA
     thumb: "#7A7A7A", // 3.8:1 on bg — non-text ≥3:1; PROPOSAL
   },
-  // PROPOSAL — theme "terracotta"
   terracotta: {
     bg: "#3A2413",
     panel: "#4A2C16",
@@ -209,8 +197,8 @@ export const THEME_SCHEMES: Record<Theme, 'light' | 'dark'> = {
   rose: "light",
   terracotta: "dark",
 };
-// PROPOSAL — Proposal themes — palettes Samir has not settled (issue #164)
-export const PROPOSAL_THEMES: readonly Theme[] = ["ocean", "rose", "terracotta"];
+// Proposal themes — none: every palette is settled (issue #215)
+export const PROPOSAL_THEMES: readonly Theme[] = [];
 // --wd-font-floor (settled; min)
 export const FONT_FLOOR_PX = 14;
 // --wd-zoom-step (settled; preferred)

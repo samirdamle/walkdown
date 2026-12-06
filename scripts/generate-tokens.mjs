@@ -400,12 +400,22 @@ function derive(tokens, jsonThemes) {
     value: `{\n${themes.map((t) => `  ${t.name}: ${jsString(t.scheme)},`).join('\n')}\n}`,
     comment: `The CSS color-scheme each theme takes — the theme name itself is not a CSS value (spec §11.2)`,
   });
+  // PROPOSAL_THEMES is the list of themes Samir has not settled.
+  // Its comment and its `// PROPOSAL` marker follow the list, so
+  // an empty list does not claim unsettled palettes: once every
+  // palette is settled (issue #215, 2026-12-05) the entry says
+  // so and carries no marker. A future proposal theme flips
+  // both back on regeneration.
+  const proposalThemes = themes.filter((t) => t.status === 'proposal');
   out.push({
     name: 'PROPOSAL_THEMES',
     type: 'readonly Theme[]',
-    value: `[${themes.filter((t) => t.status === 'proposal').map((t) => jsString(t.name)).join(', ')}]`,
-    comment: `Proposal themes — palettes Samir has not settled (issue #164)`,
-    proposal: true,
+    value: `[${proposalThemes.map((t) => jsString(t.name)).join(', ')}]`,
+    comment:
+      proposalThemes.length > 0
+        ? `Proposal themes — palettes Samir has not settled (issue #164)`
+        : `Proposal themes — none: every palette is settled (issue #215)`,
+    proposal: proposalThemes.length > 0,
   });
 
   const scalar = (constName, tokenName, field, parse) => {
