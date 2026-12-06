@@ -65,7 +65,7 @@ describe('examples/walkdown-itself.md', () => {
       'Back to default',
       'Built in themes',
       'One panel, standing out',
-      'Three palettes, still proposals',
+      'Three palettes, settled',
       'Ocean',
       'Rose',
       'Terracotta',
@@ -350,19 +350,19 @@ describe('examples/walkdown-itself.md', () => {
     expect(screen?.classNames).toEqual([]);
   });
 
-  it('the Themes section documents the three Proposal palettes with values, ratios, and preview links (issues #215, #218, #223, #226, #227)', () => {
+  it('the Themes section documents the three settled palettes with values, ratios, and preview links (issues #215, #218, #223, #226, #227, #241, #243)', () => {
     // Appended at the end, so every earlier screen keeps its
     // position: the section is last, with four screens.
     expect(deck.sections[5]?.title).toBe('Themes');
     expect(deck.sections[5]?.screens.map((s) => s.title)).toEqual([
-      'Three palettes, still proposals',
+      'Three palettes, settled',
       'Ocean',
       'Rose',
       'Terracotta',
     ]);
     expect(deck.sections[5]?.screens.map((s) => s.panels.length)).toEqual([3, 3, 3, 3]);
-    // The intro names the settled pair and the three proposals,
-    // and links all three previews.
+    // The intro names the settled pair and the three settled
+    // palettes, and links all three previews.
     const intro = screens[22];
     // The preview links deep-link back to this intro screen
     // (issue #218): a bare `?theme=` reloads the deck at the
@@ -371,7 +371,7 @@ describe('examples/walkdown-itself.md', () => {
     // reader advanced past it. The target is derived from the
     // parsed deck, not hardcoded — if the section moves, the
     // links must move with it and this test says so.
-    const introIndex = screens.findIndex((s) => s.title === 'Three palettes, still proposals');
+    const introIndex = screens.findIndex((s) => s.title === 'Three palettes, settled');
     expect(introIndex).toBe(22);
     const deepLink = `#/${introIndex + 1}/1`;
     expect(intro?.panels[0]?.text).toContain('light');
@@ -381,11 +381,23 @@ describe('examples/walkdown-itself.md', () => {
     expect(intro?.panels[1]?.text).toContain('terracotta');
     // Refined in #226: terracotta is dark now, not light.
     // Reworked in #227: ocean is light again, from Samir's photo.
+    // Settled in #240 (issue #241): the three are settled as of
+    // 2026-12-05, and future updates may change them. Panel `.text`
+    // turns the hyphens in the date into spaces, so the exact date
+    // is pinned in the HTML, like the hex values below.
     expect(intro?.panels[1]?.text).toContain('a light ocean');
     expect(intro?.panels[1]?.text).toContain('a dark terracotta');
+    expect(intro?.panels[1]?.blocks[0]?.html).toContain('settled as of 2026-12-05');
+    expect(intro?.panels[1]?.text).toContain('future updates may change them');
     expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=ocean${deepLink}">ocean</a>`);
     expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=rose${deepLink}">rose</a>`);
     expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=terracotta${deepLink}">terracotta</a>`);
+    // Reworded in #243 (issue #243): since #238 a hero image
+    // background is not painted under a dark-scheme theme, so the
+    // cover keeps its own background only under light themes and
+    // goes dark with the deck under a dark theme.
+    expect(intro?.panels[2]?.text).toContain('keeps its own background under light themes');
+    expect(intro?.panels[2]?.text).toContain('goes dark with the deck');
     // Each theme screen carries its palette values and its
     // recomputed contrast ratios, plus its own preview link.
     // (Panel `.text` strips the `#` from hex codes; the HTML
