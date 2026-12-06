@@ -38,3 +38,7 @@ title: Many sections
 
 - Seven.
 - Eight.
+
+```css
+.dark { background: #18181c; color: #f5f5f0; }
+```
