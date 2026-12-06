@@ -7,8 +7,8 @@
  * only tells it the current facts and state; the fitted
  * body size lives here, never in the element.
  */
-import { AVG_CHAR_WIDTH_EM, bottomReservePx, codeSizePx, computeLayout, controlsHeightFallbackPx, FONT_FLOOR_PX, fontScaleFactor, longestHeadingWordLength, longestWordLength } from '@walkdown/core';
-import type { WalkState } from '@walkdown/core';
+import { AVG_CHAR_WIDTH_EM, bottomReservePx, codeSizePx, computeLayout, controlsHeightFallbackPx, estimateScreenHeight, FONT_FLOOR_PX, fontScaleFactor, longestHeadingWordLength, longestWordLength } from '@walkdown/core';
+import type { LayoutResult, WalkState } from '@walkdown/core';
 import type { DeckFacts } from './facts.js';
 import { isStackScreen } from './stack.js';
 
@@ -168,7 +168,7 @@ export class LayoutController {
     });
     for (const [k, v] of Object.entries(result.vars)) this._deckEl.style.setProperty(k, v);
     this._fittedBodyPx = result.fontBodyPx;
-    this._fitMeasuredFont(rootFontSizePx);
+    this._fitMeasuredFont(result, rootFontSizePx);
     this.updateScrollCue();
   }
 
@@ -213,6 +213,29 @@ export class LayoutController {
    * root-scaled floor (§7.3): at a larger root the pass stops
    * at the scaled floor, never at the 14px default-root floor.
    *
+   * Zoom, however, is not estimation error (issue #269): the
+   * fit sizes the body at the unzoomed title, then zoom
+   * multiplies body and title alike (§7.3) — so at zoom > 0
+   * the rendered content is taller than the fit promised, by
+   * construction, and a pass that shrank until the screen fit
+   * would shrink the body BELOW its unzoomed size (screen 7:
+   * 17.9px → 17.7px at +1, 16.6px at +4) — zooming in making
+   * the text smaller. That overflow is zoom-caused, and
+   * §7.3 says it degrades to internal scroll, not to smaller
+   * type. So the pass only shrinks for vertical overflow
+   * while the estimator says the current size SHOULD fit:
+   * `estimateScreenHeight` at the rendered (zoomed) title
+   * and the size under test, against the available height.
+   * At zoom 0 the estimate fits at the fitted size by the
+   * fit's own construction, so the pass behaves exactly as
+   * before; at zoom > 0, when the estimate already exceeds
+   * the height, the pass does not shrink at all and the
+   * screen scrolls with its cue. Horizontal overflow is
+   * different: a word past its card's edge cannot scroll
+   * away, so the panel-width backstop still shrinks for it
+   * regardless of the estimate — bounded in practice by the
+   * word ceiling, which is never below the fitted size.
+   *
    * The measurement sees the FULL screen, not just the visible
    * panels: hidden panels take no space (§5), so they are
    * revealed synchronously for the measurement (the
@@ -235,7 +258,7 @@ export class LayoutController {
    * Skipped when there is no layout yet (jsdom, or not yet
    * painted: clientHeight is 0 and there is nothing to measure).
    */
-  private _fitMeasuredFont(rootFontSizePx: number): void {
+  private _fitMeasuredFont(result: LayoutResult, rootFontSizePx: number): void {
     const el = this._screenEl;
     if (el.clientHeight === 0 || this._fittedBodyPx <= 0) return;
     const floorPx = FONT_FLOOR_PX * fontScaleFactor(rootFontSizePx);
@@ -259,14 +282,30 @@ export class LayoutController {
       // space under `wd-screen--measuring`, so they are
       // measured too; dismissed stack cards are display: none
       // during the pass and contribute nothing.
-      const overflows = (): boolean => {
-        if (el.scrollHeight > el.clientHeight + 4 || el.scrollWidth > el.clientWidth + 4) return true;
+      //
+      // The two overflows are judged differently (issue
+      // #269): horizontal overflow — a word past its card's
+      // edge — always shrinks, because it cannot scroll away;
+      // vertical overflow only shrinks while the estimator
+      // says the current size should fit, because at zoom > 0
+      // the rendered content is taller than the fit promised
+      // by construction, and shrinking for that would undo
+      // the zoom. The estimator is non-decreasing in size, so
+      // once it fits it keeps fitting as the pass shrinks —
+      // and at zoom 0 it fits at the fitted size by the fit's
+      // own construction, so the zoom-0 pass is unchanged.
+      const hOverflows = (): boolean => {
+        if (el.scrollWidth > el.clientWidth + 4) return true;
         for (const panel of Array.from(el.querySelectorAll('.wd-panel'))) {
           if (panel.scrollWidth > panel.clientWidth + 4) return true;
         }
         return false;
       };
-      while (size > floorPx && overflows() && guard < maxSteps) {
+      const vOverflows = (): boolean => el.scrollHeight > el.clientHeight + 4;
+      const estimateFits = (bodyPx: number): boolean =>
+        estimateScreenHeight({ ...result.fitEstimate, fontBodyPx: bodyPx * result.heroFactor }) <=
+        result.fitAvailableHeightPx;
+      while (size > floorPx && guard < maxSteps && (hOverflows() || (vOverflows() && estimateFits(size)))) {
         size = Math.max(floorPx, size - 1);
         this._deckEl.style.setProperty('--wd-font-body', `${size}px`);
         this._deckEl.style.setProperty('--wd-font-code', `${codeSizePx(size, scale)}px`);

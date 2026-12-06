@@ -691,6 +691,81 @@ describe('zoom and layout', () => {
     expect(el.state.zoom).toBe(-4);
   });
 
+  it('zooming in never shrinks the body: zoom-caused overflow scrolls instead (issue #269)', () => {
+    // Screen 7 ("When a screen is too tall") fits at 17.9px
+    // at zoom 0; before the fix the measurement pass shrank
+    // it to 17.7px at +1 and 16.6px at +4, because the zoomed
+    // title eats the height budget the fit solved against.
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(6);
+    expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('When a screen is too tall');
+    const base = parseFloat(varOf(el, '--wd-font-body'));
+    const baseTitle = parseFloat(varOf(el, '--wd-font-title'));
+    // Mock the screen overflowing vertically — the real
+    // measurement the pass sees in the browser at zoom > 0.
+    const screen = screenEl(el);
+    Object.defineProperty(screen, 'scrollHeight', { value: 2000, configurable: true });
+    Object.defineProperty(screen, 'clientHeight', { value: 900, configurable: true });
+    el.zoomInStep();
+    expect(el.state.zoom).toBe(1);
+    // The body grows by exactly one zoom step instead of
+    // shrinking back below its unzoomed size, and the title
+    // grows too.
+    expect(parseFloat(varOf(el, '--wd-font-body'))).toBe(Math.floor(base * 1.1 * 10) / 10);
+    expect(parseFloat(varOf(el, '--wd-font-title'))).toBeGreaterThan(baseTitle);
+    // And the screen degrades to scroll, with its cue: the
+    // overflow is still there, reachable, not hidden.
+    expect((el.shadowRoot?.querySelector('.wd-scroll-cue') as HTMLElement).classList.contains('wd-scroll-cue--visible')).toBe(true);
+  });
+
+  it('the measurement pass still shrinks genuine overflow at zoom 0 (issue #269)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(6);
+    const screen = screenEl(el);
+    Object.defineProperty(screen, 'scrollHeight', { value: 2000, configurable: true });
+    Object.defineProperty(screen, 'clientHeight', { value: 900, configurable: true });
+    // Zoom in (no shrink — the test above) and back out: the
+    // zoom-0 pass sees the same mocked overflow, and the
+    // estimate says the fitted size should fit, so it shrinks
+    // the type to the floor, as before.
+    el.zoomInStep();
+    el.zoomOutStep();
+    expect(el.state.zoom).toBe(0);
+    expect(parseFloat(varOf(el, '--wd-font-body'))).toBe(14);
+  });
+
+  it('the panel-width backstop still shrinks for a clipping word at zoom (issue #269)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(6);
+    const base = parseFloat(varOf(el, '--wd-font-body'));
+    const zoomed = Math.floor(base * 1.1 * 10) / 10;
+    // Zoom first: the zoom step re-renders the panels, so the
+    // overflow mocks go on AFTER it — and the pass is then
+    // triggered by setContainerSize, which re-runs layout
+    // without rebuilding the panels (the #178 test's trick).
+    el.zoomInStep();
+    expect(parseFloat(varOf(el, '--wd-font-body'))).toBe(zoomed);
+    const screen = screenEl(el);
+    Object.defineProperty(screen, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(screen, 'clientHeight', { value: 900, configurable: true });
+    // A panel whose word spills past its card while the body
+    // is above 19.9px: the word cannot scroll away, so the
+    // pass still shrinks for it even though the vertical
+    // overflow is zoom-caused — but only to the word-fit
+    // size, never to the floor.
+    const panel = panels(el)[0] as HTMLElement;
+    Object.defineProperty(panel, 'clientWidth', { value: 400, configurable: true });
+    Object.defineProperty(panel, 'scrollWidth', {
+      get() {
+        return parseFloat(varOf(el, '--wd-font-body')) > 19.9 ? 500 : 0;
+      },
+      configurable: true,
+    });
+    el.setContainerSize(1440, 900);
+    expect(parseFloat(varOf(el, '--wd-font-body'))).toBe(zoomed - 1);
+    expect(parseFloat(varOf(el, '--wd-font-body'))).toBeGreaterThan(base);
+  });
+
   it('applies the layout columns for the current screen', () => {
     const el = createDeck(SAMPLE_DECK);
     el.setContainerSize(1440, 900);

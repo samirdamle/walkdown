@@ -198,7 +198,13 @@ the 16px default root: both scale with the user's root font
 size, factor (rootPx / 16), never below 1 (spec §7.3), so the
 14→80 range keeps its 5.71× ratio at any root. The renderer
 then measures the real overflow and shrinks further if the
-estimate was optimistic.
+estimate was optimistic. Vertical overflow shrinks only
+while the estimate says the size should fit (issue #269):
+at zoom > 0 the rendered content is taller than the fit
+promised by construction, so shrinking for that would undo
+the zoom — the screen degrades to internal scroll instead.
+Horizontal overflow — a word past its card's edge — always
+shrinks, because it cannot scroll away.
 The estimate is honest about the rendered size (issue #143):
 characters-per-line counts the content width inside the panel
 padding, not the full column width; a hero screen's panel is

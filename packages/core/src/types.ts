@@ -5,6 +5,8 @@
  * the renderer must not re-resolve defaults.
  */
 
+import type { ScreenHeightEstimate } from './layout.js';
+
 export type RevealEffect = 'fade-in' | 'slide-in' | 'zoom-in' | 'stack' | 'none';
 export type RevealMode = 'step' | 'all';
 /** The direction a `stack` front card flies when dismissed (§4.2). Ignored by every other effect. */
@@ -275,6 +277,28 @@ export interface LayoutResult {
    * real measurement overflows.
    */
   fontBodyPx: number;
+  /** Computed title size in px, after clamp and zoom (§7.3) — the title the screen actually renders at. */
+  fontTitlePx: number;
+  /**
+   * The height estimate's inputs at the RENDERED title (§7.4,
+   * issue #269): the measurement pass asks
+   * `estimateScreenHeight` with these inputs whether the
+   * current body size should fit — it only shrinks while the
+   * estimate says it fits, so zoom-caused overflow degrades
+   * to scroll instead of shrinking the type back. The
+   * `fontBodyPx` carried here is the fitted size; the pass
+   * overrides it with the size it is testing (times
+   * `heroFactor`, as the fit does). Mirrors exactly the
+   * inputs the fit ran on — same content lengths, columns,
+   * column width, video heights and geometry — except
+   * `titlePx`, which is the zoomed title, not the base the
+   * fit solved against.
+   */
+  fitEstimate: ScreenHeightEstimate;
+  /** Available height (container minus bottom reserve) the estimate is judged against. */
+  fitAvailableHeightPx: number;
+  /** Hero multiplier applied to the body size in the estimate (§4.3). */
+  heroFactor: number;
   /** CSS variables to set on `.wd-deck` — layout only (`--wd-cols`, `--wd-font-body`, …). Theme vars are NOT emitted here: they live in the renderer's `#wd-theme` stylesheet layer (spec §11.2, issue #75), so a deck stylesheet can override them without `!important`. */
   vars: Record<string, string>;
 }

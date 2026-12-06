@@ -787,6 +787,34 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   return {
     columns,
     fontBodyPx,
+    fontTitlePx,
+    // The measurement pass's estimate inputs (§7.4, issue
+    // #269): exactly the inputs the fit ran on — same
+    // content lengths, columns, column width, video heights
+    // and geometry — except `titlePx`, which is the RENDERED
+    // (zoomed) title, not the base the fit solved against.
+    // The pass asks `estimateScreenHeight` with these whether
+    // the size it is testing should fit; it only shrinks
+    // while the estimate says it fits, so zoom-caused
+    // overflow degrades to scroll instead of shrinking the
+    // type back. `fontBodyPx` here is the fitted size; the
+    // pass overrides it with the size under test.
+    fitEstimate: {
+      fontBodyPx: fitBodyPx,
+      contentLengths: fitLengths,
+      videoPanels: isStack ? undefined : input.videoPanels,
+      videoHeightPx: isStack ? undefined : fitVideoHeightPx,
+      avgCharWidthEm: input.avgCharWidthEm,
+      columns,
+      columnWidth: fitColumnWidth,
+      screenPadYPx,
+      titlePx: fontTitlePx,
+      gapTitlePx,
+      padPanelPx,
+      gapPanelPx,
+    },
+    fitAvailableHeightPx: Math.max(1, height - reserved),
+    heroFactor,
     vars,
   };
 }
