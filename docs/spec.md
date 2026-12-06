@@ -1974,7 +1974,17 @@ Applied in order; each rung MUST still look designed:
    are not painted in it (presentation, not content). The demo
    page carries the render inside `<noscript>`, generated at
    build time (`scripts/build-noscript.mjs`); the build fails
-   if the embedded payload is stale.
+   if the embedded payload is stale. The demo page's print
+   stylesheet (`@media print` in `demo/index.html`, issue
+   #247) styles only the linear document: theme colours
+   flatten to black on white, links show their URLs, a panel
+   never splits across a page break and a heading never
+   orphans, code wraps instead of clipping, and video players
+   are hidden — an iframe and a `<video>` both print as an
+   empty box with player chrome, and the code block beneath
+   them already gives the URL. The walking deck's print behaviour is unchanged —
+   the un-upgraded deck element is already hidden by
+   `walkdown-deck:not(:defined)`.
 
 What degradation MUST NEVER do: clip text, overlap panels, drop
 a panel, or show a horizontal scrollbar on the screen. If a rung
