@@ -267,10 +267,10 @@ Embed a local video file with:
 
 <!-- section: Themes -->
 
-# Three palettes, still proposals
+# Three palettes, settled
 
 - `light` and `dark` are settled — the palettes this deck has used since November.
-- `ocean`, `rose` and `terracotta` are proposals: a light ocean (from Samir's photo), a light rose, a dark terracotta — and nobody has settled them yet, because until now only ocean was visible.
+- `ocean`, `rose` and `terracotta` are settled as of 2026-12-05: a light ocean (from Samir's photo), a light rose, a dark terracotta — and future updates may change them.
 - Preview them live: [ocean](?theme=ocean#/23/1), [rose](?theme=rose#/23/1), [terracotta](?theme=terracotta#/23/1) — one tap each, the whole deck re-paints in that palette, and each preview lands back here on this section (the cover keeps its own background).
 
 ---
