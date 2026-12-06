@@ -894,13 +894,30 @@ describe('slide-in travel (issue #168)', () => {
     expect(DEFAULT_CSS).toContain('from { opacity: 0; transform: scale(0.92); }');
   });
 
-  it('reduced motion still cancels every enter animation', () => {
-    const start = DEFAULT_CSS.indexOf('@media (prefers-reduced-motion: reduce)');
+  it('reduced motion has no enter animation: animations opt in under no-preference', () => {
+    // The enter animations only exist inside the no-preference
+    // block — under reduced motion there is no animation property
+    // at all, so nothing needs cancelling (issue #253).
+    const start = DEFAULT_CSS.indexOf('@media (prefers-reduced-motion: no-preference)');
     expect(start).toBeGreaterThanOrEqual(0);
-    const reduced = DEFAULT_CSS.slice(start);
-    expect(reduced).toContain('animation: none;');
-    expect(reduced).toContain('.wd-panel[class*="wd-enter"]');
-    expect(reduced).toContain('.wd-screen[class*="wd-screen-enter"]');
+    const optIn = DEFAULT_CSS.slice(start);
+    expect(optIn).toContain('.wd-panel.wd-enter--fade-in { animation: wd-fade-in');
+    expect(optIn).toContain('.wd-panel.wd-enter--slide-in-forward { animation: wd-slide-in-forward');
+    expect(optIn).toContain('.wd-screen.wd-screen-enter--forward { animation: wd-screen-in-forward');
+    // And no reduce override remains anywhere in the stylesheet.
+    expect(DEFAULT_CSS).not.toContain('@media (prefers-reduced-motion: reduce)');
+  });
+
+  it('progress bar has no transition by default; the transition opts in under no-preference', () => {
+    // The bar jumps to its new width under reduced motion (issue #253).
+    const bar = /\.wd-progress-bar \{[^}]*\}/.exec(DEFAULT_CSS);
+    expect(bar, '.wd-progress-bar exists').not.toBeNull();
+    // No transition declaration on the base rule (the comment inside
+    // it mentions the transition; only a declaration counts).
+    expect(bar![0]).not.toContain('transition:');
+    const start = DEFAULT_CSS.indexOf('@media (prefers-reduced-motion: no-preference)');
+    const optIn = DEFAULT_CSS.slice(start);
+    expect(optIn).toContain('.wd-progress-bar { transition: width 200ms ease-out; }');
   });
 
   it('measuring switches enter animations off, so the pass reads the rest state (issue #203)', () => {
@@ -910,7 +927,7 @@ describe('slide-in travel (issue #168)', () => {
     // so the pass would shrink the type for a transform, not for
     // content. While wd-screen--measuring is on, the animations
     // are off — the pass measures at rest. Mirrors the
-    // reduced-motion rule above, but unconditional: it applies
+    // opt-in rule above, but unconditional: it applies
     // on every measurement, not only under reduced motion.
     const start = DEFAULT_CSS.indexOf('.wd-screen--measuring .wd-panel[class*="wd-enter"]');
     expect(start).toBeGreaterThanOrEqual(0);
