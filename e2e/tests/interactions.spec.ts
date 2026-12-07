@@ -147,6 +147,39 @@ test.describe('simulated Safari (desktop)', () => {
     await expect(page).toHaveURL(/#\/23\/1$/);
   });
 
+  test('a null-destination focusout after pointerup (iOS order) does not swallow a menu navigation (issue #278)', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await pill(page).click();
+    await expect(menu(page)).toBeVisible();
+
+    const item = menuItems(page).filter({ hasText: 'Themes' });
+    const box = await item.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.up();
+    // iOS WebKit dispatches the compatibility mousedown — and
+    // the blur with it — AFTER pointerup, so the tap's null
+    // focusout arrives when the pointer is already up. The
+    // menu must still be open: the click has not fired yet.
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck');
+      const active = el?.shadowRoot?.activeElement as HTMLElement | null;
+      active?.dispatchEvent(
+        new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+      );
+    });
+    await expect(menu(page)).toBeVisible();
+    await item.click();
+
+    await expect(menu(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('23 / 26');
+    await expect(title(page)).toHaveText('Three palettes, settled');
+    await expect(page).toHaveURL(/#\/23\/1$/);
+  });
+
   test('a null-destination focusout mid-click does not swallow a grid-tile navigation (issue #278)', async ({
     page,
   }) => {
@@ -169,6 +202,38 @@ test.describe('simulated Safari (desktop)', () => {
     });
     await expect(grid(page)).toBeVisible();
     await page.mouse.up();
+
+    await expect(grid(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('23 / 26');
+    await expect(title(page)).toHaveText('Three palettes, settled');
+  });
+
+  test('a null-destination focusout after pointerup (iOS order) does not swallow a grid-tile navigation (issue #278)', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('o');
+    await expect(grid(page)).toBeVisible();
+
+    const tile = tiles(page).filter({ hasText: 'Three palettes, settled' });
+    const box = await tile.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.up();
+    // iOS order: the tap's null focusout arrives after
+    // pointerup — the grid must still be open, the click has
+    // not fired yet.
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck');
+      const active = el?.shadowRoot?.activeElement as HTMLElement | null;
+      active?.dispatchEvent(
+        new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+      );
+    });
+    await expect(grid(page)).toBeVisible();
+    await tile.click();
 
     await expect(grid(page)).toBeHidden();
     await expect(pill(page)).toHaveText('23 / 26');

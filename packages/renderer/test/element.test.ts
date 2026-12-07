@@ -2119,25 +2119,78 @@ describe('navigation menu (§6.6)', () => {
     expect(shadowActive(el)).toBe(indicator(el));
   });
 
-  it('after pointerup the null-destination focusout closes the menu again, and a press outside the menu never arms the suppression (issue #278)', () => {
+  it('after pointerup the null-destination focusout is still suppressed until the click (iOS order), and the Tab-out close returns once the tap ends (issue #278)', () => {
+    vi.useFakeTimers();
+    try {
+      const el = createDeck(SAMPLE_DECK);
+      indicator(el).click();
+      const walking = menuItems(el).find((b) => b.textContent === 'Walking');
+      expect(walking).toBeDefined();
+      walking!.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
+      focusOut(shadowActive(el) as Element, null);
+      expect(menu(el).hidden).toBe(false);
+      // iOS order: the tap's focusout arrives AFTER pointerup,
+      // so the suppression must outlive the press — the menu is
+      // still open here, and the click still navigates.
+      walking!.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
+      focusOut(shadowActive(el) as Element, null);
+      expect(menu(el).hidden).toBe(false);
+      walking!.click();
+      // "Walking" starts at the "Next and Previous" screen (flat index 7).
+      expect(el.state).toEqual({ screenIndex: 7, stepIndex: 0, zoom: 0 });
+      expect(menu(el).hidden).toBe(true);
+      expect(shadowActive(el)).toBe(indicator(el));
+      // The tap is over: once the next macrotask runs, the
+      // Tab-out close works again.
+      indicator(el).click();
+      expect(menu(el).hidden).toBe(false);
+      const how = menuItems(el).find((b) => b.textContent === 'How it works');
+      how!.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
+      how!.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
+      vi.advanceTimersByTime(0);
+      focusOut(shadowActive(el) as Element, null);
+      expect(menu(el).hidden).toBe(true);
+      expect(shadowActive(el)).toBe(indicator(el));
+      // A tap on the screen while the menu is open only closes
+      // it (§6.6): the press is outside the menu, so the
+      // suppression never arms and the tap's focusout still
+      // closes it.
+      indicator(el).click();
+      expect(menu(el).hidden).toBe(false);
+      screenEl(el).dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
+      focusOut(shadowActive(el) as Element, null);
+      expect(menu(el).hidden).toBe(true);
+      expect(shadowActive(el)).toBe(indicator(el));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a click inside the menu (not on an item) ends the suppression, so a later focusout closes it (issue #278)', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
     const walking = menuItems(el).find((b) => b.textContent === 'Walking');
-    expect(walking).toBeDefined();
     walking!.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
-    focusOut(shadowActive(el) as Element, null);
-    expect(menu(el).hidden).toBe(false);
-    // The press is over: a Tab-out to <body> closes again.
     walking!.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
+    // The press produced no navigation click on an item — but
+    // a click on the menu itself still lands, and that ends
+    // the suppression: a later focusout is a Tab-out again.
+    menu(el).dispatchEvent(new window.MouseEvent('click', { bubbles: true, composed: true }));
     focusOut(shadowActive(el) as Element, null);
     expect(menu(el).hidden).toBe(true);
-    // A tap on the screen while the menu is open only closes
-    // it (§6.6): the press is outside the menu, so the
-    // suppression never arms and the tap's focusout still
-    // closes it.
+    expect(shadowActive(el)).toBe(indicator(el));
+  });
+
+  it('a keydown ends the suppression, so a Tab pressed while a disarm is pending still closes the menu (issue #278)', () => {
+    const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
-    expect(menu(el).hidden).toBe(false);
-    screenEl(el).dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
+    const walking = menuItems(el).find((b) => b.textContent === 'Walking');
+    walking!.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
+    walking!.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
+    // The tap's disarm is still pending (no click, no
+    // macrotask) — but a Tab keydown clears the suppression
+    // before the focusout it causes, so the Tab-out closes.
+    menuKey(el, 'Tab');
     focusOut(shadowActive(el) as Element, null);
     expect(menu(el).hidden).toBe(true);
     expect(shadowActive(el)).toBe(indicator(el));
@@ -4054,6 +4107,26 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(shadowActive(el)).toBe(screenEl(el));
   });
 
+  it('a null-destination focusout after pointerup (iOS order) still does not swallow a tile navigation (issue #278)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    const tile = tiles(el).find((t) => t.textContent?.includes('Three palettes, settled'));
+    expect(tile).toBeDefined();
+    // iOS order: the tap's focusout arrives after pointerup —
+    // the suppression must outlive the press, or the grid
+    // would hide before the click and swallow the jump.
+    tile!.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
+    tile!.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
+    focusOut(shadowActive(el) as Element, null);
+    expect(overview(el).hidden).toBe(false);
+    tile!.click();
+    expect(overview(el).hidden).toBe(true);
+    expect(el.state.screenIndex).toBe(22);
+    expect(el.state.stepIndex).toBe(0);
+    expect(shadowActive(el)).toBe(screenEl(el));
+  });
+
   it('O does nothing while focus is on a link', () => {
     const el = createDeck('# T\n\n- [Example](https://example.com)\n');
     const link = panels(el)[0]?.querySelector('a') as HTMLElement;
@@ -4373,6 +4446,7 @@ describe('shortcut help (§6.12, issue #173)', () => {
   });
 
   it('a pointer press inside the overlay suppresses the null-destination focusout (issue #278)', () => {
+    vi.useFakeTimers();
     const el = createDeck(SAMPLE_DECK);
     key(el, '?');
     expect(helpEl(el).hidden).toBe(false);
@@ -4384,7 +4458,12 @@ describe('shortcut help (§6.12, issue #173)', () => {
     focusOut(helpEl(el), null);
     expect(helpEl(el).hidden).toBe(false);
     helpEl(el).dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
-    // After pointerup the Tab-out close works again.
+    // iOS order: the focusout after pointerup is still the
+    // tap's own, so the overlay stays open.
+    focusOut(helpEl(el), null);
+    expect(helpEl(el).hidden).toBe(false);
+    // Once the next macrotask runs, the Tab-out close works again.
+    vi.advanceTimersByTime(0);
     focusOut(helpEl(el), null);
     expect(helpEl(el).hidden).toBe(true);
     expect(shadowActive(el)).toBe(screenEl(el));

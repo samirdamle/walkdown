@@ -1120,14 +1120,18 @@ through it — the way Start and End are reached on screen.
   the indicator; clicking or tapping outside the deck closes
   it; focus landing outside the menu (and outside the
   indicator) closes it — but a focusout with no destination
-  while a pointer is down inside the menu is the tap's own
-  focusout, not a landing outside, and does not close it
-  (issue #278: Safari fires the tap's focusout with a null
-  destination, and closing on it would hide the menu before
-  the click fires); tapping the screen while the menu is
-  open only closes it (it MUST NOT also navigate); selecting
-  an item closes it; any other navigation (Next, Previous,
-  Home, End, a deep link) also closes it.
+  while a tap inside the menu is in progress (from its
+  pointerdown until its click lands, or the next task after
+  the pointer lifts) is the tap's own focusout, not a
+  landing outside, and does not close it (issue #278:
+  Safari fires the tap's focusout with a null destination,
+  and closing on it would hide the menu before the click
+  fires; on iOS the focusout arrives after the pointer
+  lifts, so the window must outlive the press); tapping
+  the screen while the menu is open only closes it (it MUST
+  NOT also navigate); selecting an item closes it; any other
+  navigation (Next, Previous, Home, End, a deep link) also
+  closes it.
 - **Focus and current state:** when the menu opens, focus
   moves into it — to the current Section's item, or the
   first item if the current screen has no Section. When the
