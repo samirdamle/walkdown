@@ -1,9 +1,10 @@
 # Walkdown — Design Policies
 
 - **Status:** Proposal for review — not normative yet
+- **Proposal-token triage (2026-12-06, issue #255):** every Proposal token in §8 now carries a disposition in §8.1. All 23 are deferred to v0.2 per Samir's answer to the Phase 4 plan's Q4 (leave them Proposal; v0.1 does not block on them being settled). The plan's count of 16 Proposal tokens was a miscount — the repo already had 23 Proposal tokens at `42c550f`, before Phase 4; all 23 are triaged here.
 - **Date:** 2026-11-25
 - **Owner:** Samir Damle
-- **Repo:** `samirdamle/walkdown` (public, MIT, default branch `main`)
+- **Repo:** `samirdamle/walkdown` (public, MIT, default branch `develop`)
 - **Tracking:** Issue
   [#9](https://github.com/samirdamle/walkdown/issues/9); builds on
   [docs/spec.md](spec.md) and [docs/product-brief.md](product-brief.md)
@@ -1003,6 +1004,46 @@ step is not allowed to "improve" it. Where it is Proposal, the
 conversion step takes the value from here unless Samir changes
 it in a later review. The §9 items are settled (2026-11-25) and
 their values are final.
+
+### 8.1 Proposal-token dispositions — v0.2 triage (2026-12-06, issue #255)
+
+Every token whose §8 Status is Proposal has a disposition
+below. Status in the JSON and in the §8 table is unchanged —
+all 23 stay `proposal` (the generator still marks them
+`PROPOSAL`); a disposition is a decision about the token's
+future, not a re-marking. "Deferred to v0.2" means the value
+ships as-is in v0.1 and v0.2 settles it (or drops it). Three
+tokens are declared but not consumed in code
+(`--wd-image-min-size`, `--wd-code-max-height`,
+`--wd-safe-area` — see the generated file's header in
+`packages/core/src/tokens.generated.ts`); their dispositions
+say wire-or-drop.
+
+| Token | Value in use | Disposition |
+| ----- | ------------ | ----------- |
+| `--wd-font-code` | ×0.85 of fitted body, floor 14px | Deferred to v0.2 — in use since the code scale shipped (§2.1; code follows body 0.85×, issue #136); never explicitly settled by Samir — v0.2 settles it by eye on code-heavy screens. |
+| `--wd-font-small` | 14px fixed | Deferred to v0.2 — in use; the floor raise made min = max, so the value is forced by the 14px floor — v0.2 confirms the fixed 14px (nothing to tune unless the floor moves). |
+| `--wd-line-height-body` | 1.55 | Deferred to v0.2 — in use in the fit (§2.2); never explicitly settled — v0.2 settles it by reading dense screens. |
+| `--wd-line-height-title` | 1.1 | Deferred to v0.2 — in use; never explicitly settled — v0.2 settles it with two-line titles at the 120px ceiling. |
+| `--wd-space` | `clamp(8px, 1vw + 4px, 44px)` | Deferred to v0.2 — in use as the base unit; the #213 audit moved its cap (16 → 44px) without a Samir ruling on the scale as a whole — v0.2 settles the scale by eye. |
+| `--wd-space-screen-x` | `clamp(16px, 4vw + 4px, 164px)` | Deferred to v0.2 — in use; cap raised by #213 (48 → 164px) — v0.2 settles it by eye on wide screens. |
+| `--wd-space-screen-y` | `clamp(16px, 3vh + 8px, 75px)` | Deferred to v0.2 — in use; cap raised by #213 — v0.2 settles it by eye on tall screens. |
+| `--wd-gap-panel` | `clamp(12px, 2vw + 4px, 84px)` | Deferred to v0.2 — in use; cap raised by #213 (32 → 84px) — v0.2 settles it by eye; §4.1 already notes Samir has not settled these numbers and judges them by eye on the live demo. |
+| `--wd-gap-title` | `clamp(16px, 2.5vw + 6px, 106px)` | Deferred to v0.2 — in use; cap raised by #213 (36 → 106px) — v0.2 settles it by eye. |
+| `--wd-pad-panel` | `clamp(16px, 2vw + 8px, 88px)` | Deferred to v0.2 — in use; cap raised by #213 (32 → 88px) — v0.2 settles it by eye; same §4.1 note as `--wd-gap-panel`. |
+| `--wd-shadow-blur` | `clamp(8px, 1vw + 4px, 44px)` | Deferred to v0.2 — tokenized by #213 (was a hardcoded literal; cap 16 → 44px) — v0.2 settles it by eye on panel and nav-menu shadows. |
+| `--wd-panel-min-width` | 260px (range 240–280px Settled) | Deferred to v0.2 — the range is settled (§0, §4.1); the exact 260px inside it is not — v0.2 confirms 260px or moves it inside the settled range. Enforced by the layout engine either way. |
+| `--wd-portrait-single-col-max-width` | 1024px | Deferred to v0.2 — in use since issue #200; the value is the widest iPad in portrait — v0.2 settles it after Samir's iPad-portrait eye check (still owed). |
+| `--wd-image-min-size` | 200×120px | Deferred to v0.2 — declared but NOT enforced in code (generated file header; `policies/README.md` "at least" rule only) — v0.2 wires it into the layout engine or drops the token. |
+| `--wd-code-max-height` | `40vh` | Deferred to v0.2 — declared but NOT consumed in code (`<pre>` has no max-height, so long code grows the panel instead of scrolling inside it as §4.4 describes) — v0.2 wires it in or drops the token. |
+| `--wd-nav-menu-max-height` | `min(50vh, 1125px)` | Deferred to v0.2 — in use; the 1125px cap came from #213 — v0.2 settles it with a long-deck menu check. |
+| `--wd-stack-offset` | 10px | Deferred to v0.2 — in use in the stack effect (§4.2, issue #71); never explicitly settled — v0.2 settles it by eye on the stack pile. |
+| `--wd-stack-scale-step` | 0.03 | Deferred to v0.2 — in use in the stack effect; never explicitly settled — v0.2 settles it by eye on the stack pile. |
+| `--wd-stack-shade-step` | 0.07 | Deferred to v0.2 — in use in the stack effect; never explicitly settled — v0.2 settles it by eye on the stack pile. |
+| `--wd-stack-visible-behind` | 2 | Deferred to v0.2 — in use in the stack effect; never explicitly settled — v0.2 settles it by eye on the stack pile. |
+| `--wd-safe-area` | `max(policy, env(safe-area-inset-*))` | Deferred to v0.2 — declared but NOT consumed in code (no safe-area handling yet) — v0.2 wires it in (with a real notched-device check) or drops the token. |
+| `--wd-panel-border-width` | 1px (2px in rose) | Deferred to v0.2 as a status flip — the values are Samir-directed (Rose 2px, 2026-12-05, issue #226, PR #228) and not in question; the status stays Proposal in this docs-only PR and flips to settled in v0.2. |
+| `--wd-color-thumb` | `#7A7A7A` (`#5A5A5A` ocean) | Deferred to v0.2 — the values ship inside the settled palettes (#240) but the thumb value itself was never explicitly settled (`policies/README.md`; issue #80, F9) — v0.2 confirms or adjusts it. All values clear the 3:1 non-text bar (measured, issue #252: 3.39–4.57). |
 
 ## 9. Settled 2026-11-25 — Samir accepted all recommended defaults
 

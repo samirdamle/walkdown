@@ -4,7 +4,7 @@
 - **Date:** 2026-11-23
 - **Owner:** Samir Damle
 - **Author:** Neo (with Samir)
-- **Repo:** `samirdamle/walkdown` (public, MIT, default branch `main`)
+- **Repo:** `samirdamle/walkdown` (public, MIT, default branch `develop`)
 - **Tracking:** Issues [#1](https://github.com/samirdamle/walkdown/issues/1) (brief), [#3](https://github.com/samirdamle/walkdown/issues/3) (fold §15 into the body), [#4](https://github.com/samirdamle/walkdown/issues/4) (Phase 1 spec)
 - **Terminology in this brief:** a deck is made of **screens** (not slides, not scenes — see §2), grouped into **Sections**.
 
@@ -295,7 +295,8 @@ setting never changes CSS.
   reveal marker puts classes on that section or
   screen; `panel-class:` on a reveal marker puts
   classes on every panel of that screen. Per-panel
-  classes on a single card are deferred to v0.2.
+  classes on a single card shipped in v0.1 (issue
+  #165; spec §10.5, settled 2026-12-02).
 - **Scoping (the hard rule):** deck CSS must be scoped
   to the deck container — Shadow DOM in the reference
   renderer. It must not affect the renderer chrome or
@@ -492,9 +493,9 @@ go one rung down.
   of the first screen.
 - **End** (`End`, or a ⏭ control): last step of
   the last screen (fully revealed).
-- **Jump:** click a screen in an overview / dots
-  (v0.1: dots or a thin progress bar; a full
-  grid overview is v0.2). Deep link:
+- **Jump:** click a screen in the overview grid
+  (v0.1: a thin progress bar; the overview grid
+  shipped in v0.1, issue #171). Deep link:
   `#/3/2` = screen 3, step 2 — so a deck can
   be shared mid-walk, and refresh restores place.
 
@@ -668,11 +669,13 @@ degradation rules in spec §11.
 | 5 — Release | npm publish (core + web), launch notes | 0.1.0 live; issue list for v0.2 cut from deferred items |
 
 Each phase is GitHub issues first, branch second,
-code third — the standing workflow. PRs to `main`
-for review; nothing merges unreviewed. (Walkdown
-has no `develop` branch yet; if the project grows
-a release flow like nano-charts, add one then —
-do not invent it now.)
+code third — the standing workflow. PRs to `develop`
+for review; nothing merges unreviewed. Merging
+`develop` into `main` deploys the demo (the GitHub
+Pages workflow triggers on push to `main` only);
+merges to `develop` do not deploy. (Settled
+2026-11-27: `develop` is the default branch and
+`main` is the release branch.)
 
 ## 14. Competitive frame
 
@@ -752,7 +755,10 @@ answer here; if it does, the answer here wins.
    Pages from this repo (like nano-charts), and
    is a single-file standalone `.html` export a
    v0.1 or v0.2 goal?
-   A: Yes, GitHub pages for demo.
+   A: Yes, GitHub pages for demo. (The export half
+   was answered later: v0.2 — Samir approved the
+   Phase 4 plan's Q2 recommendation with his Go on
+   the plan, 2026-12-05; see spec §10.3.)
 9. **Scope of "framework / toolkit / spec":**
    does he want the spec to be the headline
    (others can implement Walkdown), or the

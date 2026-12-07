@@ -2097,6 +2097,52 @@ describe('navigation menu (§6.6)', () => {
     expect(shadowActive(el)).toBe(indicator(el));
   });
 
+  it('a pointer press inside the menu suppresses the null-destination focusout, so the click still navigates (issue #278)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    indicator(el).click();
+    expect(menu(el).hidden).toBe(false);
+    const walking = menuItems(el).find((b) => b.textContent === 'Walking');
+    expect(walking).toBeDefined();
+    // Safari does not move focus to a <button> on mousedown/tap,
+    // so the tap's focusout carries a null destination — the
+    // focusout close would hide the menu before the click fires
+    // and swallow the navigation. A pointer press inside the
+    // menu suppresses that close until pointerup.
+    walking!.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
+    focusOut(shadowActive(el) as Element, null);
+    expect(menu(el).hidden).toBe(false);
+    walking!.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
+    walking!.click();
+    // "Walking" starts at the "Next and Previous" screen (flat index 7).
+    expect(el.state).toEqual({ screenIndex: 7, stepIndex: 0, zoom: 0 });
+    expect(menu(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(indicator(el));
+  });
+
+  it('after pointerup the null-destination focusout closes the menu again, and a press outside the menu never arms the suppression (issue #278)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    indicator(el).click();
+    const walking = menuItems(el).find((b) => b.textContent === 'Walking');
+    expect(walking).toBeDefined();
+    walking!.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
+    focusOut(shadowActive(el) as Element, null);
+    expect(menu(el).hidden).toBe(false);
+    // The press is over: a Tab-out to <body> closes again.
+    walking!.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
+    focusOut(shadowActive(el) as Element, null);
+    expect(menu(el).hidden).toBe(true);
+    // A tap on the screen while the menu is open only closes
+    // it (§6.6): the press is outside the menu, so the
+    // suppression never arms and the tap's focusout still
+    // closes it.
+    indicator(el).click();
+    expect(menu(el).hidden).toBe(false);
+    screenEl(el).dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
+    focusOut(shadowActive(el) as Element, null);
+    expect(menu(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(indicator(el));
+  });
+
   it('a focusout to nowhere while the window is blurred does not close the menu (issue #268)', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
@@ -3962,6 +4008,26 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(shadowActive(el)).toBe(screenEl(el));
   });
 
+  it('a pointer press inside the grid suppresses the null-destination focusout, so the tile click still navigates (issue #278)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    const tile = tiles(el).find((t) => t.textContent?.includes('Three palettes, settled'));
+    expect(tile).toBeDefined();
+    // Safari's tap focusout carries a null destination (issue
+    // #278): without the suppression the grid would hide
+    // before the click and swallow the jump, as for the menu.
+    tile!.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
+    focusOut(shadowActive(el) as Element, null);
+    expect(overview(el).hidden).toBe(false);
+    tile!.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
+    tile!.click();
+    expect(overview(el).hidden).toBe(true);
+    expect(el.state.screenIndex).toBe(22);
+    expect(el.state.stepIndex).toBe(0);
+    expect(shadowActive(el)).toBe(screenEl(el));
+  });
+
   it('O does nothing while focus is on a link', () => {
     const el = createDeck('# T\n\n- [Example](https://example.com)\n');
     const link = panels(el)[0]?.querySelector('a') as HTMLElement;
@@ -4275,6 +4341,24 @@ describe('shortcut help (§6.12, issue #173)', () => {
     // Tab past the last tab stop: focus falls to <body>, which
     // fires no focusin at all — the focusout's null destination
     // is the only signal, and it closes the help.
+    focusOut(helpEl(el), null);
+    expect(helpEl(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(screenEl(el));
+  });
+
+  it('a pointer press inside the overlay suppresses the null-destination focusout (issue #278)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    // The help has no clickable navigation, so there is no
+    // click to swallow — but the suppression is shared with
+    // the menu and the grid, and a tap inside the overlay
+    // must not close it out from under the pointer.
+    helpEl(el).dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
+    focusOut(helpEl(el), null);
+    expect(helpEl(el).hidden).toBe(false);
+    helpEl(el).dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
+    // After pointerup the Tab-out close works again.
     focusOut(helpEl(el), null);
     expect(helpEl(el).hidden).toBe(true);
     expect(shadowActive(el)).toBe(screenEl(el));

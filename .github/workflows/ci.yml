@@ -1,0 +1,87 @@
+name: CI
+
+# The gate, enforced: every PR runs the unit gate and the
+# Playwright interaction suite (issue #277). Before this file
+# existed the gate ran by hand before a PR opened and nothing
+# enforced it on merge — the pill-menu bug slipped through 907
+# passing unit tests because the real click path was never
+# exercised in a browser. A red step here fails the PR.
+#
+# This workflow never deploys: the Pages workflow triggers on
+# push to `main` only and stays the only deploy path.
+on:
+  pull_request:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: Unit gate (tests, typecheck, build, tokens, noscript)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build packages
+        run: npm run build
+
+      - name: Check tokens are generated
+        run: npm run tokens:check
+
+      - name: Check noscript payload is fresh
+        run: npm run noscript:check
+
+      - name: Unit tests
+        run: npm run test:ci
+
+  e2e:
+    name: Interaction suite (Playwright, real Chromium)
+    needs: gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The e2e config builds before serving, so this step is
+      # belt-and-braces: the suite never runs against a stale
+      # dist even if the config's build step is skipped locally.
+      - name: Build packages
+        run: npm run build
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Interaction tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

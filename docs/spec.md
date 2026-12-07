@@ -4,7 +4,7 @@
 - **Date:** 2026-11-23
 - **Owner:** Samir Damle
 - **Author:** Neo (with Samir)
-- **Repo:** `samirdamle/walkdown` (public, MIT, default branch `main`)
+- **Repo:** `samirdamle/walkdown` (public, MIT, default branch `develop`)
 - **Tracking:** Issue [#4](https://github.com/samirdamle/walkdown/issues/4) and
   [#6](https://github.com/samirdamle/walkdown/issues/6) (defaults cascade, inline
   CSS + classes, external stylesheet); builds on
@@ -421,13 +421,12 @@ fetches those URLs (§11.4). The parser never fetches anything.
 
 ### 3.2 Markdown parser choice
 
-Open (see §10.1): `marked` or `markdown-it`, or a hand-rolled
-parser over a small Markdown subset. The choice is an
-implementation decision, but whichever is chosen MUST support:
+Settled (see §10.1): a hand-rolled parser over a small
+Markdown subset (`packages/core/src/parser.ts`, with
+`markdown.ts` and `marker.ts`). The parser MUST support:
 CommonMark headings, lists (including nested), emphasis, inline
 code, fenced code blocks, links, images, blockquotes, and thematic
-breaks. The choice MUST be recorded in the implementation plan
-when it is made; the spec does not depend on it.
+breaks.
 
 A `#` heading inside a panel MUST render as `<h2>`, never `<h1>`:
 the screen title is the only `<h1>` (§2.3), so panel content MUST
@@ -1062,8 +1061,9 @@ Let the current state be `(s, k)` — screen *s*, step *k* — with
   as the button, works while the bar is hidden, and — like
   the navigation keys — does NOT reveal the bar.
 - The progress indicator shows steps, not screens (§1.3):
-  dots or a thin progress bar in v0.1. A full grid overview
-  is v0.2.
+  a thin progress bar in v0.1 (settled, §10.4 — dots were
+  the alternative, not chosen). The overview grid (§6.10)
+  shipped in v0.1 (issue #171).
 
 ### 6.6 Navigation menu
 
@@ -1118,7 +1118,12 @@ through it — the way Start and End are reached on screen.
 - **Closing:** Escape closes the menu and returns focus to
   the indicator; clicking or tapping outside the deck closes
   it; focus landing outside the menu (and outside the
-  indicator) closes it; tapping the screen while the menu is
+  indicator) closes it — but a focusout with no destination
+  while a pointer is down inside the menu is the tap's own
+  focusout, not a landing outside, and does not close it
+  (issue #278: Safari fires the tap's focusout with a null
+  destination, and closing on it would hide the menu before
+  the click fires); tapping the screen while the menu is
   open only closes it (it MUST NOT also navigate); selecting
   an item closes it; any other navigation (Next, Previous,
   Home, End, a deep link) also closes it.
@@ -2105,6 +2110,11 @@ A renderer conforms to this spec when, for every fixture deck:
   next-screen preview, the current screen's notes, and both
   timers, and stays in sync with the deck window in both
   directions; notes never appear in the deck itself (§4.4).
+  PARKED (issue #190): conformance does NOT require the
+  presenter view while it is parked — the demo page's button
+  was removed, `P` pauses instead, and the implementation
+  stays in the repo, unreachable (§6.7). If the presenter is
+  unparked, this bullet applies again as written.
 - the no-JS render is a readable linear document.
 
 Fixture decks (written against this spec; the eight in
@@ -2135,25 +2145,42 @@ prove the product.
 
 ## 10. Open questions
 
-Only questions this spec genuinely leaves undecided. The 10
-questions in brief §15 are settled and MUST NOT be re-asked.
+Every question this section once left open is now settled —
+the decision is recorded under its item, with its date and
+source. No open questions remain. The 10 questions in brief
+§15 are settled and MUST NOT be re-asked.
 
-1. **Markdown parser:** `marked` or `markdown-it`, or a
-   hand-rolled parser over a small subset (§3.2)? Decided at
-   Phase 2 implementation time; the choice must be recorded
-   in the implementation plan.
-2. **Section marker form:** this spec defines Sections via
-   `<!-- section: Title -->` (§2.4). Is that the right
-   authoring form, or should Sections be declared another
-   way (e.g. a `#` heading level, or frontmatter)? Samir's
-   call — the spec's fallback is that the marker form is
-   provisional until he confirms it.
-3. **Single-file standalone `.html` export:** v0.1 or v0.2?
-   The demo is GitHub Pages (settled); whether a single-file
-   export ships in v0.1 is undecided.
-4. **Progress indicator form:** dots or a thin progress bar
-   in v0.1 (§6.5)? Renderer decision at Phase 3; either
-   satisfies the spec.
+1. **Markdown parser:** settled 2026-12-06 (issue #255,
+   Phase 4) — a hand-rolled parser over a small Markdown
+   subset, in `packages/core/src/parser.ts` (with
+   `markdown.ts` and `marker.ts`), decided in practice in
+   Phase 2 and recorded here. No third-party Markdown
+   library is used: `marked` and `markdown-it` were the
+   alternatives considered and not chosen. The parser is a
+   pure function of the Markdown text (§3.1) and supports
+   the subset §3.2 requires.
+2. **Section marker form:** settled 2026-12-05 — `<!-- section: Title -->`
+   (§2.4) is the Section form. Samir confirmed it with his
+   Go on the Phase 4 plan (Q3), accepting the recommendation
+   to confirm as-is; recorded here 2026-12-06 (issue #255).
+   It is shipped in the demo deck
+   (`examples/walkdown-itself.md`) and pinned by tests
+   (`packages/core/test/marker.test.ts`, `parser.test.ts`).
+   The provisional status is removed.
+3. **Single-file standalone `.html` export:** settled
+   2026-12-05 — v0.2. Samir approved the plan's Q2
+   recommendation (v0.2) with his Go on the Phase 4 plan;
+   recorded here 2026-12-06 (issue #255). The brief's §15 Q8
+   left the export half unanswered (he answered only the
+   GitHub Pages half), and the brief's packaging note already
+   calls the standalone `.html` deck "the natural v0.2
+   companion". The demo stays GitHub Pages.
+4. **Progress indicator form:** settled — a thin progress bar
+   in v0.1 (§6.5). Decided at Phase 3 implementation time;
+   the renderer ships `.wd-progress-bar` (width-driven, with
+   the step count). Dots were the alternative and were not
+   chosen. Recorded 2026-12-06 (issue #255, Phase 4 — the
+   Phase 4 plan already lists this item as settled).
 5. **Per-panel classes:** settled 2026-12-02 (issue #165) —
    a class on a single card uses the `<!-- class: ... -->`
    comment, inline on the bullet's lines or on its own line
