@@ -34,7 +34,7 @@ test.describe('pill menu (desktop, mouse)', () => {
     await menuItems(page).filter({ hasText: 'Themes' }).click();
 
     await expect(menu(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('74 / 85');
+    await expect(pill(page)).toHaveText('23 / 26');
     await expect(title(page)).toHaveText('Three palettes, settled');
     await expect(pill(page)).toHaveAttribute('aria-expanded', 'false');
     await expect(page).toHaveURL(/#\/23\/1$/);
@@ -57,21 +57,21 @@ test.describe('pill menu (desktop, mouse)', () => {
 
     await expect(menu(page)).toBeHidden();
     await expect(title(page)).toHaveText('Next and Previous');
-    // "Walking" starts at screen 7, whose first step is step 27
-    // of 85 (the earlier screens hold 26 steps between them).
-    await expect(pill(page)).toHaveText('27 / 85');
+    // "Walking" starts at screen 8, whose first step is step 27
+    // of 85 (the earlier screens hold 26 steps between them; the pill shows the screen count, so this reads 8 / 26).
+    await expect(pill(page)).toHaveText('8 / 26');
   });
 
   test('First screen and Last screen go to the deck ends', async ({ page }) => {
     await gotoDeck(page);
     await pill(page).click();
     await menuItems(page).filter({ hasText: 'Last screen' }).click();
-    await expect(pill(page)).toHaveText('85 / 85');
+    await expect(pill(page)).toHaveText('26 / 26');
     await expect(title(page)).toHaveText('Terracotta');
 
     await pill(page).click();
     await menuItems(page).filter({ hasText: 'First screen' }).click();
-    await expect(pill(page)).toHaveText('1 / 85');
+    await expect(pill(page)).toHaveText('1 / 26');
     await expect(title(page)).toHaveText('Walkdown');
   });
 });
@@ -87,7 +87,7 @@ test.describe('overview grid (desktop, mouse)', () => {
     await tiles(page).filter({ hasText: 'Three palettes, settled' }).click();
 
     await expect(grid(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('74 / 85');
+    await expect(pill(page)).toHaveText('23 / 26');
     await expect(title(page)).toHaveText('Three palettes, settled');
   });
 });
@@ -102,7 +102,7 @@ test.describe('help overlay (desktop)', () => {
     await help(page).locator('.wd-help-title').click();
 
     await expect(help(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('1 / 85');
+    await expect(pill(page)).toHaveText('1 / 26');
     await expect(title(page)).toHaveText('Walkdown');
   });
 });
@@ -142,7 +142,7 @@ test.describe('simulated Safari (desktop)', () => {
     await page.mouse.up();
 
     await expect(menu(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('74 / 85');
+    await expect(pill(page)).toHaveText('23 / 26');
     await expect(title(page)).toHaveText('Three palettes, settled');
     await expect(page).toHaveURL(/#\/23\/1$/);
   });
@@ -171,7 +171,7 @@ test.describe('simulated Safari (desktop)', () => {
     await page.mouse.up();
 
     await expect(grid(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('74 / 85');
+    await expect(pill(page)).toHaveText('23 / 26');
     await expect(title(page)).toHaveText('Three palettes, settled');
   });
 
@@ -188,7 +188,7 @@ test.describe('simulated Safari (desktop)', () => {
     await page.keyboard.press('Enter');
 
     await expect(menu(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('8 / 85');
+    await expect(pill(page)).toHaveText('4 / 26');
     await expect(title(page)).toHaveText('Bullets become panels');
   });
 });
@@ -214,7 +214,7 @@ test.describe('focusout races (desktop)', () => {
 
     await expect(menu(page)).toBeHidden();
     expect(await shadowActiveClass(page)).toMatch(/wd-progress-text/);
-    await expect(pill(page)).toHaveText('1 / 85');
+    await expect(pill(page)).toHaveText('1 / 26');
   });
 
   test('clicking outside the menu (on the screen) closes it without navigating', async ({
@@ -231,7 +231,7 @@ test.describe('focusout races (desktop)', () => {
 
     await expect(menu(page)).toBeHidden();
     expect(await shadowActiveClass(page)).toMatch(/wd-progress-text/);
-    await expect(pill(page)).toHaveText('1 / 85');
+    await expect(pill(page)).toHaveText('1 / 26');
     await expect(title(page)).toHaveText('Walkdown');
   });
 });
