@@ -122,9 +122,21 @@ pattern pointed at `examples/walkdown-itself.md`.)
 ```sh
 npm install
 npm test        # core + renderer tests (watch mode off in CI)
+npm run test:e2e # Playwright interaction suite, real Chromium
 npm run typecheck
 npm run build   # emit declarations into packages/*/dist
 ```
 
 PRs target `develop` for review; nothing merges unreviewed.
 Issues first, branch second, code third.
+
+## Tests
+
+Two suites. The unit tests (`npm test`, `npm run test:ci`)
+pin wiring in jsdom — 907 tests across core and renderer. The
+interaction suite (`npm run test:e2e`, `e2e/`) runs in real
+Chromium against the locally built demo and pins the behaviour
+jsdom cannot see: pill-menu clicks and taps, overview-grid
+tile clicks, help open/close, and the focusout races. Both
+suites run in CI on every PR (`.github/workflows/ci.yml`); a
+red step fails the PR.

@@ -165,3 +165,8 @@ vite.config.ts.timestamp-*
 .env.production
 .env.local
 .env.*
+
+# Playwright (issue #277): local run output — traces, screenshots,
+# and the HTML report. CI uploads the report as an artifact.
+test-results/
+playwright-report/
