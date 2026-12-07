@@ -56,6 +56,16 @@ export class NavMenu {
   /** Last sync's deck + current Section, so open/close can re-sync visibility. */
   private _syncDeck: Deck | null = null;
   private _syncSectionIndex = -1;
+  /**
+   * True while `_build` is replacing the menu items (issue
+   * #268): removing the focused item fires a `focusout` with
+   * a null destination — indistinguishable from a Tab-out at
+   * dispatch time (the item is still parented in the menu,
+   * so neither `isConnected` nor `contains` separates the
+   * two cases) — but the menu survives a deck load (the
+   * grid's rule, §6.10), so that focusout must not close it.
+   */
+  private _rebuilding = false;
 
   /**
    * @param menuEl the `.wd-nav-menu` element.
@@ -83,7 +93,12 @@ export class NavMenu {
   sync(deck: Deck | null, facts: DeckFacts | null, currentSectionIndex: number): void {
     this._syncDeck = deck;
     this._syncSectionIndex = currentSectionIndex;
-    this._build(deck, facts);
+    this._rebuilding = true;
+    try {
+      this._build(deck, facts);
+    } finally {
+      this._rebuilding = false;
+    }
     for (const btn of Array.from(this._menuEl.querySelectorAll('.wd-nav-menu-item'))) {
       const sectionIndex = btn.getAttribute('data-section');
       const isCurrent = sectionIndex !== null && Number(sectionIndex) === currentSectionIndex;
@@ -187,6 +202,10 @@ export class NavMenu {
    * Closing returns focus to the indicator, like every other
    * close path (§6.6) — the Tab's natural destination is
    * overridden in favour of that uniform behaviour.
+   * This is the backstop for focus landing on an element
+   * outside the deck (issue #268): the document-level
+   * `focusin` never fires for focus moves inside the deck's
+   * shadow DOM, so the real exit path is `handleFocusOut`.
    */
   handleFocusIn(e: FocusEvent): void {
     if (!this._open) return;
@@ -194,6 +213,27 @@ export class NavMenu {
     const target = (path.length > 0 ? path[0] : e.target) as Node | null;
     if (target === null || target === undefined) return;
     if (!this._menuEl.contains(target) && !this._triggerEl.contains(target)) this.close();
+  }
+
+  /**
+   * Focus leaving the menu closes it (§6.6, issue #268). The
+   * document-level `focusin` close never fires for focus moves
+   * inside the deck's shadow DOM — Chromium only delivers
+   * those to listeners inside the tree — and no `focusin`
+   * fires at all when focus falls to `<body>`. So the exit is
+   * caught on the shadow root's `focusout`, where the
+   * destination is `relatedTarget` (null when focus leaves
+   * the tab order). Focus staying inside the menu — or on the
+   * trigger — keeps it open. Closing returns focus to the
+   * indicator, like every other close path (§6.6); the close
+   * runs during the focusout dispatch, so the yank cancels
+   * the Tab's pending destination.
+   */
+  handleFocusOut(e: FocusEvent): void {
+    if (!this._open || this._rebuilding) return;
+    const next = e.relatedTarget as Node | null;
+    if (next !== null && (this._menuEl.contains(next) || this._triggerEl.contains(next))) return;
+    this.close();
   }
 
   /** Build the menu items for a new deck (built with the DOM API, so Section titles need no escaping). */
