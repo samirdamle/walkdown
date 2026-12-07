@@ -907,7 +907,7 @@ Scroll and advance are separate inputs by design (settled, brief
 | `Home` | Start — first step of the first screen |
 | `End` | End — last step of the last screen |
 | Click the step count | Open the navigation menu (§6.6) |
-| `/` | Open the navigation menu (§6.6) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
+| `/` | Open the navigation menu (§6.6) — from any focus spot except a text input (`input`, `textarea`, `select`, contenteditable), where `/` types instead (issue #278 follow-up); the other single-letter shortcuts keep the non-interactive scoping below |
 | `+` / `-` | Zoom type in / out (§7.3) |
 | `P` | Pause / resume auto-advance (§6.8) — the same latched pause as the Pause / Resume button — only when focus is not on a control (button, link, input, media player, …), like Space (§6.1, issue #73) |
 | `B` | Blank the screen to black (§6.9) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
@@ -1146,7 +1146,12 @@ through it — the way Start and End are reached on screen.
   item. While the menu is open, ArrowUp/ArrowDown/Home/End
   MUST NOT scroll the screen or jump the deck — the host's
   walk keys are suspended for those keys until the menu
-  closes. Focusing an item scrolls it into view, so the
+  closes. The menu keys work from any focus spot while the
+  menu is open: with focus on an item they move between
+  items; with focus elsewhere (e.g. on the indicator) they
+  move focus into the menu — first item for ArrowDown/Home,
+  last item for ArrowUp/End (issue #278 follow-up).
+  Focusing an item scrolls it into view, so the
   menu's own scroll is reachable by keyboard.
 - **Idle:** while the menu is open the controls MUST NOT
   auto-hide (§6.5) — the menu is anchored to them. The deck

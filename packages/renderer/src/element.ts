@@ -1856,6 +1856,21 @@ export class WalkdownDeckElement extends HTMLElement {
     return isInteractiveTarget(target);
   }
 
+  /**
+   * Whether the real target of a key event is a text-input
+   * element: `input`, `textarea`, `select`, or a
+   * contenteditable element. Only these need the keystroke
+   * itself. `/` has no native behaviour on a button or a
+   * link, so the menu opens from those — the `/` guard is
+   * narrowed to this helper instead of the shared
+   * interactive selector, which the tap guard still depends
+   * on (gestures.ts must not change).
+   */
+  private _isTextInputTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof Element)) return false;
+    return target.closest('input, textarea, select, [contenteditable]') !== null;
+  }
+
   private _onKeyDown = (e: KeyboardEvent): void => {
     // A keypress ends any tap's suppression window (issue
     // #278): the keydown runs before the focusout it causes,
@@ -2028,14 +2043,16 @@ export class WalkdownDeckElement extends HTMLElement {
     // to the menu (§6.6, issue #72): the menu's own keydown handler moves
     // between items and stops the event, but a key pressed with focus
     // outside the menu element — e.g. on the indicator — would otherwise
-    // reach this handler and scroll the screen or jump the deck. Swallow
-    // the keys here instead (no preventDefault: nothing happens at all).
-    // Edge: with focus on the indicator the key is a dead key — the menu
-    // is still closable via Escape or by clicking the indicator.
+    // reach this handler and scroll the screen or jump the deck. Route
+    // the key to the menu instead: its handler already lands on the
+    // first item (ArrowDown/Home) or the last (ArrowUp/End) when focus
+    // is not on an item, so the keys work from any focus spot while
+    // the menu is open instead of dying as dead keys.
     if (
       this._navMenu.isOpen &&
       (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Home' || e.key === 'End')
     ) {
+      this._navMenu.handleKeyDown(e);
       return;
     }
     // Digits are swallowed while the menu is open (§6.11):
@@ -2201,14 +2218,17 @@ export class WalkdownDeckElement extends HTMLElement {
         }
         break;
       case '/':
-        // `/` opens the section menu (§6.6, issue #169): like
-        // Space and `p`, only when the target is not
-        // interactive — `/` must type in an input, not open
-        // the menu. preventDefault also stops Firefox's
-        // quick-find, which `/` opens otherwise. Opening from
-        // a hidden bar shows it (the menu-open rule, §6.5);
-        // closing returns it to idle (onClose re-arms).
-        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+        // `/` opens the section menu (§6.6, issue #169): only
+        // a text-input target keeps the keystroke — `/` must
+        // type in an input, not open the menu. On a button, a
+        // link, or any other control `/` has no native
+        // behaviour, so the menu opens from any focus spot
+        // (issue #278 follow-up). preventDefault also stops
+        // Firefox's quick-find, which `/` opens otherwise.
+        // Opening from a hidden bar shows it (the menu-open
+        // rule, §6.5); closing returns it to idle (onClose
+        // re-arms).
+        if (!this._isTextInputTarget(e.composedPath()[0] ?? null)) {
           e.preventDefault();
           this._navMenu.open();
         }

@@ -2196,6 +2196,51 @@ describe('navigation menu (§6.6)', () => {
     expect(shadowActive(el)).toBe(indicator(el));
   });
 
+  it('/ opens the menu from pill focus (issue #278 follow-up)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    indicator(el).dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: '/', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(menu(el).hidden).toBe(false);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('/ opens the menu from a nav-button focus (issue #278 follow-up)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    nextBtn(el).dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: '/', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(menu(el).hidden).toBe(false);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('ArrowRight navigates from pill focus (issue #278 follow-up)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const before = el.state;
+    indicator(el).dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(el.state).not.toEqual(before);
+    expect(menu(el).hidden).toBe(true);
+  });
+
+  it('menu-open + focus on the pill + ArrowDown moves focus into the menu (issue #278 follow-up)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    indicator(el).click();
+    expect(menu(el).hidden).toBe(false);
+    // Focus back on the pill while the menu stays open: the
+    // menu's own handler only moves focus when focus is
+    // already on an item, so the host must route the key to
+    // the menu instead of swallowing it as a dead key.
+    indicator(el).focus();
+    expect(shadowActive(el)).toBe(indicator(el));
+    indicator(el).dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(shadowActive(el)).toBe(menuItems(el)[0]);
+    expect(menu(el).hidden).toBe(false);
+  });
+
   it('a focusout to nowhere while the window is blurred does not close the menu (issue #268)', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
@@ -3071,15 +3116,37 @@ describe('idle auto-hide (§6.5, issue #77) and hidden by default (issue #169)',
     expect(isIdle(el)).toBe(false);
   });
 
-  it('/ on a link does not open the menu', () => {
-    // A link is an interactive target (§6.1, issue #73): `/`
-    // must type there, not open the menu — same rule as Space
-    // and `p`.
+  it('/ on a link opens the menu (issue #278 follow-up)', () => {
+    // A link is an interactive target (§6.1, issue #73) for
+    // Space and `p` — but `/` has no native behaviour on a
+    // link, so the menu opens from a panel link just as from
+    // the pill or a button. Only a text input keeps the
+    // keystroke.
     const el = createDeck('# T\n\n- [Example](https://example.com)\n');
     vi.useFakeTimers();
     const link = panels(el)[0]?.querySelector('a') as HTMLElement;
     expect(link).toBeDefined();
     link.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: '/', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(navMenu(el).hidden).toBe(false);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('/ on a text input does not open the menu (issue #278 follow-up)', () => {
+    // A text input is the one target that keeps the
+    // keystroke (§6.1): `/` must type there, not open the
+    // menu.
+    const el = createDeck(SAMPLE_DECK);
+    const input = document.createElement('input');
+    const area = document.createElement('textarea');
+    el.shadowRoot?.appendChild(input);
+    el.shadowRoot?.appendChild(area);
+    input.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: '/', bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(navMenu(el).hidden).toBe(true);
+    area.dispatchEvent(
       new window.KeyboardEvent('keydown', { key: '/', bubbles: true, composed: true, cancelable: true }),
     );
     expect(navMenu(el).hidden).toBe(true);
