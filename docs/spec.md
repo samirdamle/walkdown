@@ -1701,7 +1701,15 @@ lengths, container size) → CSS variables + column count. It MUST:
    ceiling), then measure real overflow of the full content
    after rendering — vertical or horizontal, of the screen
    AND of each panel — and shrink further if the estimate
-   was optimistic. A word spilling past its card does not
+   was optimistic. Vertical overflow shrinks only while the
+   estimate says the size should fit (issue #269): the fit
+   solves against the unzoomed title and zoom multiplies body
+   and title alike (§7.3), so at zoom > 0 the rendered
+   content is taller than the fit promised by construction —
+   shrinking for that would undo the zoom, so the screen
+   degrades to internal scroll instead. Horizontal overflow —
+   a word past its card's edge — always shrinks, because it
+   cannot scroll away. A word spilling past its card does not
    widen the screen (the grid is minmax(0, 1fr), the panel
    min-width: 0), so a screen-only check never sees it
    (issue #178): the pass MUST check each panel's own
@@ -1885,7 +1893,11 @@ lengths, container size) → CSS variables + column count. It MUST:
   be bounded (at least ±4 steps from default, each step ~10%).
   Zoom MUST NOT break the layout: zooming in re-runs layout
   and may push a screen into internal scroll — that is correct
-  behaviour, not a bug.
+  behaviour, not a bug. The measurement pass MUST NOT shrink
+  the body to force such a screen to fit (issue #269):
+  zooming in MUST grow the body at every step — screen 7
+  reads 17.9px at zoom 0, 20.7px at +1, 27.6px at +4 — and
+  the overflow degrades to scroll with its cue.
 
 ### 7.4 Scrolling within a screen
 
