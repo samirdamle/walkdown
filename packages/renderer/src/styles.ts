@@ -627,7 +627,7 @@ export const DEFAULT_CSS = `
 
 /* --- Scroll cue (§7.4, issue #208): a reader must never wonder
    whether there is more. The cue sits in the controls band,
-   immediately right of the step-count pill: the text "Scroll"
+   immediately right of the screen-count pill: the text "Scroll"
    with a down chevron, at the pill's height. It used to be a
    full-width strip above the controls band (issue #64), where
    the centred pill covered the centred cue text at bottom: 0 —
@@ -653,7 +653,7 @@ export const DEFAULT_CSS = `
   display: flex;
   align-items: center;
   gap: calc(var(--wd-space) * 0.25);
-  /* The same vertical box as the step-count pill, so the cue's
+  /* The same vertical box as the screen-count pill, so the cue's
      rendered height matches the pill's at every width and zoom:
      same font size and line-height, same vertical padding, same
      1px border — transparent, because the cue is bare text, not
@@ -883,7 +883,7 @@ export const DEFAULT_CSS = `
 /* Controls auto-hide on idle (§6.5, issue #169): the chevrons
    and the pause control hide by default, shown on pointer
    activity, hidden again after the idle interval — on desktop
-   and on touch. The step-count pill does NOT hide (issue
+   and on touch. The screen-count pill does NOT hide (issue
    #201): it stays visible while idle — small, centred,
    showing position — and it is the reveal path: tapping it
    opens the section menu, which brings the full bar back.

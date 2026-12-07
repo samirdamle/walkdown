@@ -1496,19 +1496,22 @@ export class WalkdownDeckElement extends HTMLElement {
       }
     }
 
-    // Progress counts steps, not screens (§1.3).
+    // The progress bar counts steps, not screens (§1.3); the pill
+    // shows the screen count instead (issue #282).
     const { current, total } = facts.progress(this._state);
     this.progressBarEl.style.width = total > 0 ? `${(current / total) * 100}%` : '0%';
-    // The button's accessible name IS its visible text ("26 / 51",
+    const screenNumber = this._state.screenIndex + 1;
+    const screenTotal = facts.screens.length;
+    // The button's accessible name IS its visible text ("23 / 26",
     // §6.6, issue #82): no aria-label, so a voice-control user
-    // saying "click 26 / 51" matches it (WCAG 2.5.3 Label in Name).
+    // saying "click 23 / 26" matches it (WCAG 2.5.3 Label in Name).
     // The extra context is an accessible description instead —
     // aria-describedby points at the visually-hidden span, so it
     // is announced after the name and can be skipped, never
     // packed into the label. The span sits outside the button,
     // so its text changes do not trigger the button's aria-live.
-    this.progressTextEl.textContent = `${current} / ${total}`;
-    this.progressDescEl.textContent = `Step ${current} of ${total}. Activate to jump to a screen.`;
+    this.progressTextEl.textContent = `${screenNumber} / ${screenTotal}`;
+    this.progressDescEl.textContent = `Screen ${screenNumber} of ${screenTotal}. Activate to jump to a screen.`;
     this.prevBtn.disabled = facts.isAtStart(this._state);
     this.nextBtn.disabled = facts.isAtEnd(this._state);
     this.endNoteEl.hidden = !facts.isAtEnd(this._state);

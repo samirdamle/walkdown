@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
 // selector pierces the deck's open shadow root — Playwright does
 // that for plain CSS selectors, so no shadow-piercing syntax is
 // needed. The demo deck is examples/walkdown-itself.md: 26
-// screens, 85 steps, pill "1 / 85" on load.
+// screens, 85 steps, pill "1 / 26" on load.
 
 export const deck = (page: Page) => page.locator('walkdown-deck');
 export const pill = (page: Page) => deck(page).locator('.wd-progress-text');
@@ -16,10 +16,10 @@ export const grid = (page: Page) => deck(page).locator('.wd-overview');
 export const tiles = (page: Page) => deck(page).locator('.wd-overview-tile');
 export const help = (page: Page) => deck(page).locator('.wd-help');
 
-/** Load the demo and wait for the deck to render (pill "1 / 85"). */
+/** Load the demo and wait for the deck to render (pill "1 / 26"). */
 export async function gotoDeck(page: Page): Promise<void> {
   await page.goto('./');
-  await expect(pill(page)).toHaveText('1 / 85');
+  await expect(pill(page)).toHaveText('1 / 26');
   await expect(title(page)).toHaveText('Walkdown');
 }
 
@@ -45,5 +45,5 @@ export async function shadowActiveClass(page: Page): Promise<string> {
  */
 export async function focusDeck(page: Page): Promise<void> {
   await screen(page).click({ position: { x: 100, y: 200 } });
-  await expect(pill(page)).toHaveText('1 / 85');
+  await expect(pill(page)).toHaveText('1 / 26');
 }

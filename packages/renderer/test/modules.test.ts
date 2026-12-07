@@ -377,12 +377,12 @@ describe('end-to-end walk-through through the split modules', () => {
     const el = createDeck(SAMPLE_DECK);
     expect(el.screens).toHaveLength(26);
     expect(el.stepsTotal).toBe(85);
-    expect(progressText(el)).toBe('1 / 85');
+    expect(progressText(el)).toBe('1 / 26');
 
-    // Walk the whole deck via Next; every step lands on the next count.
+    // Walk the whole deck via Next; every step lands on its screen's count.
     for (let step = 2; step <= 85; step++) {
       el.next();
-      expect(progressText(el)).toBe(`${step} / 85`);
+      expect(progressText(el)).toBe(`${el.state.screenIndex + 1} / 26`);
     }
     expect(el.state.screenIndex).toBe(25);
     expect(el.state.stepIndex).toBe(2);
@@ -390,14 +390,14 @@ describe('end-to-end walk-through through the split modules', () => {
     const endNote = el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement;
     expect(endNote.hidden).toBe(false);
     el.next();
-    expect(progressText(el)).toBe('85 / 85');
+    expect(progressText(el)).toBe('26 / 26');
 
     // Zoom in and out; the state survives, the step does not move.
     el.zoomInStep();
     expect(el.state.zoom).toBe(1);
     el.zoomOutStep();
     expect(el.state.zoom).toBe(0);
-    expect(progressText(el)).toBe('85 / 85');
+    expect(progressText(el)).toBe('26 / 26');
 
     // The menu jumps to a Section's first screen.
     const indicator = el.shadowRoot?.querySelector('.wd-progress-text') as HTMLButtonElement;
@@ -429,13 +429,13 @@ describe('end-to-end walk-through through the split modules', () => {
 
     // Start over returns to the hero.
     el.goToStart();
-    expect(progressText(el)).toBe('1 / 85');
+    expect(progressText(el)).toBe('1 / 26');
 
     // A deep link restores on load.
     window.location.hash = '#/3/2';
     const el2 = createDeck(SAMPLE_DECK);
     expect(el2.state.screenIndex).toBe(2);
     expect(el2.state.stepIndex).toBe(1);
-    expect(progressText(el2)).toBe('6 / 85');
+    expect(progressText(el2)).toBe('3 / 26');
   });
 });

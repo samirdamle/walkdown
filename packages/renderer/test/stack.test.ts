@@ -193,7 +193,7 @@ describe('stack pile through the element', () => {
     expect(container.dataset.stackDirection).toBe('left');
     expect(pile(el)).toHaveLength(3);
     expect(levels(el)).toEqual([0, 1, 2]);
-    expect(progressText(el)).toBe('1 / 3');
+    expect(progressText(el)).toBe('1 / 1');
   });
 
   it('steps forward dismiss the front card, synchronously without WAAPI', () => {
@@ -204,10 +204,10 @@ describe('stack pile through the element', () => {
     expect(dismissed.classList.contains('wd-panel--stack-dismissed')).toBe(true);
     expect(dismissed.style.visibility).toBe('hidden');
     expect(dismissed.getAttribute('aria-hidden')).toBe('true');
-    expect(progressText(el)).toBe('2 / 3');
+    expect(progressText(el)).toBe('1 / 1');
     el.next();
     expect(levels(el)).toEqual([-1, -1, 0]);
-    expect(progressText(el)).toBe('3 / 3');
+    expect(progressText(el)).toBe('1 / 1');
   });
 
   it('steps back re-deal the dismissed card', () => {
@@ -218,7 +218,7 @@ describe('stack pile through the element', () => {
     expect(levels(el)).toEqual([-1, 0, 1]);
     el.prev();
     expect(levels(el)).toEqual([0, 1, 2]);
-    expect(progressText(el)).toBe('1 / 3');
+    expect(progressText(el)).toBe('1 / 1');
   });
 
   it('a jump renders the pile at the step with no animation', () => {
@@ -290,10 +290,10 @@ describe('stack pile through the element', () => {
     expect(panelsContainer(el).classList.contains('wd-panels--stack')).toBe(true);
     expect(panelsContainer(el).dataset.stackDirection).toBe('left');
     expect(pile(el)).toHaveLength(3);
-    expect(progressText(el)).toBe('5 / 85');
+    expect(progressText(el)).toBe('3 / 26');
     el.next();
     expect(levels(el)).toEqual([-1, 0, 1]);
-    expect(progressText(el)).toBe('6 / 85');
+    expect(progressText(el)).toBe('3 / 26');
   });
 });
 
@@ -378,7 +378,7 @@ describe('stack WAAPI choreography (stubbed)', () => {
     // The swap is deferred until the choreography finishes: the
     // pile still shows step 0 right after the step.
     expect(levels(el)).toEqual([0, 1, 2]);
-    expect(progressText(el)).toBe('2 / 3');
+    expect(progressText(el)).toBe('1 / 1');
     expect(calls).toHaveLength(3);
     const [dismiss, promote, shift] = calls as [Call, Call, Call];
     expect(dismiss.el.dataset.panel).toBe('0');
