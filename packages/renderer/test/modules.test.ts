@@ -406,11 +406,16 @@ describe('end-to-end walk-through through the split modules', () => {
     expect(menu.hidden).toBe(false);
     const walking = [...menu.querySelectorAll('.wd-nav-menu-item')].find(
       (b) => b.textContent === 'Walking',
-    ) as HTMLButtonElement;
+    ) as HTMLAnchorElement;
     walking.click();
+    expect(menu.hidden).toBe(true);
+    // jsdom does not navigate on an anchor click: drive the
+    // router half explicitly via the item's href, as the
+    // browser's default action would (issue #287).
+    window.location.hash = walking.getAttribute('href') ?? '';
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
     expect(el.state.screenIndex).toBe(7);
     expect(el.state.stepIndex).toBe(0);
-    expect(menu.hidden).toBe(true);
 
     // Tap halves and swipes still navigate (gestures.ts via the element).
     // Screen 7 ("Next and Previous") has 3 steps; a tap advances one step.

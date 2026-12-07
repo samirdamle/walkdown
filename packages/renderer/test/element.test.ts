@@ -1799,8 +1799,8 @@ describe('navigation menu (§6.6)', () => {
   function menu(el: WalkdownDeckElement): HTMLElement {
     return el.shadowRoot?.querySelector('.wd-nav-menu') as HTMLElement;
   }
-  function menuItems(el: WalkdownDeckElement): HTMLButtonElement[] {
-    return [...(el.shadowRoot?.querySelectorAll('.wd-nav-menu-item') as NodeListOf<HTMLButtonElement>)];
+  function menuItems(el: WalkdownDeckElement): HTMLAnchorElement[] {
+    return [...(el.shadowRoot?.querySelectorAll('.wd-nav-menu-item') as NodeListOf<HTMLAnchorElement>)];
   }
   function menuLabels(el: WalkdownDeckElement): string[] {
     return menuItems(el).map((b) => b.textContent ?? '');
@@ -1867,9 +1867,23 @@ describe('navigation menu (§6.6)', () => {
       'Last screen',
     ]);
     for (const item of menuItems(el)) {
-      expect(item.tagName).toBe('BUTTON');
+      expect(item.tagName).toBe('A');
       expect(item.getAttribute('role')).toBe('menuitem');
     }
+    // Items are real anchors to the deep link (§1.4): the
+    // first step of each screen, the last screen's last step
+    // for "Last screen" (the same as End, §6.2) — no handler
+    // of any kind on an item (issue #287).
+    expect(menuItems(el).map((a) => a.getAttribute('href'))).toEqual([
+      '#/1/1',
+      '#/1/1',
+      '#/4/1',
+      '#/8/1',
+      '#/10/1',
+      '#/16/1',
+      '#/23/1',
+      '#/26/3',
+    ]);
     // At the start the current Section is "Intro", and focus moved to it.
     expect(shadowActive(el)?.textContent).toBe('Intro');
   });
@@ -1908,33 +1922,50 @@ describe('navigation menu (§6.6)', () => {
     expect(currentRule).not.toContain('border-radius');
   });
 
-  it('clicking a Section jumps to its first screen at step 0 and closes the menu', () => {
+  it('clicking a Section closes the menu; its anchor href is the route to that screen (issue #287)', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
     const walking = menuItems(el).find((b) => b.textContent === 'Walking');
     expect(walking).toBeDefined();
+    expect(walking?.getAttribute('href')).toBe('#/8/1');
     walking?.click();
-    // "Walking" starts at the "Next and Previous" screen (flat index 7).
-    const firstOfSection = el.screens.findIndex((s) => s.title === 'Next and Previous');
-    expect(firstOfSection).toBe(7);
-    expect(el.state).toEqual({ screenIndex: 7, stepIndex: 0, zoom: 0 });
+    // The click itself closes the menu (menu-level listener)
+    // and returns focus to the indicator — in a real browser
+    // the anchor's default action then changes the hash and
+    // the router navigates (pinned in e2e; jsdom does not
+    // navigate on an anchor click, so the router half is
+    // driven explicitly below, as the browser would).
     expect(menu(el).hidden).toBe(true);
     expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
     expect(shadowActive(el)).toBe(indicator(el));
+    // "Walking" starts at the "Next and Previous" screen (flat index 7).
+    const firstOfSection = el.screens.findIndex((s) => s.title === 'Next and Previous');
+    expect(firstOfSection).toBe(7);
+    window.location.hash = '#/8/1';
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    expect(el.state).toEqual({ screenIndex: 7, stepIndex: 0, zoom: 0 });
   });
 
-  it('First screen and Last screen go to the deck ends', () => {
+  it('First screen and Last screen anchors go to the deck ends (issue #287)', () => {
     const el = createDeck(SAMPLE_DECK);
     el.goToEnd();
     indicator(el).click();
-    menuItems(el).find((b) => b.textContent === 'First screen')?.click();
-    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    const first = menuItems(el).find((b) => b.textContent === 'First screen');
+    expect(first?.getAttribute('href')).toBe('#/1/1');
+    first?.click();
     expect(menu(el).hidden).toBe(true);
+    window.location.hash = '#/1/1';
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     indicator(el).click();
-    menuItems(el).find((b) => b.textContent === 'Last screen')?.click();
+    const last = menuItems(el).find((b) => b.textContent === 'Last screen');
+    expect(last?.getAttribute('href')).toBe('#/26/3');
+    last?.click();
+    expect(menu(el).hidden).toBe(true);
+    window.location.hash = '#/26/3';
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
     expect(el.state.screenIndex).toBe(25);
     expect(el.state.stepIndex).toBe(2);
-    expect(menu(el).hidden).toBe(true);
   });
 
   it('clicking the indicator again closes the menu', () => {
@@ -2045,155 +2076,85 @@ describe('navigation menu (§6.6)', () => {
     expect(shadowActive(el)).toBe(indicator(el));
   });
 
-  it('Tab past the last menu item closes the menu and returns focus to the indicator', () => {
+  it('Tab inside the menu closes it without moving focus (issue #287)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    indicator(el).click();
+    expect(menu(el).hidden).toBe(false);
+    // Focus is on the current item, "Intro". Tab's keydown
+    // closes the menu — and nothing moves focus: Tab's default
+    // then moves focus on naturally from the item (the real
+    // destination is pinned in e2e; jsdom has no Tab default).
+    const focused = shadowActive(el);
+    expect(focused?.textContent).toBe('Intro');
+    menuKey(el, 'Tab');
+    expect(menu(el).hidden).toBe(true);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
+    expect(shadowActive(el)).toBe(focused);
+    // Shift+Tab closes the same way.
+    indicator(el).click();
+    expect(menu(el).hidden).toBe(false);
+    const focusedAgain = shadowActive(el);
+    (shadowActive(el) ?? menu(el)).dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(menu(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(focusedAgain);
+  });
+
+  it('a focusout — to another element or to nowhere — does NOT close the menu (issue #287)', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
     expect(menu(el).hidden).toBe(false);
     const items = menuItems(el);
-    const last = items[items.length - 1] as HTMLButtonElement;
     // Focus moving between items keeps the menu open.
-    focusIn(last);
+    focusOut(items[0] as HTMLAnchorElement, items[1] as HTMLAnchorElement);
     expect(menu(el).hidden).toBe(false);
-    // Tab past the last item: focus lands on the Next button,
-    // outside the menu and outside the indicator.
-    focusIn(nextBtn(el));
-    expect(menu(el).hidden).toBe(true);
-    expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
-    expect(shadowActive(el)).toBe(indicator(el));
-  });
-
-  it('focus leaving the menu closes it via focusout; focus inside it does not (issue #268)', () => {
-    const el = createDeck(SAMPLE_DECK);
-    indicator(el).click();
+    // Focus moving to a control outside the menu does not
+    // close it either: there is no focus-based close at all —
+    // a tap's blur, with any destination or none, can never
+    // hide the menu before the click. Tab (keydown) is the
+    // only focus-leaving close.
+    focusOut(items[items.length - 1] as HTMLAnchorElement, nextBtn(el));
     expect(menu(el).hidden).toBe(false);
-    const items = menuItems(el);
-    // Focus moving between items keeps the menu open.
-    focusOut(items[0] as HTMLButtonElement, items[1] as HTMLButtonElement);
-    expect(menu(el).hidden).toBe(false);
-    // Focus moving to the trigger keeps it open too.
-    focusOut(items[1] as HTMLButtonElement, indicator(el));
-    expect(menu(el).hidden).toBe(false);
-    // Tab past the last item: focus leaves for the Next button,
-    // outside the menu and outside the indicator — the menu
-    // closes on the exit, and focus returns to the indicator.
-    // (The document-level focusin never fires for this move in
-    // a real browser: the exit is the shadow root's focusout.)
-    focusOut(items[items.length - 1] as HTMLButtonElement, nextBtn(el));
-    expect(menu(el).hidden).toBe(true);
-    expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
-    expect(shadowActive(el)).toBe(indicator(el));
-  });
-
-  it('focus leaving the menu for <body> closes it (issue #268)', () => {
-    const el = createDeck(SAMPLE_DECK);
-    indicator(el).click();
-    expect(menu(el).hidden).toBe(false);
-    // Tab past the last tab stop: focus falls to <body>, which
-    // fires no focusin at all — the focusout's null destination
-    // is the only signal, and it closes the menu.
+    // The iOS tap's null-destination focusout, delivered after
+    // pointerup and before the click: by construction it
+    // cannot close the menu — no handler exists for it.
     focusOut(shadowActive(el) as Element, null);
-    expect(menu(el).hidden).toBe(true);
-    expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
-    expect(shadowActive(el)).toBe(indicator(el));
+    expect(menu(el).hidden).toBe(false);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('a pointer press inside the menu suppresses the null-destination focusout, so the click still navigates (issue #278)', () => {
+  it('a tap on an item closes the menu even with the tap\'s null-destination focusout before the click (issue #287)', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
     expect(menu(el).hidden).toBe(false);
     const walking = menuItems(el).find((b) => b.textContent === 'Walking');
     expect(walking).toBeDefined();
-    // Safari does not move focus to a <button> on mousedown/tap,
-    // so the tap's focusout carries a null destination — the
-    // focusout close would hide the menu before the click fires
-    // and swallow the navigation. A pointer press inside the
-    // menu suppresses that close until pointerup.
+    // The iOS tap order, replayed in jsdom: pointerdown, the
+    // tap's null-destination focusout, pointerup, then the
+    // click. There is no focusout close and no suppression to
+    // arm — the focusout is simply ignored — so the menu is
+    // still open when the click lands, and the click closes it.
     walking!.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
     focusOut(shadowActive(el) as Element, null);
     expect(menu(el).hidden).toBe(false);
     walking!.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
+    focusOut(shadowActive(el) as Element, null);
+    expect(menu(el).hidden).toBe(false);
     walking!.click();
-    // "Walking" starts at the "Next and Previous" screen (flat index 7).
-    expect(el.state).toEqual({ screenIndex: 7, stepIndex: 0, zoom: 0 });
     expect(menu(el).hidden).toBe(true);
     expect(shadowActive(el)).toBe(indicator(el));
+    expect(walking?.getAttribute('href')).toBe('#/8/1');
   });
 
-  it('after pointerup the null-destination focusout is still suppressed until the click (iOS order), and the Tab-out close returns once the tap ends (issue #278)', () => {
-    vi.useFakeTimers();
-    try {
-      const el = createDeck(SAMPLE_DECK);
-      indicator(el).click();
-      const walking = menuItems(el).find((b) => b.textContent === 'Walking');
-      expect(walking).toBeDefined();
-      walking!.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
-      focusOut(shadowActive(el) as Element, null);
-      expect(menu(el).hidden).toBe(false);
-      // iOS order: the tap's focusout arrives AFTER pointerup,
-      // so the suppression must outlive the press — the menu is
-      // still open here, and the click still navigates.
-      walking!.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
-      focusOut(shadowActive(el) as Element, null);
-      expect(menu(el).hidden).toBe(false);
-      walking!.click();
-      // "Walking" starts at the "Next and Previous" screen (flat index 7).
-      expect(el.state).toEqual({ screenIndex: 7, stepIndex: 0, zoom: 0 });
-      expect(menu(el).hidden).toBe(true);
-      expect(shadowActive(el)).toBe(indicator(el));
-      // The tap is over: once the next macrotask runs, the
-      // Tab-out close works again.
-      indicator(el).click();
-      expect(menu(el).hidden).toBe(false);
-      const how = menuItems(el).find((b) => b.textContent === 'How it works');
-      how!.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
-      how!.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
-      vi.advanceTimersByTime(0);
-      focusOut(shadowActive(el) as Element, null);
-      expect(menu(el).hidden).toBe(true);
-      expect(shadowActive(el)).toBe(indicator(el));
-      // A tap on the screen while the menu is open only closes
-      // it (§6.6): the press is outside the menu, so the
-      // suppression never arms and the tap's focusout still
-      // closes it.
-      indicator(el).click();
-      expect(menu(el).hidden).toBe(false);
-      screenEl(el).dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
-      focusOut(shadowActive(el) as Element, null);
-      expect(menu(el).hidden).toBe(true);
-      expect(shadowActive(el)).toBe(indicator(el));
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('a click inside the menu (not on an item) ends the suppression, so a later focusout closes it (issue #278)', () => {
+  it('a click on the menu background (not on an item) just closes it (issue #287)', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
-    const walking = menuItems(el).find((b) => b.textContent === 'Walking');
-    walking!.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
-    walking!.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
-    // The press produced no navigation click on an item — but
-    // a click on the menu itself still lands, and that ends
-    // the suppression: a later focusout is a Tab-out again.
+    expect(menu(el).hidden).toBe(false);
     menu(el).dispatchEvent(new window.MouseEvent('click', { bubbles: true, composed: true }));
-    focusOut(shadowActive(el) as Element, null);
     expect(menu(el).hidden).toBe(true);
     expect(shadowActive(el)).toBe(indicator(el));
-  });
-
-  it('a keydown ends the suppression, so a Tab pressed while a disarm is pending still closes the menu (issue #278)', () => {
-    const el = createDeck(SAMPLE_DECK);
-    indicator(el).click();
-    const walking = menuItems(el).find((b) => b.textContent === 'Walking');
-    walking!.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
-    walking!.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
-    // The tap's disarm is still pending (no click, no
-    // macrotask) — but a Tab keydown clears the suppression
-    // before the focusout it causes, so the Tab-out closes.
-    menuKey(el, 'Tab');
-    focusOut(shadowActive(el) as Element, null);
-    expect(menu(el).hidden).toBe(true);
-    expect(shadowActive(el)).toBe(indicator(el));
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
 
   it('/ opens the menu from pill focus (issue #278 follow-up)', () => {
@@ -2241,79 +2202,42 @@ describe('navigation menu (§6.6)', () => {
     expect(menu(el).hidden).toBe(false);
   });
 
-  it('a focusout to nowhere while the window is blurred does not close the menu (issue #268)', () => {
+  it('a deck load while the menu is open does not close it (issue #287)', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
     expect(menu(el).hidden).toBe(false);
-    // Alt-tab blurs the window: focus leaves with a null
-    // destination, but the document has no focus — that is not
-    // a Tab-out, and the menu stays up for the return.
-    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-    focusOut(shadowActive(el) as Element, null);
-    expect(menu(el).hidden).toBe(false);
-  });
-
-  it('a deck load while the menu is open does not close it — the rebuild focusout is not a Tab-out (issue #268)', () => {
-    const el = createDeck(SAMPLE_DECK);
-    indicator(el).click();
-    expect(menu(el).hidden).toBe(false);
-    const focused = shadowActive(el) as Element;
-    // Chromium fires a focusout with a null destination when
-    // the focused item is removed by the rebuild (probe6: the
-    // item is still parented at dispatch time, so neither
-    // `isConnected` nor `contains` separates it from a
-    // Tab-out); jsdom fires none, so simulate it: during the
-    // rebuild's replaceChildren, dispatch the focusout the
-    // browser would. The rebuild flag must swallow it — the
-    // menu survives a deck load (the grid's rule, §6.10).
-    const container = menu(el);
-    const orig = container.replaceChildren.bind(container);
-    container.replaceChildren = (...nodes: Node[]): void => {
-      focusOut(focused, null);
-      orig(...nodes);
-    };
-    try {
-      el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
-    } finally {
-      container.replaceChildren = orig;
-    }
+    // The rebuild replaces the items — there is no focusout
+    // close to trip on it any more, so the menu simply stays
+    // open with the new items (the grid's rule, §6.10).
+    el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
     expect(menu(el).hidden).toBe(false);
     expect(menuLabels(el)).toEqual(['First screen', 'Section 1', 'Last screen']);
-    // And a genuine Tab-out after the load still closes it.
-    focusOut(menuItems(el)[0] as HTMLButtonElement, nextBtn(el));
+    // And a genuine Tab after the load still closes it.
+    menuKey(el, 'Tab');
     expect(menu(el).hidden).toBe(true);
   });
 
-  it('focus inside the menu — or on the indicator — keeps it open', () => {
+  it('focus landing outside the deck does NOT close the menu on its own (issue #287)', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
-    const items = menuItems(el);
-    focusIn(items[0] as HTMLButtonElement);
-    expect(menu(el).hidden).toBe(false);
-    focusIn(items[items.length - 1] as HTMLButtonElement);
-    expect(menu(el).hidden).toBe(false);
-    // The trigger is part of the menu system, not outside it.
-    focusIn(indicator(el));
-    expect(menu(el).hidden).toBe(false);
-  });
-
-  it('focus landing outside the deck closes the menu', () => {
-    const el = createDeck(SAMPLE_DECK);
-    indicator(el).click();
+    // Focus moving outside — by assistive tech, a script, or
+    // any path that is not a Tab keydown or a click — has no
+    // closer any more: the menu has no focus-based close, so
+    // it stays open until Tab, Escape, a click, or a hash
+    // change closes it.
     const outside = document.createElement('button');
     outside.textContent = 'Outside';
     document.body.appendChild(outside);
     focusIn(outside);
-    expect(menu(el).hidden).toBe(true);
-    expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
-    expect(shadowActive(el)).toBe(indicator(el));
+    expect(menu(el).hidden).toBe(false);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('true');
     outside.remove();
   });
 
-  it('after a focus-leave close, the indicator still opens the menu', () => {
+  it('after closing with Tab, the indicator still opens the menu', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
-    focusIn(nextBtn(el));
+    menuKey(el, 'Tab');
     expect(menu(el).hidden).toBe(true);
     indicator(el).click();
     expect(menu(el).hidden).toBe(false);
@@ -2733,8 +2657,8 @@ describe('Space activates the focused control (§6.1, issue #73)', () => {
   function menuEl(el: WalkdownDeckElement): HTMLElement {
     return el.shadowRoot?.querySelector('.wd-nav-menu') as HTMLElement;
   }
-  function menuItems(el: WalkdownDeckElement): HTMLButtonElement[] {
-    return [...(el.shadowRoot?.querySelectorAll('.wd-nav-menu-item') as NodeListOf<HTMLButtonElement>)];
+  function menuItems(el: WalkdownDeckElement): HTMLAnchorElement[] {
+    return [...(el.shadowRoot?.querySelectorAll('.wd-nav-menu-item') as NodeListOf<HTMLAnchorElement>)];
   }
 
   // jsdom does not implement native Space→click activation on buttons,
@@ -2794,6 +2718,12 @@ describe('Space activates the focused control (§6.1, issue #73)', () => {
     expect(el.state.screenIndex).toBe(0);
     item!.click();
     expect(menuEl(el).hidden).toBe(true);
+    // The click closes the menu; the anchor's href is the route
+    // (jsdom does not navigate on an anchor click, so the router
+    // half is driven explicitly, as the browser would).
+    expect(item!.getAttribute('href')).toBe('#/8/1');
+    window.location.hash = '#/8/1';
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
     expect(el.screens[el.state.screenIndex].title).toBe('Next and Previous');
   });
 

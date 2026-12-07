@@ -978,6 +978,9 @@ export const DEFAULT_CSS = `
   font-size: clamp(1rem, 1.2vw + 0.625rem, 1.25rem);
   line-height: 1.4;
   color: var(--_wd-color-ink);
+  /* Items are anchors now (issue #287): no underline, no
+     visited colour — they read as menu items, not links. */
+  text-decoration: none;
   background: transparent;
   border: none;
   padding: calc(var(--wd-space) * 0.5) var(--wd-space);
