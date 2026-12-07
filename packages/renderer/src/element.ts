@@ -302,9 +302,6 @@ export class WalkdownDeckElement extends HTMLElement {
     this._applyThemeVars();
     this._layout = new LayoutController(this.deckEl, this.screenEl, this.controlsEl, this.scrollCueEl, this);
     this._navMenu = new NavMenu(this.navMenuEl, this.progressTextEl, this.deckEl, this, {
-      onFirst: () => this.goToStart(),
-      onLast: () => this.goToEnd(),
-      onJump: (screenIndex) => this.jumpTo(screenIndex, 'forward'),
       onOpen: () => {
         // Opening the menu clears a pending jump number
         // (§6.11): the menu owns the keys while open, and a
@@ -1706,11 +1703,20 @@ export class WalkdownDeckElement extends HTMLElement {
     this._navMenu.toggle();
   };
 
-  private _onNavMenuClick = (e: MouseEvent): void => {
-    this._navMenu.handleItemClick(e);
+  /**
+   * Any click inside the menu closes it (§6.6, issue #287).
+   * The anchor's default action — the hash navigation — runs
+   * regardless: hiding the menu cannot swallow a click that
+   * was already generated (the old failure was the menu
+   * hiding between the press and the click, so no click was
+   * generated at all). A click on the menu background, not on
+   * an item, just closes it.
+   */
+  private _onNavMenuClick = (): void => {
+    this._navMenu.close();
   };
 
-  /** Arrow/Home/End keys inside the menu are the menu's own navigation (§6.6, issue #72). */
+  /** Arrow/Home/End/Tab keys inside the menu are the menu's own navigation (§6.6, issue #72) — Tab closes it (issue #287). */
   private _onNavMenuKeyDown = (e: KeyboardEvent): void => {
     this._navMenu.handleKeyDown(e);
   };
@@ -1720,15 +1726,17 @@ export class WalkdownDeckElement extends HTMLElement {
     this._navMenu.handleOutsidePointerDown(e);
   };
 
-  /** Focus landing outside the menu (and outside the indicator) closes it (§6.6). This is the backstop for focus landing on an element outside the deck — the shadow-root focusout handler below is the real exit path (issue #268). */
+  /** Focus landing outside an overlay closes it (§6.10/§6.12). The menu is not here (issue #287): it has no focus-based close at all — its Tab-out close is a keydown, not a focus event. This is the backstop for focus landing on an element outside the deck — the shadow-root focusout handler below is the real exit path (issue #268). */
   private _onDocumentFocusIn = (e: FocusEvent): void => {
-    this._navMenu.handleFocusIn(e);
     this._overview.handleFocusIn(e);
     this._help.handleFocusIn(e);
   };
 
   /**
-   * Focus leaving an open overlay closes it (§6.6/§6.10/§6.12, issue #268).
+   * Focus leaving an open overlay closes it (§6.10/§6.12, issue #268).
+   * The menu is not here (issue #287): it has no focus-based
+   * close at all, so a tap's focusout — null destination or
+   * otherwise — can never hide it before the click.
    * The document-level `focusin` close never fires for focus moves inside
    * the deck's shadow DOM — Chromium only delivers those to listeners
    * inside the tree — and no `focusin` fires at all when focus falls to
@@ -1756,7 +1764,6 @@ export class WalkdownDeckElement extends HTMLElement {
     // suppression lasts until the click, not just while the
     // pointer is down.
     if (this._pointerDownInOverlay) return;
-    this._navMenu.handleFocusOut(focusEvent);
     this._overview.handleFocusOut(focusEvent);
     this._help.handleFocusOut(focusEvent);
   };
@@ -1789,24 +1796,24 @@ export class WalkdownDeckElement extends HTMLElement {
 
   /**
    * A pointer press inside the shadow tree arms the #278
-   * suppression: a press inside an overlay means the focusout
-   * that follows is the tap's, not a Tab-out. A press anywhere
-   * else in the deck disarms it — a tap on the screen while
-   * the menu is open must still close it (it only closes).
-   * The listener sits on the shadow root (inside the tree),
-   * so `e.target` is the real element, not the retargeted
-   * host the document-level listener sees. A new press
-   * cancels any pending disarm first, or the timer would
-   * clear the flag while this press is still down.
+   * suppression for the grid and help: a press inside an
+   * overlay means the focusout that follows is the tap's, not
+   * a Tab-out. (The menu is not armed here — issue #287: it
+   * has no focusout close, so there is nothing to suppress.)
+   * A press anywhere else in the deck disarms it — a tap on
+   * the screen while the grid or help is open must still
+   * close it (it only closes). The listener sits on the
+   * shadow root (inside the tree), so `e.target` is the real
+   * element, not the retargeted host the document-level
+   * listener sees. A new press cancels any pending disarm
+   * first, or the timer would clear the flag while this press
+   * is still down.
    */
   private _onShadowPointerDown = (e: Event): void => {
     this._clearPointerDownSuppression();
     const target = (e as PointerEvent).target as Node | null;
     this._pointerDownInOverlay =
-      target !== null &&
-      (this.navMenuEl.contains(target) ||
-        this.overviewEl.contains(target) ||
-        this.helpEl.contains(target));
+      target !== null && (this.overviewEl.contains(target) || this.helpEl.contains(target));
   };
 
   /**

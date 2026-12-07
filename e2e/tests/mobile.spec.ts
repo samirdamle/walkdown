@@ -5,8 +5,10 @@
 // iOS WebKit behaviour — focusout with a null relatedTarget on
 // tap — cannot be produced in Chromium at all, so this file pins
 // the behaviour, not the mechanism: if the tap path ever regresses
-// in Chromium, this fails. The null-relatedTarget regression test
-// belongs to the #278 fix PR.
+// in Chromium, this fails. Since the restart (issue #287) the
+// menu items are real anchors with no handlers, so there is no
+// focusout close left to swallow a tap — the iOS-ordering
+// scenario is pinned in interactions.spec.ts instead.
 import { expect, test } from '@playwright/test';
 import { gotoDeck, menu, menuItems, pill, title } from './helpers';
 

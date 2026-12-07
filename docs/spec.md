@@ -1074,13 +1074,13 @@ through it — the way Start and End are reached on screen.
 
 - **Trigger:** clicking (or tapping) the indicator toggles
   the menu; clicking it again closes it. `/` opens it from
-  the keyboard (§6.1) — only when focus is not on a
-  control, so `/` still types in an input. Opening from a
-  hidden bar shows the bar (§6.5). The indicator stays
-  visible while the bar is idle-hidden (§6.5, issue #201):
-  it is the way back to the bar on touch. The trigger is a
-  real `<button>` with `aria-haspopup="menu"` and
-  `aria-expanded` reflecting the menu's state.
+  the keyboard (§6.1) — from any focus spot except a text
+  input, where `/` types instead. Opening from a hidden bar
+  shows the bar (§6.5). The indicator stays visible while the
+  bar is idle-hidden (§6.5, issue #201): it is the way back
+  to the bar on touch. The trigger is a real `<button>` with
+  `aria-haspopup="menu"` and `aria-expanded` reflecting the
+  menu's state.
 - **Accessible name (WCAG 2.5.3 Label in Name, issue #82):**
   the indicator's accessible name MUST be its visible text
   (`N / M` — the screen count), so a voice-control user saying
@@ -1092,12 +1092,19 @@ through it — the way Start and End are reached on screen.
 - **Contents, in deck order:** "First screen", one item per
   Section, "Last screen". A Section's item carries the
   Section's name as its text. A Section with no title (§2.4)
-  is labelled `Section N`, counting Sections from 1.
+  is labelled `Section N`, counting Sections from 1. Each
+  item is a real anchor to the deck's deep link (§1.4) —
+  `#/N/1` for the first step of a screen — and carries NO
+  handler of any kind: no click, no focus, no blur, nothing
+  (issue #287). Navigation is the browser's native anchor
+  activation plus the deck's hash router; the menu never
+  navigates by code.
 - **Targets:** "First screen" goes to the first step of the
   first screen (the same as Start, §6.2); a Section goes to
   the first step of that Section's first screen; "Last
   screen" goes to the last step of the last screen (the same
-  as End, §6.2). A jump shows the target with no reveal
+  as End, §6.2) — its anchor carries the last step number,
+  not step 1. A jump shows the target with no reveal
   animation (§5). Selecting any item closes the menu.
 - **Positioning:** the menu sits just above the bottom nav —
   its bottom edge aligned to the top edge of the controls
@@ -1116,29 +1123,31 @@ through it — the way Start and End are reached on screen.
   viewport. The current item is distinguished by its
   background highlight only, an ocean-green tint in both
   themes: no border, no rounded corners.
-- **Closing:** Escape closes the menu and returns focus to
-  the indicator; clicking or tapping outside the deck closes
-  it; focus landing outside the menu (and outside the
-  indicator) closes it — but a focusout with no destination
-  while a tap inside the menu is in progress (from its
-  pointerdown until its click lands, or the next task after
-  the pointer lifts) is the tap's own focusout, not a
-  landing outside, and does not close it (issue #278:
-  Safari fires the tap's focusout with a null destination,
-  and closing on it would hide the menu before the click
-  fires; on iOS the focusout arrives after the pointer
-  lifts, so the window must outlive the press); tapping
+- **Closing:** the menu closes on exactly these, and on
+  nothing else. A click anywhere inside the menu closes it
+  (one menu-level listener — the anchor's default action
+  runs regardless, because the click was already generated
+  before the menu hid); a hash change closes it (navigation
+  happened); Escape closes it and returns focus to the
+  indicator; Tab pressed inside the menu closes it WITHOUT
+  moving focus, so Tab's default moves focus on naturally
+  from the item; clicking the indicator toggles it shut;
+  clicking or tapping outside the deck closes it; tapping
   the screen while the menu is open only closes it (it MUST
-  NOT also navigate); selecting an item closes it; any other
-  navigation (Next, Previous, Home, End, a deep link) also
-  closes it.
+  NOT also navigate). There is NO focus-based close for the
+  menu — no focusout close, no focusin close (issue #287):
+  a tap's blur, with any destination or none, can never hide
+  the menu before the click, because nothing is listening
+  for it. Any other navigation (Next, Previous, Home, End, a
+  deep link) also closes it.
 - **Focus and current state:** when the menu opens, focus
   moves into it — to the current Section's item, or the
   first item if the current screen has no Section. When the
-  menu closes, focus returns to the indicator. The item for
-  the Section containing the current screen is marked
-  `aria-current="true"` and visually highlighted, so the
-  reader can see where they are.
+  menu closes, focus returns to the indicator — except on
+  Tab, which closes without moving focus (see Closing
+  above). The item for the Section containing the current
+  screen is marked `aria-current="true"` and visually
+  highlighted, so the reader can see where they are.
 - **Keyboard:** the menu carries `role="menu"` and its items
   `role="menuitem"`, so it MUST honour the menu keyboard
   contract: ArrowDown/ArrowUp move focus between items,
@@ -1152,7 +1161,10 @@ through it — the way Start and End are reached on screen.
   move focus into the menu — first item for ArrowDown/Home,
   last item for ArrowUp/End (issue #278 follow-up).
   Focusing an item scrolls it into view, so the
-  menu's own scroll is reachable by keyboard.
+  menu's own scroll is reachable by keyboard. Enter/Space
+  activate an item natively — the browser follows the
+  anchor, no handler involved. Tab closes the menu without
+  moving focus (see Closing above).
 - **Idle:** while the menu is open the controls MUST NOT
   auto-hide (§6.5) — the menu is anchored to them. The deck
   never goes idle while the menu is open, and closing the
@@ -1488,7 +1500,9 @@ to a screen visually — so the grid is the visual jump.
   applied: the component cannot inert the host page, and
   making the deck inert would blur focus out of it and
   risk breaking the keyboard jump path; focusout-close (on the
-  shadow root, issue #268) is the containment, as for the menu (§6.6).
+  shadow root, issue #268) is the containment. (The menu
+  does not use it — issue #287: it has no focus-based
+  close at all.)
 - **Shortcut help:** `O` is documented here and in §6.1;
   the shortcut table (§6.12) lists it.
 
@@ -1651,7 +1665,8 @@ answers `?` with a static list of every shortcut (issue
   inert would blur focus out of it and risk breaking the
   keyboard un-help path; focusout-close (on the shadow root,
   issue #268) is the containment,
-  as for the menu (§6.6) and the overview (§6.10). The
+  as for the overview (§6.10). (The menu does not use it —
+  issue #287: it has no focus-based close at all.) The
   `role="status"` live region of the jump pill (§6.11) is
   untouched: a pending number is cleared when the help
   opens, so the two never speak at once.

@@ -4,11 +4,12 @@
 // real focus moves, real Tab order. The pill-menu bug (issue
 // #278) is the reason this file exists: the menu-click wiring
 // was pinned in jsdom while the real click path was never
-// exercised in a browser before PR #274 merged. The #278
-// mechanism (iOS WebKit fires focusout with a null
-// relatedTarget on tap) is NOT testable in Chromium — the
-// Chromium tap path is pinned here, and the null-relatedTarget
-// regression test belongs to the #278 fix PR, not this suite.
+// exercised in a browser before PR #274 merged. The menu is
+// now real anchors (issue #287): no item handler exists to
+// swallow a tap, so the null-relatedTarget focusout the old
+// design fought cannot close it — the iOS-ordering scenario
+// below passes by construction, and the grid keeps the
+// suppression the menu used to share.
 import { expect, test } from '@playwright/test';
 import {
   deck,
@@ -110,99 +111,14 @@ test.describe('help overlay (desktop)', () => {
 
 test.describe('simulated Safari (desktop)', () => {
   // Safari does not move focus to a <button> on mousedown/tap,
-  // so the tap's focusout carries a null destination — and
-  // #274's focusout close hides the menu before the click
-  // fires, swallowing the navigation (issue #278, confirmed
-  // Safari-only on desktop macOS and iPhone iOS; Chrome/Edge
-  // work). Chromium moves focus to the button, so the Safari
-  // event is delivered explicitly between mousedown and
-  // mouseup; the real Safari condition is only the null
-  // destination, not the delivery path.
-  test('a null-destination focusout mid-click does not swallow a menu navigation (issue #278)', async ({
-    page,
-  }) => {
-    await gotoDeck(page);
-    await pill(page).click();
-    await expect(menu(page)).toBeVisible();
-
-    const item = menuItems(page).filter({ hasText: 'Themes' });
-    const box = await item.boundingBox();
-    expect(box).not.toBeNull();
-    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
-    await page.mouse.down();
-    await page.evaluate(() => {
-      const el = document.querySelector('walkdown-deck');
-      const active = el?.shadowRoot?.activeElement as HTMLElement | null;
-      active?.dispatchEvent(
-        new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
-      );
-    });
-    // The tap is in progress and the click has not fired yet:
-    // the menu must still be open.
-    await expect(menu(page)).toBeVisible();
-    await page.mouse.up();
-
-    await expect(menu(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('23 / 26');
-    await expect(title(page)).toHaveText('Three palettes, settled');
-    await expect(page).toHaveURL(/#\/23\/1$/);
-  });
-
-  test('a null-destination focusout after pointerup (iOS order) does not swallow a menu navigation (issue #278)', async ({
-    page,
-  }) => {
-    await gotoDeck(page);
-    await pill(page).click();
-    await expect(menu(page)).toBeVisible();
-
-    const item = menuItems(page).filter({ hasText: 'Themes' });
-    const box = await item.boundingBox();
-    expect(box).not.toBeNull();
-    // iOS WebKit dispatches the compatibility mousedown — and
-    // the blur with it — AFTER pointerup, so the tap's null
-    // focusout arrives when the pointer is already up. A
-    // Playwright evaluate() runs in a later task, after the
-    // macrotask disarm, and a real mouse.up() already fires
-    // the click — so the focusout is injected from inside the
-    // pointerup itself: a one-shot listener on the shadow root
-    // dispatches it synchronously and records whether the menu
-    // was still open at that instant.
-    await page.evaluate(() => {
-      const el = document.querySelector('walkdown-deck');
-      const root = el?.shadowRoot;
-      if (!root) return;
-      root.addEventListener(
-        'pointerup',
-        () => {
-          const active = root.activeElement as HTMLElement | null;
-          active?.dispatchEvent(
-            new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
-          );
-          (window as unknown as { __iosMenuHiddenAfterFocusout?: boolean }).__iosMenuHiddenAfterFocusout =
-            (root.querySelector('.wd-nav-menu') as HTMLElement | null)?.hidden ?? true;
-        },
-        { once: true },
-      );
-    });
-    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
-    await page.mouse.down();
-    await page.mouse.up();
-
-    // The focusout landed after pointerup, before the click:
-    // the menu was still open at that instant, and the click
-    // then navigated.
-    const stillOpen = await page.evaluate(
-      () =>
-        (window as unknown as { __iosMenuHiddenAfterFocusout?: boolean })
-          .__iosMenuHiddenAfterFocusout,
-    );
-    expect(stillOpen).toBe(false);
-    await expect(menu(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('23 / 26');
-    await expect(title(page)).toHaveText('Three palettes, settled');
-    await expect(page).toHaveURL(/#\/23\/1$/);
-  });
-
+  // so the tap's focusout carries a null destination. The
+  // menu used to close on that focusout and swallow the click
+  // (issue #278); since the restart (issue #287) the menu has
+  // no focusout close at all, so the menu tests for this
+  // scenario live in the anchors block below. The grid keeps
+  // the old suppression, so its two tests stay here — and the
+  // keyboard-selection test stays too (arrows + Enter in the
+  // menu still navigate, now by following the anchor).
   test('a null-destination focusout mid-click does not swallow a grid-tile navigation (issue #278)', async ({
     page,
   }) => {
@@ -297,30 +213,127 @@ test.describe('simulated Safari (desktop)', () => {
   });
 });
 
-test.describe('focusout races (desktop)', () => {
-  test('Tab out of an open menu closes it and returns focus to the pill', async ({
+test.describe('nav menu anchors (issue #287)', () => {
+  // The menu is real anchors now: no item carries any
+  // handler, so the tap's focusout — null destination or
+  // otherwise — has nothing to close the menu before the
+  // click. The iOS-ordering scenario below is the exact
+  // event order that killed both suppression fixes on real
+  // iOS Safari; here it passes by construction.
+  test('a null-destination focusout after pointerup (iOS order) does not close the menu before the click', async ({
     page,
   }) => {
     await gotoDeck(page);
     await pill(page).click();
     await expect(menu(page)).toBeVisible();
+
+    const item = menuItems(page).filter({ hasText: 'Themes' });
+    const box = await item.boundingBox();
+    expect(box).not.toBeNull();
+    // iOS WebKit dispatches the compatibility mousedown — and
+    // the blur with it — AFTER pointerup, so the tap's null
+    // focusout arrives when the pointer is already up. A
+    // Playwright evaluate() runs in a later task, and a real
+    // mouse.up() already fires the click — so the focusout is
+    // injected from inside the pointerup itself: a one-shot
+    // listener on the shadow root dispatches it synchronously
+    // and records whether the menu was still open at that
+    // instant.
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck');
+      const root = el?.shadowRoot;
+      if (!root) return;
+      root.addEventListener(
+        'pointerup',
+        () => {
+          const active = root.activeElement as HTMLElement | null;
+          active?.dispatchEvent(
+            new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+          );
+          (window as unknown as { __iosMenuHiddenAfterFocusout?: boolean }).__iosMenuHiddenAfterFocusout =
+            (root.querySelector('.wd-nav-menu') as HTMLElement | null)?.hidden ?? true;
+        },
+        { once: true },
+      );
+    });
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.up();
+
+    // The focusout landed after pointerup, before the click:
+    // the menu was still open at that instant — nothing closed
+    // it — and the click then navigated.
+    const stillOpen = await page.evaluate(
+      () =>
+        (window as unknown as { __iosMenuHiddenAfterFocusout?: boolean })
+          .__iosMenuHiddenAfterFocusout,
+    );
+    expect(stillOpen).toBe(false);
+    await expect(menu(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('23 / 26');
+    await expect(title(page)).toHaveText('Three palettes, settled');
+    await expect(page).toHaveURL(/#\/23\/1$/);
+  });
+
+  test('tapping the current-screen item closes the menu without navigating', async ({ page }) => {
+    await gotoDeck(page);
+    await pill(page).click();
+    await expect(menu(page)).toBeVisible();
+
+    // "Intro" is the current Section on load: its anchor is
+    // the hash already in the URL, so the click closes the
+    // menu and navigates nowhere.
+    await menuItems(page).filter({ hasText: 'Intro' }).click();
+
+    await expect(menu(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('1 / 26');
+    await expect(title(page)).toHaveText('Walkdown');
+  });
+
+  test('Tab inside the menu closes it and focus moves on', async ({ page }) => {
+    await gotoDeck(page);
+    await pill(page).click();
+    await expect(menu(page)).toBeVisible();
     expect(await shadowActiveClass(page)).toMatch(/wd-nav-menu-item/);
 
-    // Tab through the remaining items and past the last one:
-    // focus leaving the menu (for the controls) closes it, and
-    // the close yanks focus back to the pill. The loop breaks
-    // as soon as the menu hides, so the exact item count the
-    // deck ships does not matter.
-    for (let i = 0; i < 15; i++) {
-      await page.keyboard.press('Tab');
-      if (await menu(page).isHidden()) break;
-    }
+    // One Tab — not fifteen: the keydown itself closes the
+    // menu, and the default moves focus on from the item to
+    // the next tab stop after the menu. On the first screen
+    // Previous is disabled, so that stop is the pill.
+    await page.keyboard.press('Tab');
 
     await expect(menu(page)).toBeHidden();
     expect(await shadowActiveClass(page)).toMatch(/wd-progress-text/);
-    await expect(pill(page)).toHaveText('1 / 26');
+
+    // Shift+Tab moves the other way: back to the screen
+    // region, the stop before the menu.
+    await pill(page).click();
+    await expect(menu(page)).toBeVisible();
+    await page.keyboard.press('Shift+Tab');
+    await expect(menu(page)).toBeHidden();
+    expect(await shadowActiveClass(page)).toMatch(/wd-screen/);
   });
 
+  test('Escape closes the menu and returns focus to the pill', async ({ page }) => {
+    await gotoDeck(page);
+    await pill(page).click();
+    await expect(menu(page)).toBeVisible();
+    expect(await shadowActiveClass(page)).toMatch(/wd-nav-menu-item/);
+
+    await page.keyboard.press('Escape');
+
+    await expect(menu(page)).toBeHidden();
+    expect(await shadowActiveClass(page)).toMatch(/wd-progress-text/);
+  });
+});
+
+test.describe('focusout races (desktop)', () => {
+  // The old Tab test lived here: Tab out of an open menu used
+  // to close it via the shadow root's focusout (issue #268)
+  // and return focus to the pill. Since the restart (issue
+  // #287) Tab closes the menu on the keydown instead, and
+  // focus moves on naturally — that behaviour is pinned in
+  // the anchors block above.
   test('clicking outside the menu (on the screen) closes it without navigating', async ({
     page,
   }) => {
