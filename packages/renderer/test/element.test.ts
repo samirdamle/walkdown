@@ -3849,8 +3849,8 @@ describe('overview grid (§6.10, issue #171)', () => {
   function overview(el: WalkdownDeckElement): HTMLElement {
     return el.shadowRoot?.querySelector('.wd-overview') as HTMLElement;
   }
-  function tiles(el: WalkdownDeckElement): HTMLButtonElement[] {
-    return [...(el.shadowRoot?.querySelectorAll('.wd-overview-tile') as NodeListOf<HTMLButtonElement>)];
+  function tiles(el: WalkdownDeckElement): HTMLAnchorElement[] {
+    return [...(el.shadowRoot?.querySelectorAll('.wd-overview-tile') as NodeListOf<HTMLAnchorElement>)];
   }
   function tileTitle(el: WalkdownDeckElement, i: number): string {
     return tiles(el)[i]?.querySelector('.wd-overview-tile-title')?.textContent ?? '';
@@ -3861,17 +3861,14 @@ describe('overview grid (§6.10, issue #171)', () => {
   function shadowActive(el: WalkdownDeckElement): Element | null {
     return el.shadowRoot?.activeElement ?? null;
   }
-  function focusIn(target: Element): void {
-    // jsdom's .focus() does not dispatch focusin, so dispatch the
-    // composed event the browser delivers (the menu's pattern).
-    target.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true, composed: true }));
-  }
   function focusOut(from: Element, relatedTarget: EventTarget | null): void {
     // jsdom's .focus() does not dispatch focusout either, so
     // dispatch the composed event the browser delivers on a
     // Tab-out: it bubbles to the shadow root, where the
     // overlays' exit handler reads the destination from
-    // `relatedTarget` (issue #268).
+    // `relatedTarget` (issue #268) — for the grid there is no
+    // such handler any more (issue #290), so a focusout must
+    // leave it open.
     from.dispatchEvent(
       new window.FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: relatedTarget as EventTarget }),
     );
@@ -3921,6 +3918,13 @@ describe('overview grid (§6.10, issue #171)', () => {
     // The number is the screen's 1-based position.
     expect(tiles(el)[0]?.querySelector('.wd-overview-tile-number')?.textContent).toBe('1');
     expect(tiles(el)[21]?.querySelector('.wd-overview-tile-number')?.textContent).toBe('22');
+    // Tiles are real anchors to the deep link (§1.4): the
+    // first step of each screen — no handler of any kind on
+    // a tile (issue #290).
+    expect(tiles(el).every((t) => t.tagName === 'A')).toBe(true);
+    expect(tiles(el).map((t) => t.getAttribute('href'))).toEqual(
+      Array.from({ length: 26 }, (_, i) => `#/${i + 1}/1`),
+    );
     // The current screen's tile is highlighted, and only it.
     expect(tiles(el)[0]?.classList.contains('wd-overview-tile--current')).toBe(true);
     expect(tiles(el)[0]?.getAttribute('aria-current')).toBe('true');
@@ -3942,15 +3946,25 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(overview(el).hidden).toBe(true);
   });
 
-  it('clicking a tile jumps to that screen\'s first step and closes the grid', () => {
+  it('clicking a tile closes the grid; its anchor href is the route to that screen (issue #290)', () => {
     const el = createDeck(SAMPLE_DECK);
     el.jumpTo(1);
     el.next();
     expect(el.state).toEqual({ screenIndex: 1, stepIndex: 1, zoom: 0 });
     key(el, 'o');
+    expect(tiles(el)[5]?.getAttribute('href')).toBe('#/6/1');
     tiles(el)[5]?.click();
-    expect(el.state).toEqual({ screenIndex: 5, stepIndex: 0, zoom: 0 });
+    // The click itself closes the grid (grid-level listener)
+    // — in a real browser the anchor's default action then
+    // changes the hash and the router navigates (pinned in
+    // e2e; jsdom does not navigate on an anchor click, so the
+    // router half is driven explicitly below, as the browser
+    // would).
     expect(overview(el).hidden).toBe(true);
+    expect(el.state).toEqual({ screenIndex: 1, stepIndex: 1, zoom: 0 });
+    window.location.hash = '#/6/1';
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    expect(el.state).toEqual({ screenIndex: 5, stepIndex: 0, zoom: 0 });
     // A jump to the current screen just closes the grid.
     key(el, 'o');
     tiles(el)[5]?.click();
@@ -3967,7 +3981,7 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(el.state).toEqual({ screenIndex: 4, stepIndex: 0, zoom: 0 });
   });
 
-  it('arrow keys move the selection by visual position and Enter jumps', () => {
+  it('arrow keys move the selection by visual position', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'o');
     // Opening focuses the current screen's tile.
@@ -4002,20 +4016,55 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(shadowActive(el)).toBe(tiles(el)[8]);
     gridKey(el, 'PageUp');
     expect(shadowActive(el)).toBe(tiles(el)[0]);
-    // Enter jumps to the selected tile's screen.
-    gridKey(el, 'ArrowDown');
-    gridKey(el, 'Enter');
-    expect(el.state).toEqual({ screenIndex: 4, stepIndex: 0, zoom: 0 });
-    expect(overview(el).hidden).toBe(true);
   });
 
-  it('Space jumps like Enter', () => {
+  it('Enter on a focused tile does not jump by code — it activates natively in a real browser (issue #290)', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'o');
     gridKey(el, 'ArrowDown');
-    gridKey(el, ' ');
-    expect(el.state).toEqual({ screenIndex: 4, stepIndex: 0, zoom: 0 });
+    expect(shadowActive(el)).toBe(tiles(el)[4]);
+    gridKey(el, 'Enter');
+    // No handler jumps on Enter: the browser follows the
+    // anchor (pinned in e2e; jsdom does not do activation
+    // behaviour). The grid stays open and the state is
+    // unchanged — the old code jumped here.
+    expect(overview(el).hidden).toBe(false);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    expect(tiles(el)[4]?.getAttribute('href')).toBe('#/5/1');
+  });
+
+  it('Enter with focus outside the grid jumps to the selected tile (issue #290)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    gridKey(el, 'ArrowDown');
+    expect(shadowActive(el)).toBe(tiles(el)[4]);
+    // Enter dispatched on the host (focus outside the grid):
+    // the host routes it to the grid, which activates the
+    // selected tile's anchor. The click closes the grid; the
+    // router half is driven explicitly, as the browser would.
+    key(el, 'Enter');
     expect(overview(el).hidden).toBe(true);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    window.location.hash = '#/5/1';
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    expect(el.state).toEqual({ screenIndex: 4, stepIndex: 0, zoom: 0 });
+  });
+
+  it('Space activates the selected tile — it does not natively activate a link (issue #290)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    gridKey(el, 'ArrowDown');
+    expect(shadowActive(el)).toBe(tiles(el)[4]);
+    gridKey(el, ' ');
+    // Space clicks the selected tile's anchor: the click
+    // closes the grid. jsdom does not navigate on an anchor
+    // click, so the router half is driven explicitly, as the
+    // browser would (pinned in e2e too).
+    expect(overview(el).hidden).toBe(true);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
+    window.location.hash = '#/5/1';
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    expect(el.state).toEqual({ screenIndex: 4, stepIndex: 0, zoom: 0 });
   });
 
   it('arrow keys while open do not navigate the deck', () => {
@@ -4042,86 +4091,73 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(shadowActive(el)).toBe(screenEl(el));
   });
 
-  it('Tab leaves the grid and the grid closes', () => {
+  it('Tab inside the grid closes it without moving focus (issue #290)', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'o');
     expect(overview(el).hidden).toBe(false);
-    const nextBtn = el.shadowRoot?.querySelector('.wd-next') as HTMLElement;
-    focusIn(nextBtn);
+    // Focus is on the current tile. Tab's keydown closes the
+    // grid — and nothing moves focus: Tab's default then
+    // moves focus on naturally from the tile (the real
+    // destination is pinned in e2e; jsdom has no Tab default).
+    const focused = shadowActive(el);
+    expect(focused).toBe(tiles(el)[0]);
+    gridKey(el, 'Tab');
     expect(overview(el).hidden).toBe(true);
-    expect(shadowActive(el)).toBe(screenEl(el));
+    expect(shadowActive(el)).toBe(focused);
+    // Shift+Tab closes the same way.
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    const focusedAgain = shadowActive(el);
+    (shadowActive(el) ?? overview(el)).dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, composed: true, cancelable: true }),
+    );
+    expect(overview(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(focusedAgain);
   });
 
-  it('focus leaving the grid closes it via focusout; focus inside it does not (issue #268)', () => {
+  it('a focusout — to another element or to nowhere — does NOT close the grid (issue #290)', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'o');
     expect(overview(el).hidden).toBe(false);
     const nextBtn = el.shadowRoot?.querySelector('.wd-next') as HTMLElement;
     // Focus moving between tiles keeps the grid open.
-    focusOut(tiles(el)[0] as HTMLButtonElement, tiles(el)[1] as HTMLButtonElement);
+    focusOut(tiles(el)[0] as HTMLAnchorElement, tiles(el)[1] as HTMLAnchorElement);
     expect(overview(el).hidden).toBe(false);
-    // Tab out of the grid: focus leaves for the Next button,
-    // outside the grid — the grid closes on the exit, and
-    // focus returns to the screen region. (The document-level
-    // focusin never fires for this move in a real browser:
-    // the exit is the shadow root's focusout.)
+    // Focus moving to a control outside the grid does not
+    // close it either: there is no focus-based close at all —
+    // a tap's blur, with any destination or none, can never
+    // hide the grid before the click. Tab (keydown) is the
+    // only focus-leaving close.
     focusOut(shadowActive(el) as Element, nextBtn);
-    expect(overview(el).hidden).toBe(true);
-    expect(shadowActive(el)).toBe(screenEl(el));
-  });
-
-  it('focus leaving the grid for <body> closes it (issue #268)', () => {
-    const el = createDeck(SAMPLE_DECK);
-    key(el, 'o');
     expect(overview(el).hidden).toBe(false);
-    // Tab past the last tab stop: focus falls to <body>, which
-    // fires no focusin at all — the focusout's null destination
-    // is the only signal, and it closes the grid. Before this
-    // fix the grid had no keyboard recovery from a Tab-out at
-    // all: Escape never reaches the deck with focus on <body>.
+    // The iOS tap's null-destination focusout, delivered after
+    // pointerup and before the click: by construction it
+    // cannot close the grid — no handler exists for it.
     focusOut(shadowActive(el) as Element, null);
-    expect(overview(el).hidden).toBe(true);
-    expect(shadowActive(el)).toBe(screenEl(el));
+    expect(overview(el).hidden).toBe(false);
   });
 
-  it('a pointer press inside the grid suppresses the null-destination focusout, so the tile click still navigates (issue #278)', () => {
+  it('a tap on a tile closes the grid even with the tap\'s null-destination focusout before the click (issue #290)', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'o');
     expect(overview(el).hidden).toBe(false);
     const tile = tiles(el).find((t) => t.textContent?.includes('Three palettes, settled'));
     expect(tile).toBeDefined();
-    // Safari's tap focusout carries a null destination (issue
-    // #278): without the suppression the grid would hide
-    // before the click and swallow the jump, as for the menu.
+    // The iOS tap order, replayed in jsdom: pointerdown, the
+    // tap's null-destination focusout, pointerup, then the
+    // click. There is no focusout close and no suppression to
+    // arm — the focusout is simply ignored — so the grid is
+    // still open when the click lands, and the click closes it.
     tile!.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
     focusOut(shadowActive(el) as Element, null);
     expect(overview(el).hidden).toBe(false);
-    tile!.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
-    tile!.click();
-    expect(overview(el).hidden).toBe(true);
-    expect(el.state.screenIndex).toBe(22);
-    expect(el.state.stepIndex).toBe(0);
-    expect(shadowActive(el)).toBe(screenEl(el));
-  });
-
-  it('a null-destination focusout after pointerup (iOS order) still does not swallow a tile navigation (issue #278)', () => {
-    const el = createDeck(SAMPLE_DECK);
-    key(el, 'o');
-    expect(overview(el).hidden).toBe(false);
-    const tile = tiles(el).find((t) => t.textContent?.includes('Three palettes, settled'));
-    expect(tile).toBeDefined();
-    // iOS order: the tap's focusout arrives after pointerup —
-    // the suppression must outlive the press, or the grid
-    // would hide before the click and swallow the jump.
-    tile!.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, composed: true }));
     tile!.dispatchEvent(new window.MouseEvent('pointerup', { bubbles: true, composed: true }));
     focusOut(shadowActive(el) as Element, null);
     expect(overview(el).hidden).toBe(false);
     tile!.click();
     expect(overview(el).hidden).toBe(true);
-    expect(el.state.screenIndex).toBe(22);
-    expect(el.state.stepIndex).toBe(0);
     expect(shadowActive(el)).toBe(screenEl(el));
+    expect(tile?.getAttribute('href')).toBe('#/23/1');
   });
 
   it('O does nothing while focus is on a link', () => {
@@ -4211,19 +4247,17 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(shadowActive(el)).toBe(tiles(el)[0]);
   });
 
-  it('a deck load while the grid is open does not close it — the rebuild focusout is not a Tab-out (issue #268)', () => {
+  it('a deck load while the grid is open does not close it — the rebuild focusout is ignored (issue #290)', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'o');
     expect(overview(el).hidden).toBe(false);
     const focused = shadowActive(el) as Element;
     // Chromium fires a focusout with a null destination when
-    // the focused tile is removed by the rebuild (probe6: the
-    // tile is still parented at dispatch time, so neither
-    // `isConnected` nor `contains` separates it from a
-    // Tab-out); jsdom fires none, so simulate it: during the
-    // rebuild's replaceChildren, dispatch the focusout the
-    // browser would. The rebuild flag must swallow it — the
-    // grid survives a deck load (§6.10) — and sync() then
+    // the focused tile is removed by the rebuild; jsdom fires
+    // none, so simulate it: during the rebuild's
+    // replaceChildren, dispatch the focusout the browser
+    // would. There is no focusout close left to swallow it —
+    // the grid survives a deck load (§6.10) — and sync() then
     // re-selects a tile for the new deck.
     const grid = el.shadowRoot?.querySelector('.wd-overview-grid') as HTMLElement;
     const orig = grid.replaceChildren.bind(grid);
@@ -4240,8 +4274,9 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(tiles(el)).toHaveLength(2);
     expect(tileTitle(el, 0)).toBe('New');
     expect(shadowActive(el)).toBe(tiles(el)[0]);
-    // And a genuine Tab-out after the load still closes it.
-    focusOut(tiles(el)[0] as HTMLButtonElement, null);
+    // And Tab after the load still closes it — on the
+    // keydown, not the focusout.
+    gridKey(el, 'Tab');
     expect(overview(el).hidden).toBe(true);
   });
 });

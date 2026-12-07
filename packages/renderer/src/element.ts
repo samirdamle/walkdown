@@ -317,7 +317,6 @@ export class WalkdownDeckElement extends HTMLElement {
       this.deckEl,
       this.screenEl,
       {
-        onJump: (screenIndex) => this.jumpTo(screenIndex, 'forward'),
         onOpen: () => this._armIdleTimer(),
         onClose: () => this._armIdleTimer(),
       },
@@ -733,9 +732,19 @@ export class WalkdownDeckElement extends HTMLElement {
     }
   }
 
-  /** A tile click jumps (§6.10); a click on the backdrop closes the grid. */
-  private _onOverviewClick = (e: MouseEvent): void => {
-    this._overview.handleTileClick(e);
+  /**
+   * Any click inside the grid closes it (§6.10, issue #290).
+   * The anchor's default action — the hash navigation — runs
+   * regardless: hiding the grid cannot swallow a click that
+   * was already generated (the old failure was the grid
+   * hiding between the press and the click, so no click was
+   * generated at all). A click on the backdrop, not on a
+   * tile, just closes it. The dialog covers the deck, so
+   * every click while it is open lands inside it — tile or
+   * backdrop — and this one listener closes on either.
+   */
+  private _onOverviewClick = (): void => {
+    this._overview.close();
   };
 
   /** Arrow/Home/End/PageUp/PageDown/Enter/Space inside the grid are the grid's own navigation (§6.10). */
@@ -1726,17 +1735,17 @@ export class WalkdownDeckElement extends HTMLElement {
     this._navMenu.handleOutsidePointerDown(e);
   };
 
-  /** Focus landing outside an overlay closes it (§6.10/§6.12). The menu is not here (issue #287): it has no focus-based close at all — its Tab-out close is a keydown, not a focus event. This is the backstop for focus landing on an element outside the deck — the shadow-root focusout handler below is the real exit path (issue #268). */
+  /** Focus landing outside the help overlay closes it (§6.12). The menu is not here (issue #287) and neither is the grid (issue #290): neither has a focus-based close at all — their Tab-out closes are keydowns, not focus events. This is the backstop for focus landing on an element outside the deck — the shadow-root focusout handler below is the real exit path (issue #268). */
   private _onDocumentFocusIn = (e: FocusEvent): void => {
-    this._overview.handleFocusIn(e);
     this._help.handleFocusIn(e);
   };
 
   /**
-   * Focus leaving an open overlay closes it (§6.10/§6.12, issue #268).
-   * The menu is not here (issue #287): it has no focus-based
-   * close at all, so a tap's focusout — null destination or
-   * otherwise — can never hide it before the click.
+   * Focus leaving the help overlay closes it (§6.12, issue #268).
+   * The menu is not here (issue #287) and neither is the grid
+   * (issue #290): neither has a focus-based close at all, so
+   * a tap's focusout — null destination or otherwise — can
+   * never hide them before the click.
    * The document-level `focusin` close never fires for focus moves inside
    * the deck's shadow DOM — Chromium only delivers those to listeners
    * inside the tree — and no `focusin` fires at all when focus falls to
@@ -1764,7 +1773,6 @@ export class WalkdownDeckElement extends HTMLElement {
     // suppression lasts until the click, not just while the
     // pointer is down.
     if (this._pointerDownInOverlay) return;
-    this._overview.handleFocusOut(focusEvent);
     this._help.handleFocusOut(focusEvent);
   };
 
@@ -1796,24 +1804,23 @@ export class WalkdownDeckElement extends HTMLElement {
 
   /**
    * A pointer press inside the shadow tree arms the #278
-   * suppression for the grid and help: a press inside an
-   * overlay means the focusout that follows is the tap's, not
-   * a Tab-out. (The menu is not armed here — issue #287: it
-   * has no focusout close, so there is nothing to suppress.)
-   * A press anywhere else in the deck disarms it — a tap on
-   * the screen while the grid or help is open must still
-   * close it (it only closes). The listener sits on the
-   * shadow root (inside the tree), so `e.target` is the real
-   * element, not the retargeted host the document-level
-   * listener sees. A new press cancels any pending disarm
-   * first, or the timer would clear the flag while this press
-   * is still down.
+   * suppression for the help: a press inside the help means
+   * the focusout that follows is the tap's, not a Tab-out.
+   * (The menu is not armed here — issue #287 — and neither
+   * is the grid — issue #290: neither has a focusout close,
+   * so there is nothing to suppress.) A press anywhere else
+   * in the deck disarms it — a tap on the screen while the
+   * help is open must still close it (it only closes). The
+   * listener sits on the shadow root (inside the tree), so
+   * `e.target` is the real element, not the retargeted
+   * host the document-level listener sees. A new press
+   * cancels any pending disarm first, or the timer would
+   * clear the flag while this press is still down.
    */
   private _onShadowPointerDown = (e: Event): void => {
     this._clearPointerDownSuppression();
     const target = (e as PointerEvent).target as Node | null;
-    this._pointerDownInOverlay =
-      target !== null && (this.overviewEl.contains(target) || this.helpEl.contains(target));
+    this._pointerDownInOverlay = target !== null && this.helpEl.contains(target);
   };
 
   /**
@@ -1959,11 +1966,14 @@ export class WalkdownDeckElement extends HTMLElement {
     // pressed with focus outside the grid (e.g. on the screen
     // region) would otherwise reach this handler and walk
     // the deck. Route those keys to the grid here instead.
-    // Tab is left alone: it leaves the grid, and the focusout
-    // handler closes it (§6.10, issue #268). The resume keys' default
-    // action is prevented here only when they cannot navigate
-    // the grid (no candidate) — the grid's handler prevents
-    // its own keys, so a prevented key never walks twice.
+    // Tab inside the grid closes it on the keydown (issue
+    // #290); Tab with focus outside the grid leaves it open
+    // — the same trade-off as the menu (§6.6, issue #287):
+    // no focus-based close exists to catch it. The resume
+    // keys' default action is prevented here only when they
+    // cannot navigate the grid (no candidate) — the grid's
+    // handler prevents its own keys, so a prevented key never
+    // walks twice.
     if (this._overview.isOpen) {
       if (e.key === 'Escape' || e.key === 'o' || e.key === 'O') {
         e.preventDefault();
@@ -2002,8 +2012,9 @@ export class WalkdownDeckElement extends HTMLElement {
         return;
       }
       if (e.key === 'Tab') {
-        // Let Tab move focus normally; the focusout handler
-        // closes the grid as focus leaves it.
+        // Let Tab move focus normally. Tab pressed inside the
+        // grid already closed it on the keydown (issue #290);
+        // Tab with focus outside the grid leaves it open.
         return;
       }
       // Everything else is swallowed: zoom, presenter, menu,
