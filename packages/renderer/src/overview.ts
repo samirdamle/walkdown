@@ -69,6 +69,17 @@ export class OverviewGrid {
   private _current = -1;
   /** The selected tile (where keyboard focus is) — the roving tabindex. */
   private _selected = 0;
+  /**
+   * True while `_build` is replacing the tiles (issue #268):
+   * removing the focused tile fires a `focusout` with a null
+   * destination — indistinguishable from a Tab-out at dispatch
+   * time (the tile is still parented in the grid, so neither
+   * `isConnected` nor `contains` separates the two cases) —
+   * but the grid survives a deck load (§6.10), so that
+   * focusout must not close it. `sync()` re-selects a tile
+   * right after the rebuild.
+   */
+  private _rebuilding = false;
 
   /**
    * @param overviewEl the `.wd-overview` element (the dialog).
@@ -100,7 +111,13 @@ export class OverviewGrid {
     this._syncDeck = deck;
     this._syncFacts = facts;
     this._current = currentScreenIndex;
-    const rebuilt = this._build(deck, facts);
+    this._rebuilding = true;
+    let rebuilt: boolean;
+    try {
+      rebuilt = this._build(deck, facts);
+    } finally {
+      this._rebuilding = false;
+    }
     this._updateCurrent();
     this._overviewEl.hidden = !this._open;
     this._deckEl.classList.toggle('wd-deck--overview-open', this._open);
@@ -237,6 +254,10 @@ export class OverviewGrid {
    * like every other close path (§6.10) — the Tab's natural
    * destination is overridden in favour of that uniform
    * behaviour (the menu's rule, §6.6).
+   * This is the backstop for focus landing on an element
+   * outside the deck (issue #268): the document-level
+   * `focusin` never fires for focus moves inside the deck's
+   * shadow DOM, so the real exit path is `handleFocusOut`.
    */
   handleFocusIn(e: FocusEvent): void {
     if (!this._open) return;
@@ -244,6 +265,29 @@ export class OverviewGrid {
     const target = (path.length > 0 ? path[0] : e.target) as Node | null;
     if (target === null || target === undefined) return;
     if (!this._overviewEl.contains(target)) this.close();
+  }
+
+  /**
+   * Focus leaving the grid closes it (§6.10, issue #268). The
+   * document-level `focusin` close never fires for focus moves
+   * inside the deck's shadow DOM — Chromium only delivers
+   * those to listeners inside the tree — and no `focusin`
+   * fires at all when focus falls to `<body>`, so the grid
+   * had no keyboard recovery from a Tab-out at all (Escape
+   * never reaches the deck with focus on `<body>`). The exit
+   * is caught on the shadow root's `focusout`, where the
+   * destination is `relatedTarget` (null when focus leaves
+   * the tab order). Focus staying inside the grid keeps it
+   * open. Closing returns focus to the screen region, like
+   * every other close path (§6.10); the close runs during
+   * the focusout dispatch, so the yank cancels the Tab's
+   * pending destination.
+   */
+  handleFocusOut(e: FocusEvent): void {
+    if (!this._open || this._rebuilding) return;
+    const next = e.relatedTarget as Node | null;
+    if (next !== null && this._overviewEl.contains(next)) return;
+    this.close();
   }
 
   /** The grid's tiles, in screen order. */

@@ -576,6 +576,55 @@ describe('type floor and zoom (§7.3)', () => {
   });
 });
 
+describe('measurement pass estimate inputs (§7.4, issue #269)', () => {
+  it('computeLayout exposes the rendered title and the estimate inputs', () => {
+    const l = layout(1440, 900, 4, 200);
+    // The rendered title is the zoomed title, not the base
+    // the fit solved against — and the estimate carries it.
+    expect(l.fontTitlePx).toBe(parseFloat(l.vars['--wd-font-title'] ?? ''));
+    expect(l.fitEstimate.titlePx).toBe(l.fontTitlePx);
+    // The available height is the container minus the bottom
+    // reserve (0 here — no reserve passed).
+    expect(l.fitAvailableHeightPx).toBe(900);
+    const reserved = computeLayout({ containerWidth: 1440, containerHeight: 900, panelCount: 4, contentLengths: [200, 200, 200, 200], reservedBottomPx: 64 });
+    expect(reserved.fitAvailableHeightPx).toBe(836);
+    // The hero factor rides along: 1 for a grid screen, 1.15
+    // for a hero.
+    expect(l.heroFactor).toBe(1);
+    expect(layout(1440, 900, 1, 120).heroFactor).toBe(HERO_FONT_FACTOR);
+    // The estimate mirrors the fit's inputs: same columns and
+    // column width, same content lengths.
+    expect(l.fitEstimate.columns).toBe(l.columns);
+    expect(l.fitEstimate.contentLengths).toEqual([200, 200, 200, 200]);
+  });
+
+  it('the estimator itself sees the zoom-caused overflow (issue #269)', () => {
+    // Four panels of 200 characters at 1440×900: the fit is
+    // height-bound at 23.6px. At zoom 0 the estimate at the
+    // rendered size fits the available height — so a
+    // measurement pass that only shrinks while the estimate
+    // fits behaves exactly as before. At zoom +1 the SAME
+    // estimate at the zoomed body and zoomed title is 994px
+    // against 900px available: the overflow is zoom-caused,
+    // not estimation error, and the pass must not shrink for
+    // it — the screen degrades to scroll instead (§7.3).
+    const base = layout(1440, 900, 4, 200, 0);
+    const atBase = estimateScreenHeight({ ...base.fitEstimate, fontBodyPx: base.fontBodyPx * base.heroFactor });
+    expect(atBase).toBeLessThanOrEqual(base.fitAvailableHeightPx);
+    const zoomed = layout(1440, 900, 4, 200, 1);
+    expect(zoomed.fontBodyPx).toBeGreaterThan(base.fontBodyPx);
+    expect(zoomed.fontTitlePx).toBeGreaterThan(base.fontTitlePx);
+    const atZoomed = estimateScreenHeight({ ...zoomed.fitEstimate, fontBodyPx: zoomed.fontBodyPx * zoomed.heroFactor });
+    expect(atZoomed).toBeGreaterThan(zoomed.fitAvailableHeightPx);
+    // And at +4 the gap is larger still — the estimate grows
+    // with the zoom, so the pass stays out of the way at
+    // every zoom-in step.
+    const zoomed4 = layout(1440, 900, 4, 200, 4);
+    const atZoomed4 = estimateScreenHeight({ ...zoomed4.fitEstimate, fontBodyPx: zoomed4.fontBodyPx * zoomed4.heroFactor });
+    expect(atZoomed4).toBeGreaterThan(atZoomed);
+  });
+});
+
 describe('content-fit font sizing (design-policies §2.2)', () => {
   it('a single short panel gets the 80px ceiling', () => {
     // Samir's example: one bullet, ~30 characters → huge.
@@ -1021,9 +1070,17 @@ describe('stack pile fit (§4.2, issue #146)', () => {
 });
 
 describe('LayoutResult shape (§7.2)', () => {
-  it('returns only columns, fontBodyPx, and vars', () => {
+  it('returns columns, fontBodyPx, fontTitlePx, the estimate inputs, and vars (issue #269)', () => {
     const result = layout(1440, 900, 3);
-    expect(Object.keys(result).sort()).toEqual(['columns', 'fontBodyPx', 'vars']);
+    expect(Object.keys(result).sort()).toEqual([
+      'columns',
+      'fitAvailableHeightPx',
+      'fitEstimate',
+      'fontBodyPx',
+      'fontTitlePx',
+      'heroFactor',
+      'vars',
+    ]);
   });
 
   it('columns and fontBodyPx agree with the vars (one representation)', () => {
@@ -1033,6 +1090,7 @@ describe('LayoutResult shape (§7.2)', () => {
           const r = layout(w, 900, n, 120, z);
           expect(r.columns).toBe(Number(r.vars['--wd-cols']));
           expect(r.fontBodyPx).toBe(varPx(r, '--wd-font-body'));
+          expect(r.fontTitlePx).toBe(varPx(r, '--wd-font-title'));
         }
       }
     }

@@ -1472,8 +1472,8 @@ to a screen visually — so the grid is the visual jump.
   custom overlays was checked and deliberately not
   applied: the component cannot inert the host page, and
   making the deck inert would blur focus out of it and
-  risk breaking the keyboard jump path; focusin-close is
-  the containment, as for the menu (§6.6).
+  risk breaking the keyboard jump path; focusout-close (on the
+  shadow root, issue #268) is the containment, as for the menu (§6.6).
 - **Shortcut help:** `O` is documented here and in §6.1;
   the shortcut table (§6.12) lists it.
 
@@ -1597,8 +1597,8 @@ answers `?` with a static list of every shortcut (issue
   container, `tabindex="-1"` — the list is static text, so
   there is no close element to focus); closing returns focus
   to the screen region (the menu's focus pattern, §6.6). Tab
-  leaving the overlay closes it via focusin (the overview's
-  containment pattern, §6.10): the overlay owns the focus
+  leaving the overlay closes it via focusout on the shadow root
+  (the overview's containment pattern, §6.10, issue #268): the overlay owns the focus
   while open, so focus moving anywhere outside it — another
   deck element or outside the deck — closes it. A click
   anywhere on the overlay closes it: the list is static text,
@@ -1634,7 +1634,8 @@ answers `?` with a static list of every shortcut (issue
   overlays was checked and deliberately not applied: the
   component cannot inert the host page, and making the deck
   inert would blur focus out of it and risk breaking the
-  keyboard un-help path; focusin-close is the containment,
+  keyboard un-help path; focusout-close (on the shadow root,
+  issue #268) is the containment,
   as for the menu (§6.6) and the overview (§6.10). The
   `role="status"` live region of the jump pill (§6.11) is
   untouched: a pending number is cleared when the help
@@ -1701,7 +1702,15 @@ lengths, container size) → CSS variables + column count. It MUST:
    ceiling), then measure real overflow of the full content
    after rendering — vertical or horizontal, of the screen
    AND of each panel — and shrink further if the estimate
-   was optimistic. A word spilling past its card does not
+   was optimistic. Vertical overflow shrinks only while the
+   estimate says the size should fit (issue #269): the fit
+   solves against the unzoomed title and zoom multiplies body
+   and title alike (§7.3), so at zoom > 0 the rendered
+   content is taller than the fit promised by construction —
+   shrinking for that would undo the zoom, so the screen
+   degrades to internal scroll instead. Horizontal overflow —
+   a word past its card's edge — always shrinks, because it
+   cannot scroll away. A word spilling past its card does not
    widen the screen (the grid is minmax(0, 1fr), the panel
    min-width: 0), so a screen-only check never sees it
    (issue #178): the pass MUST check each panel's own
@@ -1885,7 +1894,11 @@ lengths, container size) → CSS variables + column count. It MUST:
   be bounded (at least ±4 steps from default, each step ~10%).
   Zoom MUST NOT break the layout: zooming in re-runs layout
   and may push a screen into internal scroll — that is correct
-  behaviour, not a bug.
+  behaviour, not a bug. The measurement pass MUST NOT shrink
+  the body to force such a screen to fit (issue #269):
+  zooming in MUST grow the body at every step — screen 7
+  reads 17.9px at zoom 0, 20.7px at +1, 27.6px at +4 — and
+  the overflow degrades to scroll with its cue.
 
 ### 7.4 Scrolling within a screen
 
@@ -1965,6 +1978,26 @@ Applied in order; each rung MUST still look designed:
 5. **No-JS / print:** the deck renders as a linear document —
    screens as sections, panels as cards / list items, all
    visible. A printed deck is a handout, not a blank page.
+   The linear document is a pure function over the parsed
+   model (core `renderStatic`, issue #246): every panel
+   renders (no stepping without JS), speaker notes never
+   appear, and the block HTML is reused verbatim — so a
+   `javascript:` URL is plain text and a video marker is the
+   same player markup as the walking deck. Screen backgrounds
+   are not painted in it (presentation, not content). The demo
+   page carries the render inside `<noscript>`, generated at
+   build time (`scripts/build-noscript.mjs`); the build fails
+   if the embedded payload is stale. The demo page's print
+   stylesheet (`@media print` in `demo/index.html`, issue
+   #247) styles only the linear document: theme colours
+   flatten to black on white, links show their URLs, a panel
+   never splits across a page break and a heading never
+   orphans, code wraps instead of clipping, and video players
+   are hidden — an iframe and a `<video>` both print as an
+   empty box with player chrome, and the code block beneath
+   them already gives the URL. The walking deck's print behaviour is unchanged —
+   the un-upgraded deck element is already hidden by
+   `walkdown-deck:not(:defined)`.
 
 What degradation MUST NEVER do: clip text, overlap panels, drop
 a panel, or show a horizontal scrollbar on the screen. If a rung
@@ -2074,19 +2107,27 @@ A renderer conforms to this spec when, for every fixture deck:
   directions; notes never appear in the deck itself (§4.4).
 - the no-JS render is a readable linear document.
 
-Fixture decks (to be written in Phase 2, against this spec):
+Fixture decks (written against this spec; the eight in
+`examples/fixtures/` were added in Phase 4, issue #248, and
+are asserted by `packages/core/test/fixture-decks.test.ts`):
 
 - `examples/walkdown-itself.md` — the first real deck, a deck
   explaining Walkdown itself (brief §15.10). It is also the
   demo deck on GitHub Pages.
-- A 1-panel hero deck, a 3-panel deck, a 6-panel deck, a
-  stepped-reveal deck (with `effect` / `duration` / `sequence`),
-  a long-content deck that must scroll internally, and a
-  multi-Section deck.
-- A defaults-cascade deck (frontmatter defaults overridden by
-  a Section and by a screen, with the resolved settings
-  asserted per §4.3), and a styled deck (external stylesheet
-  + trailing ```css block + `class:` / `panel-class:`).
+- `examples/fixtures/hero.md` — a 1-panel hero deck;
+  `examples/fixtures/three-panels.md` — a 3-panel deck;
+  `examples/fixtures/six-panels.md` — a 6-panel deck;
+  `examples/fixtures/stepped-reveal.md` — a stepped-reveal
+  deck (with `effect` / `duration` / `sequence`);
+  `examples/fixtures/long-content.md` — a long-content deck
+  that must scroll internally; `examples/fixtures/multi-section.md`
+  — a multi-Section deck.
+- `examples/fixtures/defaults-cascade.md` — a defaults-cascade
+  deck (frontmatter defaults overridden by a Section and by a
+  screen, with the resolved settings asserted per §4.3), and
+  `examples/fixtures/styled.md` — a styled deck (external
+  stylesheet + trailing ```css block + `class:` /
+  `panel-class:`).
 
 Screenshot review at every phase: a human eye is the gate for
 "beautiful", not a test. Tests prove correctness; screenshots

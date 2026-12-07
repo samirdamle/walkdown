@@ -4,8 +4,96 @@ Open source responsive presenter for markdown. Markdown in, a
 presentation that walks: screens, panels, stepwise reveal, fluid
 re-layout on any screen size.
 
+**Live demo:** <https://samirdamle.github.io/walkdown/demo/> —
+the deck that explains Walkdown itself, walking. (Or run it
+locally: the demo deck is `examples/walkdown-itself.md`.)
+
 See [docs/product-brief.md](docs/product-brief.md) and
-[docs/spec.md](docs/spec.md).
+[docs/spec.md](docs/spec.md) for the full design and format.
+
+## Write a deck in 60 seconds
+
+**Clone and install (once):**
+
+```sh
+git clone https://github.com/samirdamle/walkdown.git
+cd walkdown
+npm install
+npm run build
+```
+
+**Save this as `my-deck.md` in the repo root** — the whole of
+Walkdown in twenty-two lines, copied from the demo deck's
+"The smallest deck" screen:
+
+```markdown
+---
+title: My first walkdown
+defaults:
+  reveal: step
+  effect: fade-in
+---
+
+<!-- section: Start -->
+
+# Hello
+
+- One bullet is one panel.
+- The walk reveals them one step at a time.
+
+---
+
+# One more screen
+
+<!-- reveal: effect: slide-in; duration: 1s -->
+
+- Three dashes start a new screen.
+- Headings do not.
+```
+
+**Save this as `walk.html`, next to it:**
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My first walkdown</title>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    walkdown-deck { display: block; height: 100dvh; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "@walkdown/core": "./packages/core/dist/index.js",
+        "@walkdown/renderer": "./packages/renderer/dist/index.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <walkdown-deck src="my-deck.md"></walkdown-deck>
+  <script type="module">import '@walkdown/renderer';</script>
+</body>
+</html>
+```
+
+**Serve the repo over HTTP and open your deck:**
+
+```sh
+npx serve .
+```
+
+Open <http://localhost:3000/walk.html> — "Hello" walks, one
+panel at a time; `→` or a tap on the right half advances,
+`←` goes back. Change one thing in `my-deck.md`, reload,
+walk it again.
+
+(HTTP, not `file://`: `fetch()` cannot load the deck from a
+file URL. The demo page, `demo/index.html`, is the same
+pattern pointed at `examples/walkdown-itself.md`.)
 
 ## Layout
 
@@ -23,8 +111,11 @@ See [docs/product-brief.md](docs/product-brief.md) and
 - `docs/` — product brief, spec, design policies.
 - `policies/` — structured design tokens (`design-tokens.json`),
   the machine-readable form of `docs/design-policies.md` §8.
-- `examples/` — fixture decks, starting with
-  `examples/walkdown-itself.md`: a deck explaining Walkdown itself.
+- `examples/` — the demo deck `examples/walkdown-itself.md`
+  (a deck explaining Walkdown itself) and its stylesheet
+  `walkdown-theme.css`; `examples/fixtures/` holds the eight
+  spec §9 fixture decks, each parsed to an asserted model by
+  `packages/core/test/fixture-decks.test.ts`.
 
 ## Development
 
@@ -35,5 +126,5 @@ npm run typecheck
 npm run build   # emit declarations into packages/*/dist
 ```
 
-PRs target `main` for review; nothing merges unreviewed.
+PRs target `develop` for review; nothing merges unreviewed.
 Issues first, branch second, code third.

@@ -153,6 +153,26 @@ describe('the ShortcutHelp class (§6.12, issue #173)', () => {
     expect(el.hidden).toBe(true);
     expect(deck.classList.contains('wd-deck--help-open')).toBe(false);
   });
+
+  it('focus leaving the overlay closes the help (focusout containment, issue #268)', () => {
+    const { help, el, deck, screen } = buildHelp();
+    help.open();
+    // The destination is `relatedTarget`: focus staying inside
+    // the overlay (on the container itself) leaves it open.
+    help.handleFocusOut(new window.FocusEvent('focusout', { relatedTarget: el }));
+    expect(help.isOpen).toBe(true);
+    // Focus moving to another deck element (the screen region)
+    // closes it.
+    help.handleFocusOut(new window.FocusEvent('focusout', { relatedTarget: screen }));
+    expect(help.isOpen).toBe(false);
+    expect(el.hidden).toBe(true);
+    expect(deck.classList.contains('wd-deck--help-open')).toBe(false);
+    // And focus falling to <body> (a null destination) closes
+    // it too — no focusin fires for that move at all.
+    help.open();
+    help.handleFocusOut(new window.FocusEvent('focusout', { relatedTarget: null }));
+    expect(help.isOpen).toBe(false);
+  });
 });
 
 /** A help overlay wired to a plain deck + screen, for class-level tests. */

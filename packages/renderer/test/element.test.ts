@@ -691,6 +691,81 @@ describe('zoom and layout', () => {
     expect(el.state.zoom).toBe(-4);
   });
 
+  it('zooming in never shrinks the body: zoom-caused overflow scrolls instead (issue #269)', () => {
+    // Screen 7 ("When a screen is too tall") fits at 17.9px
+    // at zoom 0; before the fix the measurement pass shrank
+    // it to 17.7px at +1 and 16.6px at +4, because the zoomed
+    // title eats the height budget the fit solved against.
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(6);
+    expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('When a screen is too tall');
+    const base = parseFloat(varOf(el, '--wd-font-body'));
+    const baseTitle = parseFloat(varOf(el, '--wd-font-title'));
+    // Mock the screen overflowing vertically — the real
+    // measurement the pass sees in the browser at zoom > 0.
+    const screen = screenEl(el);
+    Object.defineProperty(screen, 'scrollHeight', { value: 2000, configurable: true });
+    Object.defineProperty(screen, 'clientHeight', { value: 900, configurable: true });
+    el.zoomInStep();
+    expect(el.state.zoom).toBe(1);
+    // The body grows by exactly one zoom step instead of
+    // shrinking back below its unzoomed size, and the title
+    // grows too.
+    expect(parseFloat(varOf(el, '--wd-font-body'))).toBe(Math.floor(base * 1.1 * 10) / 10);
+    expect(parseFloat(varOf(el, '--wd-font-title'))).toBeGreaterThan(baseTitle);
+    // And the screen degrades to scroll, with its cue: the
+    // overflow is still there, reachable, not hidden.
+    expect((el.shadowRoot?.querySelector('.wd-scroll-cue') as HTMLElement).classList.contains('wd-scroll-cue--visible')).toBe(true);
+  });
+
+  it('the measurement pass still shrinks genuine overflow at zoom 0 (issue #269)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(6);
+    const screen = screenEl(el);
+    Object.defineProperty(screen, 'scrollHeight', { value: 2000, configurable: true });
+    Object.defineProperty(screen, 'clientHeight', { value: 900, configurable: true });
+    // Zoom in (no shrink — the test above) and back out: the
+    // zoom-0 pass sees the same mocked overflow, and the
+    // estimate says the fitted size should fit, so it shrinks
+    // the type to the floor, as before.
+    el.zoomInStep();
+    el.zoomOutStep();
+    expect(el.state.zoom).toBe(0);
+    expect(parseFloat(varOf(el, '--wd-font-body'))).toBe(14);
+  });
+
+  it('the panel-width backstop still shrinks for a clipping word at zoom (issue #269)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(6);
+    const base = parseFloat(varOf(el, '--wd-font-body'));
+    const zoomed = Math.floor(base * 1.1 * 10) / 10;
+    // Zoom first: the zoom step re-renders the panels, so the
+    // overflow mocks go on AFTER it — and the pass is then
+    // triggered by setContainerSize, which re-runs layout
+    // without rebuilding the panels (the #178 test's trick).
+    el.zoomInStep();
+    expect(parseFloat(varOf(el, '--wd-font-body'))).toBe(zoomed);
+    const screen = screenEl(el);
+    Object.defineProperty(screen, 'scrollHeight', { value: 900, configurable: true });
+    Object.defineProperty(screen, 'clientHeight', { value: 900, configurable: true });
+    // A panel whose word spills past its card while the body
+    // is above 19.9px: the word cannot scroll away, so the
+    // pass still shrinks for it even though the vertical
+    // overflow is zoom-caused — but only to the word-fit
+    // size, never to the floor.
+    const panel = panels(el)[0] as HTMLElement;
+    Object.defineProperty(panel, 'clientWidth', { value: 400, configurable: true });
+    Object.defineProperty(panel, 'scrollWidth', {
+      get() {
+        return parseFloat(varOf(el, '--wd-font-body')) > 19.9 ? 500 : 0;
+      },
+      configurable: true,
+    });
+    el.setContainerSize(1440, 900);
+    expect(parseFloat(varOf(el, '--wd-font-body'))).toBe(zoomed - 1);
+    expect(parseFloat(varOf(el, '--wd-font-body'))).toBeGreaterThan(base);
+  });
+
   it('applies the layout columns for the current screen', () => {
     const el = createDeck(SAMPLE_DECK);
     el.setContainerSize(1440, 900);
@@ -1743,6 +1818,16 @@ describe('navigation menu (§6.6)', () => {
     // boundary and reaches the document listener).
     target.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true, composed: true }));
   }
+  function focusOut(from: Element, relatedTarget: EventTarget | null): void {
+    // jsdom's .focus() does not dispatch focusout either, so
+    // dispatch the composed event the browser delivers on a
+    // Tab-out: it bubbles to the shadow root, where the
+    // overlays' exit handler reads the destination from
+    // `relatedTarget` (issue #268).
+    from.dispatchEvent(
+      new window.FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: relatedTarget as EventTarget }),
+    );
+  }
 
   // Dispatch a keydown on the focused menu item (or the menu itself),
   // composed so the event crosses the shadow boundary to the host's walk
@@ -1975,6 +2060,84 @@ describe('navigation menu (§6.6)', () => {
     expect(menu(el).hidden).toBe(true);
     expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
     expect(shadowActive(el)).toBe(indicator(el));
+  });
+
+  it('focus leaving the menu closes it via focusout; focus inside it does not (issue #268)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    indicator(el).click();
+    expect(menu(el).hidden).toBe(false);
+    const items = menuItems(el);
+    // Focus moving between items keeps the menu open.
+    focusOut(items[0] as HTMLButtonElement, items[1] as HTMLButtonElement);
+    expect(menu(el).hidden).toBe(false);
+    // Focus moving to the trigger keeps it open too.
+    focusOut(items[1] as HTMLButtonElement, indicator(el));
+    expect(menu(el).hidden).toBe(false);
+    // Tab past the last item: focus leaves for the Next button,
+    // outside the menu and outside the indicator — the menu
+    // closes on the exit, and focus returns to the indicator.
+    // (The document-level focusin never fires for this move in
+    // a real browser: the exit is the shadow root's focusout.)
+    focusOut(items[items.length - 1] as HTMLButtonElement, nextBtn(el));
+    expect(menu(el).hidden).toBe(true);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
+    expect(shadowActive(el)).toBe(indicator(el));
+  });
+
+  it('focus leaving the menu for <body> closes it (issue #268)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    indicator(el).click();
+    expect(menu(el).hidden).toBe(false);
+    // Tab past the last tab stop: focus falls to <body>, which
+    // fires no focusin at all — the focusout's null destination
+    // is the only signal, and it closes the menu.
+    focusOut(shadowActive(el) as Element, null);
+    expect(menu(el).hidden).toBe(true);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
+    expect(shadowActive(el)).toBe(indicator(el));
+  });
+
+  it('a focusout to nowhere while the window is blurred does not close the menu (issue #268)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    indicator(el).click();
+    expect(menu(el).hidden).toBe(false);
+    // Alt-tab blurs the window: focus leaves with a null
+    // destination, but the document has no focus — that is not
+    // a Tab-out, and the menu stays up for the return.
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    focusOut(shadowActive(el) as Element, null);
+    expect(menu(el).hidden).toBe(false);
+  });
+
+  it('a deck load while the menu is open does not close it — the rebuild focusout is not a Tab-out (issue #268)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    indicator(el).click();
+    expect(menu(el).hidden).toBe(false);
+    const focused = shadowActive(el) as Element;
+    // Chromium fires a focusout with a null destination when
+    // the focused item is removed by the rebuild (probe6: the
+    // item is still parented at dispatch time, so neither
+    // `isConnected` nor `contains` separates it from a
+    // Tab-out); jsdom fires none, so simulate it: during the
+    // rebuild's replaceChildren, dispatch the focusout the
+    // browser would. The rebuild flag must swallow it — the
+    // menu survives a deck load (the grid's rule, §6.10).
+    const container = menu(el);
+    const orig = container.replaceChildren.bind(container);
+    container.replaceChildren = (...nodes: Node[]): void => {
+      focusOut(focused, null);
+      orig(...nodes);
+    };
+    try {
+      el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
+    } finally {
+      container.replaceChildren = orig;
+    }
+    expect(menu(el).hidden).toBe(false);
+    expect(menuLabels(el)).toEqual(['First screen', 'Section 1', 'Last screen']);
+    // And a genuine Tab-out after the load still closes it.
+    focusOut(menuItems(el)[0] as HTMLButtonElement, nextBtn(el));
+    expect(menu(el).hidden).toBe(true);
   });
 
   it('focus inside the menu — or on the indicator — keeps it open', () => {
@@ -3581,6 +3744,16 @@ describe('overview grid (§6.10, issue #171)', () => {
     // composed event the browser delivers (the menu's pattern).
     target.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true, composed: true }));
   }
+  function focusOut(from: Element, relatedTarget: EventTarget | null): void {
+    // jsdom's .focus() does not dispatch focusout either, so
+    // dispatch the composed event the browser delivers on a
+    // Tab-out: it bubbles to the shadow root, where the
+    // overlays' exit handler reads the destination from
+    // `relatedTarget` (issue #268).
+    from.dispatchEvent(
+      new window.FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: relatedTarget as EventTarget }),
+    );
+  }
   // Dispatch a keydown on the focused tile (or the grid itself),
   // composed so the event crosses the shadow boundary to the
   // host's walk handler — exactly like a real keypress.
@@ -3757,6 +3930,38 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(shadowActive(el)).toBe(screenEl(el));
   });
 
+  it('focus leaving the grid closes it via focusout; focus inside it does not (issue #268)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    const nextBtn = el.shadowRoot?.querySelector('.wd-next') as HTMLElement;
+    // Focus moving between tiles keeps the grid open.
+    focusOut(tiles(el)[0] as HTMLButtonElement, tiles(el)[1] as HTMLButtonElement);
+    expect(overview(el).hidden).toBe(false);
+    // Tab out of the grid: focus leaves for the Next button,
+    // outside the grid — the grid closes on the exit, and
+    // focus returns to the screen region. (The document-level
+    // focusin never fires for this move in a real browser:
+    // the exit is the shadow root's focusout.)
+    focusOut(shadowActive(el) as Element, nextBtn);
+    expect(overview(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(screenEl(el));
+  });
+
+  it('focus leaving the grid for <body> closes it (issue #268)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    // Tab past the last tab stop: focus falls to <body>, which
+    // fires no focusin at all — the focusout's null destination
+    // is the only signal, and it closes the grid. Before this
+    // fix the grid had no keyboard recovery from a Tab-out at
+    // all: Escape never reaches the deck with focus on <body>.
+    focusOut(shadowActive(el) as Element, null);
+    expect(overview(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(screenEl(el));
+  });
+
   it('O does nothing while focus is on a link', () => {
     const el = createDeck('# T\n\n- [Example](https://example.com)\n');
     const link = panels(el)[0]?.querySelector('a') as HTMLElement;
@@ -3843,6 +4048,40 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(tileTitle(el, 0)).toBe('New');
     expect(shadowActive(el)).toBe(tiles(el)[0]);
   });
+
+  it('a deck load while the grid is open does not close it — the rebuild focusout is not a Tab-out (issue #268)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'o');
+    expect(overview(el).hidden).toBe(false);
+    const focused = shadowActive(el) as Element;
+    // Chromium fires a focusout with a null destination when
+    // the focused tile is removed by the rebuild (probe6: the
+    // tile is still parented at dispatch time, so neither
+    // `isConnected` nor `contains` separates it from a
+    // Tab-out); jsdom fires none, so simulate it: during the
+    // rebuild's replaceChildren, dispatch the focusout the
+    // browser would. The rebuild flag must swallow it — the
+    // grid survives a deck load (§6.10) — and sync() then
+    // re-selects a tile for the new deck.
+    const grid = el.shadowRoot?.querySelector('.wd-overview-grid') as HTMLElement;
+    const orig = grid.replaceChildren.bind(grid);
+    grid.replaceChildren = (...nodes: Node[]): void => {
+      focusOut(focused, null);
+      orig(...nodes);
+    };
+    try {
+      el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
+    } finally {
+      grid.replaceChildren = orig;
+    }
+    expect(overview(el).hidden).toBe(false);
+    expect(tiles(el)).toHaveLength(2);
+    expect(tileTitle(el, 0)).toBe('New');
+    expect(shadowActive(el)).toBe(tiles(el)[0]);
+    // And a genuine Tab-out after the load still closes it.
+    focusOut(tiles(el)[0] as HTMLButtonElement, null);
+    expect(overview(el).hidden).toBe(true);
+  });
 });
 
 describe('shortcut help (§6.12, issue #173)', () => {
@@ -3874,6 +4113,16 @@ describe('shortcut help (§6.12, issue #173)', () => {
     // jsdom's .focus() does not dispatch focusin, so dispatch the
     // composed event the browser delivers (the menu's pattern).
     target.dispatchEvent(new window.FocusEvent('focusin', { bubbles: true, composed: true }));
+  }
+  function focusOut(from: Element, relatedTarget: EventTarget | null): void {
+    // jsdom's .focus() does not dispatch focusout either, so
+    // dispatch the composed event the browser delivers on a
+    // Tab-out: it bubbles to the shadow root, where the
+    // overlays' exit handler reads the destination from
+    // `relatedTarget` (issue #268).
+    from.dispatchEvent(
+      new window.FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: relatedTarget as EventTarget }),
+    );
   }
   function navMenu(el: WalkdownDeckElement): HTMLDivElement {
     return el.shadowRoot?.querySelector('.wd-nav-menu') as HTMLDivElement;
@@ -3999,6 +4248,36 @@ describe('shortcut help (§6.12, issue #173)', () => {
     document.body.appendChild(outside);
     focusIn(outside);
     expect(helpEl(el).hidden).toBe(true);
+  });
+
+  it('focus leaving the overlay closes it via focusout; focus inside it does not (issue #268)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    // Focus staying inside the overlay (on the container
+    // itself) leaves the help open.
+    focusOut(helpEl(el), helpEl(el));
+    expect(helpEl(el).hidden).toBe(false);
+    // Focus moving to another deck element (the screen region)
+    // closes it — the overlay owns the focus while open, the
+    // same containment as the grid (§6.10). (The document-level
+    // focusin never fires for this move in a real browser:
+    // the exit is the shadow root's focusout.)
+    focusOut(helpEl(el), screenEl(el));
+    expect(helpEl(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(screenEl(el));
+  });
+
+  it('focus leaving the overlay for <body> closes it (issue #268)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, '?');
+    expect(helpEl(el).hidden).toBe(false);
+    // Tab past the last tab stop: focus falls to <body>, which
+    // fires no focusin at all — the focusout's null destination
+    // is the only signal, and it closes the help.
+    focusOut(helpEl(el), null);
+    expect(helpEl(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(screenEl(el));
   });
 
   it('a click anywhere on the overlay closes it without navigating', () => {

@@ -705,6 +705,53 @@ describe('screen overscroll behavior (issue #88)', () => {
   });
 });
 
+describe('focus ring on panel links and the screen region (issue #270)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('a focused panel link shows the 2px accent ring, like a control', () => {
+    // Before this a focused link showed the UA-default 1px
+    // outline — near-invisible on a dark screen — even
+    // though :focus-visible matched. The ring is the same
+    // accent the controls use, and the offset is outward
+    // (+2px) like the controls: a link sits inside a panel
+    // with room around it.
+    const link = ruleBlock('.wd-panel a:focus-visible {');
+    expect(link).toContain('outline: 2px solid var(--_wd-color-accent);');
+    expect(link).toContain('outline-offset: 2px;');
+  });
+
+  it('the focused screen region shows the 2px accent ring, inset', () => {
+    // The region is the deck's delegating tab stop (§6.1) and
+    // focus lands here on every screen change, so a keyboard
+    // user must see where focus is. The offset is -2px,
+    // inset: the screen fills the deck, so an outward ring
+    // would clip at the deck edge — the same reason the menu
+    // items and the help overlay use -2px.
+    const screen = ruleBlock('.wd-screen:focus-visible {');
+    expect(screen).toContain('outline: 2px solid var(--_wd-color-accent);');
+    expect(screen).toContain('outline-offset: -2px;');
+  });
+
+  it('the ring is theme-aware: it uses the accent token, not a fixed colour', () => {
+    // A fixed colour could vanish on some theme's
+    // background; the accent token is per-theme, so the ring
+    // reads on light and dark screens alike. Both new rules
+    // — and only these two besides the controls — carry it.
+    expect(DEFAULT_CSS).toContain('.wd-panel a:focus-visible {');
+    expect(DEFAULT_CSS).toContain('.wd-screen:focus-visible {');
+    const accentRings = DEFAULT_CSS.split(
+      'outline: 2px solid var(--_wd-color-accent);',
+    ).length - 1;
+    // Controls, menu items, overview tiles, help, end note,
+    // panel links, screen region: one ring rule each.
+    expect(accentRings).toBe(7);
+  });
+});
+
 describe('double-tap zoom on the chrome buttons (issue #144)', () => {
   it('the Previous / Next, nav-menu and Start over buttons carry touch-action: manipulation', () => {
     // Double-tapping Previous / Next zoomed the page: the
@@ -894,13 +941,30 @@ describe('slide-in travel (issue #168)', () => {
     expect(DEFAULT_CSS).toContain('from { opacity: 0; transform: scale(0.92); }');
   });
 
-  it('reduced motion still cancels every enter animation', () => {
-    const start = DEFAULT_CSS.indexOf('@media (prefers-reduced-motion: reduce)');
+  it('reduced motion has no enter animation: animations opt in under no-preference', () => {
+    // The enter animations only exist inside the no-preference
+    // block — under reduced motion there is no animation property
+    // at all, so nothing needs cancelling (issue #253).
+    const start = DEFAULT_CSS.indexOf('@media (prefers-reduced-motion: no-preference)');
     expect(start).toBeGreaterThanOrEqual(0);
-    const reduced = DEFAULT_CSS.slice(start);
-    expect(reduced).toContain('animation: none;');
-    expect(reduced).toContain('.wd-panel[class*="wd-enter"]');
-    expect(reduced).toContain('.wd-screen[class*="wd-screen-enter"]');
+    const optIn = DEFAULT_CSS.slice(start);
+    expect(optIn).toContain('.wd-panel.wd-enter--fade-in { animation: wd-fade-in');
+    expect(optIn).toContain('.wd-panel.wd-enter--slide-in-forward { animation: wd-slide-in-forward');
+    expect(optIn).toContain('.wd-screen.wd-screen-enter--forward { animation: wd-screen-in-forward');
+    // And no reduce override remains anywhere in the stylesheet.
+    expect(DEFAULT_CSS).not.toContain('@media (prefers-reduced-motion: reduce)');
+  });
+
+  it('progress bar has no transition by default; the transition opts in under no-preference', () => {
+    // The bar jumps to its new width under reduced motion (issue #253).
+    const bar = /\.wd-progress-bar \{[^}]*\}/.exec(DEFAULT_CSS);
+    expect(bar, '.wd-progress-bar exists').not.toBeNull();
+    // No transition declaration on the base rule (the comment inside
+    // it mentions the transition; only a declaration counts).
+    expect(bar![0]).not.toContain('transition:');
+    const start = DEFAULT_CSS.indexOf('@media (prefers-reduced-motion: no-preference)');
+    const optIn = DEFAULT_CSS.slice(start);
+    expect(optIn).toContain('.wd-progress-bar { transition: width 200ms ease-out; }');
   });
 
   it('measuring switches enter animations off, so the pass reads the rest state (issue #203)', () => {
@@ -910,7 +974,7 @@ describe('slide-in travel (issue #168)', () => {
     // so the pass would shrink the type for a transform, not for
     // content. While wd-screen--measuring is on, the animations
     // are off — the pass measures at rest. Mirrors the
-    // reduced-motion rule above, but unconditional: it applies
+    // opt-in rule above, but unconditional: it applies
     // on every measurement, not only under reduced motion.
     const start = DEFAULT_CSS.indexOf('.wd-screen--measuring .wd-panel[class*="wd-enter"]');
     expect(start).toBeGreaterThanOrEqual(0);
