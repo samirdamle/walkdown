@@ -25,7 +25,7 @@ test.describe('pill menu (mobile, touch, 390px)', () => {
     await menuItems(page).filter({ hasText: 'Themes' }).tap();
 
     await expect(menu(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('74 / 85');
+    await expect(pill(page)).toHaveText('23 / 26');
     await expect(title(page)).toHaveText('Three palettes, settled');
     await expect(page).toHaveURL(/#\/23\/1$/);
   });
@@ -34,12 +34,12 @@ test.describe('pill menu (mobile, touch, 390px)', () => {
     await gotoDeck(page);
     await pill(page).tap();
     await menuItems(page).filter({ hasText: 'Last screen' }).tap();
-    await expect(pill(page)).toHaveText('85 / 85');
+    await expect(pill(page)).toHaveText('26 / 26');
     await expect(title(page)).toHaveText('Terracotta');
 
     await pill(page).tap();
     await menuItems(page).filter({ hasText: 'First screen' }).tap();
-    await expect(pill(page)).toHaveText('1 / 85');
+    await expect(pill(page)).toHaveText('1 / 26');
     await expect(title(page)).toHaveText('Walkdown');
   });
 });

@@ -69,7 +69,7 @@ export class NavMenu {
 
   /**
    * @param menuEl the `.wd-nav-menu` element.
-   * @param triggerEl the step-count indicator that opens the menu.
+   * @param triggerEl the screen-count indicator that opens the menu.
    * @param deckEl the `.wd-deck` element (carries the nav-open class).
    * @param host the custom element itself — a click outside it closes the menu.
    */

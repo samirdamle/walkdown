@@ -126,9 +126,10 @@ all *n*. The last step of a screen is always the fully-revealed
 screen, so Next from a fully-revealed screen always moves to the
 next screen.
 
-**Total steps** = sum of per-screen steps over the deck. A progress
-indicator MUST count steps, not screens, so a stepped screen
-honestly reports its length.
+**Total steps** = sum of per-screen steps over the deck. The progress
+bar MUST count steps, not screens, so a stepped screen honestly
+reports its length; the pill in the bottom nav shows the screen
+count instead (issue #282).
 
 ### 1.4 Deep links
 
@@ -1060,14 +1061,14 @@ Let the current state be `(s, k)` — screen *s*, step *k* — with
   is `P` (§6.1, issue #190): it toggles the same latched pause
   as the button, works while the bar is hidden, and — like
   the navigation keys — does NOT reveal the bar.
-- The progress indicator shows steps, not screens (§1.3):
-  a thin progress bar in v0.1 (settled, §10.4 — dots were
-  the alternative, not chosen). The overview grid (§6.10)
-  shipped in v0.1 (issue #171).
+- The progress bar shows steps, not screens (§1.3): a thin progress
+  bar in v0.1 (settled, §10.4 — dots were the alternative, not
+  chosen). The pill shows the screen count (issue #282). The overview
+  grid (§6.10) shipped in v0.1 (issue #171).
 
 ### 6.6 Navigation menu
 
-The step-count indicator in the bottom nav is a button. It
+The screen-count indicator in the bottom nav is a button. It
 opens a menu that jumps across the deck without stepping
 through it — the way Start and End are reached on screen.
 
@@ -1082,8 +1083,8 @@ through it — the way Start and End are reached on screen.
   `aria-expanded` reflecting the menu's state.
 - **Accessible name (WCAG 2.5.3 Label in Name, issue #82):**
   the indicator's accessible name MUST be its visible text
-  (`N / M` — the step count), so a voice-control user saying
-  "click 26 / 51" matches it. The extra context ("Step N of
+  (`N / M` — the screen count), so a voice-control user saying
+  "click 23 / 26" matches it. The extra context ("Screen N of
   M. Activate to jump to a screen.") MUST NOT be packed into
   the label; it is an accessible description, via
   `aria-describedby` pointing at a visually-hidden element,
@@ -1498,7 +1499,7 @@ means paging through or opening the menu.
 - **Feedback:** the pending number shows in a small pill
   of its own (`.wd-jump`), bottom-centred above the
   controls band — NOT in the progress pill: the progress
-  pill keeps showing the step count, and a typed number
+  pill keeps showing the screen count, and a typed number
   would overwrite it. The jump indicator is visible while
   typing whether or not the bar is showing — a digit never
   reveals the bar (§6.5).
@@ -1758,7 +1759,7 @@ lengths, container size) → CSS variables + column count. It MUST:
    issue #143). NEVER on step change. No layout shift after
    the first paint if the first measurement happens before paint.
 7. Reserve the bottom controls: the navigation controls
-   (progress bar + step count + Previous/Next) overlay the
+   (progress bar + screen count + Previous/Next) overlay the
    bottom of the screen, so the fit MUST subtract their height
    plus a small clearance from the available height before
    sizing, and the screen's scrollable content MUST end with
@@ -1911,7 +1912,7 @@ lengths, container size) → CSS variables + column count. It MUST:
   readable size) exceed the container height, the screen scrolls
   vertically; the deck itself does not page-scroll.
 - Scroll affordance MUST be visible: the cue sits in the controls
-  band, immediately right of the step-count pill, reading "Scroll"
+  band, immediately right of the screen-count pill, reading "Scroll"
   with a down chevron at the pill's height; it shows only when a
   screen is scrollable and not yet at its bottom. A reader MUST
   never wonder whether there is more (issue #208). The cue is
