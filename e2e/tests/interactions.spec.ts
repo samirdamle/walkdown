@@ -11,6 +11,7 @@
 // regression test belongs to the #278 fix PR, not this suite.
 import { expect, test } from '@playwright/test';
 import {
+  deck,
   focusDeck,
   gotoDeck,
   grid,
@@ -147,6 +148,61 @@ test.describe('simulated Safari (desktop)', () => {
     await expect(page).toHaveURL(/#\/23\/1$/);
   });
 
+  test('a null-destination focusout after pointerup (iOS order) does not swallow a menu navigation (issue #278)', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await pill(page).click();
+    await expect(menu(page)).toBeVisible();
+
+    const item = menuItems(page).filter({ hasText: 'Themes' });
+    const box = await item.boundingBox();
+    expect(box).not.toBeNull();
+    // iOS WebKit dispatches the compatibility mousedown — and
+    // the blur with it — AFTER pointerup, so the tap's null
+    // focusout arrives when the pointer is already up. A
+    // Playwright evaluate() runs in a later task, after the
+    // macrotask disarm, and a real mouse.up() already fires
+    // the click — so the focusout is injected from inside the
+    // pointerup itself: a one-shot listener on the shadow root
+    // dispatches it synchronously and records whether the menu
+    // was still open at that instant.
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck');
+      const root = el?.shadowRoot;
+      if (!root) return;
+      root.addEventListener(
+        'pointerup',
+        () => {
+          const active = root.activeElement as HTMLElement | null;
+          active?.dispatchEvent(
+            new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+          );
+          (window as unknown as { __iosMenuHiddenAfterFocusout?: boolean }).__iosMenuHiddenAfterFocusout =
+            (root.querySelector('.wd-nav-menu') as HTMLElement | null)?.hidden ?? true;
+        },
+        { once: true },
+      );
+    });
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.up();
+
+    // The focusout landed after pointerup, before the click:
+    // the menu was still open at that instant, and the click
+    // then navigated.
+    const stillOpen = await page.evaluate(
+      () =>
+        (window as unknown as { __iosMenuHiddenAfterFocusout?: boolean })
+          .__iosMenuHiddenAfterFocusout,
+    );
+    expect(stillOpen).toBe(false);
+    await expect(menu(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('23 / 26');
+    await expect(title(page)).toHaveText('Three palettes, settled');
+    await expect(page).toHaveURL(/#\/23\/1$/);
+  });
+
   test('a null-destination focusout mid-click does not swallow a grid-tile navigation (issue #278)', async ({
     page,
   }) => {
@@ -170,6 +226,54 @@ test.describe('simulated Safari (desktop)', () => {
     await expect(grid(page)).toBeVisible();
     await page.mouse.up();
 
+    await expect(grid(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('23 / 26');
+    await expect(title(page)).toHaveText('Three palettes, settled');
+  });
+
+  test('a null-destination focusout after pointerup (iOS order) does not swallow a grid-tile navigation (issue #278)', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('o');
+    await expect(grid(page)).toBeVisible();
+
+    const tile = tiles(page).filter({ hasText: 'Three palettes, settled' });
+    const box = await tile.boundingBox();
+    expect(box).not.toBeNull();
+    // iOS order: the tap's null focusout arrives after
+    // pointerup — injected from inside the pointerup itself
+    // (same-task, before the click), as in the menu test
+    // above; a later-task evaluate() would arrive after the
+    // macrotask disarm.
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck');
+      const root = el?.shadowRoot;
+      if (!root) return;
+      root.addEventListener(
+        'pointerup',
+        () => {
+          const active = root.activeElement as HTMLElement | null;
+          active?.dispatchEvent(
+            new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+          );
+          (window as unknown as { __iosGridHiddenAfterFocusout?: boolean }).__iosGridHiddenAfterFocusout =
+            (root.querySelector('.wd-overview') as HTMLElement | null)?.hidden ?? true;
+        },
+        { once: true },
+      );
+    });
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.up();
+
+    const stillOpen = await page.evaluate(
+      () =>
+        (window as unknown as { __iosGridHiddenAfterFocusout?: boolean })
+          .__iosGridHiddenAfterFocusout,
+    );
+    expect(stillOpen).toBe(false);
     await expect(grid(page)).toBeHidden();
     await expect(pill(page)).toHaveText('23 / 26');
     await expect(title(page)).toHaveText('Three palettes, settled');
@@ -233,5 +337,86 @@ test.describe('focusout races (desktop)', () => {
     expect(await shadowActiveClass(page)).toMatch(/wd-progress-text/);
     await expect(pill(page)).toHaveText('1 / 26');
     await expect(title(page)).toHaveText('Walkdown');
+  });
+});
+
+test.describe('keyboard shortcuts from any focus spot (issue #278 follow-up)', () => {
+  test('ArrowRight navigates from pill focus, ArrowLeft returns', async ({ page }) => {
+    await gotoDeck(page);
+    await pill(page).focus();
+    const before = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        state: { screenIndex: number; stepIndex: number };
+      };
+      return el.state;
+    });
+
+    await page.keyboard.press('ArrowRight');
+    const afterRight = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        state: { screenIndex: number; stepIndex: number };
+      };
+      return el.state;
+    });
+    expect(afterRight).not.toEqual(before);
+
+    await page.keyboard.press('ArrowLeft');
+    const afterLeft = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        state: { screenIndex: number; stepIndex: number };
+      };
+      return el.state;
+    });
+    expect(afterLeft).toEqual(before);
+    await expect(pill(page)).toHaveText('1 / 26');
+  });
+
+  test('/ opens the menu from pill focus', async ({ page }) => {
+    await gotoDeck(page);
+    await pill(page).focus();
+    await page.keyboard.press('/');
+    await expect(menu(page)).toBeVisible();
+    await expect(pill(page)).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(menu(page)).toBeHidden();
+  });
+
+  test('/ opens the menu from a panel-link focus', async ({ page }) => {
+    // Screen 16 ("Links in the text") carries panel links;
+    // step 2 reveals the first link panel.
+    await page.goto('./#/16/2');
+    await expect(pill(page)).toHaveText('16 / 26');
+    const link = deck(page).locator('.wd-screen a').first();
+    await expect(link).toBeVisible();
+    await link.focus();
+    await page.keyboard.press('/');
+    await expect(menu(page)).toBeVisible();
+    await expect(pill(page)).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('/ opens the menu from a nav-button focus', async ({ page }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await deck(page).locator('.wd-next').focus();
+    await page.keyboard.press('/');
+    await expect(menu(page)).toBeVisible();
+    await expect(pill(page)).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('menu-open + focus on the pill + ArrowDown moves focus into the menu', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await pill(page).click();
+    await expect(menu(page)).toBeVisible();
+    expect(await shadowActiveClass(page)).toMatch(/wd-nav-menu-item/);
+    // Focus back on the pill while the menu stays open: the
+    // ArrowDown must move focus into the menu, not die as a
+    // dead key.
+    await pill(page).focus();
+    expect(await shadowActiveClass(page)).toMatch(/wd-progress-text/);
+    await page.keyboard.press('ArrowDown');
+    expect(await shadowActiveClass(page)).toMatch(/wd-nav-menu-item/);
+    await expect(menu(page)).toBeVisible();
   });
 });

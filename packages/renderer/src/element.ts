@@ -152,22 +152,30 @@ export class WalkdownDeckElement extends HTMLElement {
   private _facts: DeckFacts | null = null;
   private _state: WalkState = startState();
   /**
-   * True while a pointer is pressed inside an open overlay
+   * True while a tap inside an open overlay is in progress
    * (issue #278): Safari does not move focus to a `<button>`
    * on mousedown/tap, so the tap's `focusout` carries a null
    * destination — and the focusout close would hide the
    * overlay before the click fires, swallowing the
-   * navigation. While a pointer is down inside an overlay
-   * the focusout close is suppressed; the click that follows
-   * either navigates (and closes the overlay itself) or
-   * misses, and the overlay stays up. A Tab-out has no
-   * preceding pointerdown, so it still closes. Reset on
-   * every pointerdown inside the shadow tree (inside an
-   * overlay → true, elsewhere → false) and on
-   * pointerup/pointercancel, so a lost pointerup cannot
-   * stick the suppression.
+   * navigation. The suppression is armed by a pointerdown
+   * inside an overlay and lasts until the tap's click lands
+   * (or the next macrotask after pointerup, whichever comes
+   * first): on iOS the tap's focusout arrives AFTER
+   * pointerup — the compatibility mousedown is dispatched
+   * after it — so clearing synchronously on pointerup (as
+   * PR #280 did) leaves the focusout unsuppressed on iOS
+   * while desktop Safari, whose blur lands at mousedown,
+   * stays covered. A Tab-out has no preceding pointerdown,
+   * so it still closes; a keydown clears the suppression
+   * outright, so a Tab pressed while a disarm is pending
+   * still closes. Reset on every pointerdown inside the
+   * shadow tree (inside an overlay → true, elsewhere →
+   * false), so a lost pointerup cannot stick the
+   * suppression.
    */
   private _pointerDownInOverlay = false;
+  /** Pending disarm of the #278 suppression, or null. */
+  private _pointerDownInOverlayTimer: ReturnType<typeof setTimeout> | null = null;
   private _deckUrl: string | undefined;
   private _themeOverride: Theme | null = null;
   /**
@@ -1028,6 +1036,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this.shadow.addEventListener('pointerdown', this._onShadowPointerDown);
     this.shadow.addEventListener('pointerup', this._onShadowPointerUp);
     this.shadow.addEventListener('pointercancel', this._onShadowPointerUp);
+    this.shadow.addEventListener('click', this._onShadowClick);
     document.addEventListener('visibilitychange', this._onVisibilityChange);
     this.screenEl.addEventListener('wheel', this._onWheel, { passive: true });
     window.addEventListener('hashchange', this._onHashChange);
@@ -1089,6 +1098,8 @@ export class WalkdownDeckElement extends HTMLElement {
     this.shadow.removeEventListener('pointerdown', this._onShadowPointerDown);
     this.shadow.removeEventListener('pointerup', this._onShadowPointerUp);
     this.shadow.removeEventListener('pointercancel', this._onShadowPointerUp);
+    this.shadow.removeEventListener('click', this._onShadowClick);
+    this._clearPointerDownSuppression();
     document.removeEventListener('visibilitychange', this._onVisibilityChange);
     this.screenEl.removeEventListener('wheel', this._onWheel);
     window.removeEventListener('hashchange', this._onHashChange);
@@ -1735,17 +1746,46 @@ export class WalkdownDeckElement extends HTMLElement {
   private _onShadowFocusOut = (e: Event): void => {
     const focusEvent = e as FocusEvent;
     if (focusEvent.relatedTarget === null && !this._documentHasFocus()) return;
-    // A pointer is down inside an overlay (issue #278): this
-    // focusout is the tap's own — Safari fires it with a null
-    // destination because the tap never moved focus to the
-    // button — not a Tab-out. Suppress the close and let the
-    // click land; the click either navigates (closing the
+    // A tap inside an overlay is in progress (issue #278):
+    // this focusout is the tap's own — Safari fires it with
+    // a null destination because the tap never moved focus to
+    // the button — not a Tab-out. Suppress the close and let
+    // the click land; the click either navigates (closing the
     // overlay itself) or misses, and the overlay stays up.
+    // On iOS the focusout arrives after pointerup, so the
+    // suppression lasts until the click, not just while the
+    // pointer is down.
     if (this._pointerDownInOverlay) return;
     this._navMenu.handleFocusOut(focusEvent);
     this._overview.handleFocusOut(focusEvent);
     this._help.handleFocusOut(focusEvent);
   };
+
+  /** Clear the #278 suppression and cancel any pending disarm. */
+  private _clearPointerDownSuppression(): void {
+    this._pointerDownInOverlay = false;
+    if (this._pointerDownInOverlayTimer !== null) {
+      clearTimeout(this._pointerDownInOverlayTimer);
+      this._pointerDownInOverlayTimer = null;
+    }
+  }
+
+  /**
+   * Schedule the #278 suppression to end on the next
+   * macrotask — the fallback disarm for a press that
+   * produces no click (a scroll attempt, a press dragged
+   * off). The tap's own focusout and click are dispatched
+   * synchronously in the same task as the pointerup, so the
+   * timer cannot fire before them; a later user action (a
+   * Tab) runs in a later task, after the timer.
+   */
+  private _schedulePointerDownSuppressionDisarm(): void {
+    if (this._pointerDownInOverlayTimer !== null) return;
+    this._pointerDownInOverlayTimer = setTimeout(() => {
+      this._pointerDownInOverlayTimer = null;
+      this._pointerDownInOverlay = false;
+    }, 0);
+  }
 
   /**
    * A pointer press inside the shadow tree arms the #278
@@ -1755,9 +1795,12 @@ export class WalkdownDeckElement extends HTMLElement {
    * the menu is open must still close it (it only closes).
    * The listener sits on the shadow root (inside the tree),
    * so `e.target` is the real element, not the retargeted
-   * host the document-level listener sees.
+   * host the document-level listener sees. A new press
+   * cancels any pending disarm first, or the timer would
+   * clear the flag while this press is still down.
    */
   private _onShadowPointerDown = (e: Event): void => {
+    this._clearPointerDownSuppression();
     const target = (e as PointerEvent).target as Node | null;
     this._pointerDownInOverlay =
       target !== null &&
@@ -1766,9 +1809,24 @@ export class WalkdownDeckElement extends HTMLElement {
         this.helpEl.contains(target));
   };
 
-  /** The press is over: the #278 suppression ends (the click, if any, follows now). */
+  /**
+   * The press is over — but the #278 suppression does NOT end
+   * here: on iOS the tap's focusout arrives after pointerup,
+   * so the suppression lasts until the click lands (the
+   * shadow click listener clears it) or the next macrotask
+   * (the fallback timer), whichever comes first.
+   */
   private _onShadowPointerUp = (): void => {
-    this._pointerDownInOverlay = false;
+    this._schedulePointerDownSuppressionDisarm();
+  };
+
+  /**
+   * The tap's click landed: the #278 suppression has served
+   * its purpose — clear it (and cancel the fallback timer)
+   * so a later Tab-out is never swallowed.
+   */
+  private _onShadowClick = (): void => {
+    this._clearPointerDownSuppression();
   };
 
   /**
@@ -1798,7 +1856,28 @@ export class WalkdownDeckElement extends HTMLElement {
     return isInteractiveTarget(target);
   }
 
+  /**
+   * Whether the real target of a key event is a text-input
+   * element: `input`, `textarea`, `select`, or a
+   * contenteditable element. Only these need the keystroke
+   * itself. `/` has no native behaviour on a button or a
+   * link, so the menu opens from those — the `/` guard is
+   * narrowed to this helper instead of the shared
+   * interactive selector, which the tap guard still depends
+   * on (gestures.ts must not change).
+   */
+  private _isTextInputTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof Element)) return false;
+    return target.closest('input, textarea, select, [contenteditable]') !== null;
+  }
+
   private _onKeyDown = (e: KeyboardEvent): void => {
+    // A keypress ends any tap's suppression window (issue
+    // #278): the keydown runs before the focusout it causes,
+    // so clearing here makes a Tab-out deterministic — a Tab
+    // pressed while a disarm is pending still closes the
+    // overlay, instead of depending on timer ordering.
+    this._clearPointerDownSuppression();
     // Only Tab re-arms the idle timer (§6.5, issue #169): a
     // keyboard user tabbing through an idle deck brings the
     // controls back (issue #77). Navigation keys (arrows,
@@ -1964,14 +2043,16 @@ export class WalkdownDeckElement extends HTMLElement {
     // to the menu (§6.6, issue #72): the menu's own keydown handler moves
     // between items and stops the event, but a key pressed with focus
     // outside the menu element — e.g. on the indicator — would otherwise
-    // reach this handler and scroll the screen or jump the deck. Swallow
-    // the keys here instead (no preventDefault: nothing happens at all).
-    // Edge: with focus on the indicator the key is a dead key — the menu
-    // is still closable via Escape or by clicking the indicator.
+    // reach this handler and scroll the screen or jump the deck. Route
+    // the key to the menu instead: its handler already lands on the
+    // first item (ArrowDown/Home) or the last (ArrowUp/End) when focus
+    // is not on an item, so the keys work from any focus spot while
+    // the menu is open instead of dying as dead keys.
     if (
       this._navMenu.isOpen &&
       (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Home' || e.key === 'End')
     ) {
+      this._navMenu.handleKeyDown(e);
       return;
     }
     // Digits are swallowed while the menu is open (§6.11):
@@ -2137,14 +2218,17 @@ export class WalkdownDeckElement extends HTMLElement {
         }
         break;
       case '/':
-        // `/` opens the section menu (§6.6, issue #169): like
-        // Space and `p`, only when the target is not
-        // interactive — `/` must type in an input, not open
-        // the menu. preventDefault also stops Firefox's
-        // quick-find, which `/` opens otherwise. Opening from
-        // a hidden bar shows it (the menu-open rule, §6.5);
-        // closing returns it to idle (onClose re-arms).
-        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
+        // `/` opens the section menu (§6.6, issue #169): only
+        // a text-input target keeps the keystroke — `/` must
+        // type in an input, not open the menu. On a button, a
+        // link, or any other control `/` has no native
+        // behaviour, so the menu opens from any focus spot
+        // (issue #278 follow-up). preventDefault also stops
+        // Firefox's quick-find, which `/` opens otherwise.
+        // Opening from a hidden bar shows it (the menu-open
+        // rule, §6.5); closing returns it to idle (onClose
+        // re-arms).
+        if (!this._isTextInputTarget(e.composedPath()[0] ?? null)) {
           e.preventDefault();
           this._navMenu.open();
         }
