@@ -3,9 +3,15 @@
  *
  * Owns the menu's DOM, its open state, and which deck it was
  * built for; the element only tells it the current deck and
- * Section and hands it navigation callbacks. Sections never
- * change mid-walk, so the items are rebuilt only for a new deck.
+ * Section and hands it open/close callbacks. Navigation is the
+ * items themselves: each item is a real anchor to the deck's
+ * deep link (`#/N/1`, the last item to the last screen's last
+ * step), so the browser's native activation plus the deck's
+ * hash router does the jump — no item carries any handler of
+ * any kind (issue #287). Sections never change mid-walk, so
+ * the items are rebuilt only for a new deck.
  */
+import { stepsForScreen } from '@walkdown/core';
 import type { Deck } from '@walkdown/core';
 import type { DeckFacts } from './facts.js';
 
@@ -37,12 +43,6 @@ export function navMenuTargets(deck: Deck, facts: DeckFacts): NavMenuTarget[] {
 }
 
 export interface NavMenuCallbacks {
-  /** First screen — go to the start. */
-  onFirst(): void;
-  /** Last screen — go to the end. */
-  onLast(): void;
-  /** A Section — jump to the first step of its first screen. */
-  onJump(screenIndex: number): void;
   /** The menu opened — the element re-arms its idle timer. */
   onOpen(): void;
   /** The menu closed — the element re-arms its idle timer, so the bar hides again after the interval (§6.5, issue #169). */
@@ -56,16 +56,6 @@ export class NavMenu {
   /** Last sync's deck + current Section, so open/close can re-sync visibility. */
   private _syncDeck: Deck | null = null;
   private _syncSectionIndex = -1;
-  /**
-   * True while `_build` is replacing the menu items (issue
-   * #268): removing the focused item fires a `focusout` with
-   * a null destination — indistinguishable from a Tab-out at
-   * dispatch time (the item is still parented in the menu,
-   * so neither `isConnected` nor `contains` separates the
-   * two cases) — but the menu survives a deck load (the
-   * grid's rule, §6.10), so that focusout must not close it.
-   */
-  private _rebuilding = false;
 
   /**
    * @param menuEl the `.wd-nav-menu` element.
@@ -93,12 +83,7 @@ export class NavMenu {
   sync(deck: Deck | null, facts: DeckFacts | null, currentSectionIndex: number): void {
     this._syncDeck = deck;
     this._syncSectionIndex = currentSectionIndex;
-    this._rebuilding = true;
-    try {
-      this._build(deck, facts);
-    } finally {
-      this._rebuilding = false;
-    }
+    this._build(deck, facts);
     for (const btn of Array.from(this._menuEl.querySelectorAll('.wd-nav-menu-item'))) {
       const sectionIndex = btn.getAttribute('data-section');
       const isCurrent = sectionIndex !== null && Number(sectionIndex) === currentSectionIndex;
@@ -147,9 +132,20 @@ export class NavMenu {
    * fires (open() moves it to the current item); if it is not on an item
    * (target is the menu element itself), ArrowDown/Home land on the first
    * item and ArrowUp/End on the last.
+   *
+   * Tab closes the menu without moving focus (issue #287): Tab's
+   * default then moves focus on naturally from the item — this is
+   * the menu's Tab-out close, replacing the old focusout close
+   * (issue #268), which could not tell a tap's blur from a Tab.
+   * No preventDefault and no stopPropagation: the default must
+   * run, and the host's Tab handling (idle re-arm) is harmless.
    */
   handleKeyDown(e: KeyboardEvent): void {
     if (!this._open) return;
+    if (e.key === 'Tab') {
+      this.close(false);
+      return;
+    }
     const items = Array.from(this._menuEl.querySelectorAll('.wd-nav-menu-item')) as HTMLElement[];
     if (items.length === 0) return;
     const current = items.indexOf(e.target as HTMLElement);
@@ -175,82 +171,27 @@ export class NavMenu {
     items[next]?.focus();
   }
 
-  /** A menu item navigates and closes the menu (§6.6). The menu is closed first so a no-op jump (already on the first screen) still dismisses it. */
-  handleItemClick(e: MouseEvent): void {
-    const btn = (e.target as Element | null)?.closest?.('.wd-nav-menu-item') as HTMLElement | null;
-    if (btn === null || btn === undefined) return;
-    const kind = btn.getAttribute('data-nav');
-    const screenIndex = Number(btn.getAttribute('data-screen') ?? 0);
-    this.close(true);
-    if (kind === 'first') this._callbacks.onFirst();
-    else if (kind === 'last') this._callbacks.onLast();
-    else this._callbacks.onJump(screenIndex);
-  }
-
   /** A click/tap outside the deck closes the menu (§6.6). Clicks inside the Shadow DOM retarget to the host, so contains() is true for anything inside the deck. */
   handleOutsidePointerDown(e: PointerEvent): void {
     if (!this._open) return;
     if (!this._host.contains(e.target as Node)) this.close();
   }
 
-  /**
-   * Focus landing outside the menu (and outside the trigger)
-   * closes it (§6.6). `focusin` is composed, so the real target
-   * is the first entry of the composed path — `e.target`
-   * retargets to the host for focus inside the Shadow DOM,
-   * which would read as "outside" for every internal control.
-   * Closing returns focus to the indicator, like every other
-   * close path (§6.6) — the Tab's natural destination is
-   * overridden in favour of that uniform behaviour.
-   * This is the backstop for focus landing on an element
-   * outside the deck (issue #268): the document-level
-   * `focusin` never fires for focus moves inside the deck's
-   * shadow DOM, so the real exit path is `handleFocusOut`.
-   */
-  handleFocusIn(e: FocusEvent): void {
-    if (!this._open) return;
-    const path = e.composedPath();
-    const target = (path.length > 0 ? path[0] : e.target) as Node | null;
-    if (target === null || target === undefined) return;
-    if (!this._menuEl.contains(target) && !this._triggerEl.contains(target)) this.close();
-  }
-
-  /**
-   * Focus leaving the menu closes it (§6.6, issue #268). The
-   * document-level `focusin` close never fires for focus moves
-   * inside the deck's shadow DOM — Chromium only delivers
-   * those to listeners inside the tree — and no `focusin`
-   * fires at all when focus falls to `<body>`. So the exit is
-   * caught on the shadow root's `focusout`, where the
-   * destination is `relatedTarget` (null when focus leaves
-   * the tab order). Focus staying inside the menu — or on the
-   * trigger — keeps it open. Closing returns focus to the
-   * indicator, like every other close path (§6.6); the close
-   * runs during the focusout dispatch, so the yank cancels
-   * the Tab's pending destination.
-   */
-  handleFocusOut(e: FocusEvent): void {
-    if (!this._open || this._rebuilding) return;
-    const next = e.relatedTarget as Node | null;
-    if (next !== null && (this._menuEl.contains(next) || this._triggerEl.contains(next))) return;
-    this.close();
-  }
-
-  /** Build the menu items for a new deck (built with the DOM API, so Section titles need no escaping). */
+  /** Build the menu items for a new deck (built with the DOM API, so Section titles need no escaping). Each item is a real anchor to the deck's deep link (§1.4): `#/N/1` for the first step of a screen, and the last screen's last step for "Last screen" (the same as End, §6.2). No handler of any kind is attached to an item (issue #287) — the browser's native activation plus the deck's hash router does the jump. */
   private _build(deck: Deck | null, facts: DeckFacts | null): void {
     if (deck === null || facts === null || deck === this._menuDeck) return;
     this._menuDeck = deck;
     this._menuEl.replaceChildren();
     for (const target of navMenuTargets(deck, facts)) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.setAttribute('role', 'menuitem');
-      btn.className = 'wd-nav-menu-item';
-      btn.dataset.nav = target.kind;
-      btn.dataset.screen = String(target.screenIndex);
-      if (target.sectionIndex !== undefined) btn.dataset.section = String(target.sectionIndex);
-      btn.textContent = target.label;
-      this._menuEl.appendChild(btn);
+      const screen = facts.screens[target.screenIndex];
+      const step = target.kind === 'last' && screen !== undefined ? stepsForScreen(screen) : 1;
+      const a = document.createElement('a');
+      a.setAttribute('role', 'menuitem');
+      a.className = 'wd-nav-menu-item';
+      a.href = `#/${target.screenIndex + 1}/${step}`;
+      if (target.sectionIndex !== undefined) a.dataset.section = String(target.sectionIndex);
+      a.textContent = target.label;
+      this._menuEl.appendChild(a);
     }
   }
 }
