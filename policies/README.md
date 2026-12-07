@@ -111,6 +111,14 @@ verified by computation and match exactly.
   theme through frontmatter `stylesheets:` (spec §11.4). The
   default theme never loads it.
 
+- **Proposal-token dispositions (2026-12-06, issue #255):**
+  every Proposal token now carries a disposition in
+  `docs/design-policies.md` §8.1. All 23 are deferred to
+  v0.2 per Samir's answer to the Phase 4 plan's Q4. Three
+  are declared but not consumed in code (`--wd-image-min-size`,
+  `--wd-code-max-height`, `--wd-safe-area`) — v0.2 wires
+  them in or drops them.
+
 ## How the renderer consumes the tokens
 
 The renderer defines the tokens as CSS custom properties on
@@ -172,8 +180,10 @@ Before emitting variables, the layout engine MUST assert:
   column of the demo deck clears 30ch at the floor.
 - Hero dimensions respect `--wd-hero-max-width` (720px) and
   `--wd-hero-min-height` (240px – 520px).
-- Images respect `--wd-image-max-height` and are at least
-  `--wd-image-min-size` (200×120px) when displayed.
+- Images respect `--wd-image-max-height` when displayed.
+  `--wd-image-min-size` (200×120px) is declared in the JSON
+  but not enforced in code (see the generated file's header
+  and design-policies §8.1) — v0.2 wires it in or drops it.
 - Zoom stays within ±4 steps.
 
 An assertion that fails is a layout bug, not a deck error:
