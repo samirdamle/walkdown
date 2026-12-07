@@ -107,6 +107,92 @@ test.describe('help overlay (desktop)', () => {
   });
 });
 
+test.describe('simulated Safari (desktop)', () => {
+  // Safari does not move focus to a <button> on mousedown/tap,
+  // so the tap's focusout carries a null destination — and
+  // #274's focusout close hides the menu before the click
+  // fires, swallowing the navigation (issue #278, confirmed
+  // Safari-only on desktop macOS and iPhone iOS; Chrome/Edge
+  // work). Chromium moves focus to the button, so the Safari
+  // event is delivered explicitly between mousedown and
+  // mouseup; the real Safari condition is only the null
+  // destination, not the delivery path.
+  test('a null-destination focusout mid-click does not swallow a menu navigation (issue #278)', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await pill(page).click();
+    await expect(menu(page)).toBeVisible();
+
+    const item = menuItems(page).filter({ hasText: 'Themes' });
+    const box = await item.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck');
+      const active = el?.shadowRoot?.activeElement as HTMLElement | null;
+      active?.dispatchEvent(
+        new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+      );
+    });
+    // The tap is in progress and the click has not fired yet:
+    // the menu must still be open.
+    await expect(menu(page)).toBeVisible();
+    await page.mouse.up();
+
+    await expect(menu(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('74 / 85');
+    await expect(title(page)).toHaveText('Three palettes, settled');
+    await expect(page).toHaveURL(/#\/23\/1$/);
+  });
+
+  test('a null-destination focusout mid-click does not swallow a grid-tile navigation (issue #278)', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('o');
+    await expect(grid(page)).toBeVisible();
+
+    const tile = tiles(page).filter({ hasText: 'Three palettes, settled' });
+    const box = await tile.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck');
+      const active = el?.shadowRoot?.activeElement as HTMLElement | null;
+      active?.dispatchEvent(
+        new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+      );
+    });
+    await expect(grid(page)).toBeVisible();
+    await page.mouse.up();
+
+    await expect(grid(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('74 / 85');
+    await expect(title(page)).toHaveText('Three palettes, settled');
+  });
+
+  test('keyboard selection still navigates: arrows + Enter in the menu (issue #278)', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await pill(page).click();
+    await expect(menu(page)).toBeVisible();
+    expect(await shadowActiveClass(page)).toMatch(/wd-nav-menu-item/);
+
+    // Current item is "Intro"; ArrowDown moves to "How it works".
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+
+    await expect(menu(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('8 / 85');
+    await expect(title(page)).toHaveText('Bullets become panels');
+  });
+});
+
 test.describe('focusout races (desktop)', () => {
   test('Tab out of an open menu closes it and returns focus to the pill', async ({
     page,

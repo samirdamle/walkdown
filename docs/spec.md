@@ -1118,7 +1118,12 @@ through it — the way Start and End are reached on screen.
 - **Closing:** Escape closes the menu and returns focus to
   the indicator; clicking or tapping outside the deck closes
   it; focus landing outside the menu (and outside the
-  indicator) closes it; tapping the screen while the menu is
+  indicator) closes it — but a focusout with no destination
+  while a pointer is down inside the menu is the tap's own
+  focusout, not a landing outside, and does not close it
+  (issue #278: Safari fires the tap's focusout with a null
+  destination, and closing on it would hide the menu before
+  the click fires); tapping the screen while the menu is
   open only closes it (it MUST NOT also navigate); selecting
   an item closes it; any other navigation (Next, Previous,
   Home, End, a deep link) also closes it.

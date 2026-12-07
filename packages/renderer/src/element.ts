@@ -151,6 +151,23 @@ export class WalkdownDeckElement extends HTMLElement {
   /** Derived deck facts, rebuilt for each loaded deck (`facts.ts`). */
   private _facts: DeckFacts | null = null;
   private _state: WalkState = startState();
+  /**
+   * True while a pointer is pressed inside an open overlay
+   * (issue #278): Safari does not move focus to a `<button>`
+   * on mousedown/tap, so the tap's `focusout` carries a null
+   * destination — and the focusout close would hide the
+   * overlay before the click fires, swallowing the
+   * navigation. While a pointer is down inside an overlay
+   * the focusout close is suppressed; the click that follows
+   * either navigates (and closes the overlay itself) or
+   * misses, and the overlay stays up. A Tab-out has no
+   * preceding pointerdown, so it still closes. Reset on
+   * every pointerdown inside the shadow tree (inside an
+   * overlay → true, elsewhere → false) and on
+   * pointerup/pointercancel, so a lost pointerup cannot
+   * stick the suppression.
+   */
+  private _pointerDownInOverlay = false;
   private _deckUrl: string | undefined;
   private _themeOverride: Theme | null = null;
   /**
@@ -1005,6 +1022,12 @@ export class WalkdownDeckElement extends HTMLElement {
     // fires for focus moves inside the shadow DOM, and no
     // `focusin` fires at all when focus falls to `<body>`.
     this.shadow.addEventListener('focusout', this._onShadowFocusOut);
+    // The shadow root's own pointerdown/pointerup arm the #278
+    // suppression: a press inside an overlay means the
+    // focusout that follows is the tap's, not a Tab-out.
+    this.shadow.addEventListener('pointerdown', this._onShadowPointerDown);
+    this.shadow.addEventListener('pointerup', this._onShadowPointerUp);
+    this.shadow.addEventListener('pointercancel', this._onShadowPointerUp);
     document.addEventListener('visibilitychange', this._onVisibilityChange);
     this.screenEl.addEventListener('wheel', this._onWheel, { passive: true });
     window.addEventListener('hashchange', this._onHashChange);
@@ -1063,6 +1086,9 @@ export class WalkdownDeckElement extends HTMLElement {
     document.removeEventListener('pointerdown', this._onDocumentPointerDown);
     document.removeEventListener('focusin', this._onDocumentFocusIn);
     this.shadow.removeEventListener('focusout', this._onShadowFocusOut);
+    this.shadow.removeEventListener('pointerdown', this._onShadowPointerDown);
+    this.shadow.removeEventListener('pointerup', this._onShadowPointerUp);
+    this.shadow.removeEventListener('pointercancel', this._onShadowPointerUp);
     document.removeEventListener('visibilitychange', this._onVisibilityChange);
     this.screenEl.removeEventListener('wheel', this._onWheel);
     window.removeEventListener('hashchange', this._onHashChange);
@@ -1706,9 +1732,40 @@ export class WalkdownDeckElement extends HTMLElement {
   private _onShadowFocusOut = (e: Event): void => {
     const focusEvent = e as FocusEvent;
     if (focusEvent.relatedTarget === null && !this._documentHasFocus()) return;
+    // A pointer is down inside an overlay (issue #278): this
+    // focusout is the tap's own — Safari fires it with a null
+    // destination because the tap never moved focus to the
+    // button — not a Tab-out. Suppress the close and let the
+    // click land; the click either navigates (closing the
+    // overlay itself) or misses, and the overlay stays up.
+    if (this._pointerDownInOverlay) return;
     this._navMenu.handleFocusOut(focusEvent);
     this._overview.handleFocusOut(focusEvent);
     this._help.handleFocusOut(focusEvent);
+  };
+
+  /**
+   * A pointer press inside the shadow tree arms the #278
+   * suppression: a press inside an overlay means the focusout
+   * that follows is the tap's, not a Tab-out. A press anywhere
+   * else in the deck disarms it — a tap on the screen while
+   * the menu is open must still close it (it only closes).
+   * The listener sits on the shadow root (inside the tree),
+   * so `e.target` is the real element, not the retargeted
+   * host the document-level listener sees.
+   */
+  private _onShadowPointerDown = (e: Event): void => {
+    const target = (e as PointerEvent).target as Node | null;
+    this._pointerDownInOverlay =
+      target !== null &&
+      (this.navMenuEl.contains(target) ||
+        this.overviewEl.contains(target) ||
+        this.helpEl.contains(target));
+  };
+
+  /** The press is over: the #278 suppression ends (the click, if any, follows now). */
+  private _onShadowPointerUp = (): void => {
+    this._pointerDownInOverlay = false;
   };
 
   /**
