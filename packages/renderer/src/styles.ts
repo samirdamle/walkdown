@@ -54,7 +54,9 @@ import {
   STACK_SCALE_STEP,
   STACK_SHADE_STEP,
   STACK_VISIBLE_BEHIND,
+  THEMES,
   THEME_SCHEMES,
+  themeClassName,
   themeVars,
 } from '@walkdown/core';
 import type { Theme } from '@walkdown/core';
@@ -103,6 +105,48 @@ export function themeVarsCss(theme: Theme): string {
     .map(([name, value]) => `  --_${name.slice(2)}: var(${name}, ${value});`)
     .join('\n');
   return `/* Theme defaults for "${theme}" — generated from themeVars(); the renderer replaces this layer on a theme change. */\n.wd-deck, .wd-deck * {\n${aliases}\n}\n.wd-deck {\n  color-scheme: ${THEME_SCHEMES[theme]};\n}`;
+}
+
+/**
+ * Built-in per-screen theme classes (spec §11.3, issue #316):
+ * one generated rule per theme, in THEMES order, setting the
+ * full public theme-variable set on the screen element plus
+ * direct background, color, font-family, and color-scheme.
+ * The values come from themeVars() — the same map the central
+ * theme layer is generated from — so a pinned screen cannot
+ * drift from the theme it names. The public vars set on the
+ * screen are inherited by its subtree, where the theme-layer
+ * aliases re-resolve from them, so panels, title, label, and
+ * links follow the pinned theme under every central theme;
+ * chrome outside the screen keeps the central theme (the one
+ * exception is the scroll cue, which sits on the deck
+ * background synced to the screen, issue #159, so it takes
+ * the pinned muted for legibility, like the .dark cue rule).
+ * Deck CSS is injected after this stylesheet, so an author
+ * rule of equal specificity (for example the same selector)
+ * overrides a pinned screen deliberately. When a screen
+ * carries several theme classes, the rule latest in THEMES
+ * order wins — screenThemeFromClasses mirrors that order for
+ * the font-fit.
+ */
+export function screenThemeCss(): string {
+  return THEMES.map((theme) => {
+    const vars = Object.entries(themeVars(theme))
+      .map(([name, value]) => `  ${name}: ${value};`)
+      .join('\n');
+    const cls = themeClassName(theme);
+    return [
+      `.wd-screen.${cls} {`,
+      '  background: var(--_wd-color-bg);',
+      '  color: var(--_wd-color-ink);',
+      '  font-family: var(--_wd-font-family-body);',
+      `  color-scheme: ${THEME_SCHEMES[theme]};`,
+      vars,
+      '}',
+      `.wd-screen.${cls} .wd-section-label { color: var(--_wd-color-muted); }`,
+      `.wd-screen.${cls} ~ .wd-controls .wd-scroll-cue { color: ${COLORS[theme].muted}; }`,
+    ].join('\n');
+  }).join('\n');
 }
 
 export const DEFAULT_CSS = `
@@ -1270,4 +1314,8 @@ export const DEFAULT_CSS = `
 .wd-deck--empty .wd-jump {
   display: none;
 }
+
+/* Built-in per-screen theme classes (issue #316): generated
+   by screenThemeCss() from themeVars(), in THEMES order. */
+${screenThemeCss()}
 `;
