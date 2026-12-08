@@ -1047,7 +1047,7 @@ export const DEFAULT_CSS = `
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: var(--wd-space);
 }
-/* Tiles are native buttons and finger targets, not captions:
+/* Tiles are real links and finger targets, not captions:
    the title reads at clamp(1rem, 1.2vw + 0.625rem, 1.25rem)
    — the menu's item size — and a tile is at least 6rem tall,
    so a title reads at a glance. The number and Section are
@@ -1062,6 +1062,9 @@ export const DEFAULT_CSS = `
   text-align: left;
   font-family: var(--_wd-font-family-body);
   color: var(--_wd-color-ink);
+  /* Tiles are anchors now (issue #290): no underline, no
+     visited colour — they read as tiles, not links. */
+  text-decoration: none;
   background: var(--_wd-color-panel);
   border: 1px solid var(--_wd-color-border);
   border-radius: var(--wd-radius-panel);

@@ -1417,10 +1417,18 @@ to a screen visually — so the grid is the visual jump.
   it (`O` toggles it too). While the grid is open, the
   deck's navigation keys belong to the grid (the menu's
   pattern, §6.6): arrows move the tile selection, Enter
-  jumps, Home / End jump to the first / last tile,
-  PageUp / PageDown move one visible page, Space jumps
-  like Enter. The deck underneath does not move — an arrow
-  while the grid is open never navigates the deck.
+  activates the focused tile natively (the browser follows
+  its anchor), Home / End jump to the first / last tile,
+  PageUp / PageDown move one visible page, Space activates
+  the selected tile (Space does not natively activate a
+  link). Enter or Space with focus outside the grid jump to
+  the selected tile the same way. The deck underneath does
+  not move — an arrow while the grid is open never navigates
+  the deck. Each tile is a real anchor to the deck's deep
+  link (§1.4) — `#/N/1` for the first step of a screen —
+  and carries NO handler of any kind (issue #290).
+  Navigation is the browser's native anchor activation plus
+  the deck's hash router; the grid never navigates by code.
 - **Tile content:** title tiles, not live mini-renders. Each
   tile shows the screen number, the screen title, and the
   Section label. A screen without a title takes its first
@@ -1441,10 +1449,26 @@ to a screen visually — so the grid is the visual jump.
 - **Focus:** opening moves focus into the grid, onto the
   current screen's tile; closing returns focus to the
   screen region. Escape closes and returns focus. Tab
-  leaves the grid, and the grid closes as focus lands
-  outside it (the menu's rule, §6.6). A click on a tile
-  jumps; a click anywhere that is not a tile (the
-  backdrop) closes the grid without jumping.
+  pressed inside the grid closes it WITHOUT moving focus,
+  so Tab's default moves focus on naturally (the menu's
+  rule, §6.6). A click on a tile jumps; a click anywhere
+  that is not a tile (the backdrop) closes the grid without
+  jumping.
+- **Closing:** the grid closes on exactly these, and on
+  nothing else. A click anywhere inside the dialog closes
+  it (one grid-level listener — a tile click's anchor
+  activation runs regardless, because the click was already
+  generated before the grid hid; a backdrop click just
+  closes it). A hash change closes it (navigation
+  happened). Escape closes it and returns focus to the
+  screen region. Tab pressed inside it closes it WITHOUT
+  moving focus (see Focus above). `O` toggles it shut.
+  There is NO focus-based close for the grid — no focusout
+  close, no focusin close (issue #290): a tap's blur, with
+  any destination or none, can never hide the grid before
+  the click, because nothing is listening for it. The
+  dialog covers the deck, so every click while it is open
+  lands inside it — tile or backdrop.
 - **Keyboard model (spatial):** the grid is a 2D spatial
   widget, so the keys move by visual position —
   Left / Right stay inside the visual row (they do NOT
@@ -1487,8 +1511,8 @@ to a screen visually — so the grid is the visual jump.
   initial focus lands on the current tile, Escape closes
   it, focus returns on close, a backdrop click closes it,
   and the container carries `overscroll-behavior: contain`
-  (the dialog guide's applicable rules). Tiles are native
-  `<button>`s with roving tabindex; the current screen's
+  (the dialog guide's applicable rules). Tiles are real
+  `<a>` anchors with roving tabindex; the current screen's
   tile carries `aria-current="true"` and a background
   highlight (the menu's current-item treatment, §6.6).
   There is NO `role="grid"`: no honest row structure
@@ -1499,10 +1523,11 @@ to a screen visually — so the grid is the visual jump.
   custom overlays was checked and deliberately not
   applied: the component cannot inert the host page, and
   making the deck inert would blur focus out of it and
-  risk breaking the keyboard jump path; focusout-close (on the
-  shadow root, issue #268) is the containment. (The menu
-  does not use it — issue #287: it has no focus-based
-  close at all.)
+  risk breaking the keyboard jump path; there is no
+  focusout-close for the grid (issue #290) — the
+  containment is Tab, Escape, a click, or a hash change.
+  (The menu does not use it either — issue #287: it has
+  no focus-based close at all.)
 - **Shortcut help:** `O` is documented here and in §6.1;
   the shortcut table (§6.12) lists it.
 
@@ -1627,7 +1652,7 @@ answers `?` with a static list of every shortcut (issue
   there is no close element to focus); closing returns focus
   to the screen region (the menu's focus pattern, §6.6). Tab
   leaving the overlay closes it via focusout on the shadow root
-  (the overview's containment pattern, §6.10, issue #268): the overlay owns the focus
+  (issue #268): the overlay owns the focus
   while open, so focus moving anywhere outside it — another
   deck element or outside the deck — closes it. A click
   anywhere on the overlay closes it: the list is static text,
@@ -1664,9 +1689,9 @@ answers `?` with a static list of every shortcut (issue
   component cannot inert the host page, and making the deck
   inert would blur focus out of it and risk breaking the
   keyboard un-help path; focusout-close (on the shadow root,
-  issue #268) is the containment,
-  as for the overview (§6.10). (The menu does not use it —
-  issue #287: it has no focus-based close at all.) The
+  issue #268) is the containment. (Neither the menu —
+  issue #287 — nor the overview — issue #290 — uses it:
+  neither has a focus-based close at all.) The
   `role="status"` live region of the jump pill (§6.11) is
   untouched: a pending number is cleared when the help
   opens, so the two never speak at once.
