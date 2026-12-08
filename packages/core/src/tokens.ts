@@ -21,6 +21,7 @@ import {
   FONT_FAMILY_CODE,
   FONT_FAMILY_TITLE_BY_THEME,
   PANEL_BORDER_WIDTHS,
+  THEMES,
 } from './tokens.generated.js';
 import type { Theme } from './types.js';
 
@@ -48,4 +49,33 @@ export function themeVars(theme: Theme): Record<string, string> {
     '--wd-color-accent': c.accent,
     '--wd-color-thumb': c.thumb,
   };
+}
+
+/**
+ * Built-in per-screen theme class for a theme (spec §11.3,
+ * issue #316): a screen carrying `wd-theme--ocean` keeps the
+ * ocean theme whatever the deck's central theme is. The class
+ * rides the existing `class:` marker mechanism — no new
+ * grammar — and the renderer generates its rule from
+ * `themeVars()`, so a pinned screen can never drift from the
+ * central theme of the same name.
+ */
+export function themeClassName(theme: Theme): string {
+  return `wd-theme--${theme}`;
+}
+
+/**
+ * The theme a screen pins with a built-in theme class, if any.
+ * When a screen carries several theme classes, the one latest
+ * in THEMES order wins — that is the order the renderer emits
+ * the generated rules, so the last matching rule in the
+ * stylesheet is the one that paints, and this helper (which
+ * the font-fit reads) must agree with the paint.
+ */
+export function screenThemeFromClasses(classNames: readonly string[]): Theme | undefined {
+  let found: Theme | undefined;
+  for (const theme of THEMES) {
+    if (classNames.includes(themeClassName(theme))) found = theme;
+  }
+  return found;
 }
