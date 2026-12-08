@@ -453,6 +453,43 @@ describe('<walkdown-deck> with the sample deck', () => {
     expect(screenEl(el).classList.contains('dark')).toBe(false);
   });
 
+  it('pinned theme screens fit type at the pinned theme font metrics (issue #316)', () => {
+    const body = Array.from({ length: 36 }, () => 'word').join(' ');
+    const deck = (theme: string, cls?: string) =>
+      `---\ntheme: ${theme}\n---\n\n${cls === undefined ? '' : `<!-- reveal: step; class: ${cls} -->\n\n`}# T\n\n- ${body}\n\n- ${body}\n\n- ${body}\n`;
+    const fitted = (theme: string, cls?: string) => {
+      const el = createDeck(deck(theme, cls));
+      return parseFloat(varOf(el, '--wd-font-body'));
+    };
+    const ocean = fitted('ocean');
+    const terracotta = fitted('terracotta');
+    // Monospace metrics fit smaller than proportional ones.
+    expect(terracotta).toBeLessThan(ocean);
+    // A terracotta-pinned screen in an ocean deck fits exactly
+    // like a central-terracotta screen, not like ocean.
+    expect(fitted('ocean', 'wd-theme--terracotta')).toBe(terracotta);
+    // An ocean-pinned screen in a terracotta deck is not
+    // over-shrunk by mono metrics.
+    expect(fitted('terracotta', 'wd-theme--ocean')).toBe(ocean);
+    // The class lands on the screen element; the central theme
+    // layer is untouched by the pin.
+    const el = createDeck(deck('ocean', 'wd-theme--terracotta'));
+    expect(screenEl(el).classList.contains('wd-theme--terracotta')).toBe(true);
+    expect(themeVarOf(el, '--wd-color-bg')).toBe('#A9DCD8');
+  });
+
+  it('author CSS can override a pinned screen: deck layer loads after renderer defaults (issue #316)', () => {
+    const md =
+      '---\ntheme: ocean\n---\n\n<!-- reveal: step; class: wd-theme--rose -->\n\n# T\n\n- One.\n\n```css\n.wd-screen.wd-theme--rose { --wd-color-panel: #123456; }\n```\n';
+    const el = createDeck(md);
+    const styles = [...(el.shadowRoot?.querySelectorAll('style') as NodeListOf<HTMLStyleElement>)];
+    const ids = styles.map((st) => st.id);
+    expect(ids.indexOf('wd-inline')).toBeGreaterThan(ids.indexOf('wd-default'));
+    const inline = styles.find((st) => st.id === 'wd-inline')?.textContent ?? '';
+    expect(inline).toContain('.wd-screen.wd-theme--rose');
+    expect(inline).toContain('--wd-color-panel: #123456');
+  });
+
   it('the hero panel holds a bold h2 Walkdown above its line, in one panel', () => {
     const el = createDeck(SAMPLE_DECK);
     const panel = panels(el)[0] as HTMLElement;
@@ -1907,7 +1944,9 @@ describe('navigation menu (§6.6)', () => {
     // the amber accent out of the tint; they are retired now
     // the accent IS the ocean green.)
     expect(DEFAULT_CSS).toContain('background: color-mix(in srgb, var(--_wd-color-accent) 20%, var(--_wd-color-panel));');
-    expect(DEFAULT_CSS).not.toContain('#2E7D6B');
+    // The light accent literal appears once, in the generated
+    // wd-theme--light rule (issue #316) — never in the tint.
+    expect(DEFAULT_CSS.split('#2E7D6B').length - 1).toBe(1);
     // No border or radius in the item rules themselves (a global
     // assertion cannot be used: border-radius appears on other
     // elements, and the item keeps its `border: none` reset).

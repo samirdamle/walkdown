@@ -58,6 +58,7 @@ import {
   jumpToScreen,
   nextState,
   parseDeck,
+  screenThemeFromClasses,
   prevState,
   startState,
   stateFromHash,
@@ -1217,8 +1218,16 @@ export class WalkdownDeckElement extends HTMLElement {
     // picks a size that clips. The measurement pass
     // (_fitMeasuredFont) still shrinks any residual overflow
     // as the backstop; the estimator landing right first time
-    // is what keeps it from having to.
-    this._layout.applyLayout(this._facts, this._state, themeAvgCharWidthEm(this.theme));
+    // is what keeps it from having to. A screen pinning a
+    // built-in theme class (issue #316) renders in that
+    // theme's font, so its fit reads the pinned theme: a
+    // terracotta screen in an ocean deck fits at mono metrics,
+    // and an ocean screen in a terracotta deck is not
+    // over-shrunk by them.
+    const screen = this._facts.screen(this._state.screenIndex);
+    const effectiveTheme =
+      (screen === undefined ? undefined : screenThemeFromClasses(screen.classNames)) ?? this.theme;
+    this._layout.applyLayout(this._facts, this._state, themeAvgCharWidthEm(effectiveTheme));
   }
 
   private _updateScrollCue(): void {

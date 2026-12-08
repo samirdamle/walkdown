@@ -160,6 +160,7 @@ Every class the renderer assigns, grouped. All are `wd-` prefixed; that prefix i
 | --- | --- | --- |
 | `.wd-screen` | The current screen | Your `class:` and your Section's classes land here too |
 | `.wd-screen--hero` | Screen (state) | Single-panel screen (a hero); title/panel box centred |
+| `.wd-theme--light` / `--dark` / `--ocean` / `--rose` / `--terracotta` | Screen (author-applied) | Pin that built-in theme to the screen, whatever the central theme is (§5) |
 | `.wd-screen-enter--forward` / `--backward` | Screen (state) | Screen enter animation, by direction |
 | `.wd-section-label` | Label | The Section name on the screen |
 | `.wd-title` | Heading | The screen title |
@@ -223,7 +224,8 @@ With JavaScript off, the deck renders as a linear document with `wd-static-` cla
 - **`class:`** on a Section marker is carried by every screen in the Section; on a screen marker, by that screen; on a panel, by that panel only. **`panel-class:`** on a screen marker lands on every panel of the screen. Order: Section classes, then screen class; `panel-class:` first, then the panel's own class.
 - **Backgrounds:** a screen marker's `background:` paints a colour or an image behind the panels (`background: #0B2545`, `background: ./images/cover.svg`). Under a dark-scheme theme, a hero screen's *image* background is not painted (it would fight the light ink); colour backgrounds always paint, and image backgrounds on non-hero screens always paint.
 - **Hero screens** are single-panel screens: they carry `.wd-screen--hero` automatically and centre the title/panel box. You do not opt in with a class — a one-panel screen *is* a hero. (The demo deck's `.hero` is an author class for its cover alignment, unrelated to the renderer's hero state.)
-- **Per-screen themes:** set theme variables on the screen class (`.wd-screen.showcase { --wd-color-panel: …; }`) and the screen subtree follows. The deck background lives on `.wd-deck`, not the screen, so a screen that wants its own background needs a direct `background:` rule as well — see the demo deck's showcase screen.
+- **Per-screen themes, built-in:** put a theme class on the screen — `<!-- reveal: step; class: wd-theme--ocean -->` — and that screen keeps the ocean theme (colours, fonts, panel border width, `color-scheme`) whatever the deck's central theme is. All five exist: `wd-theme--light`, `wd-theme--dark`, `wd-theme--ocean`, `wd-theme--rose`, `wd-theme--terracotta`. Chrome outside the screen stays on the central theme. Your own CSS can still override a pinned screen with an equal-specificity rule (`.wd-screen.wd-theme--ocean { --wd-color-panel: …; }`) — deck CSS loads after the renderer defaults. If a screen carries several theme classes, the one latest in theme order (light, dark, ocean, rose, terracotta) wins. Font fitting follows the pinned theme too, so a terracotta screen in an ocean deck fits at monospace metrics. The demo deck's Ocean/Rose/Terracotta screens are pinned this way.
+- **Per-screen themes, custom:** set theme variables on your own screen class (`.wd-screen.showcase { --wd-color-panel: …; }`) and the screen subtree follows. The deck background lives on `.wd-deck`, not the screen, so a screen that wants its own background needs a direct `background:` rule as well — see the demo deck's showcase screen.
 
 ## 6. Beyond the theme: design tokens
 

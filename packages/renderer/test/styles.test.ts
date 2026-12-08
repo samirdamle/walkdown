@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { COLORS, HEADING_FONT_FACTORS, HERO_FONT_FACTOR, SHADOW_BLUR_MAX_PX, SHADOW_BLUR_MIN_PX, SHADOW_BLUR_PX, SHADOW_BLUR_VW, VIDEO_ASPECT_RATIO, bottomReservePx, computeLayout, controlsHeightFallbackPx, controlSizePx, longestHeadingWordLength, longestWordLength, NAV_MENU_MAX_HEIGHT_CSS, parseDeck, SPACE_MIN_PX, themeVars } from '@walkdown/core';
+import { COLORS, HEADING_FONT_FACTORS, HERO_FONT_FACTOR, SHADOW_BLUR_MAX_PX, SHADOW_BLUR_MIN_PX, SHADOW_BLUR_PX, SHADOW_BLUR_VW, VIDEO_ASPECT_RATIO, bottomReservePx, computeLayout, controlsHeightFallbackPx, controlSizePx, longestHeadingWordLength, longestWordLength, NAV_MENU_MAX_HEIGHT_CSS, parseDeck, SPACE_MIN_PX, THEMES, THEME_SCHEMES, themeClassName, themeVars } from '@walkdown/core';
 import type { Theme } from '@walkdown/core';
-import { DEFAULT_CSS, themeVarsCss } from '../src/styles.js';
+import { DEFAULT_CSS, screenThemeCss, themeVarsCss } from '../src/styles.js';
 
 /**
  * The three values in the stylesheet that come from the tokens,
@@ -141,12 +141,13 @@ describe('dark-screen chrome (issue #74)', () => {
     );
     // No second, hand-written copy of either value may hide in the CSS:
     // the token is the one source, here and in themeVars(). The muted
-    // appears twice, not once: this rule and the dark-panel alias
-    // redefinition below (issue #111) — both interpolate the token.
-    // The dark background appears nowhere now: its only use was the
-    // cue's fade gradient, retired with the strip.
-    expect(DEFAULT_CSS.split('#A9A9A0').length - 1).toBe(2);
-    expect(DEFAULT_CSS.split('#18181C').length - 1).toBe(0);
+    // appears four times: this rule, the dark-panel alias
+    // redefinition below (issue #111), and the generated
+    // wd-theme--dark rule's variable plus its cue rule (issue
+    // #316) — all interpolate the token. The dark background
+    // appears once, in that generated rule.
+    expect(DEFAULT_CSS.split('#A9A9A0').length - 1).toBe(4);
+    expect(DEFAULT_CSS.split('#18181C').length - 1).toBe(1);
   });
 
   it('the light chrome is untouched: the base cue uses the light muted like the pill', () => {
@@ -244,14 +245,15 @@ describe('dark-screen panels (issue #111)', () => {
     expect(panel![0]).toContain('border: var(--_wd-panel-border-width) solid var(--_wd-color-border);');
     expect(panel![0]).not.toContain('#202024');
     // No second, hand-written copy of any dark value: each
-    // appears exactly once in the CSS — in the alias block —
-    // except the muted, which F3 already uses for the label
-    // and cue (see the updated count there).
-    expect(DEFAULT_CSS.split('#202024').length - 1).toBe(1);
-    expect(DEFAULT_CSS.split('#F5F5F0').length - 1).toBe(1);
-    expect(DEFAULT_CSS.split('#2E2E33').length - 1).toBe(1);
-    expect(DEFAULT_CSS.split('#7FC8B8').length - 1).toBe(1);
-    expect(DEFAULT_CSS.split('#A9A9A0').length - 1).toBe(2);
+    // appears twice in the CSS — in the alias block and in
+    // the generated wd-theme--dark rule (issue #316) — except
+    // the muted, which F3 already uses for the label and cue
+    // and the generated cue rule repeats (see counts there).
+    expect(DEFAULT_CSS.split('#202024').length - 1).toBe(2);
+    expect(DEFAULT_CSS.split('#F5F5F0').length - 1).toBe(2);
+    expect(DEFAULT_CSS.split('#2E2E33').length - 1).toBe(2);
+    expect(DEFAULT_CSS.split('#7FC8B8').length - 1).toBe(2);
+    expect(DEFAULT_CSS.split('#A9A9A0').length - 1).toBe(4);
     // The bottom controls are untouched — except the cue: no
     // dark-screen rule reaches the chevron buttons or the pill
     // (they sit on light circles / a light chip, and are already
@@ -544,9 +546,11 @@ describe('scrollbar thumb contrast (issue #80)', () => {
     expect(DEFAULT_CSS).toContain('scrollbar-color: var(--_wd-color-thumb) transparent;');
     expect(DEFAULT_CSS).not.toContain('scrollbar-color: var(--_wd-color-border)');
     // No second, hand-written copy of the value may hide in the
-    // CSS: the token is the one source (the one literal is the
-    // comment on the rule itself).
-    expect(DEFAULT_CSS.split('#7A7A7A').length - 1).toBe(1);
+    // CSS: the token is the one source. Five literals: the
+    // comment on the rule itself plus the generated theme-class
+    // rules for the four themes whose thumb is this grey
+    // (issue #316; ocean's thumb differs).
+    expect(DEFAULT_CSS.split('#7A7A7A').length - 1).toBe(5);
     // The theme layer carries the thumb var with the token value
     // as fallback, so a deck override wins without !important.
     expect(themeVars('light')['--wd-color-thumb']).toBe('#7A7A7A');
@@ -1184,5 +1188,46 @@ describe('jump by number (§6.11, issue #172)', () => {
     expect(DEFAULT_CSS).toContain('.wd-jump[hidden] { display: none; }');
     // An empty deck hides it with the rest of the chrome.
     expect(DEFAULT_CSS).toContain('.wd-deck--empty .wd-jump {');
+  });
+});
+
+describe('built-in per-screen theme classes (issue #316)', () => {
+  it('generates one rule per theme carrying exactly themeVars() values — no hand-copied palette', () => {
+    const css = screenThemeCss();
+    for (const theme of THEMES) {
+      const selector = `.wd-screen.${themeClassName(theme)} {`;
+      const start = css.indexOf(selector);
+      expect(start, `${theme} rule exists`).toBeGreaterThanOrEqual(0);
+      const block = css.slice(start, css.indexOf('}', start));
+      for (const [name, value] of Object.entries(themeVars(theme))) {
+        expect(block, `${theme} ${name}`).toContain(`${name}: ${value};`);
+      }
+      // Direct paint: the deck background lives on .wd-deck, so
+      // the screen needs its own background/color/font/scheme.
+      expect(block).toContain('background: var(--_wd-color-bg);');
+      expect(block).toContain('color: var(--_wd-color-ink);');
+      expect(block).toContain('font-family: var(--_wd-font-family-body);');
+      expect(block).toContain(`color-scheme: ${THEME_SCHEMES[theme]};`);
+      // Label and scroll cue follow the pinned muted.
+      expect(css).toContain(
+        `.wd-screen.${themeClassName(theme)} .wd-section-label { color: var(--_wd-color-muted); }`,
+      );
+      expect(css).toContain(
+        `.wd-screen.${themeClassName(theme)} ~ .wd-controls .wd-scroll-cue { color: ${COLORS[theme].muted}; }`,
+      );
+    }
+  });
+
+  it('emits rules in THEMES order so the latest theme class wins, and ships inside DEFAULT_CSS once', () => {
+    const css = screenThemeCss();
+    const positions = THEMES.map((theme) => css.indexOf(`.wd-screen.${themeClassName(theme)} {`));
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(DEFAULT_CSS.split(css).length - 1).toBe(1);
+  });
+
+  it('legacy .dark rules remain alongside the theme classes', () => {
+    expect(DEFAULT_CSS).toContain('.wd-screen.dark .wd-panel,');
+    expect(DEFAULT_CSS).toContain(`--_wd-color-panel: var(--wd-color-panel, ${COLORS.dark.panel});`);
+    expect(DEFAULT_CSS).toContain('.wd-screen.dark ~ .wd-controls .wd-scroll-cue');
   });
 });

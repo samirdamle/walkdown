@@ -211,8 +211,10 @@ stylesheets:
   applies) and MUST NOT be an error (§3.3). A theme composes
   with `class:` overrides (§11.3): a class still wins over the
   theme for its screen — `class: dark` always means the dark
-  palette, whatever the deck theme is. There is no
-  theme-switcher UI in v0.1: the theme is frontmatter-only.
+  palette, whatever the deck theme is, and the built-in
+  per-screen theme classes (§11.3) pin a whole theme to a
+  screen. There is no theme-switcher UI in v0.1: the central
+  theme is frontmatter-only.
 
 - `columns` is the deck-level column maximum (§4.2, §7.2): the
   largest column count the layout may use, 1–4. It is a
@@ -2407,6 +2409,28 @@ error.
   that panel's element — the screen's `panel-class:` first,
   the panel's own after — and on no other panel. A class on
   one panel MUST NOT change its neighbours.
+- Built-in per-screen theme classes (issue #316): a screen
+  carrying `wd-theme--light`, `wd-theme--dark`,
+  `wd-theme--ocean`, `wd-theme--rose`, or
+  `wd-theme--terracotta` (via `class:` on the screen or its
+  Section) renders in that theme — background, panel, ink,
+  muted, border, accent, thumb, font stacks, panel border
+  width, and `color-scheme` — whatever the deck's central
+  theme is. The renderer MUST generate these rules from the
+  same theme token values as the central theme, never a
+  hand-copied palette. Chrome outside the screen (controls,
+  progress, overlays) stays on the central theme; the scroll
+  cue takes the pinned theme's muted because it sits on the
+  deck background synced to the screen. Deck CSS (layers
+  2–3) MUST still be able to override a pinned screen: an
+  author rule of equal specificity in a later layer wins.
+  If a screen carries several theme classes, the one latest
+  in theme order (light, dark, ocean, rose, terracotta)
+  wins. The font-fit (§7.2) MUST read the pinned theme's
+  font metrics: a terracotta screen in a proportional deck
+  fits at monospace metrics, and a proportional pinned
+  screen in a terracotta deck is not over-shrunk by them.
+  The legacy `dark` class keeps its existing behaviour.
 
 ### 11.4 External stylesheet — loading
 

@@ -84,6 +84,8 @@ export type {
 } from './variables.js';
 export {
   themeVars,
+  themeClassName,
+  screenThemeFromClasses,
   COLORS,
   THEMES,
   THEME_SCHEMES,

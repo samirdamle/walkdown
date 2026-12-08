@@ -271,9 +271,11 @@ Embed a local video file with:
 
 - `light` and `dark` are settled — the palettes this deck has used since November.
 - `ocean`, `rose` and `terracotta` are settled as of 2026-12-05: a light ocean (from Samir's photo), a light rose, a dark terracotta — and future updates may change them.
-- Preview them live: [ocean](?theme=ocean#/23/1), [rose](?theme=rose#/23/1), [terracotta](?theme=terracotta#/23/1) — one tap each, the whole deck re-paints in that palette, and each preview lands back here on this section (the cover keeps its own background under light themes; under a dark theme it goes dark with the deck).
+- Preview them live: [ocean](?theme=ocean#/23/1), [rose](?theme=rose#/23/1), [terracotta](?theme=terracotta#/23/1) — one tap each changes the deck's central theme, and each preview lands back here on this section. The next three screens are pinned to their own palettes with `wd-theme--ocean`, `wd-theme--rose`, and `wd-theme--terracotta` classes, so they keep their themes whatever the central theme is (the cover keeps its own background under light themes; under a dark theme it goes dark with the deck).
 
 ---
+
+<!-- reveal: step; class: wd-theme--ocean -->
 
 # Ocean
 
@@ -283,6 +285,8 @@ Embed a local video file with:
 
 ---
 
+<!-- reveal: step; class: wd-theme--rose -->
+
 # Rose
 
 - Background `#FCEEF1`, panels `#FFFFFF`, ink `#6E2440` — a light pink background with a dark rose font.
@@ -290,6 +294,8 @@ Embed a local video file with:
 - Contrast on the background: ink 9.4:1, accent 6.1:1, muted 5.0:1 — all AA. [Preview rose](?theme=rose#/23/1).
 
 ---
+
+<!-- reveal: step; class: wd-theme--terracotta -->
 
 # Terracotta
 
@@ -318,6 +324,21 @@ Embed a local video file with:
 :host(:not([theme="terracotta"])) .wd-deck {
   --wd-font-family-body: 'Open Sans', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
   --wd-font-family-title: 'Open Sans', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+}
+
+/* The pinned Ocean and Rose screens (issue #316) keep this
+   deck's Open Sans voice even under a central terracotta
+   theme, where the rule above is scoped off and the built-in
+   theme class would otherwise give them the Inter stack.
+   Equal specificity, later layer: this deck rule wins over
+   the renderer's generated theme-class rule. The pinned
+   Terracotta screen needs no rule here: its theme class sets
+   the monospace stack on the screen itself, which beats the
+   Open Sans value inherited from .wd-deck above. */
+.wd-screen.wd-theme--ocean,
+.wd-screen.wd-theme--rose {
+  --wd-font-family-body: 'Open Sans', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --wd-font-family-title: 'Open Sans', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 .hero {

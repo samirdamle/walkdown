@@ -80,7 +80,7 @@ import {
   ZOOM_STEP,
 } from '../src/tokens.generated.js';
 import { generateTokens, loadTokens, parseFormula } from '../../../scripts/generate-tokens.mjs';
-import { themeVars } from '../src/tokens.js';
+import { screenThemeFromClasses, themeClassName, themeVars } from '../src/tokens.js';
 
 const GENERATED_PATH = new URL('../src/tokens.generated.ts', import.meta.url);
 const SECTION_8_PATH = new URL('../../../docs/design-policies.md', import.meta.url);
@@ -413,5 +413,38 @@ describe('one token source', () => {
     const oceanVars = themeVars('ocean');
     expect(oceanVars['--wd-font-family-body']).toBe(inter);
     expect(oceanVars['--wd-panel-border-width']).toBe('1px');
+  });
+});
+
+describe('built-in per-screen theme classes (issue #316)', () => {
+  it('names one class per theme, in the wd-theme-- namespace', () => {
+    expect(THEMES.map(themeClassName)).toEqual([
+      'wd-theme--light',
+      'wd-theme--dark',
+      'wd-theme--ocean',
+      'wd-theme--rose',
+      'wd-theme--terracotta',
+    ]);
+  });
+
+  it('reads the pinned theme from a screen class list', () => {
+    for (const theme of THEMES) {
+      expect(screenThemeFromClasses([themeClassName(theme)])).toBe(theme);
+      expect(screenThemeFromClasses(['hero', themeClassName(theme), 'custom'])).toBe(theme);
+    }
+  });
+
+  it('no theme class means no pin — legacy dark and author classes do not pin', () => {
+    expect(screenThemeFromClasses([])).toBeUndefined();
+    expect(screenThemeFromClasses(['dark'])).toBeUndefined();
+    expect(screenThemeFromClasses(['showcase', 'wd-panel--current'])).toBeUndefined();
+    expect(screenThemeFromClasses(['wd-theme--unknown'])).toBeUndefined();
+    expect(screenThemeFromClasses(['wd-theme--oceanx'])).toBeUndefined();
+  });
+
+  it('several theme classes: latest in THEMES order wins, matching generated CSS order', () => {
+    expect(screenThemeFromClasses(['wd-theme--terracotta', 'wd-theme--ocean'])).toBe('terracotta');
+    expect(screenThemeFromClasses(['wd-theme--ocean', 'wd-theme--terracotta'])).toBe('terracotta');
+    expect(screenThemeFromClasses(['wd-theme--rose', 'wd-theme--light', 'wd-theme--dark'])).toBe('rose');
   });
 });

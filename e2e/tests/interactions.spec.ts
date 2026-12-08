@@ -562,3 +562,79 @@ async function focusedTileNumber(page: import('@playwright/test').Page): Promise
     return active?.querySelector('.wd-overview-tile-number')?.textContent ?? null;
   });
 }
+
+test.describe('pinned theme screens (issue #316)', () => {
+  const rgb = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+  };
+  const palettes = {
+    light: { bg: '#FAFAF7', panel: '#FFFFFF', ink: '#1B1B18', muted: '#5C5C57', border: '#E5E5DF', accent: '#2E7D6B' },
+    dark: { bg: '#18181C', panel: '#202024', ink: '#F5F5F0', muted: '#A9A9A0', border: '#2E2E33', accent: '#7FC8B8' },
+    ocean: { bg: '#A9DCD8', panel: '#FBF8F0', ink: '#003B52', muted: '#2F565E', border: '#8CCBC5', accent: '#005A7A' },
+    rose: { bg: '#FCEEF1', panel: '#FFFFFF', ink: '#6E2440', muted: '#8A5A6B', border: '#A8576F', accent: '#A62B4F' },
+    terracotta: { bg: '#3A2413', panel: '#4A2C16', ink: '#FFF3E0', muted: '#D8BFA6', border: '#6B4A2E', accent: '#E8A06B' },
+  } as const;
+  const pinned = [
+    { screen: 24, name: 'Ocean', theme: 'ocean', scheme: 'light', borderWidth: '1px', font: 'Open Sans' },
+    { screen: 25, name: 'Rose', theme: 'rose', scheme: 'light', borderWidth: '2px', font: 'Open Sans' },
+    { screen: 26, name: 'Terracotta', theme: 'terracotta', scheme: 'dark', borderWidth: '1px', font: 'monospace' },
+  ] as const;
+
+  for (const central of Object.keys(palettes) as Array<keyof typeof palettes>) {
+    test(`Ocean/Rose/Terracotta screens keep their themes under central ${central}`, async ({ page }) => {
+      await page.goto(`./?theme=${central}#/23/1`);
+      await expect(pill(page)).toHaveText('23 / 26');
+      await expect(title(page)).toHaveText('Three palettes, settled');
+      // Non-pinned screen: deck background follows the central theme.
+      const deckBg = await page.evaluate(() => {
+        const root = document.querySelector('walkdown-deck')?.shadowRoot;
+        return getComputedStyle(root?.querySelector('.wd-deck') as Element).backgroundColor;
+      });
+      expect(deckBg).toBe(rgb(palettes[central].bg));
+
+      for (const pin of pinned) {
+        await page.evaluate((hash) => { window.location.hash = hash; }, `#/${pin.screen}/1`);
+        await expect(title(page)).toHaveText(pin.name);
+        const got = await page.evaluate(() => {
+          const root = document.querySelector('walkdown-deck')?.shadowRoot as ShadowRoot;
+          const cs = (sel: string) => getComputedStyle(root.querySelector(sel) as Element);
+          const screenCs = cs('.wd-screen');
+          const panelCs = cs('.wd-panel');
+          return {
+            screenClass: (root.querySelector('.wd-screen') as Element).className,
+            screenBg: screenCs.backgroundColor,
+            screenColor: screenCs.color,
+            screenFont: screenCs.fontFamily,
+            colorScheme: screenCs.colorScheme,
+            panelBg: panelCs.backgroundColor,
+            panelColor: panelCs.color,
+            panelBorderWidth: panelCs.borderTopWidth,
+            panelBorderColor: panelCs.borderTopColor,
+            titleFont: cs('.wd-title').fontFamily,
+            labelColor: cs('.wd-section-label').color,
+            linkColor: cs('.wd-panel a').color,
+            nextBg: cs('.wd-next').backgroundColor,
+          };
+        });
+        const want = palettes[pin.theme];
+        expect(got.screenClass).toContain(`wd-theme--${pin.theme}`);
+        expect(got.screenBg).toBe(rgb(want.bg));
+        expect(got.screenColor).toBe(rgb(want.ink));
+        expect(got.panelBg).toBe(rgb(want.panel));
+        expect(got.panelColor).toBe(rgb(want.ink));
+        expect(got.panelBorderWidth).toBe(pin.borderWidth);
+        expect(got.panelBorderColor).toBe(rgb(want.border));
+        expect(got.labelColor).toBe(rgb(want.muted));
+        expect(got.linkColor).toBe(rgb(want.accent));
+        expect(got.colorScheme).toBe(pin.scheme);
+        // Ocean/Rose keep the demo Open Sans voice (author CSS
+        // overriding the generated rule); Terracotta stays mono.
+        expect(got.screenFont).toContain(pin.font);
+        expect(got.titleFont).toContain(pin.font);
+        // Chrome outside the screen stays on the central theme.
+        expect(got.nextBg).toBe(rgb(palettes[central].panel));
+      }
+    });
+  }
+});

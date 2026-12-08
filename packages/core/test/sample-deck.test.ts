@@ -423,6 +423,22 @@ describe('examples/walkdown-itself.md', () => {
     expect(terracotta?.panels[1]?.blocks[0]?.html).toContain('<code>#E8A06B</code>');
     expect(terracotta?.panels[2]?.text).toContain('ink 13.3:1, accent 6.7:1, muted 8.3:1');
     expect(terracotta?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=terracotta${deepLink}">Preview terracotta</a>`);
+    // Issue #316: each palette screen is pinned to its own
+    // theme with a built-in theme class, reveal behaviour
+    // unchanged (step, the deck default), and the preview
+    // copy no longer claims the whole deck re-paints.
+    expect(ocean?.classNames).toEqual(['wd-theme--ocean']);
+    expect(rose?.classNames).toEqual(['wd-theme--rose']);
+    expect(terracotta?.classNames).toEqual(['wd-theme--terracotta']);
+    for (const screen of [ocean, rose, terracotta]) {
+      expect(screen?.reveal.mode).toBe('step');
+    }
+    expect(intro?.panels[2]?.text).toContain('keep their themes whatever the central theme is');
+    expect(intro?.panels[2]?.text).not.toContain('whole deck re-paints');
+    // The deck CSS keeps the pinned Ocean/Rose screens in the
+    // deck's Open Sans voice under a central terracotta theme.
+    expect(deck.styles).toContain('.wd-screen.wd-theme--ocean');
+    expect(deck.styles).toContain('.wd-screen.wd-theme--rose');
     // The section documents the palettes; it does not change
     // the deck's own theme — the deck still opens in ocean.
     expect(deck.theme).toBe('ocean');
