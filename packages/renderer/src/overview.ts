@@ -17,10 +17,13 @@
  * The element owns the overlay state machine (open/close,
  * the `O` key, precedence against the menu and the blank,
  * the auto-advance gate); this module owns the grid's DOM,
- * its roving selection, and its keyboard model. The pattern
- * follows the navigation menu (`nav-menu.ts`): the element
- * tells it the current deck and hands it navigation
- * callbacks.
+ * its roving selection, and its keyboard model. Navigation
+ * is the tiles themselves: each tile is a real anchor to
+ * the deck's deep link (`#/N/1`), so the browser's native
+ * activation plus the deck's hash router does the jump —
+ * no tile carries any handler of any kind (issue #290).
+ * The pattern follows the navigation menu (`nav-menu.ts`)
+ * after its restart (issue #287).
  */
 import type { Deck, Screen } from '@walkdown/core';
 import type { DeckFacts } from './facts.js';
@@ -33,8 +36,6 @@ const FALLBACK_ROWS = 2;
 const TILE_TITLE_MAX = 80;
 
 export interface OverviewCallbacks {
-  /** A tile was chosen — jump to the first step of that screen. */
-  onJump(screenIndex: number): void;
   /** The grid opened — the element re-arms its idle timer. */
   onOpen(): void;
   /** The grid closed — the element re-arms its idle timer, so the bar hides again after the interval (§6.5, issue #169). */
@@ -69,17 +70,6 @@ export class OverviewGrid {
   private _current = -1;
   /** The selected tile (where keyboard focus is) — the roving tabindex. */
   private _selected = 0;
-  /**
-   * True while `_build` is replacing the tiles (issue #268):
-   * removing the focused tile fires a `focusout` with a null
-   * destination — indistinguishable from a Tab-out at dispatch
-   * time (the tile is still parented in the grid, so neither
-   * `isConnected` nor `contains` separates the two cases) —
-   * but the grid survives a deck load (§6.10), so that
-   * focusout must not close it. `sync()` re-selects a tile
-   * right after the rebuild.
-   */
-  private _rebuilding = false;
 
   /**
    * @param overviewEl the `.wd-overview` element (the dialog).
@@ -111,13 +101,7 @@ export class OverviewGrid {
     this._syncDeck = deck;
     this._syncFacts = facts;
     this._current = currentScreenIndex;
-    this._rebuilding = true;
-    let rebuilt: boolean;
-    try {
-      rebuilt = this._build(deck, facts);
-    } finally {
-      this._rebuilding = false;
-    }
+    const rebuilt = this._build(deck, facts);
     this._updateCurrent();
     this._overviewEl.hidden = !this._open;
     this._deckEl.classList.toggle('wd-deck--overview-open', this._open);
@@ -148,17 +132,34 @@ export class OverviewGrid {
    * Up/Down move one visual row (the live column count, from
    * the grid's own geometry at keypress time, never a cached
    * assumption), PageUp/PageDown move one visible page, Home/End
-   * jump to the first/last tile, and Enter/Space jump to the
-   * selected tile. There is no wrapping: at a grid edge there is
+   * jump to the first/last tile. There is no wrapping: at a grid edge there is
    * no candidate in that direction, so the handler returns false
    * and the browser scrolls the grid natively instead of the
    * handler preventing it (spatial guide rule 2). Modifier keys
    * are never intercepted. Returns true when a move or a jump
    * happened — the caller stops the event; false when the key
    * is not a grid key, or there is no candidate.
+   *
+   * Enter activates the focused tile natively — the browser
+   * follows the anchor, no handler involved (issue #290). Space
+   * does not natively activate a link (verified in Chromium:
+   * Space on a focused anchor neither follows it nor scrolls),
+   * so Space activates the selected tile explicitly, by
+   * clicking its anchor. Enter or Space with focus outside
+   * the grid jump to the selected tile the same way. Tab closes
+   * the grid without moving focus (issue #290): Tab's default
+   * then moves focus on naturally from the tile — this is the
+   * grid's Tab-out close, replacing the old focusout close
+   * (issue #268), which could not tell a tap's blur from a
+   * Tab. No preventDefault and no stopPropagation for Tab:
+   * the default must run.
    */
   handleKeyDown(e: KeyboardEvent): boolean {
     if (!this._open) return false;
+    if (e.key === 'Tab') {
+      this.close(false);
+      return true;
+    }
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false;
     const tiles = this._tiles();
     if (tiles.length === 0) return false;
@@ -166,7 +167,6 @@ export class OverviewGrid {
     const columns = this._columns();
     const i = this._selected;
     let next = -1;
-    let jump = false;
     switch (e.key) {
       case 'ArrowRight':
         // The next tile in the row — not across a row boundary:
@@ -201,27 +201,26 @@ export class OverviewGrid {
         if (next === i) next = -1;
         break;
       }
-      case 'Enter':
+      case 'Enter': {
+        // A focused tile activates natively — do nothing and
+        // let the browser fire the click. With focus outside
+        // the grid, Enter jumps to the selected tile the same
+        // way Space does below. The real target comes from
+        // the composed path: `e.target` retargets to the host
+        // once the event leaves the shadow tree (the host's
+        // walk handler routes the key here a second time),
+        // so it would read as "outside" for every tile.
+        const path = e.composedPath();
+        const target = (path.length > 0 ? path[0] : e.target) as Element | null;
+        if (target !== null && target.closest?.('.wd-overview-tile') !== null) return false;
+        this._activateTile(e, tiles[i]);
+        return true;
+      }
       case ' ':
-        // Space is Enter here (§6.10): it jumps to the selected
-        // tile, handled explicitly (not left to the button's
-        // native keyup activation) so the jump is identical in
-        // every environment — and so the keydown's scroll never
-        // fires first.
-        jump = true;
-        break;
+        this._activateTile(e, tiles[i]);
+        return true;
       default:
         return false;
-    }
-    if (jump) {
-      e.preventDefault();
-      e.stopPropagation();
-      const screenIndex = Number(tiles[i]?.getAttribute('data-screen') ?? 0);
-      // Close first so a no-op jump (already on this screen)
-      // still dismisses the grid (the menu's rule, §6.6).
-      this.close();
-      this._callbacks.onJump(screenIndex);
-      return true;
     }
     if (next < 0) return false;
     e.preventDefault();
@@ -230,69 +229,24 @@ export class OverviewGrid {
     return true;
   }
 
-  /** A tile click jumps to that screen and closes the grid (§6.10); a click anywhere that is not a tile dismisses it. */
-  handleTileClick(e: MouseEvent): void {
-    if (!this._open) return;
-    const tile = (e.target as Element | null)?.closest?.('.wd-overview-tile') as HTMLElement | null;
-    if (tile !== null) {
-      const screenIndex = Number(tile.getAttribute('data-screen') ?? 0);
-      // Close first so a no-op jump (already on this screen)
-      // still dismisses the grid (the menu's rule, §6.6).
-      this.close();
-      this._callbacks.onJump(screenIndex);
-      return;
-    }
-    this.close();
-  }
-
   /**
-   * Focus landing outside the grid closes it (§6.10). `focusin`
-   * is composed, so the real target is the first entry of the
-   * composed path — `e.target` retargets to the host for focus
-   * inside the Shadow DOM, which would read as "outside" for
-   * every tile. Closing returns focus to the screen region,
-   * like every other close path (§6.10) — the Tab's natural
-   * destination is overridden in favour of that uniform
-   * behaviour (the menu's rule, §6.6).
-   * This is the backstop for focus landing on an element
-   * outside the deck (issue #268): the document-level
-   * `focusin` never fires for focus moves inside the deck's
-   * shadow DOM, so the real exit path is `handleFocusOut`.
+   * Activate a tile's anchor (Space, or Enter with focus
+   * outside the grid): the click closes the grid (the
+   * grid-level click listener) and the anchor's default
+   * action navigates — the only navigation path the grid
+   * has. preventDefault + stopPropagation so the key does
+   * nothing else: Space must not scroll, and Enter must not
+   * activate whatever control has focus outside the grid.
    */
-  handleFocusIn(e: FocusEvent): void {
-    if (!this._open) return;
-    const path = e.composedPath();
-    const target = (path.length > 0 ? path[0] : e.target) as Node | null;
-    if (target === null || target === undefined) return;
-    if (!this._overviewEl.contains(target)) this.close();
-  }
-
-  /**
-   * Focus leaving the grid closes it (§6.10, issue #268). The
-   * document-level `focusin` close never fires for focus moves
-   * inside the deck's shadow DOM — Chromium only delivers
-   * those to listeners inside the tree — and no `focusin`
-   * fires at all when focus falls to `<body>`, so the grid
-   * had no keyboard recovery from a Tab-out at all (Escape
-   * never reaches the deck with focus on `<body>`). The exit
-   * is caught on the shadow root's `focusout`, where the
-   * destination is `relatedTarget` (null when focus leaves
-   * the tab order). Focus staying inside the grid keeps it
-   * open. Closing returns focus to the screen region, like
-   * every other close path (§6.10); the close runs during
-   * the focusout dispatch, so the yank cancels the Tab's
-   * pending destination.
-   */
-  handleFocusOut(e: FocusEvent): void {
-    if (!this._open || this._rebuilding) return;
-    const next = e.relatedTarget as Node | null;
-    if (next !== null && this._overviewEl.contains(next)) return;
-    this.close();
+  private _activateTile(e: KeyboardEvent, tile: HTMLAnchorElement | undefined): void {
+    e.preventDefault();
+    e.stopPropagation();
+    tile?.click();
   }
 
   /** The grid's tiles, in screen order. */
-  private _tiles(): HTMLButtonElement[] {
-    return Array.from(this._gridEl.querySelectorAll('.wd-overview-tile')) as HTMLButtonElement[];
+  private _tiles(): HTMLAnchorElement[] {
+    return Array.from(this._gridEl.querySelectorAll('.wd-overview-tile')) as HTMLAnchorElement[];
   }
 
   /**
@@ -339,7 +293,7 @@ export class OverviewGrid {
    * Move the roving selection (spatial guide: the active item
    * has `tabindex="0"`, the rest `-1`) and focus it, scrolling
    * it into view so it stays fully visible. The tiles are
-   * native buttons, so their names are their visible text —
+   * real links, so their names are their visible text —
    * no composite-widget roles are asserted for them (the
    * grid's rows are whatever the responsive auto-fill makes
    * them, so no honest `row` structure exists to expose).
@@ -372,7 +326,7 @@ export class OverviewGrid {
     }
   }
 
-  /** Build the tiles for a new deck (built with the DOM API, so screen titles need no escaping). Returns true when it rebuilt. */
+  /** Build the tiles for a new deck (built with the DOM API, so screen titles need no escaping). Each tile is a real anchor to the deck's deep link (§1.4): `#/N/1` for the first step of a screen. No handler of any kind is attached to a tile (issue #290) — the browser's native activation plus the deck's hash router does the jump. Returns true when it rebuilt. */
   private _build(deck: Deck | null, facts: DeckFacts | null): boolean {
     if (deck === null || facts === null) {
       this._gridEl.replaceChildren();
@@ -385,26 +339,25 @@ export class OverviewGrid {
     for (let i = 0; i < facts.screens.length; i++) {
       const screen = facts.screens[i];
       if (screen === undefined) continue;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wd-overview-tile';
-      btn.dataset.screen = String(i);
+      const a = document.createElement('a');
+      a.className = 'wd-overview-tile';
+      a.href = `#/${i + 1}/1`;
       const num = document.createElement('span');
       num.className = 'wd-overview-tile-number';
       num.textContent = String(i + 1);
       const title = document.createElement('span');
       title.className = 'wd-overview-tile-title';
       title.textContent = overviewTileTitle(screen, i);
-      btn.append(num, title);
+      a.append(num, title);
       const section = facts.sectionOfScreen(i);
       if (section?.title !== undefined && section.title !== '') {
         const sec = document.createElement('span');
         sec.className = 'wd-overview-tile-section';
         sec.textContent = section.title;
-        btn.append(sec);
+        a.append(sec);
       }
-      btn.tabIndex = -1;
-      this._gridEl.appendChild(btn);
+      a.tabIndex = -1;
+      this._gridEl.appendChild(a);
     }
     return true;
   }

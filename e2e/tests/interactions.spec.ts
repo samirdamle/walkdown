@@ -115,86 +115,12 @@ test.describe('simulated Safari (desktop)', () => {
   // menu used to close on that focusout and swallow the click
   // (issue #278); since the restart (issue #287) the menu has
   // no focusout close at all, so the menu tests for this
-  // scenario live in the anchors block below. The grid keeps
-  // the old suppression, so its two tests stay here — and the
-  // keyboard-selection test stays too (arrows + Enter in the
-  // menu still navigate, now by following the anchor).
-  test('a null-destination focusout mid-click does not swallow a grid-tile navigation (issue #278)', async ({
-    page,
-  }) => {
-    await gotoDeck(page);
-    await focusDeck(page);
-    await page.keyboard.press('o');
-    await expect(grid(page)).toBeVisible();
-
-    const tile = tiles(page).filter({ hasText: 'Three palettes, settled' });
-    const box = await tile.boundingBox();
-    expect(box).not.toBeNull();
-    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
-    await page.mouse.down();
-    await page.evaluate(() => {
-      const el = document.querySelector('walkdown-deck');
-      const active = el?.shadowRoot?.activeElement as HTMLElement | null;
-      active?.dispatchEvent(
-        new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
-      );
-    });
-    await expect(grid(page)).toBeVisible();
-    await page.mouse.up();
-
-    await expect(grid(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('23 / 26');
-    await expect(title(page)).toHaveText('Three palettes, settled');
-  });
-
-  test('a null-destination focusout after pointerup (iOS order) does not swallow a grid-tile navigation (issue #278)', async ({
-    page,
-  }) => {
-    await gotoDeck(page);
-    await focusDeck(page);
-    await page.keyboard.press('o');
-    await expect(grid(page)).toBeVisible();
-
-    const tile = tiles(page).filter({ hasText: 'Three palettes, settled' });
-    const box = await tile.boundingBox();
-    expect(box).not.toBeNull();
-    // iOS order: the tap's null focusout arrives after
-    // pointerup — injected from inside the pointerup itself
-    // (same-task, before the click), as in the menu test
-    // above; a later-task evaluate() would arrive after the
-    // macrotask disarm.
-    await page.evaluate(() => {
-      const el = document.querySelector('walkdown-deck');
-      const root = el?.shadowRoot;
-      if (!root) return;
-      root.addEventListener(
-        'pointerup',
-        () => {
-          const active = root.activeElement as HTMLElement | null;
-          active?.dispatchEvent(
-            new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
-          );
-          (window as unknown as { __iosGridHiddenAfterFocusout?: boolean }).__iosGridHiddenAfterFocusout =
-            (root.querySelector('.wd-overview') as HTMLElement | null)?.hidden ?? true;
-        },
-        { once: true },
-      );
-    });
-    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
-    await page.mouse.down();
-    await page.mouse.up();
-
-    const stillOpen = await page.evaluate(
-      () =>
-        (window as unknown as { __iosGridHiddenAfterFocusout?: boolean })
-          .__iosGridHiddenAfterFocusout,
-    );
-    expect(stillOpen).toBe(false);
-    await expect(grid(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('23 / 26');
-    await expect(title(page)).toHaveText('Three palettes, settled');
-  });
-
+  // scenario live in the anchors block below. The grid's two
+  // tests lived here too — since the grid restart (issue
+  // #290) the grid has no focusout close either, so they live
+  // in the grid anchors block below. The keyboard-selection
+  // test stays here (arrows + Enter in the menu still
+  // navigate, now by following the anchor).
   test('keyboard selection still navigates: arrows + Enter in the menu (issue #278)', async ({
     page,
   }) => {
@@ -433,3 +359,206 @@ test.describe('keyboard shortcuts from any focus spot (issue #278 follow-up)', (
     await expect(menu(page)).toBeVisible();
   });
 });
+
+test.describe('overview grid anchors (issue #290)', () => {
+  // The grid is real anchors now: no tile carries any
+  // handler, so the tap's focusout — null destination or
+  // otherwise — has nothing to close the grid before the
+  // click. The iOS-ordering scenario below is the exact
+  // event order that killed both suppression fixes on real
+  // iOS Safari; here it passes by construction.
+  test('a null-destination focusout after pointerup (iOS order) does not close the grid before the click', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('o');
+    await expect(grid(page)).toBeVisible();
+
+    const tile = tiles(page).filter({ hasText: 'Three palettes, settled' });
+    const box = await tile.boundingBox();
+    expect(box).not.toBeNull();
+    // iOS WebKit dispatches the compatibility mousedown — and
+    // the blur with it — AFTER pointerup, so the tap's null
+    // focusout arrives when the pointer is already up. A
+    // Playwright evaluate() runs in a later task, and a real
+    // mouse.up() already fires the click — so the focusout is
+    // injected from inside the pointerup itself: a one-shot
+    // listener on the shadow root dispatches it synchronously
+    // and records whether the grid was still open at that
+    // instant.
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck');
+      const root = el?.shadowRoot;
+      if (!root) return;
+      root.addEventListener(
+        'pointerup',
+        () => {
+          const active = root.activeElement as HTMLElement | null;
+          active?.dispatchEvent(
+            new FocusEvent('focusout', { bubbles: true, composed: true, relatedTarget: null }),
+          );
+          (window as unknown as { __iosGridHiddenAfterFocusout?: boolean }).__iosGridHiddenAfterFocusout =
+            (root.querySelector('.wd-overview') as HTMLElement | null)?.hidden ?? true;
+        },
+        { once: true },
+      );
+    });
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.up();
+
+    // The focusout landed after pointerup, before the click:
+    // the grid was still open at that instant — nothing closed
+    // it — and the click then navigated.
+    const stillOpen = await page.evaluate(
+      () =>
+        (window as unknown as { __iosGridHiddenAfterFocusout?: boolean })
+          .__iosGridHiddenAfterFocusout,
+    );
+    expect(stillOpen).toBe(false);
+    await expect(grid(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('23 / 26');
+    await expect(title(page)).toHaveText('Three palettes, settled');
+    await expect(page).toHaveURL(/#\/23\/1$/);
+  });
+
+  test('tapping the current-screen tile closes the grid without navigating', async ({ page }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('o');
+    await expect(grid(page)).toBeVisible();
+
+    // Tile 1 is the current screen on load: its anchor is the
+    // hash already in the URL, so the click closes the grid
+    // and navigates nowhere.
+    await tiles(page).filter({ hasText: 'Walkdown' }).click();
+
+    await expect(grid(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('1 / 26');
+    await expect(title(page)).toHaveText('Walkdown');
+  });
+
+  test('Tab inside the grid closes it and focus moves on', async ({ page }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('o');
+    await expect(grid(page)).toBeVisible();
+    expect(await shadowActiveClass(page)).toMatch(/wd-overview-tile/);
+
+    // One Tab — not twenty-six: the keydown itself closes the
+    // grid, and the default moves focus on from the tile. The
+    // grid is the last element in the shadow DOM, so there is
+    // no tab stop after it inside the deck: focus leaves the
+    // shadow root entirely, to the page body (probed in real
+    // Chromium). The old focusout-close returned focus to the
+    // screen region instead — the native model does not.
+    await page.keyboard.press('Tab');
+
+    await expect(grid(page)).toBeHidden();
+    expect(await shadowActiveClass(page)).toBe('');
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BODY');
+
+    // Shift+Tab moves the other way: back to the Next button,
+    // the last tabbable control before the grid.
+    await focusDeck(page);
+    await page.keyboard.press('o');
+    await expect(grid(page)).toBeVisible();
+    await page.keyboard.press('Shift+Tab');
+    await expect(grid(page)).toBeHidden();
+    expect(await shadowActiveClass(page)).toMatch(/wd-next/);
+  });
+
+  test('Escape closes the grid and returns focus to the screen region', async ({ page }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('o');
+    await expect(grid(page)).toBeVisible();
+    expect(await shadowActiveClass(page)).toMatch(/wd-overview-tile/);
+
+    await page.keyboard.press('Escape');
+
+    await expect(grid(page)).toBeHidden();
+    expect(await shadowActiveClass(page)).toMatch(/wd-screen/);
+  });
+
+  test('a backdrop click closes the grid without navigating', async ({ page }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('o');
+    await expect(grid(page)).toBeVisible();
+
+    // The dialog covers the deck; its top-left corner is
+    // backdrop, well outside the centred tile grid.
+    await grid(page).click({ position: { x: 5, y: 5 } });
+
+    await expect(grid(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('1 / 26');
+    await expect(title(page)).toHaveText('Walkdown');
+  });
+
+  test('First and Last tiles navigate to the deck ends', async ({ page }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('o');
+    await expect(grid(page)).toBeVisible();
+
+    await tiles(page).last().click();
+
+    await expect(grid(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('26 / 26');
+    await expect(title(page)).toHaveText('Terracotta');
+
+    await page.keyboard.press('o');
+    await expect(grid(page)).toBeVisible();
+    await tiles(page).first().click();
+
+    await expect(grid(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('1 / 26');
+    await expect(title(page)).toHaveText('Walkdown');
+  });
+
+  test('spatial arrows move selection and Space jumps to the selected tile', async ({ page }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('o');
+    await expect(grid(page)).toBeVisible();
+    expect(await shadowActiveClass(page)).toMatch(/wd-overview-tile/);
+
+    // ArrowDown moves one visual row (7 columns at this
+    // viewport): tile 1 to tile 8, the first tile of the
+    // second row.
+    await page.keyboard.press('ArrowDown');
+    expect(await focusedTileNumber(page)).toBe('8');
+
+    // Space does not natively activate a link — the grid
+    // clicks the selected tile's anchor for it.
+    await page.keyboard.press(' ');
+
+    await expect(grid(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('8 / 26');
+  });
+
+  test('Enter on a focused tile follows the anchor', async ({ page }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('o');
+    await expect(grid(page)).toBeVisible();
+
+    await page.keyboard.press('ArrowDown');
+    expect(await focusedTileNumber(page)).toBe('8');
+    await page.keyboard.press('Enter');
+
+    await expect(grid(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('8 / 26');
+    await expect(page).toHaveURL(/#\/8\/1$/);
+  });
+});
+
+async function focusedTileNumber(page: import('@playwright/test').Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const el = document.querySelector('walkdown-deck');
+    const active = el?.shadowRoot?.activeElement as HTMLElement | null;
+    return active?.querySelector('.wd-overview-tile-number')?.textContent ?? null;
+  });
+}
