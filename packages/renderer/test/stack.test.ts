@@ -176,6 +176,20 @@ describe('stack pile geometry (stack.ts)', () => {
     expect(html).toContain('data-stack-level="1" style="--wd-stack-level: 1; z-index: 2;"');
   });
 
+  it('stackPanelsHtml marks the front card wd-panel--current', () => {
+    const screen = stackScreen(STACK_DECK);
+    // Step 0: panel 0 front; step 1: panel 1 front; step 2: panel 2 front.
+    for (const [step, front] of [
+      [0, 0],
+      [1, 1],
+      [2, 2],
+    ] as const) {
+      const html = stackPanelsHtml(screen, step);
+      expect(html).toMatch(new RegExp(`<div class="[^"]*wd-panel--current[^"]*" data-panel="${front}"`));
+      expect(html.match(/wd-panel--current/g)).toHaveLength(1);
+    }
+  });
+
   it('animateStackStep returns null without WAAPI', () => {
     const screen = stackScreen(STACK_DECK);
     const host = document.createElement('div');
@@ -208,6 +222,21 @@ describe('stack pile through the element', () => {
     el.next();
     expect(levels(el)).toEqual([-1, -1, 0]);
     expect(progressText(el)).toBe('1 / 1');
+  });
+
+  it('the front card is wd-panel--current, and only it (issue #297)', () => {
+    const el = createDeck(STACK_DECK);
+    const current = (): number[] =>
+      pile(el).map((p, i) => (p.classList.contains('wd-panel--current') ? i : -1)).filter((i) => i >= 0);
+    expect(current()).toEqual([0]);
+    el.next();
+    expect(current()).toEqual([1]);
+    el.next();
+    expect(current()).toEqual([2]);
+    el.prev();
+    expect(current()).toEqual([1]);
+    el.goToEnd();
+    expect(current()).toEqual([2]);
   });
 
   it('steps back re-deal the dismissed card', () => {

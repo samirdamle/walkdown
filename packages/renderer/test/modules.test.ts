@@ -260,12 +260,35 @@ describe('panelsHtml (render.ts)', () => {
     const screen = facts.screen(0);
     expect(screen).toBeDefined();
     if (screen === undefined) return;
-    const html = panelsHtml(screen.panels, new Set([0]));
+    const html = panelsHtml(screen.panels, new Set([0]), 0);
     expect(html).toContain('data-panel="0"');
     expect(html).toContain('data-panel="1"');
     expect(html).toContain('One');
     expect(html).not.toMatch(/data-panel="0"[^>]*hidden/);
     expect(html).toMatch(/data-panel="1"[^>]*hidden aria-hidden="true"/);
+  });
+
+  it('marks exactly the current panel wd-panel--current, and no other', () => {
+    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n- One\n- Two\n- Three\n');
+    const facts = new DeckFacts(deck);
+    const screen = facts.screen(0);
+    expect(screen).toBeDefined();
+    if (screen === undefined) return;
+    // Step 1: panels 0 and 1 visible; the most recently revealed is 1.
+    const html = panelsHtml(screen.panels, new Set([0, 1]), 1);
+    expect(html).toMatch(/<div class="[^"]*wd-panel--current[^"]*" data-panel="1"/);
+    expect(html).not.toMatch(/<div class="[^"]*wd-panel--current[^"]*" data-panel="0"/);
+    expect(html).not.toMatch(/<div class="[^"]*wd-panel--current[^"]*" data-panel="2"/);
+  });
+
+  it('marks nothing current when no panel is visible', () => {
+    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n- One\n- Two\n');
+    const facts = new DeckFacts(deck);
+    const screen = facts.screen(0);
+    expect(screen).toBeDefined();
+    if (screen === undefined) return;
+    const html = panelsHtml(screen.panels, new Set(), null);
+    expect(html).not.toContain('wd-panel--current');
   });
 });
 

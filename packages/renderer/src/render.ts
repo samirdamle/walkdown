@@ -17,9 +17,22 @@ export function panelHtml(panel: Panel, index: number, extraClasses: string[], e
   return `<div class="${classes}" data-panel="${index}"${extraAttrs}>${inner}</div>`;
 }
 
-/** The panels' HTML for a screen, given the set of visible panel indexes. */
-export function panelsHtml(panels: Panel[], visible: Set<number>): string {
+/**
+ * The panels' HTML for a screen, given the set of visible panel
+ * indexes. `current` is the most recently revealed panel (§5) —
+ * the last visible panel in reveal order — or null when no panel
+ * is visible; it carries `wd-panel--current`, a hook with no
+ * default styling, so authors can highlight it.
+ */
+export function panelsHtml(panels: Panel[], visible: Set<number>, current: number | null): string {
   return panels
-    .map((panel, i) => panelHtml(panel, i, [], visible.has(i) ? '' : ' hidden aria-hidden="true"'))
+    .map((panel, i) =>
+      panelHtml(
+        panel,
+        i,
+        i === current ? ['wd-panel--current'] : [],
+        visible.has(i) ? '' : ' hidden aria-hidden="true"',
+      ),
+    )
     .join('');
 }

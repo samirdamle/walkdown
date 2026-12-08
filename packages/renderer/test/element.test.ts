@@ -5501,3 +5501,78 @@ describe('video panels (issue #163)', () => {
     expect(textBody - videoBody).toBeGreaterThan(5);
   });
 });
+
+describe('wd-panel--current (issue #297)', () => {
+  const STEP_DECK = `<!-- reveal: step -->\n\n# T\n\n- One\n- Two\n- Three\n`;
+
+  /** The index of the single panel carrying wd-panel--current; fails when it is not exactly one. */
+  function currentPanelIndex(el: WalkdownDeckElement): number {
+    const current = panels(el).filter((p) => p.classList.contains('wd-panel--current'));
+    expect(current).toHaveLength(1);
+    return panels(el).indexOf(current[0] as HTMLElement);
+  }
+
+  it('on entering a screen the first panel is current', () => {
+    const el = createDeck(STEP_DECK);
+    expect(el.state).toMatchObject({ screenIndex: 0, stepIndex: 0 });
+    expect(currentPanelIndex(el)).toBe(0);
+  });
+
+  it('a step forward moves current to the newly revealed panel', () => {
+    const el = createDeck(STEP_DECK);
+    el.next();
+    expect(currentPanelIndex(el)).toBe(1);
+    el.next();
+    expect(currentPanelIndex(el)).toBe(2);
+  });
+
+  it('a step backward moves current to the last still-visible panel', () => {
+    const el = createDeck(STEP_DECK);
+    el.next();
+    el.next();
+    el.prev();
+    expect(currentPanelIndex(el)).toBe(1);
+    el.prev();
+    expect(currentPanelIndex(el)).toBe(0);
+  });
+
+  it('a jump makes the last panel in the reveal sequence up to the target step current', () => {
+    const el = createDeck(STEP_DECK);
+    el.goToEnd();
+    expect(el.state).toMatchObject({ stepIndex: 2 });
+    expect(currentPanelIndex(el)).toBe(2);
+  });
+
+  it('entering a new screen makes that screen’s first panel current', () => {
+    const el = createDeck(`${STEP_DECK}\n---\n\n<!-- reveal: step -->\n\n# Second\n\n- Alpha\n- Beta\n`);
+    el.jumpTo(1);
+    expect(el.state).toMatchObject({ screenIndex: 1, stepIndex: 0 });
+    expect(currentPanelIndex(el)).toBe(0);
+    el.next();
+    expect(currentPanelIndex(el)).toBe(1);
+  });
+
+  it('current follows the reveal sequence, not DOM order', () => {
+    const el = createDeck(`<!-- reveal: step; sequence: 2, 3, 1 -->\n\n# T\n\n- One\n- Two\n- Three\n`);
+    // Step 0 reveals panel 2 ("Two", index 1) first.
+    expect(currentPanelIndex(el)).toBe(1);
+    el.next();
+    expect(currentPanelIndex(el)).toBe(2);
+    el.next();
+    expect(currentPanelIndex(el)).toBe(0);
+  });
+
+  it('on an all-at-once screen current is the last panel in sequence', () => {
+    const el = createDeck(`# T\n\n- One\n- Two\n- Three\n`);
+    expect(el.state).toMatchObject({ stepIndex: 0 });
+    expect(currentPanelIndex(el)).toBe(2);
+  });
+
+  it('exactly one panel is current at every step of the sample deck', () => {
+    const el = createDeck(SAMPLE_DECK);
+    for (let i = 0; i < 10; i++) {
+      expect(panels(el).filter((p) => p.classList.contains('wd-panel--current'))).toHaveLength(1);
+      el.next();
+    }
+  });
+});
