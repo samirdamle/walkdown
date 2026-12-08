@@ -1,21 +1,35 @@
-# Pending deck-variables fixtures
+# Deck-variables fixtures
 
-Status: **PENDING — do not treat as conformance fixtures yet.**
+Status: **core compiler asserted (#305); renderer phases pending.**
 
 These decks encode `docs/spec.md` §12 for implementation issues
 #304–#308. They were added by issue #303 (spec and fixtures only)
-before the deck-variables compiler/renderer exists.
+before the deck-variables compiler/renderer existed.
 
-Rules until the compiler/renderer phases land:
+The core compiler assertions live in
+`packages/core/test/compile.test.ts`: resolved model,
+diagnostics, stylesheet list/order at core level, embedded
+structure, and literal/code behaviour. The pending markers in
+the fixture decks stay until the renderer phases land, because
+these behaviours are not yet proven end to end:
+
+- live renderer updates and state preservation (#306);
+- dynamic stylesheet manager, uniform sanitisation of external
+  sheets, and cascade order under live changes (#307);
+- structural identity and presenter-place preservation for
+  embedded fragments (#308);
+- strict export failure on invalid/missing values (later phase).
+
+Rules until those phases land:
 
 - Do not add these files to the asserted fixture list in
   `packages/core/test/fixture-decks.test.ts`.
 - Do not treat a literal rendering of `{{...}}` placeholders as
   a pass.
-- When a phase makes a fixture pass, assert its resolved model,
-  diagnostics, stylesheet behaviour, embedded structure, or
-  state preservation as applicable, and remove its pending
-  marker in the same change.
+- When a phase makes a fixture pass end to end, assert its
+  resolved model, diagnostics, stylesheet behaviour, embedded
+  structure, or state preservation as applicable, and remove its
+  pending marker in the same change.
 
 | Fixture | Encodes | Expected when implemented |
 | --- | --- | --- |
