@@ -83,6 +83,13 @@ export type {
   VariableType,
 } from './variables.js';
 export {
+  resolveDeck,
+  compileDeck,
+  VARIABLE_MAX_FRAGMENT_DEPTH,
+  VARIABLE_MAX_EXPANDED_FRAGMENT_LENGTH,
+} from './compile.js';
+export type { ResolvedDeck, ResolveDeckOptions } from './compile.js';
+export {
   themeVars,
   themeClassName,
   screenThemeFromClasses,
