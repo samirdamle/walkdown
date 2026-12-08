@@ -849,6 +849,17 @@ the deck itself.
   reveal sequence; all other panels are hidden (not rendered
   off-screen, not merely transparent — hidden, so they take no
   space and are not focusable).
+- The most recently revealed panel carries the
+  `wd-panel--current` class (issue #297): on a step forward it is
+  the newly revealed panel; on a jump it is the last panel in the
+  reveal sequence up to the target step; on a step backward it is
+  the last still-visible panel; on entering a new screen it is the
+  screen's first panel; on a `stack` screen it is the front card.
+  Exactly one visible panel carries it at a time. It is a hook
+  with no default styling — authors opt in through their own deck
+  stylesheet, e.g. `.wd-panel--current { outline: 2px solid
+  var(--wd-color-accent); }`. The no-JS static render has no
+  "current" panel and never emits the class.
 - Moving **forward** one step reveals the next panel with its
   enter animation (§8).
 - Moving **backward** one step hides the last revealed panel

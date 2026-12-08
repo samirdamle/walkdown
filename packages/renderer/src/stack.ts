@@ -17,6 +17,7 @@ import {
   STACK_SCALE_STEP,
   STACK_SHADE_STEP,
   STACK_VISIBLE_BEHIND,
+  visiblePanelIndexes,
 } from '@walkdown/core';
 import type { RevealDirection, Screen } from '@walkdown/core';
 import { panelHtml } from './render.js';
@@ -94,6 +95,10 @@ export function stackDismissTransform(direction: RevealDirection): string {
  * absorbs the peek (§7.2).
  */
 export function stackPanelsHtml(screen: Screen, stepIndex: number): string {
+  // The current panel (§5) is the most recently revealed one —
+  // the front card: the last visible panel in reveal order.
+  const visibleIndexes = visiblePanelIndexes(screen, stepIndex);
+  const current = visibleIndexes[visibleIndexes.length - 1] ?? null;
   return screen.panels
     .map((panel, i) => {
       const level = stackLevelFor(screen, stepIndex, i);
@@ -103,18 +108,21 @@ export function stackPanelsHtml(screen: Screen, stepIndex: number): string {
       // counts down from the front, so DOM order never decides the
       // pile order.
       const zIndex = dismissed ? 0 : STACK_VISIBLE_BEHIND + 1 - shown;
+      const extraClasses = ['wd-panel--stack'];
+      if (dismissed) extraClasses.push('wd-panel--stack-dismissed');
+      if (i === current) extraClasses.push('wd-panel--current');
       if (dismissed) {
         return panelHtml(
           panel,
           i,
-          ['wd-panel--stack', 'wd-panel--stack-dismissed'],
+          extraClasses,
           ` data-stack-level="-1" style="visibility: hidden; z-index: 0;" aria-hidden="true"`,
         );
       }
       return panelHtml(
         panel,
         i,
-        ['wd-panel--stack'],
+        extraClasses,
         ` data-stack-level="${shown}" style="--wd-stack-level: ${shown}; z-index: ${zIndex};"`,
       );
     })
