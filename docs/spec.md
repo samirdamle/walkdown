@@ -44,6 +44,16 @@ Parked (2026-12-03, issue #190): the presenter view has no
 button and no keybinding for now — `P` is Pause — while the
 implementation stays in the repo, unreachable (§6.7).
 
+Scope addition (2026-12-08, issues #301 and #303): **deck
+variables** are specified in §12 — placeholders in Markdown,
+frontmatter, markers, CSS, stylesheet attachment, embedded
+content, and structure, resolved from host-supplied values.
+The approved plan is `docs/prd/deck-variables-plan.md`;
+implementation is phased across issues #304–#312. Until those
+phases land, §12 is the normative target and the deck-variables
+fixture decks in §9 are explicitly pending, not conformance
+evidence for the current parser/renderer.
+
 ## 1. Model
 
 ### 1.1 Structure
@@ -161,6 +171,7 @@ only in v0.1. Known keys:
 | `controls` | `auto` \| `always` | `auto` |
 | `defaults` | map: `reveal` (`step` \| `all`), `effect`, `duration`, `direction` | no deck defaults (spec §4.3) |
 | `stylesheets` | list of strings (URLs / paths) | empty (no external stylesheet) |
+| `variables` | map of variable declarations (§12.3) | empty (placeholders auto-discovered, §12.3) |
 
 ```yaml
 ---
@@ -243,6 +254,12 @@ stylesheets:
   is a one-item list. Relative paths resolve against the deck's
   URL; remote URLs MUST be `https`. Stylesheets are listed in
   load order; the first listed loads first.
+- `variables` declares deck variables (§12.3): types, defaults,
+  labels, validation, and formatting for placeholders elsewhere
+  in the deck. Declarations are optional; undeclared placeholders
+  are auto-discovered. Frontmatter values other than the
+  `variables:` declarations themselves MAY contain placeholders
+  (§12.4), resolved before the key's ordinary validation.
 - Unknown keys MUST be ignored, never an error. If both frontmatter
   `title` and a first `#` heading exist, frontmatter wins.
 
@@ -397,6 +414,13 @@ inline stylesheet:
   (§11.4) is the way to load outside CSS.
 - The block is presentation only (§11.2): it MUST NOT hide
   panels or change the step count.
+- The trailing CSS block is a deck-variables context (§12.4):
+  placeholders in selectors, declaration values, and explicit
+  CSS fragments MUST be resolved and validated before the
+  stylesheet is sanitised (§11.2, §12.9). This is the one
+  fenced-code context that is not literal, because the block is
+  a stylesheet, not displayed code; ordinary code spans and
+  code blocks remain literal (§12.2).
 
 ## 3. Parsing
 
@@ -416,7 +440,10 @@ Markdown text
 
 The parser MUST be a pure function of the Markdown text: no DOM,
 no viewport, no network. The same text MUST always produce the
-same model. Stylesheet *fetching* is not parsing: the parser
+same model. Deck-variables compilation (§12.5) is likewise a
+pure function of template text plus supplied values: it resolves
+placeholders contextually and then uses this pipeline for the
+resolved deck. Stylesheet *fetching* is not parsing: the parser
 records the `stylesheets` list from frontmatter, and the renderer
 fetches those URLs (§11.4). The parser never fetches anything.
 
@@ -512,6 +539,10 @@ still render as far as possible.
 - A deck that parses to zero screens (empty file, frontmatter
   only) is an error the renderer MUST surface as an empty-deck
   state, not a blank page and not a crash.
+- A missing, invalid, or unresolvable deck variable MUST NOT
+  throw or blank the deck while presenting. It produces a
+  diagnostic and the degradation in §12.7; strict export MAY
+  fail instead (§12.12).
 
 ## 4. Reveal markers — grammar
 
@@ -2176,7 +2207,11 @@ A renderer conforms to this spec when, for every fixture deck:
   was removed, `P` pauses instead, and the implementation
   stays in the repo, unreachable (§6.7). If the presenter is
   unparked, this bullet applies again as written.
-- the no-JS render is a readable linear document.
+- the no-JS render is a readable linear document;
+- for a deck with variables, resolution follows §12: context
+  encoding/validation, diagnostics, live-update state
+  preservation, dynamic stylesheet behaviour, embedded
+  Markdown placement, and resolved-snapshot export.
 
 Fixture decks (written against this spec; the eight in
 `examples/fixtures/` were added in Phase 4, issue #248, and
@@ -2199,6 +2234,14 @@ are asserted by `packages/core/test/fixture-decks.test.ts`):
   `examples/fixtures/styled.md` — a styled deck (external
   stylesheet + trailing ```css block + `class:` /
   `panel-class:`).
+
+Pending deck-variables fixtures (issue #303) live in
+`examples/fixtures/deck-variables/` with a `README.md` manifest.
+They encode §12 for the compiler/renderer phases (#304–#308)
+and are explicitly **pending**: until those phases land, they
+MUST NOT be counted as conformance fixtures, added to the
+asserted fixture list, or treated as ordinary decks that pass
+by rendering their placeholders literally.
 
 Screenshot review at every phase: a human eye is the gate for
 "beautiful", not a test. Tests prove correctness; screenshots
@@ -2248,6 +2291,14 @@ source. No open questions remain. The 10 questions in brief
    immediately before the panel (§4.2). `panel-class:`
    still applies to every panel on a screen; the panel's own
    class composes after it and wins on a conflict.
+6. **Deck variables:** settled 2026-12-08 (issues #301, #303) —
+   the feature is **deck variables** (§12): `{{variableName}}`
+   for escaped/formatted values, `{{{markdownBlock}}}` for
+   embedded Markdown, code literal by default, everything
+   dynamic, safe formatters only, no arbitrary JavaScript
+   expressions. Logic blocks (`{{#if}}`, `{{#each}}`) and
+   computed variables are reserved for a later phase (§12.13),
+   not open questions for the first release.
 
 Settled 2026-11-24, removed from the open list above: reveal-marker
 properties are separated by `;` and commas are used only inside
@@ -2375,6 +2426,497 @@ error.
   deck's content beyond what the renderer's normal
   loading state already does; the deck content is
   readable with the default theme while stylesheets load.
+- When the stylesheet list is variable-driven, §12.9 adds
+  diffing, caching, abort/stale handling, last-good sheets,
+  and uniform sanitisation of external stylesheet CSS.
+
+## 12. Deck variables
+
+Deck variables turn a Markdown deck into a reusable, data-bound
+template. The same deck MAY be personalised for an audience,
+wired to live values, restyled by changing a theme, class, CSS
+value, or stylesheet list, or recomposed by embedding different
+Markdown blocks — without rewriting the deck. The approved plan
+is `docs/prd/deck-variables-plan.md` (issue #301); this section
+is the normative contract for implementation issues #304–#312.
+
+The governing rule is: **everything can be dynamic, but every
+context is resolved safely.** A placeholder is never a raw string
+splice into the deck. The compiler MUST know the placeholder's
+context, validate the value for that context, encode it for that
+context, and only then produce the resolved deck (§12.5).
+
+### 12.1 Terms
+
+- A **deck template** is Markdown source containing placeholders.
+- A **variable** is a named value in a JSON-like value tree:
+  string, number, boolean, null, array, or plain object.
+- A **placeholder** is `{{path}}` (value) or `{{{path}}}`
+  (embedded Markdown), optionally with safe formatters (§12.6).
+- A **declaration** is optional frontmatter metadata for a
+  variable: type, default, label, validation, and formatting
+  (§12.3).
+- A **diagnostic** is a structured, non-throwing report of a
+  missing, invalid, or degraded resolution (§12.7).
+- A **resolved deck** is the ordinary `Deck` model (§1.1)
+  produced after placeholders are resolved for a value snapshot.
+- An **adapter** is host-side code that supplies values from a
+  URL, JSON endpoint, form, file, stream, React props, or app
+  state. Adapters are outside core (§12.11).
+
+### 12.2 Syntax
+
+Value placeholders use double braces:
+
+```markdown
+{{name}}
+{{ customer.name }}
+{{items[0].title}}
+{{revenue | currency:USD}}
+{{dueDate | date}}
+{{nickname | default:"Guest"}}
+```
+
+- Double braces are REQUIRED. Single-brace `{name}` is ordinary
+  text, never a placeholder.
+- Whitespace inside the braces is insignificant.
+- A path is dot-separated identifiers with optional array
+  indexes: `customer.name`, `items[0].title`, and
+  `items.0.title` are equivalent forms where they denote the
+  same value. An identifier MUST match
+  `[A-Za-z_$][A-Za-z0-9_$]*`; kebab-case is not a path.
+- The path segments `__proto__`, `constructor`, and `prototype`
+  MUST be rejected with a diagnostic. Resolution MUST read only
+  own data properties of the supplied value tree; it MUST NOT
+  traverse a prototype chain or invoke getters supplied by a
+  host object as template code.
+- Formatters (§12.6) are a small safe set chained left to right.
+  There MUST NOT be arbitrary expressions, arithmetic, function
+  calls, conditionals, or property access outside the supplied
+  value tree in the first release.
+- A malformed placeholder MUST produce a diagnostic and degrade
+  per §12.7; it MUST NOT throw or blank the deck.
+
+Markdown placeholders use triple braces:
+
+```markdown
+{{{introMarkdown}}}
+```
+
+- Triple braces mean the value is Markdown content to parse,
+  not escaped text. The value MUST be a string; a non-string
+  produces a diagnostic and renders nothing for that fragment.
+- Placement rules are in §12.10. Raw HTML inside a fragment is
+  not blessed: it MUST go through the same Markdown rendering
+  and link-safety rules as authored deck content (§3.2).
+
+Escaping and code:
+
+- `\{{name}}` MUST render the literal text `{{name}}`, and
+  `\{{{name}}}` MUST render the literal text `{{{name}}}`.
+- Placeholders inside inline code spans and fenced code blocks
+  MUST be literal by default. The trailing inline CSS block
+  (§2.8) is the exception: it is a stylesheet context (§12.4),
+  not displayed code.
+- A future opt-in for placeholders in displayed code MUST be
+  explicit; it is not part of the first release.
+
+### 12.3 Declarations, defaults, and precedence
+
+Declarations are optional. Undeclared placeholders MUST be
+auto-discovered. A frontmatter `variables:` map MAY declare
+metadata:
+
+```yaml
+variables:
+  customer:
+    type: object
+    label: Customer
+    description: Account shown throughout the deck
+  revenue:
+    type: number
+    label: Revenue
+    format: currency:USD
+    required: true
+    min: 0
+  brandTheme:
+    type: enum
+    values: [light, dark, ocean, rose, terracotta]
+    default: ocean
+  stylesheets:
+    type: stylesheet-list
+    default: []
+  intro:
+    type: markdown
+    default: |
+      ## Welcome
+```
+
+- Supported declaration types are `string`, `number`,
+  `boolean`, `date`, `enum`, `object`, `array`, `any`, `url`,
+  `color`, `class-list`, `stylesheet-list`, `markdown`, and
+  `css`.
+- Supported declaration fields are `type`, `label`,
+  `description`, `default`, `required`, `format`, `values`
+  (for `enum`), `min`/`max` (numbers), and `pattern` (strings).
+  Unknown declaration fields MUST be ignored with a diagnostic
+  available to authoring tools; they MUST NOT fail the deck.
+- The frontmatter reader remains a constrained subset: nested
+  maps, scalar lists, quoted strings, numbers, booleans, null,
+  and block scalars for Markdown/CSS defaults. A declaration
+  `default:` MAY itself be a nested plain object or array of
+  JSON-like values. YAML anchors,
+  tags, and arbitrary YAML features MUST NOT be required, and
+  core MUST remain zero-dependency.
+- Declaration defaults are literals. They MUST NOT reference
+  other variables in the first release.
+- A declaration for a path that is never used is allowed. A
+  placeholder with no declaration is allowed. A declaration
+  whose type conflicts with the placeholder context MUST
+  produce a diagnostic and degrade per §12.7.
+
+Value precedence, highest first:
+
+1. explicit host updates (`setVariable` / `updateVariables`,
+   §12.8);
+2. host-supplied initial values (`variables` property or the
+   equivalent framework prop);
+3. adapter values, in adapter registration order;
+4. frontmatter declaration defaults;
+5. formatter `default:` fallback at the placeholder site.
+
+### 12.4 Placeholder contexts
+
+Placeholders MAY appear in every author-controlled context
+below. The compiler MUST tag each placeholder with its context
+and apply that context's validation and encoding.
+
+| Context | Example | Resolution rule |
+| --- | --- | --- |
+| Text, headings, notes | `Revenue is {{revenue}}` | Formatted, then Markdown-escaped so the value cannot create structure, links, or HTML |
+| Link/image destination | `[Open]({{customer.url}})` | Whole-URL validation and the §3.2 link allowlist; partial URLs percent-encoded |
+| Alt text / link title | `![{{chart.alt}}](chart.png)` | Attribute-escaped; cannot break out of the attribute |
+| Frontmatter scalars | `theme: "{{brand.theme}}"` | Coerced and validated for the target key; invalid theme falls back as in §2.1 |
+| Frontmatter lists | `stylesheets: "{{brand.stylesheets}}"` | A string becomes one item; a string array flattens in order |
+| Section/screen/panel markers | `class: {{brand.class}}` | Class tokens validated; numeric/enum marker values coerced and clamped as in §4.2 |
+| Backgrounds | `background: {{brand.background}}` | Classified as colour or image by the §4.2 background rules |
+| CSS values | `--wd-color-accent: {{brand.accent}}` | Validated/escaped for CSS value context, then the stylesheet is sanitised |
+| CSS selectors | `.wd-screen.{{brand.class}}` | Identifier-validated; an invalid selector fragment drops the rule with a diagnostic |
+| CSS fragments | `{{{brand.extraCss}}}` in the trailing CSS block | Parsed as CSS text and sanitised before injection (§12.9) |
+| Markdown fragments | `{{{intro}}}` | Parsed as Walkdown Markdown; may add panels/screens/sections at block boundaries (§12.10) |
+| Code spans/blocks | `` `{{name}}` `` | Literal by default (§12.2) |
+
+Additional rules:
+
+- A placeholder in a Section title, screen title, or speaker
+  note is a text context. It MUST NOT create Markdown structure
+  beyond the title/note rules that already apply (§2.3, §2.4,
+  §4.4).
+- A placeholder in a `video:` marker URL is a URL context and
+  MUST obey the video allowlist in §3.2; a non-allowlisted
+  resolved URL renders as a text panel with the URL as a link,
+  never an embed.
+- A placeholder that resolves to an object or array in a scalar
+  context MUST produce a diagnostic unless a formatter such as
+  `join` or `json` explicitly renders it. `json` is for
+  diagnostics/export, not ordinary presenting copy.
+- Everything dynamic does not mean everything is a string
+  splice. A value MUST NOT be able to inject screens, markers,
+  HTML, CSS rules, or stylesheet URLs except through the
+  explicit Markdown-fragment, CSS-fragment, and stylesheet-list
+  contexts above, each with its own validation.
+
+### 12.5 Compilation model
+
+Core owns template scanning, declarations, value resolution,
+diagnostics, and compilation to a resolved `Deck`. The renderer
+owns live value state, DOM updates, stylesheet loading/diffing,
+state preservation, and events. Adapters/hosts own data access.
+
+The core API surface MUST include equivalents of:
+
+```ts
+parseDeckTemplate(markdown): DeckTemplate
+resolveDeck(template, values?, options?): ResolvedDeck
+compileDeck(markdown, values?, options?): ResolvedDeck
+```
+
+- `parseDeck(markdown)` remains the non-template API and MUST
+  keep its existing behaviour for decks without variable
+  compilation.
+- `parseDeckTemplate` scans once: declarations, placeholders
+  with contexts and source ranges, and template diagnostics.
+- `resolveDeck` resolves a scanned template against a value
+  snapshot and returns the resolved `Deck`, effective values,
+  diagnostics, and dependency paths.
+- `compileDeck` is the one-call convenience path.
+- Compilation MUST be pure: no DOM, no viewport, no network,
+  no fetching, no authentication, no secret storage. The same
+  template and values MUST produce the same resolved deck and
+  diagnostics.
+- The compiler MUST NOT use naive raw-string substitution as
+  its semantic model. It MAY produce resolved Markdown/frontmatter/CSS
+  internally only after context-aware validation and encoding,
+  and it MUST preserve enough provenance for diagnostics and
+  identity mapping (§12.8).
+- The resolved deck MUST then follow the ordinary parser,
+  defaults cascade, layout, navigation, styling, and static
+  render rules. Variable resolution MUST NOT create a second
+  reveal, layout, or navigation model.
+
+### 12.6 Values, formatters, and validation
+
+- Values are JSON-like data (§12.1). Hosts SHOULD supply plain
+  data; functions, class instances, DOM nodes, and cyclic
+  structures are not valid variable values and MUST produce
+  diagnostics rather than being executed or traversed without
+  bound.
+- Safe formatters are `number`, `currency:<code>`, `percent`,
+  `date`, `time`, `datetime`, `upper`, `lower`, `title`,
+  `default:"…"`, `join:", "`, and `json` (diagnostics/export
+  only). Unknown formatters MUST produce a diagnostic and
+  degrade per §12.7.
+- Number/date/time formatting MUST be locale-aware through an
+  explicit resolve/renderer option or declaration format; it
+  MUST NOT depend on ambient host state in a way that makes
+  core compilation non-deterministic for the same inputs.
+- Declaration validation MUST check type, required presence,
+  enum membership, numeric range, string pattern, URL shape,
+  colour shape, class-token shape, stylesheet-list shape, and
+  Markdown/CSS string shape where declared. Validation failure
+  is a diagnostic, not a throw, while presenting.
+- Pattern validation MUST be bounded so a hostile declaration
+  or value cannot cause unbounded matching work. Implementations
+  SHOULD reject or time-box patterns that cannot be evaluated
+  safely.
+- Oversized strings, arrays, objects, Markdown fragments, and
+  CSS fragments MUST be capped with diagnostics. Caps MUST be
+  documented by the implementation and covered by tests.
+
+### 12.7 Diagnostics and degradation
+
+A diagnostic MUST include at least:
+
+```ts
+{
+  code: string;
+  severity: 'error' | 'warning' | 'info';
+  path?: string;
+  message: string;
+  source?: { start: number; end: number; line: number; column: number };
+  context?: string;
+}
+```
+
+- Diagnostics MUST name the variable path, context, and source
+  location where available. They MUST NOT include raw secret
+  values by default.
+- While presenting, missing/invalid values MUST degrade, never
+  throw and never blank the deck: use precedence fallbacks
+  (§12.3), last-good values for live updates (§12.8), empty
+  rendering for an unresolvable scalar/fragment, dropped rules
+  for invalid CSS selector fragments, and ordinary fallbacks
+  for invalid frontmatter/marker values.
+- Authoring/preview surfaces SHOULD make unresolved required
+  variables and invalid values visible. Presenting surfaces
+  SHOULD NOT interrupt the walk with modal errors.
+- Strict export MAY fail on required, missing, or invalid
+  variables (§12.12). Strictness MUST be opt-in.
+
+### 12.8 Renderer API and live updates
+
+The `<walkdown-deck>` element MUST expose equivalents of:
+
+```ts
+variables: Record<string, DeckVariableValue>;
+readonly variableDeclarations: Record<string, VariableDeclaration>;
+readonly variableDiagnostics: VariableDiagnostic[];
+setVariable(path: string, value: DeckVariableValue): void;
+updateVariables(values: Record<string, DeckVariableValue>): void;
+clearVariables(): void;
+```
+
+- Setting `variables` replaces host-supplied values.
+  `updateVariables` merges plain objects recursively and
+  replaces arrays/scalars. `setVariable('customer.health', v)`
+  sets one path, creating intermediate plain objects.
+- A declarative `variables` attribute containing JSON MAY be
+  supported for simple embedding; the property is preferred for
+  large or sensitive values. Invalid JSON in the attribute MUST
+  produce a diagnostic and MUST NOT blank the deck.
+- Setting `markdown` or `src` MUST keep current host values and
+  resolve the new template against them.
+- Events MUST include equivalents of `variables-change` after
+  an accepted update, carrying changed paths, and
+  `variables-diagnostics` when diagnostics change. Events MUST
+  NOT carry raw secret values by default.
+- A variable update MUST NOT be implemented as a fresh
+  `loadDeck` that resets the presentation. It MUST preserve
+  screen/step, zoom, blank state, pause state, presentation
+  timer origin, pending jump where still meaningful, focus,
+  scroll position where the screen survives, and URL hash,
+  except where the resolved structure makes preservation
+  impossible.
+- Structural identity MUST be tracked for sections, screens,
+  and panels: authored content by source identity plus optional
+  explicit marker `id:` where authors need durability;
+  embedded fragments by placeholder path plus fragment-local
+  position; repeated content (later phase) by item key where
+  available, otherwise index. If the current screen/panel
+  disappears, the renderer MUST fall back to the nearest
+  previous surviving screen, then clamp (§1.4). Hash updates
+  from variable resolution MUST NOT trigger a navigation
+  animation or steal focus.
+- Rapid updates SHOULD be coalesced, no-op changes skipped, and
+  re-resolution limited to depended-on paths where practical.
+  Live metric updates MUST NOT cause layout thrash beyond the
+  resolved content change itself.
+
+### 12.9 Dynamic styling and stylesheets
+
+Dynamic styling has four levers, in increasing power: theme
+selection, marker classes, CSS placeholders/fragments, and
+stylesheet attachment.
+
+- `theme: "{{brand.theme}}"` selects a built-in theme after
+  resolution. The host element `theme` attribute still wins
+  over frontmatter, as in §2.1. An invalid resolved theme falls
+  back to `light` with a diagnostic.
+- Marker class placeholders MUST be token-validated (§4.2,
+  §11.3). A class that no stylesheet defines remains harmless.
+- CSS value, selector, and fragment placeholders in the
+  trailing CSS block MUST resolve before sanitisation. The
+  resulting stylesheet MUST obey §11.2: presentation only, no
+  hiding screens/panels, no animation binding that can hide a
+  screen/panel, no `@import`, and no external `url()` except
+  `data:` where already allowed.
+- The resolved `stylesheets` list MAY change live. The renderer
+  MUST diff old and new lists, keep unchanged sheets applied,
+  cache by resolved URL, abort or ignore superseded fetches,
+  preserve listed cascade order regardless of fetch completion
+  order, and keep the last good sheet on failure.
+- Relative stylesheet URLs resolve against the deck URL.
+  Remote stylesheet URLs MUST be `https`; `http:`,
+  protocol-relative, `data:`, and `blob:` stylesheet URLs MUST
+  be ignored with a diagnostic. Failure degrades per §11.4 and
+  MUST NOT blank the deck.
+- Because stylesheet attachment can be variable-driven,
+  external stylesheet CSS MUST be sanitised with the same
+  presentation-only rules as inline deck CSS before injection.
+  A variable-supplied stylesheet MUST NOT be able to hide a
+  screen/panel, change the step count by presentation alone, or
+  import further external CSS.
+
+### 12.10 Embedded Markdown and structure
+
+- A triple-brace placeholder alone in a block is a block splice.
+  It MAY introduce panels, screens, and sections, including
+  `---` screen delimiters and section/reveal markers where
+  those markers are legal in authored decks.
+- A triple-brace placeholder inside a paragraph or list item is
+  an inline splice. It MAY introduce inline formatting and
+  links; it MUST NOT create panels, screens, or sections.
+- Nested placeholders inside a fragment resolve against the
+  same value tree. Recursion depth, cycle detection, and total
+  expanded size MUST be capped; exceeding a cap produces a
+  diagnostic and renders the last good fragment or nothing,
+  never an infinite loop.
+- Async content is host-supplied: an adapter fetches Markdown
+  and calls `setVariable`. Core MUST NOT fetch content. While a
+  fragment is loading, the previous fragment SHOULD remain
+  visible; first load uses the declaration default or an empty
+  fragment with a diagnostic.
+- Structural changes MUST update steps, progress, overview,
+  navigation menu, deep-link clamping, and layout from the
+  resolved deck. They MUST NOT leave stale screen/panel counts.
+
+### 12.11 Adapters, security, privacy, and accessibility
+
+- Adapters are outside core. Planned adapter order is host
+  object/framework props, URL query, JSON endpoint/polling,
+  form binding, stream, and file/local data. An adapter MUST
+  push values through the same validation/diagnostic path as
+  host values; it MUST NOT bypass context encoding.
+- Hosts own fetching, authentication, authorisation, secret
+  storage, and redaction. Core MUST NOT fetch data, store
+  credentials, or require secrets in the deck file. Secrets
+  MUST NOT be placed in URLs.
+- Threat model: the deck template may be trusted, but values
+  may come from a customer record, API, URL, file, or audience
+  input. Values MUST be treated as untrusted data, never code.
+- There MUST NOT be `eval`, arbitrary expressions, raw HTML
+  injection, prototype-chain access, or unbounded traversal.
+  Link/image/video/background/stylesheet URLs keep their
+  existing allowlists (§3.2, §4.2, §11.4, §12.9).
+- Diagnostics, events, logs, and export manifests MUST NOT
+  expose raw secret values by default. Export manifests MAY
+  hash or redact values (§12.12).
+- Dynamic updates MUST NOT steal focus, reset scroll
+  unexpectedly, or announce every metric change. Screen-reader
+  announcements for variable changes MUST be opt-in and
+  rate-limited. Reduced-motion behaviour is unchanged: value
+  changes MUST NOT introduce new animation by default.
+
+### 12.12 Export, static rendering, offline, and compatibility
+
+- Export and static rendering use a resolved snapshot:
+  compile the template with a value snapshot, then render the
+  resolved `Deck` by the ordinary static/print/export rules.
+  The no-JS render of a resolved deck MUST be a readable linear
+  document with no unresolved placeholders.
+- HTML/PDF/static export SHOULD record a manifest: template
+  hash, value hash or redacted values, timestamp, diagnostics,
+  and Walkdown version. Strict export MAY fail on required,
+  missing, or invalid variables; normal presenting degrades
+  per §12.7.
+- Offline/desktop/mobile decks SHOULD store last-good values
+  with the deck so reopening is not blank, with stale state
+  visible to the host/author where appropriate.
+- Existing decks without placeholders MUST render identically.
+  `parseDeck` remains available. Literal `{{...}}` in prose
+  becomes a placeholder once variable compilation is used;
+  authors escape it as `\{{...}}`. Code spans/blocks are
+  already literal (§12.2).
+- Unknown variables MUST NOT throw. In authoring/preview they
+  are diagnosed; while presenting they use defaults/last-good
+  values or render empty for that placeholder, with diagnostics
+  available to the host.
+
+### 12.13 Reserved logic and non-goals
+
+The following are reserved for a later phase and MUST NOT be
+required for the first deck-variables release:
+
+```markdown
+{{#if customer.isEnterprise}}
+- Enterprise support is included.
+{{/if}}
+
+{{#each milestones}}
+- {{title}} — {{date | date}}
+{{/each}}
+```
+
+- Conditional blocks, repeat blocks, and computed variables are
+  later-phase features. The scanner and identity model SHOULD
+  NOT prevent them, but a first-release implementation MUST NOT
+  silently treat them as ordinary value placeholders without a
+  diagnostic.
+- Non-goals remain: a general templating/programming language,
+  core-owned network fetching or credentials, raw HTML
+  injection, replacing CSS custom properties, and a visual
+  data-binding builder in the first release.
+
+### 12.14 Conformance fixtures
+
+The pending fixtures in `examples/fixtures/deck-variables/`
+encode this section for implementation phases #304–#308. When
+those phases land, the fixtures MUST be asserted for resolved
+model, diagnostics, stylesheet list/order, embedded structure,
+literal/code behaviour, and state preservation where applicable,
+and the pending markers MUST be removed in the same change that
+makes them pass. Until then, §9's pending-fixture rule applies.
+
 
 ---
 
