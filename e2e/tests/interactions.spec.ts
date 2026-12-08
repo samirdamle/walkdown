@@ -638,3 +638,121 @@ test.describe('pinned theme screens (issue #316)', () => {
     });
   }
 });
+
+test.describe('deck variables live updates (issue #306)', () => {
+  const TEMPLATE = `---
+theme: "{{brand.theme}}"
+variables:
+  revenue:
+    type: number
+    default: 10
+---
+# {{customer.name}}
+- Revenue {{revenue}}
+- [Open]({{customer.url}})
+---
+<!-- reveal: step; class: {{brand.class}} -->
+# Metrics
+- Revenue is {{revenue}}
+- Owner {{customer.name}}
+---
+<!-- reveal: step; class: wd-theme--terracotta -->
+# Pinned
+- Pinned {{revenue}}
+\`\`\`css
+.wd-screen.accent { --wd-color-accent: {{brand.accent}}; }
+.wd-panel a { color: var(--wd-color-accent); }
+\`\`\`
+`;
+
+  async function loadTemplate(page: import('@playwright/test').Page): Promise<void> {
+    await gotoDeck(page);
+    await page.evaluate((markdown) => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        variables: Record<string, unknown>;
+        markdown: string;
+      };
+      el.variables = {
+        customer: { name: 'Acme', url: 'https://example.com/acme' },
+        brand: { theme: 'ocean', class: 'accent', accent: '#005a7a' },
+      };
+      el.markdown = markdown;
+    }, TEMPLATE);
+    await expect(pill(page)).toHaveText('1 / 3');
+    await expect(title(page)).toHaveText('Acme');
+  }
+
+  test('metric update while presenting preserves position, hash, focus, and keyboard navigation', async ({
+    page,
+  }) => {
+    await loadTemplate(page);
+    await page.evaluate(() => {
+      window.location.hash = '#/2/2';
+    });
+    await expect(title(page)).toHaveText('Metrics');
+    await expect(deck(page).locator('.wd-panels')).toContainText('Revenue is 10');
+    const before = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        state: unknown;
+        shadowRoot: ShadowRoot;
+      };
+      (el.shadowRoot.querySelector('.wd-screen') as HTMLElement).focus();
+      return { state: el.state, hash: window.location.hash };
+    });
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        setVariable(path: string, value: unknown): void;
+      };
+      el.setVariable('revenue', 42);
+    });
+    await expect(deck(page).locator('.wd-panels')).toContainText('Revenue is 42');
+    const after = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        state: unknown;
+        shadowRoot: ShadowRoot;
+      };
+      return {
+        state: el.state,
+        hash: window.location.hash,
+        activeClass: (el.shadowRoot.activeElement as HTMLElement | null)?.className ?? '',
+      };
+    });
+    expect(after.state).toEqual(before.state);
+    expect(after.hash).toBe(before.hash);
+    expect(after.activeClass).toContain('wd-screen');
+    await page.keyboard.press('ArrowRight');
+    await expect(title(page)).toHaveText('Pinned');
+  });
+
+  test('theme, class, and CSS value updates re-render live; pinned screen stays pinned', async ({ page }) => {
+    await loadTemplate(page);
+    await page.evaluate(() => {
+      window.location.hash = '#/2/1';
+    });
+    await expect(title(page)).toHaveText('Metrics');
+    await expect(screen(page)).toHaveClass(/accent/);
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        updateVariables(values: Record<string, unknown>): void;
+      };
+      el.updateVariables({ brand: { theme: 'rose', class: 'highlight', accent: '#a62b4f' } });
+    });
+    await expect(screen(page)).toHaveClass(/highlight/);
+    await expect(screen(page)).not.toHaveClass(/accent/);
+    const theme = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as { theme: string };
+      return el.theme;
+    });
+    expect(theme).toBe('rose');
+    await page.evaluate(() => {
+      window.location.hash = '#/3/1';
+    });
+    await expect(title(page)).toHaveText('Pinned');
+    await expect(screen(page)).toHaveClass(/wd-theme--terracotta/);
+    const pinnedBg = await page.evaluate(() => {
+      const root = document.querySelector('walkdown-deck')?.shadowRoot as ShadowRoot;
+      return getComputedStyle(root.querySelector('.wd-screen') as Element).backgroundColor;
+    });
+    expect(pinnedBg).toBe('rgb(58, 36, 19)');
+  });
+});
