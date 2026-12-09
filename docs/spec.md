@@ -1127,6 +1127,14 @@ through it — the way Start and End are reached on screen.
   to the bar on touch. The trigger is a real `<button>` with
   `aria-haspopup="menu"` and `aria-expanded` reflecting the
   menu's state.
+- **Caret (issue #332):** the indicator reads `N / M` followed
+  by an up caret, so it is clear it opens a menu above it. The
+  caret is a decorative inline SVG chevron-up
+  (`aria-hidden="true"`, `currentColor`, vertically centred
+  beside the count) — never the keyboard `^` character or a
+  Unicode glyph, whose font metrics do not align with the
+  count. It carries no text, so the accessible name stays
+  exactly `N / M`.
 - **Accessible name (WCAG 2.5.3 Label in Name, issue #82):**
   the indicator's accessible name MUST be its visible text
   (`N / M` — the screen count), so a voice-control user saying

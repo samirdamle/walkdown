@@ -2519,6 +2519,51 @@ describe('screen-count indicator name (§6.6, issue #82)', () => {
     expect(progressText(el)).toBe('');
     expect(description(el).textContent).toBe('');
     expect(indicator(el).hasAttribute('aria-label')).toBe(false);
+    // No count, no caret beside it (issue #332).
+    const caret = indicator(el).querySelector('.wd-progress-caret') as HTMLElement;
+    expect(caret.hidden).toBe(true);
+  });
+
+  it('an up caret follows the count, decorative and text-free (issue #332)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const btn = indicator(el);
+    const count = btn.querySelector('.wd-progress-count') as HTMLElement;
+    const caret = btn.querySelector('.wd-progress-caret') as HTMLElement;
+    expect(count.textContent).toBe('1 / 26');
+    // Caret after the count, nothing else in the pill.
+    expect(btn.children).toHaveLength(2);
+    expect(btn.children[0]).toBe(count);
+    expect(btn.children[1]).toBe(caret);
+    expect(caret.tagName.toLowerCase()).toBe('svg');
+    expect(caret.getAttribute('aria-hidden')).toBe('true');
+    expect(caret.getAttribute('viewBox')).toBe('0 0 24 24');
+    expect(caret.getAttribute('stroke')).toBe('currentColor');
+    expect(caret.querySelector('path')?.getAttribute('d')).toBe('M6 15l6-6 6 6');
+    expect(caret.hidden).toBe(false);
+    // No keyboard caret or glyph anywhere in the pill, and the
+    // accessible name stays exactly the count.
+    expect(btn.textContent).toBe('1 / 26');
+    expect(btn.textContent).not.toContain('^');
+    expect(btn.hasAttribute('aria-label')).toBe(false);
+    expect(btn.getAttribute('aria-haspopup')).toBe('menu');
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
+    expect(description(el).textContent).toBe('Screen 1 of 26. Activate to jump to a screen.');
+  });
+
+  it('the caret survives navigation and menu toggling (issue #332)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    const btn = indicator(el);
+    const caret = btn.querySelector('.wd-progress-caret') as HTMLElement;
+    el.jumpTo(2);
+    expect(progressText(el)).toBe('3 / 26');
+    expect(btn.querySelector('.wd-progress-caret')).toBe(caret);
+    expect(caret.hidden).toBe(false);
+    btn.click();
+    expect(btn.getAttribute('aria-expanded')).toBe('true');
+    btn.click();
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
+    expect(btn.querySelector('.wd-progress-caret')).toBe(caret);
+    expect(progressText(el)).toBe('3 / 26');
   });
 });
 

@@ -195,7 +195,9 @@ Every class the renderer assigns, grouped. All are `wd-` prefixed; that prefix i
 | `.wd-auto-advance` | Button | Pause auto-advance (when running) |
 | `.wd-progress` | Container | Progress area |
 | `.wd-progress-bar` | Bar | Thin step-progress bar |
-| `.wd-progress-text` | Button (the pill) | "N / M" — opens the nav menu |
+| `.wd-progress-text` | Button (the pill) | "N / M" plus up caret — opens the nav menu |
+| `.wd-progress-count` | Part | The "N / M" count inside the pill |
+| `.wd-progress-caret` | Part | The decorative up-caret SVG after the count |
 | `.wd-scroll-cue` / `.wd-scroll-cue--visible` | Hint (state) | "Scroll" cue on an overflowing screen |
 | `.wd-blank` / `.wd-blank--white` | Overlay (state) | Blank screen (B = black, W = white) |
 | `.wd-jump` | Indicator | Jump-by-number entry |

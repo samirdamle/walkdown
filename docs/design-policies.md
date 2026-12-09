@@ -862,6 +862,7 @@ MUST ignore them if they appear in a `class:` list.
 | Progress indicator | `.wd-progress` | Progress container | No | Yes |
 | Progress bar fill | `.wd-progress-bar` | Thin progress bar (if that form is used) | No | Yes |
 | Progress dots | `.wd-progress-dots`, `.wd-progress-dot`, `.wd-progress-dot--current` | Dots form (if used), current step | No — renderer state for `--current` | Yes |
+| Screen-count pill | `.wd-progress-text`, `.wd-progress-count`, `.wd-progress-caret` | The "N / M" pill with a decorative up caret after the count; opens the navigation menu (spec §6.6, issue #332) | No — renderer state | Yes |
 | Navigation controls | `.wd-nav` | Controls container | No | Yes |
 | Previous / Next buttons | `.wd-nav-prev`, `.wd-nav-next` | Chevron buttons | No | Yes |
 | Auto-advance Pause / Resume | `.wd-auto-advance` | Pause / Resume control, shown only on auto-advance decks (spec §6.8, issue #167) | No — renderer state | Yes |

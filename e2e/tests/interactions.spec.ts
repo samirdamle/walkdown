@@ -30,6 +30,25 @@ import {
 } from './helpers';
 
 test.describe('pill menu (desktop, mouse)', () => {
+  test('the pill shows the count with a decorative up caret (issue #332)', async ({ page }) => {
+    await gotoDeck(page);
+    await expect(pill(page)).toHaveText('1 / 26');
+    const caret = pill(page).locator('.wd-progress-caret');
+    await expect(caret).toBeVisible();
+    await expect(caret).toHaveAttribute('aria-hidden', 'true');
+    // Caret sits after the count, vertically centred on it.
+    const countBox = await pill(page).locator('.wd-progress-count').boundingBox();
+    const caretBox = await caret.boundingBox();
+    expect(countBox).not.toBeNull();
+    expect(caretBox).not.toBeNull();
+    if (countBox && caretBox) {
+      expect(caretBox.x).toBeGreaterThanOrEqual(countBox.x + countBox.width);
+      const countMid = countBox.y + countBox.height / 2;
+      const caretMid = caretBox.y + caretBox.height / 2;
+      expect(Math.abs(caretMid - countMid)).toBeLessThanOrEqual(1);
+    }
+  });
+
   test('clicking a Section item navigates and closes the menu', async ({ page }) => {
     await gotoDeck(page);
     await pill(page).click();
