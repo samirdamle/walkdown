@@ -1,6 +1,6 @@
 # Deck-variables fixtures
 
-Status: **core compiler asserted (#305); renderer live updates asserted (#306); stylesheet manager asserted (#307); fragment identity pending.**
+Status: **core compiler asserted (#305); renderer live updates asserted (#306); stylesheet manager asserted (#307); fragment identity asserted (#308).**
 
 These decks encode `docs/spec.md` §12 for implementation issues
 #304–#308. They were added by issue #303 (spec and fixtures only)
@@ -15,12 +15,14 @@ state-preservation assertions live in
 Playwright tests in `e2e/tests/interactions.spec.ts`. Dynamic
 stylesheet manager, uniform sanitisation, and cascade-order
 assertions live in `packages/renderer/test/stylesheets.test.ts`
-(plus the #307 Playwright swap test). The pending
+(plus the #307 Playwright swap test). Fragment identity,
+last-good retention, and structural place-preservation
+assertions live in `packages/core/test/fragments-identity.test.ts`,
+`packages/renderer/test/variables.test.ts`, and the #308
+Playwright structural test. The pending
 markers in the fixture decks stay until the remaining phases
 land, because these behaviours are not yet proven end to end:
 
-- structural identity and presenter-place preservation for
-  embedded fragments (#308);
 - strict export failure on invalid/missing values (later phase).
 
 Rules until those phases land:

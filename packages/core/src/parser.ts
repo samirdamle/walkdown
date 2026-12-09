@@ -26,6 +26,7 @@ import type {
   Block,
   ControlsMode,
   Deck,
+  DeckIdentity,
   Panel,
   PanelKind,
   Reveal,
@@ -34,7 +35,9 @@ import type {
   RevealMode,
   Screen,
   ScreenBackground,
+  ScreenIdentity,
   Section,
+  SectionIdentity,
   Theme,
 } from './types.js';
 
@@ -54,6 +57,8 @@ interface DeckDefaults {
 
 interface SectionParams extends DeckDefaults {
   classNames: string[];
+  /** Explicit structural identity from the Section marker's `id:` (§12.8). */
+  id?: string;
   /** Author column maximum for the Section's screens (issue #154), 1–4. */
   columns?: number;
 }
@@ -263,27 +268,37 @@ function findFences(lines: string[]): FenceBlock[] {
  * lines means it is not last, and it renders as an ordinary
  * code block instead.
  */
-function extractInlineCss(lines: string[]): { styles: string; lines: string[] } {
+function extractInlineCss(
+  lines: string[],
+  origins: string[],
+): { styles: string; lines: string[]; origins: string[] } {
   const fences = findFences(lines);
   const last = fences[fences.length - 1];
-  if (last === undefined || last.lang !== 'css') return { styles: '', lines };
+  if (last === undefined || last.lang !== 'css') return { styles: '', lines, origins };
   const after = lines.slice(last.end + 1);
-  if (after.some((l) => l.trim() !== '')) return { styles: '', lines };
+  if (after.some((l) => l.trim() !== '')) return { styles: '', lines, origins };
   const kept = [...lines.slice(0, last.start), ...lines.slice(last.end + 1)];
-  return { styles: last.text, lines: kept };
+  const keptOrigins = [...origins.slice(0, last.start), ...origins.slice(last.end + 1)];
+  return { styles: last.text, lines: kept, origins: keptOrigins };
 }
 
-/** Split into screens on `---` lines outside fenced code blocks (§2.2). A `---` splits only when the scanner says it sits outside a loose fence (M1). */
-function splitScreens(lines: string[]): string[][] {
-  const screens: string[][] = [];
-  let current: string[] = [];
+/** Split into screens on `---` lines outside fenced code blocks (§2.2). A `---` splits only when the scanner says it sits outside a loose fence (M1). Line origins ride along for structural identity (§12.8). */
+function splitScreens(
+  lines: string[],
+  origins: string[],
+): Array<{ lines: string[]; origins: string[] }> {
+  const screens: Array<{ lines: string[]; origins: string[] }> = [];
+  let current: { lines: string[]; origins: string[] } = { lines: [], origins: [] };
+  let lineIndex = 0;
   for (const block of scanBlocks(lines)) {
     if (block.type === 'thematic-break' && !block.inLooseFence) {
       screens.push(current);
-      current = [];
+      current = { lines: [], origins: [] };
     } else {
-      current.push(...block.lines);
+      current.lines.push(...block.lines);
+      current.origins.push(...origins.slice(lineIndex, lineIndex + block.lines.length));
     }
+    lineIndex += block.lines.length;
   }
   screens.push(current);
   return screens;
@@ -293,6 +308,16 @@ function validClassNames(value: string | undefined): string[] {
   if (!value) return [];
   // Space-separated; a token that is not a valid CSS class name is ignored (§4.2).
   return value.split(/\s+/).filter((t) => /^-?[_a-zA-Z][_a-zA-Z0-9-]*$/.test(t));
+}
+
+/**
+ * An explicit structural identity token (§12.8): marker `id:`
+ * values are single tokens so they can never break out of the
+ * marker grammar. Invalid values are ignored, never an error.
+ */
+export function validSourceId(value: string | undefined): string | undefined {
+  const id = value?.trim() ?? '';
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) ? id : undefined;
 }
 
 /**
@@ -308,6 +333,16 @@ function parsePanelClassMarker(inside: string): string[] {
   return validClassNames(params.values.get('class'));
 }
 
+/** A per-panel marker's classes plus its explicit `id:` (§12.8), if any. */
+function parsePanelMarker(inside: string): { classNames: string[]; id?: string } {
+  const params = parseMarkerParams(inside);
+  const id = validSourceId(params.values.get('id'));
+  return {
+    classNames: validClassNames(params.values.get('class')),
+    ...(id !== undefined ? { id } : {}),
+  };
+}
+
 /**
  * Pull `<!-- class: ... -->` comments off a panel's own lines
  * (§4.2, issue #165) — the inline form, e.g. a bullet ending
@@ -320,8 +355,13 @@ function parsePanelClassMarker(inside: string): string[] {
  * comment sits inside a code span (the same single-backtick
  * code-span model `plainText` uses).
  */
-function extractInlineClassComments(lines: string[]): { lines: string[]; classNames: string[] } {
+function extractInlineClassComments(lines: string[]): {
+  lines: string[];
+  classNames: string[];
+  id?: string;
+} {
   const classNames: string[] = [];
+  let id: string | undefined;
   const cleaned = lines.map((line) => {
     let out = '';
     let rest = line;
@@ -337,20 +377,28 @@ function extractInlineClassComments(lines: string[]): { lines: string[]; classNa
       // this segment — an earlier segment may hold the opening
       // backtick).
       const backticks = ((out + before).match(/`/g) ?? []).length;
-      if (backticks % 2 === 1 || !/^class\s*:/i.test(inside)) {
+      if (backticks % 2 === 1 || !/^(class|id)\s*:/i.test(inside)) {
         out += rest.slice(0, close + 3);
       } else {
-        classNames.push(...parsePanelClassMarker(inside));
+        const marker = parsePanelMarker(inside);
+        classNames.push(...marker.classNames);
+        if (marker.id !== undefined) id = marker.id;
         out += before;
       }
       rest = rest.slice(close + 3);
     }
   });
-  return { lines: cleaned.map((l) => l.trimEnd()), classNames };
+  return {
+    lines: cleaned.map((l) => l.trimEnd()),
+    classNames,
+    ...(id !== undefined ? { id } : {}),
+  };
 }
 
 interface ScreenMarker {
   mode?: RevealMode;
+  /** Explicit structural identity from `id:` (§12.8); never a reveal parameter. */
+  id?: string;
   /** True when the marker sets any reveal parameter (mode/effect/duration/direction/sequence) — then the mode is 'step' unless a bare value says otherwise (§4.1). */
   hasRevealParams: boolean;
   sequence?: number[];
@@ -410,6 +458,10 @@ function parseRevealMarker(inside: string): ScreenMarker | undefined {
       // be a background is ignored (§3.3), never an error.
       const bg = parseBackground(value);
       if (bg !== null) marker.background = bg;
+    } else if (key === 'id') {
+      // Identity only (§12.8): like `class:`, it never changes
+      // the reveal mode. Invalid tokens are ignored (§3.3).
+      marker.id = validSourceId(value);
     } else if (key === 'auto-advance') {
       // A behaviour setting, not a reveal parameter (§6.8):
       // like `columns:`, it never changes the mode. A malformed
@@ -445,6 +497,7 @@ function parseSectionMarker(inside: string): SectionMarker | undefined {
     else if (key === 'direction') params.direction = parseDirection(value);
     else if (key === 'columns') params.columns = parseColumns(value);
     else if (key === 'class') params.classNames = validClassNames(value);
+    else if (key === 'id') params.id = validSourceId(value);
     // `sequence` is NOT a section parameter (§4.2) — ignored.
   }
   return { title, params };
@@ -515,9 +568,18 @@ function videoMarkerBlocks(line: string, url: string): Block[] | null {
   ];
 }
 
-function parsePanels(lines: string[]): Panel[] {
+function parsePanels(lines: string[], origins: string[]): { panels: Panel[]; identities: string[] } {
   const blocks = scanBlocks(lines);
+  const blockStarts: number[] = [];
+  {
+    let lineIndex = 0;
+    for (const block of blocks) {
+      blockStarts.push(lineIndex);
+      lineIndex += block.lines.length;
+    }
+  }
   const panels: Panel[] = [];
+  const identities: string[] = [];
   let b = 0;
   /**
    * Per-panel reveal settings (§4.1): a `reveal:` comment line
@@ -537,7 +599,8 @@ function parsePanels(lines: string[]): Panel[] {
    * front of them afterwards, in parseDeck.
    */
   let pendingClassNames: string[] = [];
-  const push = (blocks: Block[], kindLines: string[]) => {
+  let pendingId: string | undefined;
+  const push = (blocks: Block[], kindLines: string[], startBlock: number) => {
     // A block with no text (a video block, a code block whose
     // fences plainText strips) contributes nothing to the
     // panel's text: filtering it keeps a multi-block panel's
@@ -555,9 +618,15 @@ function parsePanels(lines: string[]): Panel[] {
       ...(pendingDurationMs !== undefined ? { durationMs: pendingDurationMs } : {}),
       text,
     });
+    identities.push(
+      pendingId !== undefined
+        ? `id:${pendingId}`
+        : `${origins[blockStarts[startBlock] ?? 0] ?? 'authored@0'}:panel`,
+    );
     pendingEffect = undefined;
     pendingDurationMs = undefined;
     pendingClassNames = [];
+    pendingId = undefined;
   };
 
   /**
@@ -652,22 +721,25 @@ function parsePanels(lines: string[]): Panel[] {
             }
             break;
           }
-          push(panelBlocks, block.lines);
+          push(panelBlocks, block.lines, b);
           b = j;
           continue;
         }
         // A non-allowlisted URL is a text panel, not a video
         // panel, so it never opens one for attached content —
         // its blocks go through `push` on their own, as before.
-        if (vBlocks !== null) push(vBlocks, block.lines);
+        if (vBlocks !== null) push(vBlocks, block.lines, b);
         b++;
         continue;
       }
-      if (/^class\s*:/i.test(inside)) {
+      if (/^(class|id)\s*:/i.test(inside)) {
         // Classes are additive: two class comments before one
         // panel combine (deduped in `push`); a later comment
-        // does not erase an earlier one.
-        pendingClassNames = [...pendingClassNames, ...parsePanelClassMarker(inside)];
+        // does not erase an earlier one. An `id:` here is the
+        // panel's explicit structural identity (§12.8).
+        const marker = parsePanelMarker(inside);
+        pendingClassNames = [...pendingClassNames, ...marker.classNames];
+        if (marker.id !== undefined) pendingId = marker.id;
       }
       if (/^reveal\s*:/i.test(inside)) {
         const marker = parseRevealMarker(inside);
@@ -678,6 +750,7 @@ function parsePanels(lines: string[]): Panel[] {
           // effect. Its duration, if present, still applies.
           pendingEffect = marker.effect === 'stack' ? undefined : marker.effect;
           pendingDurationMs = marker.durationMs;
+          if (marker.id !== undefined) pendingId = marker.id;
         }
       }
       b++;
@@ -687,6 +760,7 @@ function parsePanels(lines: string[]): Panel[] {
       // M2 fence: any ```-starting line opens, the first
       // ```-only line closes; an unclosed fence still becomes a
       // code panel, running to the end of the screen (§3.3).
+      const startBlock = b;
       const fenceLines = [...block.lines];
       b++;
       while (b < blocks.length) {
@@ -696,24 +770,26 @@ function parsePanels(lines: string[]): Panel[] {
         b++;
         if (next.type === 'fence' && next.close) break;
       }
-      push([makeBlock('code', fenceLines.join('\n'))], fenceLines);
+      push([makeBlock('code', fenceLines.join('\n'))], fenceLines, startBlock);
       continue;
     }
     if (block.type === 'quote') {
       // Consecutive quote blocks are one quote panel; the
       // scanner split the run only where its indent changes.
+      const startBlock = b;
       const quoteLines = [...block.lines];
       b++;
       while (b < blocks.length && blocks[b]?.type === 'quote') {
         quoteLines.push(...(blocks[b]?.lines ?? []));
         b++;
       }
-      push([makeBlock('quote', quoteLines.join('\n'))], quoteLines);
+      push([makeBlock('quote', quoteLines.join('\n'))], quoteLines, startBlock);
       continue;
     }
     if (block.type === 'list-marker' && indentOf(block.lines[0] ?? '') === 0) {
       // One top-level list item: its lines plus indented
       // continuation / nested-list lines (§2.6).
+      const startBlock = b;
       const firstLine = block.lines[0] ?? '';
       const itemLines: string[] = [firstLine.slice(indentOf(firstLine) + (block.markerWidth ?? 0)).trimStart()];
       b++;
@@ -748,14 +824,16 @@ function parsePanels(lines: string[]): Panel[] {
       // sets this panel's classes, and is stripped before the
       // block is made — so the marker never reaches the rendered
       // text or the layout estimate.
-      const { lines: cleanLines, classNames: inlineClasses } = extractInlineClassComments(dedented);
+      const { lines: cleanLines, classNames: inlineClasses, id: inlineId } =
+        extractInlineClassComments(dedented);
       pendingClassNames = [...pendingClassNames, ...inlineClasses];
+      if (inlineId !== undefined) pendingId = inlineId;
       const markdown = cleanLines.join('\n');
-      push([makeBlock('list', markdown)], itemLines);
+      push([makeBlock('list', markdown)], itemLines, startBlock);
       continue;
     }
     if (block.type === 'image') {
-      push([makeBlock('image', (block.lines[0] ?? '').trim())], block.lines);
+      push([makeBlock('image', (block.lines[0] ?? '').trim())], block.lines, b);
       b++;
       continue;
     }
@@ -773,11 +851,11 @@ function parsePanels(lines: string[]): Panel[] {
       if (next !== undefined && next.type === 'text') {
         const { lines: paraLines, next: after } = readParagraph(j);
         const paraBlock = makeBlock('paragraph', paraLines.join('\n'));
-        push([headingBlock, paraBlock], [...block.lines, ...paraLines]);
+        push([headingBlock, paraBlock], [...block.lines, ...paraLines], b);
         b = after;
         continue;
       }
-      push([headingBlock], block.lines);
+      push([headingBlock], block.lines, b);
       b++;
       continue;
     }
@@ -785,10 +863,10 @@ function parsePanels(lines: string[]): Panel[] {
     // block. A text block, an indented list-marker line, or a
     // thematic break continues it; anything else ends it.
     const { lines: para, next } = readParagraph(b);
-    push([makeBlock('paragraph', para.join('\n'))], para);
+    push([makeBlock('paragraph', para.join('\n'))], para, b);
     b = next;
   }
-  return panels;
+  return { panels, identities };
 }
 
 function resolveReveal(
@@ -831,22 +909,42 @@ export function isEmptyDeck(deck: Deck): boolean {
 }
 
 export function parseDeck(text: string): Deck {
+  return parseDeckWithIdentity(text).deck;
+}
+
+/**
+ * Parse plus structural source identity (§12.8, issue #308).
+ * `lineOrigins` names each source line's origin — the template
+ * compiler passes authored positions and fragment placeholder
+ * chains; a plain parse defaults to authored line positions.
+ * The Deck model itself is identical to `parseDeck`'s.
+ */
+export function parseDeckWithIdentity(
+  text: string,
+  lineOrigins?: readonly string[],
+): { deck: Deck; identity: DeckIdentity } {
   const allLines = text.split('\n');
+  const allOrigins = allLines.map((_, i) => lineOrigins?.[i] ?? `authored@${i}`);
   const { frontmatter, rest } = parseFrontmatter(allLines);
-  const { styles, lines } = extractInlineCss(rest);
-  const screenLineGroups = splitScreens(lines);
+  const restOrigins = allOrigins.slice(allLines.length - rest.length);
+  const { styles, lines, origins } = extractInlineCss(rest, restOrigins);
+  const screenLineGroups = splitScreens(lines, origins);
 
   const sections: Section[] = [];
+  const identitySections: SectionIdentity[] = [];
   let current: Section = { classNames: [], screens: [] };
+  let currentIdentity: SectionIdentity = { id: '', screens: [] };
   let currentParams: SectionParams = { classNames: [] };
   let firstHeading: string | undefined;
 
   for (const group of screenLineGroups) {
     // Top-of-screen markers: section + reveal, before any content (§2.4, §4.1).
-    const markerBlocks = scanBlocks(group);
+    const markerBlocks = scanBlocks(group.lines);
     let b = 0;
     let sectionMarker: SectionMarker | undefined;
+    let sectionMarkerOrigin: string | undefined;
     let revealMarker: ScreenMarker | undefined;
+    let revealMarkerOrigin: string | undefined;
     // Speaker notes (issue #162, §4.4): a `notes:` comment at
     // the top of the screen. The first wins; the text after
     // `notes:` is the note, verbatim — it is not a reveal
@@ -863,11 +961,15 @@ export function parseDeck(text: string): Deck {
       const inside = (block.inside ?? '').trim();
       if (/^section\s*:/i.test(inside)) {
         const parsed = parseSectionMarker(inside);
-        if (parsed) sectionMarker = parsed; // a second marker wins (§2.4)
+        if (parsed) {
+          sectionMarker = parsed; // a second marker wins (§2.4)
+          sectionMarkerOrigin = group.origins[block.start];
+        }
       } else if (/^reveal\s*:/i.test(inside)) {
         // At most one reveal marker per screen; the first wins (§4.1).
         if (revealMarker === undefined) {
           revealMarker = parseRevealMarker(inside);
+          revealMarkerOrigin = group.origins[block.start];
         }
       } else if (/^notes\s*:/i.test(inside)) {
         if (notes === undefined) {
@@ -884,13 +986,16 @@ export function parseDeck(text: string): Deck {
       // Any other comment is ignored; it does not end the marker scan.
       b++;
     }
-    const contentStart = b < markerBlocks.length ? (markerBlocks[b]?.start ?? group.length) : group.length;
-    const contentLines = group.slice(contentStart);
+    const contentStart =
+      b < markerBlocks.length ? (markerBlocks[b]?.start ?? group.lines.length) : group.lines.length;
+    const contentLines = group.lines.slice(contentStart);
+    const contentOrigins = group.origins.slice(contentStart);
 
     // Screen title: the first `#` / `##` heading, removed from the panel flow (§2.3).
     let title: string | undefined;
     const titleAt = contentLines.findIndex((l) => /^#{1,2}\s+\S/.test(l.trim()));
     const panelLines = [...contentLines];
+    const panelOrigins = [...contentOrigins];
     if (titleAt !== -1) {
       const headingLine = panelLines[titleAt] ?? '';
       title = plainText(headingLine.replace(/^#{1,2}\s+/, ''));
@@ -898,20 +1003,28 @@ export function parseDeck(text: string): Deck {
         firstHeading = title;
       }
       panelLines.splice(titleAt, 1);
+      panelOrigins.splice(titleAt, 1);
     }
 
-    const panels = parsePanels(panelLines);
+    const { panels, identities: panelIdentities } = parsePanels(panelLines, panelOrigins);
     if (panels.length === 0) continue; // an empty screen is dropped, not rendered blank (§1.1)
 
     if (sectionMarker) {
+      const sectionId =
+        sectionMarker.params.id !== undefined
+          ? `id:${sectionMarker.params.id}`
+          : `${sectionMarkerOrigin ?? 'authored@0'}:section`;
       if (current.screens.length === 0) {
         // Later marker wins; the earlier empty Section is dropped (§2.4).
         current.title = sectionMarker.title;
         current.classNames = sectionMarker.params.classNames;
         currentParams = sectionMarker.params;
+        currentIdentity.id = sectionId;
       } else {
         sections.push(current);
+        identitySections.push(currentIdentity);
         current = { title: sectionMarker.title, classNames: sectionMarker.params.classNames, screens: [] };
+        currentIdentity = { id: sectionId, screens: [] };
         currentParams = sectionMarker.params;
       }
     }
@@ -956,10 +1069,23 @@ export function parseDeck(text: string): Deck {
       classNames: [...current.classNames, ...(revealMarker?.classNames ?? [])],
     };
     current.screens.push(screen);
+    const firstContentAt = contentLines.findIndex((l) => l.trim() !== '');
+    const screenOrigin =
+      revealMarkerOrigin ??
+      (firstContentAt === -1 ? 'authored@0' : (contentOrigins[firstContentAt] ?? 'authored@0'));
+    const screenIdentity: ScreenIdentity = {
+      id: revealMarker?.id !== undefined ? `id:${revealMarker.id}` : `${screenOrigin}:screen`,
+      panels: panelIdentities,
+    };
+    if (currentIdentity.id === '') currentIdentity.id = `${screenOrigin}:section`;
+    currentIdentity.screens.push(screenIdentity);
   }
-  if (current.screens.length > 0) sections.push(current);
+  if (current.screens.length > 0) {
+    sections.push(current);
+    identitySections.push(currentIdentity);
+  }
 
-  return {
+  const deck: Deck = {
     ...(frontmatter.title ?? firstHeading !== undefined
       ? { title: frontmatter.title ?? firstHeading }
       : {}),
@@ -970,4 +1096,5 @@ export function parseDeck(text: string): Deck {
     styles,
     sections,
   };
+  return { deck, identity: { sections: identitySections } };
 }

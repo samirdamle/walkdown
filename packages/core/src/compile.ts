@@ -17,8 +17,9 @@
  *   are validated (and dropped or replaced with a safe fallback
  *   plus a diagnostic when invalid) before splicing;
  * - triple-brace Markdown fragments splice as content (block or
- *   inline per §12.10) with recursion/cycle/size caps. Source
- *   identity and live state preservation are #308/#306, not here;
+ *   inline per §12.10) with recursion/cycle/size caps, source
+ *   identity mapping (§12.8), and last-good fragment retention
+ *   on update failure (issue #308);
  * - code spans/blocks stay literal and escapes are honoured.
  *
  * The resolved Markdown then goes through the ordinary parser,
@@ -34,11 +35,12 @@ import {
   EFFECTS,
   parseAutoAdvance,
   parseColumns,
-  parseDeck,
+  parseDeckWithIdentity,
   parseDuration,
   parseTheme,
+  validSourceId,
 } from './parser.js';
-import type { Deck } from './types.js';
+import type { Deck, DeckIdentity } from './types.js';
 import { classifyVideoUrl } from './video.js';
 import {
   effectiveDeckVariableValues,
@@ -62,10 +64,26 @@ export interface ResolveDeckOptions extends VariableResolveOptions {
   adapterValues?: Array<Record<string, DeckVariableValue>>;
   /** Explicit host updates, highest precedence (§12.3). */
   updates?: Record<string, DeckVariableValue>;
+  /**
+   * Effective fragments from the previous resolve, keyed as in
+   * `ResolvedDeck.fragments`. On an update failure (invalid
+   * value, cycle, cap) the last-good fragment renders instead
+   * of blanking (§12.10). A missing/intentionally emptied
+   * fragment never resurrects one.
+   */
+  lastGoodFragments?: Readonly<Record<string, string>>;
 }
 
 export interface ResolvedDeck {
   deck: Deck;
+  /** Structural source identity parallel to the deck (§12.8). */
+  identity: DeckIdentity;
+  /**
+   * Effective fragment text actually rendered per fragment
+   * occurrence key — pass back as `lastGoodFragments` on the
+   * next resolve to retain last-good content on failure.
+   */
+  fragments: Record<string, string>;
   /** Effective values after precedence merging (§12.3). */
   values: Record<string, DeckVariableValue>;
   diagnostics: VariableDiagnostic[];
@@ -91,12 +109,16 @@ interface CompileState {
   sentinelSeq: number;
   fragmentStack: string[];
   expandedFragmentLength: number;
+  lastGoodFragments: Readonly<Record<string, string>>;
+  fragments: Record<string, string>;
 }
 
 interface Edit {
   start: number;
   end: number;
   replacement: string;
+  /** Per-line source origins for a block fragment splice (§12.8). */
+  lineOrigins?: string[];
 }
 
 function diag(
@@ -243,16 +265,65 @@ function lineAt(lines: SourceLine[], offset: number): SourceLine | undefined {
   return lines.find((line) => offset >= line.start && offset <= line.end);
 }
 
-function applyEdits(source: string, edits: Edit[]): string {
+/**
+ * Apply edits, tracking each output line's source origin
+ * (§12.8): authored lines keep their template position,
+ * replacement lines inherit the edited line's origin, and a
+ * block fragment splice carries its fragment-local origins.
+ */
+function applyEdits(
+  source: string,
+  edits: Edit[],
+  originPrefix: string,
+): { text: string; lineOrigins: string[] } {
+  const sourceLines = splitLines(source);
+  const lineIndexAt = (offset: number): number => {
+    let index = 0;
+    for (let i = 0; i < sourceLines.length; i++) {
+      if ((sourceLines[i]?.start ?? 0) <= offset) index = i;
+      else break;
+    }
+    return index;
+  };
+  const out: Array<{ text: string; origin: string }> = [
+    { text: '', origin: `${originPrefix}@0` },
+  ];
+  const appendChunk = (chunk: string, origins: string[]): void => {
+    const parts = chunk.split('\n');
+    for (let i = 0; i < parts.length; i++) {
+      if (i > 0) out.push({ text: '', origin: origins[i] ?? origins[origins.length - 1] ?? `${originPrefix}@0` });
+      const current = out[out.length - 1];
+      if (current === undefined) break;
+      const part = parts[i] ?? '';
+      if (i === 0 && current.text.trim() === '' && part.trim() !== '' && origins[0] !== undefined) {
+        current.origin = origins[0];
+      }
+      current.text += part;
+    }
+  };
   const sorted = [...edits].sort((a, b) => a.start - b.start || a.end - b.end);
-  let out = '';
   let cursor = 0;
+  const appendUnchanged = (end: number): void => {
+    if (end <= cursor) return;
+    const chunk = source.slice(cursor, end);
+    const startLine = lineIndexAt(cursor);
+    appendChunk(
+      chunk,
+      chunk.split('\n').map((_, i) => `${originPrefix}@${startLine + i}`),
+    );
+  };
   for (const edit of sorted) {
     if (edit.start < cursor) continue; // overlapped by an earlier, larger edit
-    out += source.slice(cursor, edit.start) + edit.replacement;
+    appendUnchanged(edit.start);
+    const editOrigin = `${originPrefix}@${lineIndexAt(edit.start)}`;
+    appendChunk(
+      edit.replacement,
+      edit.lineOrigins ?? edit.replacement.split('\n').map(() => editOrigin),
+    );
     cursor = edit.end;
   }
-  return out + source.slice(cursor);
+  appendUnchanged(source.length);
+  return { text: out.map((line) => line.text).join('\n'), lineOrigins: out.map((line) => line.origin) };
 }
 
 function isConsumed(edits: Edit[], ph: PlaceholderRef): boolean {
@@ -892,6 +963,7 @@ const MARKER_VALIDATED: ReadonlySet<string> = new Set([
   'reveal',
   'background',
   'video',
+  'id',
 ]);
 
 function canonicalMarkerValue(
@@ -958,6 +1030,10 @@ function canonicalMarkerValue(
         return invalid('invalid-background-value', 'Resolved background is not a colour or image.');
       }
       return parsed.kind === 'image' ? value.replace(/\s+/g, '%20') : value;
+    }
+    case 'id': {
+      const id = validSourceId(value);
+      return id ?? invalid('invalid-source-id', 'Resolved source id is not a valid identity token.');
     }
     case 'video': {
       const encoded = validateWholeUrl(value, 'video');
@@ -1064,41 +1140,74 @@ function isBlockSplice(source: string, lines: SourceLine[], ph: PlaceholderRef):
   return boundary(prev) && boundary(next);
 }
 
+interface ResolvedFragment {
+  text: string;
+  /** Fragment-local line origins for a block splice (§12.8). */
+  lineOrigins?: string[];
+}
+
 function resolveFragment(
   state: CompileState,
   source: string,
   lines: SourceLine[],
   ph: PlaceholderRef,
-): string {
-  const pv = placeholderValue(state, ph);
-  const raw = rawOrFormatted(state, ph, pv);
-  if (raw === undefined || raw === null) return '';
-  if (typeof raw !== 'string') {
+  originPrefix: string,
+  occurrence: number,
+  forcedRaw?: string,
+): ResolvedFragment {
+  const line = lineAt(lines, ph.source.start);
+  const lineIndex = line === undefined ? 0 : lines.indexOf(line);
+  // Identity chain (§12.8): placeholder path plus its occurrence
+  // in the containing source, so the same fragment path spliced
+  // twice stays two distinguishable subtrees.
+  const key = `${originPrefix}>${ph.normalizedPath}@${lineIndex}#${occurrence}`;
+  const pv = forcedRaw === undefined ? placeholderValue(state, ph) : undefined;
+  let raw: DeckVariableValue | undefined =
+    forcedRaw ?? (pv === undefined ? undefined : rawOrFormatted(state, ph, pv));
+  // A missing value (or an intentional null/empty) renders empty
+  // or the declaration default — never the last-good fragment.
+  // Only an update *failure* retains last-good content (§12.10).
+  if (pv?.status === 'missing' && (raw === undefined || raw === null)) return { text: '' };
+  if (raw === null) return { text: '' };
+  let failed = false;
+  if (raw === undefined || typeof raw !== 'string') {
     state.diagnostics.push(
       diag('invalid-fragment-value', 'error', 'Markdown fragment value must be a string.', ph),
     );
-    return '';
-  }
-  if (state.fragmentStack.includes(ph.normalizedPath)) {
+    failed = true;
+  } else if (state.fragmentStack.includes(ph.normalizedPath)) {
     state.diagnostics.push(diag('fragment-cycle', 'error', 'Markdown fragment cycle detected.', ph));
-    return '';
-  }
-  if (state.fragmentStack.length >= VARIABLE_MAX_FRAGMENT_DEPTH) {
+    failed = true;
+  } else if (state.fragmentStack.length >= VARIABLE_MAX_FRAGMENT_DEPTH) {
     state.diagnostics.push(diag('fragment-too-deep', 'error', 'Markdown fragment nesting exceeds the cap.', ph));
-    return '';
-  }
-  state.expandedFragmentLength += raw.length;
-  if (state.expandedFragmentLength > VARIABLE_MAX_EXPANDED_FRAGMENT_LENGTH) {
+    failed = true;
+  } else if (state.expandedFragmentLength + raw.length > VARIABLE_MAX_EXPANDED_FRAGMENT_LENGTH) {
     state.diagnostics.push(
       diag('fragment-too-large', 'error', 'Expanded Markdown fragments exceed the size cap.', ph),
     );
-    return '';
+    failed = true;
   }
+  if (failed) {
+    const lastGood = state.lastGoodFragments[key];
+    if (
+      typeof lastGood !== 'string' ||
+      state.expandedFragmentLength + lastGood.length > VARIABLE_MAX_EXPANDED_FRAGMENT_LENGTH
+    ) {
+      return { text: '' };
+    }
+    state.diagnostics.push(
+      diag('fragment-last-good', 'warning', 'Last-good Markdown fragment kept after an update failure.', ph),
+    );
+    raw = lastGood;
+  }
+  const fragmentRaw = raw as string;
+  state.expandedFragmentLength += fragmentRaw.length;
+  state.fragments[key] = fragmentRaw;
   // Scan/resolve nested placeholders against the same values.
   // The leading newline keeps a fragment-leading --- a screen
   // delimiter (not frontmatter); the trailing comment keeps a
   // fragment css fence displayed code (not the deck stylesheet).
-  const nestedSource = `\n${raw}\n\n<!-- wd-fragment-end -->\n`;
+  const nestedSource = `\n${fragmentRaw}\n\n<!-- wd-fragment-end -->\n`;
   const nestedTemplate = parseDeckTemplate(nestedSource);
   for (const dependency of nestedTemplate.dependencies) addDependency(state, dependency);
   const diagnosticStart = state.diagnostics.length;
@@ -1106,7 +1215,7 @@ function resolveFragment(
     state.diagnostics.push({ ...d, source: ph.source, context: 'markdown-fragment' });
   }
   state.fragmentStack.push(ph.normalizedPath);
-  const resolved = resolveSource(state, nestedSource, nestedTemplate, true);
+  const resolved = resolveSource(state, nestedSource, nestedTemplate, true, key);
   state.fragmentStack.pop();
   for (let i = diagnosticStart; i < state.diagnostics.length; i++) {
     const d = state.diagnostics[i];
@@ -1114,9 +1223,37 @@ function resolveFragment(
       state.diagnostics[i] = { ...d, source: ph.source };
     }
   }
-  let fragment = resolved.startsWith('\n') ? resolved.slice(1) : resolved;
+  // A failure *inside* the fragment (a nested cycle, cap, or
+  // invalid nested fragment) is still an update failure of
+  // this fragment: keep the last-good whole fragment rather
+  // than rendering the new one with a hole (§12.10).
+  if (forcedRaw === undefined) {
+    const failureCodes = new Set([
+      'fragment-cycle',
+      'fragment-too-deep',
+      'fragment-too-large',
+      'invalid-fragment-value',
+    ]);
+    const failedInside = state.diagnostics
+      .slice(diagnosticStart)
+      .some((d) => failureCodes.has(d.code));
+    const lastGood = state.lastGoodFragments[key];
+    if (failedInside && typeof lastGood === 'string' && lastGood !== fragmentRaw) {
+      state.diagnostics.push(
+        diag('fragment-last-good', 'warning', 'Last-good Markdown fragment kept after an update failure.', ph),
+      );
+      return resolveFragment(state, source, lines, ph, originPrefix, occurrence, lastGood);
+    }
+  }
+  let fragment = resolved.text.startsWith('\n') ? resolved.text.slice(1) : resolved.text;
   fragment = fragment.replace(/\n\n<!-- wd-fragment-end -->\n$/, '');
-  return isBlockSplice(source, lines, ph) ? fragment : inlineFragmentText(fragment);
+  if (!isBlockSplice(source, lines, ph)) return { text: inlineFragmentText(fragment) };
+  // Drop the guard lines' origins and renumber fragment-local
+  // positions from 0 (the leading guard newline shifted them).
+  const lineOrigins = resolved.lineOrigins
+    .slice(1, fragment.split('\n').length + 1)
+    .map((origin) => origin.replace(/@(\d+)$/, (_m, n: string) => `@${Math.max(0, Number(n) - 1)}`));
+  return { text: fragment, lineOrigins };
 }
 
 /* ------------------------------------------------------------------ */
@@ -1128,7 +1265,8 @@ function resolveSource(
   source: string,
   template: DeckTemplate,
   isFragment: boolean,
-): string {
+  originPrefix: string,
+): { text: string; lineOrigins: string[] } {
   const lines = splitLines(source);
   const edits: Edit[] = [];
   if (!isFragment) edits.push(...frontmatterEdits(state, source, lines, template));
@@ -1164,10 +1302,20 @@ function resolveSource(
       case 'code':
         break;
       case 'markdown-fragment': {
+        const occurrence = template.placeholders
+          .slice(0, template.placeholders.indexOf(ph))
+          .filter(
+            (other) =>
+              other.context === 'markdown-fragment' &&
+              other.normalizedPath === ph.normalizedPath &&
+              lineAt(lines, other.source.start) === lineAt(lines, ph.source.start),
+          ).length;
+        const fragment = resolveFragment(state, source, lines, ph, originPrefix, occurrence);
         edits.push({
           start: ph.source.start,
           end: ph.source.end,
-          replacement: resolveFragment(state, source, lines, ph),
+          replacement: fragment.text,
+          ...(fragment.lineOrigins !== undefined ? { lineOrigins: fragment.lineOrigins } : {}),
         });
         break;
       }
@@ -1314,7 +1462,7 @@ function resolveSource(
       }
     }
   }
-  return applyEdits(source, edits);
+  return applyEdits(source, edits, originPrefix);
 }
 
 function substituteSentinels(state: CompileState, deck: Deck): void {
@@ -1373,6 +1521,58 @@ function dedupeDiagnostics(diagnostics: VariableDiagnostic[]): VariableDiagnosti
 }
 
 /**
+ * Duplicate identities (two units claiming one explicit `id:`,
+ * §12.8) degrade deterministically: every claimant gets an
+ * occurrence suffix and a diagnostic names the ambiguity —
+ * place preservation then follows occurrence order, never a
+ * silent guess. Implicit source identities are unique by
+ * construction; this guards explicit ids.
+ */
+function dedupeIdentity(state: CompileState, identity: DeckIdentity): void {
+  const dedupe = (ids: string[], kind: string): string[] => {
+    const counts = new Map<string, number>();
+    for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
+    const seen = new Map<string, number>();
+    return ids.map((id) => {
+      if ((counts.get(id) ?? 0) < 2) return id;
+      const occurrence = (seen.get(id) ?? 0) + 1;
+      seen.set(id, occurrence);
+      if (occurrence === 1) {
+        state.diagnostics.push({
+          code: 'duplicate-source-id',
+          severity: 'warning',
+          message: `Duplicate ${kind} source identity; occurrence order decides place preservation.`,
+        });
+      }
+      return `${id}~${occurrence}`;
+    });
+  };
+  const sectionIds = dedupe(
+    identity.sections.map((section) => section.id),
+    'section',
+  );
+  identity.sections.forEach((section, i) => {
+    section.id = sectionIds[i] ?? section.id;
+  });
+  const screens = identity.sections.flatMap((section) => section.screens);
+  const screenIds = dedupe(
+    screens.map((screen) => screen.id),
+    'screen',
+  );
+  screens.forEach((screen, i) => {
+    screen.id = screenIds[i] ?? screen.id;
+  });
+  const panelIds = dedupe(
+    screens.flatMap((screen) => screen.panels),
+    'panel',
+  );
+  let panelIndex = 0;
+  for (const screen of screens) {
+    screen.panels = screen.panels.map(() => panelIds[panelIndex++] ?? '');
+  }
+}
+
+/**
  * Resolve a scanned template against a value snapshot (spec
  * §12.5). `values` are host initial values; adapter values and
  * explicit updates layer by §12.3 precedence via options.
@@ -1413,21 +1613,27 @@ export function resolveDeck(
     sentinelSeq: 0,
     fragmentStack: [],
     expandedFragmentLength: 0,
+    lastGoodFragments: options.lastGoodFragments ?? {},
+    fragments: {},
   };
   for (const dependency of template.dependencies) addDependency(state, dependency);
 
   const hasDeclarations = Object.keys(template.declarations).length > 0;
   const hasActive = template.placeholders.some((ph) => !ph.literal || ph.raw.startsWith('\\'));
   let deck: Deck;
+  let identity: DeckIdentity;
   if (!hasActive && !hasDeclarations) {
-    deck = parseDeck(template.source);
+    ({ deck, identity } = parseDeckWithIdentity(template.source));
   } else {
-    const resolvedMarkdown = resolveSource(state, template.source, template, false);
-    deck = parseDeck(resolvedMarkdown);
+    const resolved = resolveSource(state, template.source, template, false, 'authored');
+    ({ deck, identity } = parseDeckWithIdentity(resolved.text, resolved.lineOrigins));
     substituteSentinels(state, deck);
   }
+  dedupeIdentity(state, identity);
   return {
     deck,
+    identity,
+    fragments: state.fragments,
     values: effective.values,
     diagnostics: dedupeDiagnostics(state.diagnostics),
     dependencies: state.dependencies,

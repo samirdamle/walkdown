@@ -125,6 +125,7 @@ export type {
   BlockType,
   ControlsMode,
   Deck,
+  DeckIdentity,
   LayoutInput,
   LayoutResult,
   Panel,
@@ -135,7 +136,9 @@ export type {
   RevealMode,
   Screen,
   ScreenBackground,
+  ScreenIdentity,
   Section,
+  SectionIdentity,
   Theme,
   WalkState,
 } from './types.js';
