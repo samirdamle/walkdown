@@ -17,6 +17,9 @@ import {
   gotoDeck,
   grid,
   help,
+  markdown,
+  markdownEditor,
+  markdownExit,
   menu,
   menuItems,
   pill,
@@ -99,6 +102,37 @@ test.describe('overview grid from the pill menu (desktop, keyboard, issue #328)'
     await page.keyboard.press('Escape');
     await expect(grid(page)).toBeHidden();
     await expect(pill(page)).toHaveText('1 / 26');
+    await expect(title(page)).toHaveText('Walkdown');
+  });
+});
+
+test.describe('Markdown mode (desktop, keyboard, issue #329)', () => {
+  test('M enters with focus in the editor, M types there, Escape exits; M re-enters and the Walkdown button exits', async ({ page }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('m');
+    await expect(markdown(page)).toBeVisible();
+    expect(await shadowActiveClass(page)).toContain('wd-markdown-editor');
+    const source = await markdownEditor(page).inputValue();
+    expect(source).toContain('# Walkdown');
+
+    // Inside the editor, deck shortcuts are text: m types and
+    // the mode stays open; arrows move the caret, not the deck.
+    await page.keyboard.press('m');
+    await page.keyboard.press('ArrowRight');
+    await expect(markdown(page)).toBeVisible();
+    // Restore the source, so the typed character is not an edit.
+    await markdownEditor(page).fill(source);
+
+    await page.keyboard.press('Escape');
+    await expect(markdown(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('1 / 26');
+    expect(await shadowActiveClass(page)).toContain('wd-screen');
+
+    await page.keyboard.press('m');
+    await expect(markdown(page)).toBeVisible();
+    await markdownExit(page).click();
+    await expect(markdown(page)).toBeHidden();
     await expect(title(page)).toHaveText('Walkdown');
   });
 });

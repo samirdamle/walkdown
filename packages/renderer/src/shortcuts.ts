@@ -20,7 +20,7 @@
 // Inclusion rule: the table lists exactly the keys
 // `_onKeyDown` handles, plus their shifted variants. That
 // means arrows, Space, PageUp/Down, Home/End, +/-, Escape,
-// `/`, B, W, O, digits+Enter, and P — which pauses and
+// `/`, B, W, O, M, digits+Enter, and P — which pauses and
 // resumes auto-advance (issue #190; it opened the presenter
 // view before that). NOT listed: Tab (browser focus movement,
 // not a deck shortcut), the auto-advance Pause/Resume
@@ -51,6 +51,7 @@ export const SHORTCUTS: readonly ShortcutRow[] = [
   },
   { keys: ['/'], label: '/', action: 'Open the navigation menu' },
   { keys: ['o', 'O'], label: 'O', action: 'Open the overview grid' },
+  { keys: ['m', 'M'], label: 'M', action: 'View / edit the Markdown source' },
   { keys: ['?'], label: '?', action: 'Open or close this shortcut help' },
   { keys: ['b', 'B'], label: 'B', action: 'Blank the screen to black' },
   { keys: ['w', 'W'], label: 'W', action: 'Blank the screen to white' },
@@ -60,7 +61,7 @@ export const SHORTCUTS: readonly ShortcutRow[] = [
   {
     keys: ['Escape'],
     label: 'Esc',
-    action: 'Close the menu, overview or help; un-blank the screen; cancel a pending number',
+    action: 'Close the menu, overview or help; exit Markdown mode; un-blank the screen; cancel a pending number',
   },
 ];
 

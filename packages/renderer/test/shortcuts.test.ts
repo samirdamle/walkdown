@@ -45,7 +45,7 @@ function handledKeys(): Set<string> {
 
 describe('the shortcut table (§6.12, issue #173)', () => {
   it('has one row per shortcut, each with keys, a label and an action', () => {
-    expect(SHORTCUTS.length).toBe(15);
+    expect(SHORTCUTS.length).toBe(16);
     for (const row of SHORTCUTS) {
       expect(row.keys.length).toBeGreaterThan(0);
       expect(row.label.length).toBeGreaterThan(0);
@@ -60,6 +60,14 @@ describe('the shortcut table (§6.12, issue #173)', () => {
       }
     }
     expect(seen.size).toBe(shortcutKeys().size);
+  });
+
+  it('the M row toggles Markdown mode (issue #329)', () => {
+    const m = SHORTCUTS.find((row) => row.keys.includes('m'));
+    expect(m).toBeDefined();
+    expect(m?.keys).toEqual(['m', 'M']);
+    expect(m?.label).toBe('M');
+    expect(m?.action).toBe('View / edit the Markdown source');
   });
 
   it('the P row pauses and resumes auto-advance (issue #190 — it opened the presenter view before)', () => {
@@ -80,7 +88,7 @@ describe('the shortcut table (§6.12, issue #173)', () => {
     const extra = [...table].filter((key) => !handled.has(key));
     expect(missing).toEqual([]);
     expect(extra).toEqual([]);
-    expect(table.size).toBe(37);
+    expect(table.size).toBe(39);
   });
 
   it('the help overlay renders exactly the table rows, in table order', () => {
