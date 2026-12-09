@@ -105,6 +105,10 @@ pattern pointed at `examples/walkdown-itself.md`.)
   `<walkdown-deck>` Web Component (Shadow DOM), stepwise
   reveal, navigation, themes, stylesheet loading. Depends only
   on `@walkdown/core`. Unit-tested with vitest + jsdom.
+- `packages/react` — `@walkdown/react`: a thin controlled
+  React viewer wrapping `<walkdown-deck>`, with deck variables
+  as a prop. Client-only; SSR renders a placeholder.
+  Unit-tested with vitest + jsdom.
 - `demo/` — `demo/index.html`: the demo page, rendering
   `examples/walkdown-itself.md`. Build first (`npm run build`),
   then serve the repo over HTTP (`npx serve .`, open `/demo/`).
@@ -121,7 +125,7 @@ pattern pointed at `examples/walkdown-itself.md`.)
 
 ```sh
 npm install
-npm test        # core + renderer tests (watch mode off in CI)
+npm test        # core + renderer + react tests (watch mode off in CI)
 npm run test:e2e # Playwright interaction suite, real Chromium
 npm run typecheck
 npm run build   # emit declarations into packages/*/dist

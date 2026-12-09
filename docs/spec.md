@@ -2907,6 +2907,16 @@ stylesheet attachment.
 - Diagnostics, events, logs, and export manifests MUST NOT
   expose raw secret values by default. Export manifests MAY
   hash or redact values (§12.12).
+- The React viewer (`@walkdown/react`, issue #310) is a thin
+  controlled wrapper around the element: a `variables` prop
+  mirroring the host-values layer, diagnostics/change
+  callbacks forwarding the element events, and no second
+  variables model. It is client-only; server rendering MUST
+  produce an explicit placeholder containing neither the
+  Markdown nor variable values, and importing the package
+  during SSR MUST NOT evaluate the custom-element class.
+  Re-rendering with equal values under a new identity MUST
+  NOT reset presenter state.
 - Dynamic updates MUST NOT steal focus, reset scroll
   unexpectedly, or announce every metric change. Screen-reader
   announcements for variable changes MUST be opt-in and
