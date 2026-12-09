@@ -870,7 +870,7 @@ MUST ignore them if they appear in a `class:` list.
 | Jump-by-number indicator | `.wd-jump` | Small pill showing the pending jump number while typing, bottom-centred above the controls band, outside `.wd-controls` (spec §6.11, issue #172) | No — renderer state | Yes |
 | Shortcut help | `.wd-help`, `.wd-help-title`, `.wd-help-list`, `.wd-help-row`, `.wd-help-key`, `.wd-help-action` | Full-deck overlay listing every keyboard shortcut as a definition list: the key in a `<kbd>`, the action in plain text; rows at menu size, title one step larger, centred (spec §6.12, issue #173) | No — renderer state | Yes |
 | Start / End controls | `.wd-nav-start`, `.wd-nav-end` | Start / End (in the navigation menu, spec §6.6) | No | Yes |
-| Navigation menu | `.wd-nav-menu`, `.wd-nav-menu-item`, `.wd-nav-menu-item--current` | Jump menu above the controls: First screen, Sections, Last screen (spec §6.6) | No | Yes |
+| Navigation menu | `.wd-nav-menu`, `.wd-nav-menu-item`, `.wd-nav-menu-item--all-screens`, `.wd-nav-menu-item-shortcut`, `.wd-nav-menu-item--current` | Jump menu above the controls: All screens (O), First screen (Home), Sections, Last screen (End) (spec §6.6) | No | Yes |
 | Zoom controls | `.wd-zoom`, `.wd-zoom-in`, `.wd-zoom-out` | Zoom buttons | No | Yes |
 | Scroll cue | `.wd-scroll-cue` | The "there is more" cue in the controls band, immediately right of the screen-count pill — "Scroll" with a down chevron, at the pill's height, visible only when the screen is scrollable and not at the bottom (spec §7.4, issue #208) | No | Yes (its look, not its presence) |
 | End-of-deck state | `.wd-end-state` | The subtle end indication (§6.2) | No | Yes |

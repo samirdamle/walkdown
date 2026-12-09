@@ -957,7 +957,7 @@ Scroll and advance are separate inputs by design (settled, brief
 | `P` | Pause / resume auto-advance (§6.8) — the same latched pause as the Pause / Resume button — only when focus is not on a control (button, link, input, media player, …), like Space (§6.1, issue #73) |
 | `B` | Blank the screen to black (§6.9) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | `W` | Blank the screen to white (§6.9) — same scoping as `B` |
-| `O` | Open the overview grid (§6.10) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
+| `O` | Open the overview grid (§6.10) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73). The navigation menu's "All screens (O)" item (§6.6) opens it on touch, where there is no `O` key (issue #328) |
 | `?` | Open the shortcut help overlay (§6.12) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | Digits `0`–`9` | Type a screen number to jump to (§6.11) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | `Enter` | Confirm the pending jump number (§6.11) — jumps to that screen's first step; with no pending number, does nothing |
@@ -1134,23 +1134,33 @@ through it — the way Start and End are reached on screen.
   the label; it is an accessible description, via
   `aria-describedby` pointing at a visually-hidden element,
   announced after the name.
-- **Contents, in deck order:** "First screen", one item per
-  Section, "Last screen". A Section's item carries the
-  Section's name as its text. A Section with no title (§2.4)
-  is labelled `Section N`, counting Sections from 1. Each
+- **Contents, in deck order:** "All screens (O)", "First
+  screen (Home)", one item per Section, "Last screen
+  (End)" (issue #328). The parenthesised shortcut is part
+  of the visible label, rendered muted, and each of those
+  three items carries `aria-keyshortcuts` naming its key
+  (`o`, `Home`, `End` — §6.1, §6.10). A Section's item
+  carries the Section's name as its text. A Section with
+  no title (§2.4) is labelled `Section N`, counting
+  Sections from 1. "All screens (O)" is a real `<button>`:
+  activating it closes the menu and opens the overview
+  grid (§6.10), exactly as `O` does — it is the grid's
+  touch trigger, since touch has no `O` key. Every other
   item is a real anchor to the deck's deep link (§1.4) —
   `#/N/1` for the first step of a screen — and carries NO
   handler of any kind: no click, no focus, no blur, nothing
   (issue #287). Navigation is the browser's native anchor
   activation plus the deck's hash router; the menu never
   navigates by code.
-- **Targets:** "First screen" goes to the first step of the
-  first screen (the same as Start, §6.2); a Section goes to
-  the first step of that Section's first screen; "Last
-  screen" goes to the last step of the last screen (the same
-  as End, §6.2) — its anchor carries the last step number,
-  not step 1. A jump shows the target with no reveal
-  animation (§5). Selecting any item closes the menu.
+- **Targets:** "All screens (O)" opens the overview grid
+  (§6.10) and does not move the walk. "First screen
+  (Home)" goes to the first step of the first screen (the
+  same as Start, §6.2); a Section goes to the first step
+  of that Section's first screen; "Last screen (End)" goes
+  to the last step of the last screen (the same as End,
+  §6.2) — its anchor carries the last step number, not
+  step 1. A jump shows the target with no reveal animation
+  (§5). Selecting any item closes the menu.
 - **Positioning:** the menu sits just above the bottom nav —
   its bottom edge aligned to the top edge of the controls
   bar with one `--wd-space` of margin between. The gap is
@@ -1208,7 +1218,8 @@ through it — the way Start and End are reached on screen.
   Focusing an item scrolls it into view, so the
   menu's own scroll is reachable by keyboard. Enter/Space
   activate an item natively — the browser follows the
-  anchor, no handler involved. Tab closes the menu without
+  anchor, or clicks the "All screens (O)" button, which
+  opens the grid (§6.10). Tab closes the menu without
   moving focus (see Closing above).
 - **Idle:** while the menu is open the controls MUST NOT
   auto-hide (§6.5) — the menu is anchored to them. The deck
@@ -1457,6 +1468,14 @@ The bird's-eye grid of Reveal.js (issue #171): `O` opens a
 grid of all screens to jump to one you can picture. The
 section menu (§6.6) is text-only — there is no way to jump
 to a screen visually — so the grid is the visual jump.
+
+- **Trigger:** `O` toggles the overview (§6.1), and the
+  navigation menu's "All screens (O)" item (§6.6, issue
+  #328) opens it — the touch path, since touch has no `O`
+  key. Activating the item closes the menu and opens the
+  grid with focus on the current screen's tile, exactly as
+  `O` does; while blanked it does not open the grid (the
+  blank owns the screen, see Overlay precedence below).
 
 - **Keys:** `O` toggles the overview (§6.1); Escape closes
   it (`O` toggles it too). While the grid is open, the

@@ -10,7 +10,7 @@
 // focusout close left to swallow a tap — the iOS-ordering
 // scenario is pinned in interactions.spec.ts instead.
 import { expect, test } from '@playwright/test';
-import { gotoDeck, menu, menuItems, pill, title } from './helpers';
+import { gotoDeck, grid, menu, menuItems, pill, tiles, title } from './helpers';
 
 test.describe('pill menu (mobile, touch, 390px)', () => {
   test('tapping a Section item navigates and closes the menu', async ({ page }) => {
@@ -43,5 +43,25 @@ test.describe('pill menu (mobile, touch, 390px)', () => {
     await menuItems(page).filter({ hasText: 'First screen' }).tap();
     await expect(pill(page)).toHaveText('1 / 26');
     await expect(title(page)).toHaveText('Walkdown');
+  });
+
+  test('tapping All screens (O) opens the overview grid; tapping a tile navigates (issue #328)', async ({ page }) => {
+    await gotoDeck(page);
+    await pill(page).tap();
+    await expect(menu(page)).toBeVisible();
+    await menuItems(page).filter({ hasText: 'All screens (O)' }).tap();
+
+    await expect(menu(page)).toBeHidden();
+    await expect(grid(page)).toBeVisible();
+    await expect(tiles(page)).toHaveCount(26);
+    // Opening the grid does not move the walk.
+    await expect(pill(page)).toHaveText('1 / 26');
+
+    await tiles(page).nth(22).tap();
+
+    await expect(grid(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('23 / 26');
+    await expect(title(page)).toHaveText('Three palettes, settled');
+    await expect(page).toHaveURL(/#\/23\/1$/);
   });
 });

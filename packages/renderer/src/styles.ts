@@ -979,7 +979,8 @@ export const DEFAULT_CSS = `
 .wd-deck--nav-open .wd-controls button.wd-next,
 .wd-deck--nav-open .wd-controls button.wd-auto-advance { opacity: 1; visibility: visible; }
 
-/* --- Navigation menu (§6.6): First screen, Sections, Last screen.
+/* --- Navigation menu (§6.6): All screens (O), First screen
+   (Home), Sections, Last screen (End).
    Bottom-anchored above the controls band: the bottom edge sits
    one space unit above the top edge of the controls bar. The
    reserve is the controls' height plus half-space clearance
@@ -1036,6 +1037,9 @@ export const DEFAULT_CSS = `
   outline: 2px solid var(--_wd-color-accent);
   outline-offset: -2px;
 }
+/* The muted shortcut suffix on All screens / First / Last
+   (issue #328): part of the visible label, quieter than it. */
+.wd-nav-menu-item-shortcut { opacity: 0.55; }
 .wd-nav-menu-item--current {
   /* Background highlight only — no left border, no rounded
      corners. The tint mixes the theme accent with the panel
