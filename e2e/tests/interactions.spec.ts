@@ -755,4 +755,69 @@ variables:
     });
     expect(pinnedBg).toBe('rgb(58, 36, 19)');
   });
+
+  test('stylesheet swap while presenting is sanitised and preserves position, hash, focus, keyboard (issue #307)', async ({
+    page,
+  }) => {
+    await page.route('https://example.com/*.css', async (route) => {
+      const url = route.request().url();
+      const css = url.includes('hostile')
+        ? '.wd-panel { display: none; color: rgb(1, 2, 3); }'
+        : '.wd-panel { color: rgb(4, 5, 6); }';
+      await route.fulfill({ contentType: 'text/css', body: css });
+    });
+    await gotoDeck(page);
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        variables: Record<string, unknown>;
+        markdown: string;
+      };
+      el.variables = { brand: { sheets: ['https://example.com/brand.css'] } };
+      el.markdown = `---
+stylesheets: "{{brand.sheets}}"
+---
+# One
+- First
+---
+<!-- reveal: step -->
+# Two
+- Alpha
+- Beta
+`;
+    });
+    await expect(pill(page)).toHaveText('1 / 2');
+    await page.evaluate(() => {
+      window.location.hash = '#/2/1';
+      const root = document.querySelector('walkdown-deck')?.shadowRoot as ShadowRoot;
+      (root.querySelector('.wd-screen') as HTMLElement).focus();
+    });
+    await expect(title(page)).toHaveText('Two');
+    const panelColor = () =>
+      page.evaluate(() => {
+        const root = document.querySelector('walkdown-deck')?.shadowRoot as ShadowRoot;
+        const panel = root.querySelector('.wd-panel') as Element;
+        const style = getComputedStyle(panel);
+        return { color: style.color, display: style.display };
+      });
+    await expect.poll(async () => (await panelColor()).color).toBe('rgb(4, 5, 6)');
+    const hashBefore = await page.evaluate(() => window.location.hash);
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        setVariable(path: string, value: unknown): void;
+      };
+      el.setVariable('brand.sheets', ['https://example.com/hostile.css']);
+    });
+    // New sheet applies, but its hiding rule was sanitised away.
+    await expect.poll(async () => (await panelColor()).color).toBe('rgb(1, 2, 3)');
+    expect((await panelColor()).display).not.toBe('none');
+    await expect(title(page)).toHaveText('Two');
+    expect(await page.evaluate(() => window.location.hash)).toBe(hashBefore);
+    const activeClass = await page.evaluate(() => {
+      const root = document.querySelector('walkdown-deck')?.shadowRoot as ShadowRoot;
+      return (root.activeElement as HTMLElement | null)?.className ?? '';
+    });
+    expect(activeClass).toContain('wd-screen');
+    await page.keyboard.press('ArrowRight');
+    await expect(deck(page).locator('.wd-panels')).toContainText('Beta');
+  });
 });

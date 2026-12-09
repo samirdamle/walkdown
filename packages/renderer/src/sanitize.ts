@@ -1,7 +1,10 @@
 /**
- * Deck CSS sanitising (spec §2.8, §11.2–§11.3).
+ * Deck CSS sanitising (spec §2.8, §11.2–§11.3, §12.9).
  *
- * Deck CSS is presentation only. The renderer MUST ignore
+ * Deck CSS is presentation only — the inline block and every
+ * external stylesheet alike, because stylesheet attachment can
+ * be variable-driven and must not become a sanitisation bypass
+ * (issue #307). The renderer MUST ignore
  * `@import` rules and `url()` references to external resources
  * inside the inline CSS block, and deck CSS MUST NOT hide panels
  * or change the step count. This module enforces that where it
@@ -35,21 +38,56 @@
 export interface SanitizeOptions {
   /** Class names the deck puts on screens/panels (from `class:` / `panel-class:`). */
   deckClasses?: string[];
+  /** Called once per dropped rule/declaration (content-free: counts only). */
+  onDrop?: () => void;
+  /**
+   * Log dropped rules to the console (default true). The
+   * stylesheet manager turns this off: external CSS can carry
+   * variable-supplied values, and logs must not expose raw
+   * values (§12.11) — it reports a generic diagnostic instead.
+   */
+  warn?: boolean;
 }
 
 /** Declarations that hide an element, dropped on screen/panel selectors. */
 const HIDING_DECLS: Array<{ prop: RegExp; value: RegExp }> = [
   { prop: /^display$/i, value: /^none$/i },
   { prop: /^visibility$/i, value: /^(hidden|collapse)$/i },
-  { prop: /^opacity$/i, value: /^0(\.0*)?$/ },
-  { prop: /^(width|height)$/i, value: /^0(px|em|rem|%|vh|vw)?$/i },
+  { prop: /^content-visibility$/i, value: /^hidden$/i },
+  { prop: /^opacity$/i, value: /^0(\.0*)?%?$/ },
+  { prop: /^(width|height|max-width|max-height)$/i, value: /^0(px|em|rem|%|vh|vw)?$/i },
   { prop: /^font-size$/i, value: /^0(px|em|rem|%)?$/i },
+  { prop: /^transform$/i, value: /^scale[xy]?\(\s*0(\.0*)?\s*\)$/i },
+  { prop: /^clip-path$/i, value: /^inset\(\s*100%\s*\)$/i },
 ];
+
+/**
+ * Normalise a property/value for guard checks only (the kept
+ * output is untouched): strip comments, decode CSS escapes
+ * (`n\6f ne` is `none`), and drop a trailing `!important`, so
+ * none of those spellings can smuggle a hiding declaration,
+ * an external url(), or an animation binding past the guard.
+ */
+function normalizeForCheck(text: string): string {
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\\([0-9a-fA-F]{1,6})\s?/g, (_m, hex: string) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/\\(.)/g, '$1')
+    .replace(/\s*!\s*important\s*$/i, '')
+    .trim();
+}
 
 /** True when the declaration's value contains an external url() reference. */
 function hasExternalUrl(value: string): boolean {
   // url(data:...) is self-contained; anything else with url( is external.
-  return /url\(\s*(?!['"]?data:)/i.test(value);
+  return /url\(\s*(?!['"]?data:)/i.test(normalizeForCheck(value));
+}
+
+/** True for legacy script-bearing values (expression(), javascript:, -moz-binding). */
+function hasScriptValue(prop: string, value: string): boolean {
+  const p = normalizeForCheck(prop);
+  const v = normalizeForCheck(value);
+  return /^(behavior|-moz-binding)$/i.test(p) || /expression\s*\(/i.test(v) || /javascript\s*:/i.test(v);
 }
 
 /** Split a declaration block into `prop: value` pairs, keeping order. */
@@ -126,15 +164,68 @@ function splitRules(css: string, warnings: string[]): Array<{ selector: string; 
   return rules;
 }
 
-/** True when the selector could match a screen or a panel of this deck. */
+/**
+ * True when the selector could match a screen or a panel of
+ * this deck. Only the subject (last compound) of each complex
+ * selector decides what a hiding declaration would hide:
+ * `.wd-panel .note` hides a decorative note, not the panel.
+ * The subject is guarded when it names a screen/panel/deck
+ * class, a deck author class, or is broad enough to match the
+ * screen/panel elements themselves (`*`, `div`, `h1`, `:host`,
+ * a bare attribute selector, `:is(...)` wrapping any of those).
+ */
 function matchesScreenOrPanel(selector: string, deckClasses: string[]): boolean {
-  if (/\.(wd-screen|wd-panel)\b/.test(selector)) return true;
-  for (const cls of deckClasses) {
-    // Escape for a regex on a class selector.
+  const subjects = selectorSubjects(selector);
+  const guardedClass = (cls: string): boolean => {
     const safe = cls.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (new RegExp(`\\.${safe}(?![\\w-])`).test(selector)) return true;
+    const re = new RegExp(`\\.${safe}(?![\\w-])`);
+    return subjects.some((s) => re.test(s));
+  };
+  if (['wd-screen', 'wd-panel', 'wd-deck', 'wd-panels', 'wd-title', ...deckClasses].some(guardedClass)) {
+    return true;
   }
-  return false;
+  return subjects.some((subject) => {
+    if (/:host\b/i.test(subject) || /\[data-panel\b/i.test(subject)) return true;
+    // A broad subject with no class/id qualifier can match the
+    // screen/panel elements themselves: `*`, `div`, `h1`,
+    // `div:first-child`, `[role="region"]`. A qualified subject
+    // (`div.note`, `*.note`) names the author's own element.
+    if (/[.#][\w-]/.test(subject)) return false;
+    return /^(\*|div|h1)(?![\w-])/i.test(subject) || /^\[[^\]]+\]/.test(subject) || /^:(is|where|not|has)\(/i.test(subject);
+  });
+}
+
+/** The subject compound of each complex selector in a selector list. */
+function selectorSubjects(selector: string): string[] {
+  // Split the list on top-level commas, then take the last
+  // compound of each complex selector (after the last combinator
+  // outside parentheses/brackets).
+  const subjects: string[] = [];
+  let depth = 0;
+  let start = 0;
+  const parts: string[] = [];
+  for (let i = 0; i < selector.length; i++) {
+    const ch = selector[i] as string;
+    if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
+    else if (ch === ',' && depth === 0) {
+      parts.push(selector.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(selector.slice(start));
+  for (const part of parts) {
+    let d = 0;
+    let cut = 0;
+    for (let i = 0; i < part.length; i++) {
+      const ch = part[i] as string;
+      if (ch === '(' || ch === '[') d++;
+      else if (ch === ')' || ch === ']') d = Math.max(0, d - 1);
+      else if (d === 0 && (ch === '>' || ch === '+' || ch === '~' || /\s/.test(ch))) cut = i + 1;
+    }
+    subjects.push(part.slice(cut).trim());
+  }
+  return subjects;
 }
 
 /**
@@ -150,15 +241,21 @@ function sanitizeDeclarations(
   const guardHiding = matchesScreenOrPanel(selector, deckClasses);
   const kept: string[] = [];
   for (const { prop, value } of parseDeclarations(body)) {
+    const checkProp = normalizeForCheck(prop);
+    const checkValue = normalizeForCheck(value);
     if (hasExternalUrl(value)) {
       warnings.push(`dropped "${prop}: ${value}" in "${selector}" (external url() is not allowed in deck CSS)`);
       continue;
     }
-    if (guardHiding && HIDING_DECLS.some((h) => h.prop.test(prop) && h.value.test(value))) {
+    if (hasScriptValue(prop, value)) {
+      warnings.push(`dropped "${prop}: ${value}" in "${selector}" (script-bearing values are not allowed in deck CSS)`);
+      continue;
+    }
+    if (guardHiding && HIDING_DECLS.some((h) => h.prop.test(checkProp) && h.value.test(checkValue))) {
       warnings.push(`dropped "${prop}: ${value}" in "${selector}" (deck CSS must not hide a screen or panel)`);
       continue;
     }
-    if (guardHiding && /^animation(-name)?$/i.test(prop)) {
+    if (guardHiding && /^animation(-name)?$/i.test(checkProp)) {
       // The binding is what lets @keyframes hide a panel: a keyframe end
       // state (opacity: 0, display: none, zero size) applied with
       // `forwards` hides the panel without any hiding declaration on the
@@ -213,7 +310,10 @@ export function sanitizeCss(css: string, options: SanitizeOptions = {}): string 
   } catch {
     return '';
   }
-  for (const w of warnings) console.warn(`[walkdown] ${w}`);
+  for (const w of warnings) {
+    options.onDrop?.();
+    if (options.warn !== false) console.warn(`[walkdown] ${w}`);
+  }
   return out.join('\n');
 }
 

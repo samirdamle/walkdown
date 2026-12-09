@@ -173,13 +173,15 @@ describe('dark-screen chrome (issue #74)', () => {
  * import.meta.url is not a file: URL, so fall back to cwd.
  */
 function themeFile(): string {
+  // Cwd first: Vite rewrites `new URL('*.css', import.meta.url)`
+  // to the importing file itself (issue #307 exposed this).
   try {
+    return readFileSync(resolve(process.cwd(), '../../examples/walkdown-theme.css'), 'utf8');
+  } catch {
     return readFileSync(
       fileURLToPath(new URL('../../../examples/walkdown-theme.css', import.meta.url)),
       'utf8',
     );
-  } catch {
-    return readFileSync(resolve(process.cwd(), '../../examples/walkdown-theme.css'), 'utf8');
   }
 }
 

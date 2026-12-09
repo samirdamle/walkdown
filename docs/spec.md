@@ -2452,7 +2452,11 @@ error.
   readable with the default theme while stylesheets load.
 - When the stylesheet list is variable-driven, §12.9 adds
   diffing, caching, abort/stale handling, last-good sheets,
-  and uniform sanitisation of external stylesheet CSS.
+  and uniform sanitisation of external stylesheet CSS. A live
+  swap is atomic: the previous sheets stay applied until the
+  whole new list is ready, and a failed swap keeps the last
+  good sheets (with a diagnostic) instead of flashing partial
+  or unstyled presentation.
 
 ## 12. Deck variables
 
