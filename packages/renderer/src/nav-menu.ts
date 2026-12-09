@@ -10,8 +10,10 @@
  * deck's hash router does the jump — no item carries any
  * handler of any kind (issue #287). The first item, "All
  * screens (O)", is a real button that opens the overview grid
- * (issue #328) — the element's one menu-level click listener
- * routes it, so it too carries no handler of its own.
+ * (issue #328), and the last, "View markdown (M)", is a real
+ * button that enters Markdown mode (issue #329) — the
+ * element's one menu-level click listener routes both, so
+ * they too carry no handler of their own.
  * Sections never change mid-walk, so the items are rebuilt
  * only for a new deck.
  */
@@ -183,7 +185,7 @@ export class NavMenu {
     if (!this._host.contains(e.target as Node)) this.close();
   }
 
-  /** Build the menu items for a new deck (built with the DOM API, so Section titles need no escaping). The first item is the "All screens (O)" button (issue #328): a real button, not an anchor, because it opens the overview grid (§6.10) instead of jumping — the touch trigger for a grid that otherwise needs the O key. Each jump item is a real anchor to the deck's deep link (§1.4): `#/N/1` for the first step of a screen, and the last screen's last step for "Last screen" (the same as End, §6.2). Items with a shortcut show it muted after the label — "First screen (Home)", "Last screen (End)" — and carry aria-keyshortcuts. No handler of any kind is attached to an item (issue #287) — the browser's native activation plus the deck's hash router does the jump, and the element's one menu-level click listener routes the button. */
+  /** Build the menu items for a new deck (built with the DOM API, so Section titles need no escaping). The first item is the "All screens (O)" button (issue #328): a real button, not an anchor, because it opens the overview grid (§6.10) instead of jumping — the touch trigger for a grid that otherwise needs the O key. The last item is the "View markdown (M)" button (issue #329), the same shape: it enters Markdown mode (§6.13), the touch trigger for a mode that otherwise needs the M key. Each jump item is a real anchor to the deck's deep link (§1.4): `#/N/1` for the first step of a screen, and the last screen's last step for "Last screen" (the same as End, §6.2). Items with a shortcut show it muted after the label — "First screen (Home)", "Last screen (End)" — and carry aria-keyshortcuts. No handler of any kind is attached to an item (issue #287) — the browser's native activation plus the deck's hash router does the jump, and the element's one menu-level click listener routes the buttons. */
   private _build(deck: Deck | null, facts: DeckFacts | null): void {
     if (deck === null || facts === null || deck === this._menuDeck) return;
     this._menuDeck = deck;
@@ -207,6 +209,13 @@ export class NavMenu {
       appendLabel(a, target.label, target.shortcut);
       this._menuEl.appendChild(a);
     }
+    const view = document.createElement('button');
+    view.type = 'button';
+    view.setAttribute('role', 'menuitem');
+    view.className = 'wd-nav-menu-item wd-nav-menu-item--view-markdown';
+    view.setAttribute('aria-keyshortcuts', 'm');
+    appendLabel(view, 'View markdown', 'M');
+    this._menuEl.appendChild(view);
   }
 }
 

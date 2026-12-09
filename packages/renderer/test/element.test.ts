@@ -1903,11 +1903,14 @@ describe('navigation menu (§6.6)', () => {
       'Examples',
       'Themes',
       'Last screen (End)',
+      'View markdown (M)',
     ]);
-    // "All screens (O)" is a real button (it opens the grid,
-    // issue #328); every jump item is a real anchor.
+    // "All screens (O)" and "View markdown (M)" are real
+    // buttons (they open the grid / Markdown mode, issues
+    // #328/#329); every jump item between them is a real anchor.
     expect(menuItems(el)[0]?.tagName).toBe('BUTTON');
-    for (const item of menuItems(el).slice(1)) {
+    expect(menuItems(el).at(-1)?.tagName).toBe('BUTTON');
+    for (const item of menuItems(el).slice(1, -1)) {
       expect(item.tagName).toBe('A');
     }
     for (const item of menuItems(el)) {
@@ -1917,7 +1920,7 @@ describe('navigation menu (§6.6)', () => {
     // first step of each screen, the last screen's last step
     // for "Last screen" (the same as End, §6.2) — no handler
     // of any kind on an item (issue #287).
-    expect(menuItems(el).slice(1).map((a) => a.getAttribute('href'))).toEqual([
+    expect(menuItems(el).slice(1, -1).map((a) => a.getAttribute('href'))).toEqual([
       '#/1/1',
       '#/1/1',
       '#/4/1',
@@ -2084,7 +2087,7 @@ describe('navigation menu (§6.6)', () => {
     menuKey(el, 'ArrowUp');
     expect(shadowActive(el)?.textContent).toBe('All screens (O)');
     menuKey(el, 'ArrowUp');
-    expect(shadowActive(el)?.textContent).toBe('Last screen (End)');
+    expect(shadowActive(el)?.textContent).toBe('View markdown (M)');
     expect(menu(el).hidden).toBe(false);
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
@@ -2125,11 +2128,11 @@ describe('navigation menu (§6.6)', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
     menuKey(el, 'End');
-    expect(shadowActive(el)?.textContent).toBe('Last screen (End)');
+    expect(shadowActive(el)?.textContent).toBe('View markdown (M)');
     menuKey(el, 'ArrowDown');
     expect(shadowActive(el)?.textContent).toBe('All screens (O)');
     menuKey(el, 'ArrowUp');
-    expect(shadowActive(el)?.textContent).toBe('Last screen (End)');
+    expect(shadowActive(el)?.textContent).toBe('View markdown (M)');
   });
 
   it('Home jumps to the first item, End to the last', () => {
@@ -2141,7 +2144,7 @@ describe('navigation menu (§6.6)', () => {
     menuKey(el, 'Home');
     expect(shadowActive(el)?.textContent).toBe('All screens (O)');
     menuKey(el, 'End');
-    expect(shadowActive(el)?.textContent).toBe('Last screen (End)');
+    expect(shadowActive(el)?.textContent).toBe('View markdown (M)');
     expect(menu(el).hidden).toBe(false);
   });
 
@@ -2173,16 +2176,16 @@ describe('navigation menu (§6.6)', () => {
     indicator(el).click();
     menuKey(el, 'Home');
     const seen: string[] = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       seen.push(shadowActive(el)?.textContent ?? '');
       menuKey(el, 'ArrowDown');
     }
-    expect(seen).toEqual(['All screens (O)', 'First screen (Home)', 'Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes', 'Last screen (End)']);
-    // After the ninth ArrowDown focus wrapped to the first item;
+    expect(seen).toEqual(['All screens (O)', 'First screen (Home)', 'Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes', 'Last screen (End)', 'View markdown (M)']);
+    // After the tenth ArrowDown focus wrapped to the first item;
     // ArrowUp from there lands back on the last.
     expect(shadowActive(el)?.textContent).toBe('All screens (O)');
     menuKey(el, 'ArrowUp');
-    expect(shadowActive(el)?.textContent).toBe('Last screen (End)');
+    expect(shadowActive(el)?.textContent).toBe('View markdown (M)');
     // Focusing an item scrolls it into view in a real browser, so the
     // menu's own scroll (overflow-y: auto) is reachable by keyboard;
     // jsdom does no layout, so the focus walk above is the provable form.
@@ -2332,7 +2335,7 @@ describe('navigation menu (§6.6)', () => {
     // open with the new items (the grid's rule, §6.10).
     el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
     expect(menu(el).hidden).toBe(false);
-    expect(menuLabels(el)).toEqual(['All screens (O)', 'First screen (Home)', 'Section 1', 'Last screen (End)']);
+    expect(menuLabels(el)).toEqual(['All screens (O)', 'First screen (Home)', 'Section 1', 'Last screen (End)', 'View markdown (M)']);
     // And a genuine Tab after the load still closes it.
     menuKey(el, 'Tab');
     expect(menu(el).hidden).toBe(true);
@@ -2387,7 +2390,7 @@ describe('navigation menu (§6.6)', () => {
   it('a Section with no title is labelled Section N', () => {
     const el = createDeck(`# One\n\n- A\n\n---\n\n# Two\n\n- B\n`);
     indicator(el).click();
-    expect(menuLabels(el)).toEqual(['All screens (O)', 'First screen (Home)', 'Section 1', 'Last screen (End)']);
+    expect(menuLabels(el)).toEqual(['All screens (O)', 'First screen (Home)', 'Section 1', 'Last screen (End)', 'View markdown (M)']);
   });
 
   it('the menu is capped in height and scrolls within itself, anchored one space above the controls', () => {
@@ -3947,13 +3950,14 @@ describe('blank screen (§6.9, issue #170)', () => {
     // After the controls and the menu — so it paints over
     // them (z-index 5 over 4 over 3), and the screen-enter
     // animation (on the screen element) never moves it. The
-    // shortcut help (§6.12, issue #173) is the deck's last
-    // child now, above the overview at z-index 7 (the
-    // overview, z-index 6, sits above the blank, z-index 5).
+    // Markdown mode surface (§6.13, issue #329) is the deck's
+    // last child now, above the shortcut help at z-index 8
+    // (the help, z-index 7, sits above the overview, z-index
+    // 6, above the blank, z-index 5).
     const children = [...deckEl(el).children];
     expect(children.indexOf(blankEl(el))).toBeGreaterThan(children.indexOf(navMenu(el)));
     expect(children.indexOf(overviewEl(el))).toBeGreaterThan(children.indexOf(blankEl(el)));
-    expect(deckEl(el).lastElementChild?.classList.contains('wd-help')).toBe(true);
+    expect(deckEl(el).lastElementChild?.classList.contains('wd-markdown')).toBe(true);
     expect(blankEl(el).getAttribute('aria-hidden')).toBe('true');
   });
 });
@@ -4474,8 +4478,8 @@ describe('shortcut help (§6.12, issue #173)', () => {
     expect(help.getAttribute('tabindex')).toBe('-1');
     key(el, '?');
     expect(help.hidden).toBe(false);
-    // One row per shortcut-table row (15), in table order.
-    expect(helpRows(el)).toHaveLength(15);
+    // One row per shortcut-table row (16), in table order.
+    expect(helpRows(el)).toHaveLength(16);
     expect(helpRow(el, 0)).toEqual({ key: '→ / Space / PgDn', action: 'Next step' });
     expect(helpRow(el, 1)).toEqual({ key: '← / PgUp', action: 'Previous step' });
     expect(helpRow(el, 2)).toEqual({ key: '↑ / ↓', action: 'Scroll within the screen' });
@@ -4484,15 +4488,16 @@ describe('shortcut help (§6.12, issue #173)', () => {
     expect(helpRow(el, 5)).toEqual({ key: '0–9, then Enter', action: 'Jump to a screen by number' });
     expect(helpRow(el, 6)).toEqual({ key: '/', action: 'Open the navigation menu' });
     expect(helpRow(el, 7)).toEqual({ key: 'O', action: 'Open the overview grid' });
-    expect(helpRow(el, 8)).toEqual({ key: '?', action: 'Open or close this shortcut help' });
-    expect(helpRow(el, 9)).toEqual({ key: 'B', action: 'Blank the screen to black' });
-    expect(helpRow(el, 10)).toEqual({ key: 'W', action: 'Blank the screen to white' });
-    expect(helpRow(el, 11)).toEqual({ key: 'P', action: 'Pause / resume auto-advance' });
-    expect(helpRow(el, 12)).toEqual({ key: '+ / =', action: 'Zoom in' });
-    expect(helpRow(el, 13)).toEqual({ key: '- / _', action: 'Zoom out' });
-    expect(helpRow(el, 14)).toEqual({
+    expect(helpRow(el, 8)).toEqual({ key: 'M', action: 'View / edit the Markdown source' });
+    expect(helpRow(el, 9)).toEqual({ key: '?', action: 'Open or close this shortcut help' });
+    expect(helpRow(el, 10)).toEqual({ key: 'B', action: 'Blank the screen to black' });
+    expect(helpRow(el, 11)).toEqual({ key: 'W', action: 'Blank the screen to white' });
+    expect(helpRow(el, 12)).toEqual({ key: 'P', action: 'Pause / resume auto-advance' });
+    expect(helpRow(el, 13)).toEqual({ key: '+ / =', action: 'Zoom in' });
+    expect(helpRow(el, 14)).toEqual({ key: '- / _', action: 'Zoom out' });
+    expect(helpRow(el, 15)).toEqual({
       key: 'Esc',
-      action: 'Close the menu, overview or help; un-blank the screen; cancel a pending number',
+      action: 'Close the menu, overview or help; exit Markdown mode; un-blank the screen; cancel a pending number',
     });
     // Opening the help does not change the deck state.
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
@@ -4744,11 +4749,11 @@ describe('shortcut help (§6.12, issue #173)', () => {
   it('the help survives a deck load, its list unchanged', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, '?');
-    expect(helpRows(el)).toHaveLength(15);
+    expect(helpRows(el)).toHaveLength(16);
     el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
     expect(helpEl(el).hidden).toBe(false);
-    expect(helpRows(el)).toHaveLength(15);
-    expect(helpRow(el, 11)).toEqual({ key: 'P', action: 'Pause / resume auto-advance' });
+    expect(helpRows(el)).toHaveLength(16);
+    expect(helpRow(el, 12)).toEqual({ key: 'P', action: 'Pause / resume auto-advance' });
   });
 });
 
@@ -5695,5 +5700,251 @@ describe('wd-panel--current (issue #297)', () => {
       expect(panels(el).filter((p) => p.classList.contains('wd-panel--current'))).toHaveLength(1);
       el.next();
     }
+  });
+});
+
+describe('Markdown mode (§6.13, issue #329)', () => {
+  function indicator(el: WalkdownDeckElement): HTMLButtonElement {
+    return el.shadowRoot?.querySelector('.wd-progress-text') as HTMLButtonElement;
+  }
+  function menu(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-nav-menu') as HTMLElement;
+  }
+  function menuItems(el: WalkdownDeckElement): HTMLElement[] {
+    return [...(el.shadowRoot?.querySelectorAll('.wd-nav-menu-item') as NodeListOf<HTMLElement>)];
+  }
+  function surface(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-markdown') as HTMLElement;
+  }
+  function editor(el: WalkdownDeckElement): HTMLTextAreaElement {
+    return el.shadowRoot?.querySelector('.wd-markdown-editor') as HTMLTextAreaElement;
+  }
+  function exitBtn(el: WalkdownDeckElement): HTMLButtonElement {
+    return el.shadowRoot?.querySelector('.wd-markdown-exit') as HTMLButtonElement;
+  }
+  function shadowActive(el: WalkdownDeckElement): Element | null {
+    return el.shadowRoot?.activeElement ?? null;
+  }
+  function keyOn(target: Element, keyName: string): void {
+    target.dispatchEvent(
+      new window.KeyboardEvent('keydown', { key: keyName, bubbles: true, composed: true, cancelable: true }),
+    );
+  }
+  function type(el: WalkdownDeckElement, text: string): void {
+    editor(el).value = text;
+    editor(el).dispatchEvent(new window.Event('input', { bubbles: true, composed: true }));
+  }
+
+  it('"View markdown (M)" is the last menu item, a button with muted suffix; activating it opens the editor on the source', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(7);
+    const before = el.state;
+    indicator(el).click();
+    const items = menuItems(el);
+    const view = items.at(-1) as HTMLButtonElement;
+    expect(view.textContent).toBe('View markdown (M)');
+    expect(view.tagName).toBe('BUTTON');
+    expect(view.type).toBe('button');
+    expect(view.getAttribute('role')).toBe('menuitem');
+    expect(view.classList.contains('wd-nav-menu-item--view-markdown')).toBe(true);
+    expect(view.getAttribute('aria-keyshortcuts')).toBe('m');
+    expect(view.getAttribute('href')).toBeNull();
+    expect(view.querySelector('.wd-nav-menu-item-shortcut')?.textContent).toBe('(M)');
+    expect(surface(el).hidden).toBe(true);
+    // Click the muted suffix, as a tap on the "(M)" text would land there.
+    (view.querySelector('.wd-nav-menu-item-shortcut') as HTMLElement).click();
+    expect(menu(el).hidden).toBe(true);
+    expect(el.markdownMode).toBe(true);
+    expect(surface(el).hidden).toBe(false);
+    expect(surface(el).getAttribute('role')).toBe('region');
+    expect(surface(el).getAttribute('aria-label')).toBe('Markdown mode');
+    expect(editor(el).getAttribute('aria-label')).toBe('Deck Markdown');
+    expect(editor(el).value).toBe(SAMPLE_DECK);
+    expect(shadowActive(el)).toBe(editor(el));
+    expect(el.state).toEqual(before);
+    // The exit button is always visible in the mode, labelled with its shortcut.
+    expect(exitBtn(el).textContent).toBe('Walkdown (M)');
+    expect(exitBtn(el).getAttribute('aria-keyshortcuts')).toBe('m');
+    expect(exitBtn(el).querySelector('.wd-nav-menu-item-shortcut')?.textContent).toBe('(M)');
+    // Editor is monospace; presentation chrome hides behind the mode.
+    expect(DEFAULT_CSS).toContain('.wd-markdown-editor {');
+    expect(DEFAULT_CSS).toContain('font-family: var(--_wd-font-family-code);');
+    expect(DEFAULT_CSS).toContain('.wd-deck--markdown-open .wd-screen,');
+  });
+
+  it('M enters from the deck, types in the editor, and exits from the Walkdown button', () => {
+    const el = createDeck('# One\n\n- A\n');
+    key(el, 'm');
+    expect(el.markdownMode).toBe(true);
+    expect(shadowActive(el)).toBe(editor(el));
+    // Inside the editor M is a character, not an exit.
+    keyOn(editor(el), 'm');
+    keyOn(editor(el), 'M');
+    expect(el.markdownMode).toBe(true);
+    // Outside the editor M exits — including on the Walkdown button.
+    exitBtn(el).focus();
+    keyOn(exitBtn(el), 'm');
+    expect(el.markdownMode).toBe(false);
+    expect(surface(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(screenEl(el));
+    // Scoped like O/P/B/W: M on a control does not enter.
+    const next = el.shadowRoot?.querySelector('.wd-next') as HTMLButtonElement;
+    keyOn(next, 'm');
+    expect(el.markdownMode).toBe(false);
+    // Uppercase enters too.
+    key(el, 'M');
+    expect(el.markdownMode).toBe(true);
+  });
+
+  it('M does nothing with no deck and no Markdown source', () => {
+    const el = document.createElement('walkdown-deck') as WalkdownDeckElement;
+    document.body.appendChild(el);
+    key(el, 'm');
+    expect(el.markdownMode).toBe(false);
+    expect(surface(el).hidden).toBe(true);
+  });
+
+  it('the editor shows placeholders intact, never resolved values', () => {
+    const el = createDeck('# {{customer.name}}\n\n- Revenue {{revenue}}\n');
+    el.variables = { customer: { name: 'Acme' }, revenue: 42 };
+    key(el, 'm');
+    expect(editor(el).value).toContain('{{customer.name}}');
+    expect(editor(el).value).toContain('{{revenue}}');
+    expect(editor(el).value).not.toContain('Acme');
+    expect(editor(el).value).not.toContain('42');
+  });
+
+  it('edits apply live after the debounce: deck, property, event, place and focus preserved', () => {
+    const el = createDeck('# One\n\n- A\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- B\n- C\n');
+    el.jumpTo(1);
+    el.next();
+    expect(el.state).toEqual({ screenIndex: 1, stepIndex: 1, zoom: 0 });
+    const events: string[] = [];
+    el.addEventListener('markdown-change', (e) => {
+      events.push((e as CustomEvent<{ markdown: string }>).detail.markdown);
+    });
+    key(el, 'm');
+    vi.useFakeTimers();
+    try {
+      const edited = editor(el).value.replace('- C', '- C edited');
+      type(el, edited);
+      // Debounced: nothing applied yet.
+      expect(el.markdown).not.toContain('C edited');
+      expect(events).toEqual([]);
+      vi.advanceTimersByTime(299);
+      expect(el.markdown).not.toContain('C edited');
+      vi.advanceTimersByTime(1);
+      expect(el.markdown).toBe(edited);
+      expect(events).toEqual([edited]);
+      expect(el.state).toEqual({ screenIndex: 1, stepIndex: 1, zoom: 0 });
+      expect(panels(el).map((p) => p.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('C edited')]));
+      // The editor is never rebuilt by an apply: focus and caret surface survive.
+      expect(el.markdownMode).toBe(true);
+      expect(shadowActive(el)).toBe(editor(el));
+      expect(editor(el).value).toBe(edited);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('exiting via the Walkdown button flushes a pending edit at once', () => {
+    const el = createDeck('# One\n\n- A\n');
+    key(el, 'm');
+    type(el, '# One edited\n\n- A\n');
+    exitBtn(el).click();
+    expect(el.markdownMode).toBe(false);
+    expect(el.markdown).toContain('One edited');
+    expect(el.screens[0]?.title).toBe('One edited');
+    expect(shadowActive(el)).toBe(screenEl(el));
+  });
+
+  it('Escape exits and flushes a pending edit', () => {
+    const el = createDeck('# One\n\n- A\n');
+    key(el, 'm');
+    type(el, '# Escaped\n\n- A\n');
+    keyOn(editor(el), 'Escape');
+    expect(el.markdownMode).toBe(false);
+    expect(el.markdown).toContain('Escaped');
+    expect(shadowActive(el)).toBe(screenEl(el));
+  });
+
+  it('typing in the editor never triggers deck shortcuts', () => {
+    const el = createDeck('# One\n\n- A\n\n---\n\n# Two\n\n- B\n');
+    key(el, 'm');
+    const before = el.state;
+    for (const k of ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End', '/', '2', 'Enter', ' ', 'b', 'w', 'o', '?', 'p', '+', '-']) {
+      keyOn(editor(el), k);
+    }
+    expect(el.markdownMode).toBe(true);
+    expect(el.state).toEqual(before);
+    expect(el.blank).toBeNull();
+    expect(el.pendingJump).toBeNull();
+    expect(menu(el).hidden).toBe(true);
+    expect((el.shadowRoot?.querySelector('.wd-overview') as HTMLElement).hidden).toBe(true);
+    expect((el.shadowRoot?.querySelector('.wd-help') as HTMLElement).hidden).toBe(true);
+  });
+
+  it('M is swallowed while blanked, while the overview is open, and while help is open', () => {
+    const el = createDeck('# One\n\n- A\n\n---\n\n# Two\n\n- B\n');
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    key(el, 'm');
+    expect(el.markdownMode).toBe(false);
+    key(el, 'Escape');
+    expect(el.blank).toBeNull();
+    key(el, 'o');
+    expect((el.shadowRoot?.querySelector('.wd-overview') as HTMLElement).hidden).toBe(false);
+    key(el, 'm');
+    expect(el.markdownMode).toBe(false);
+    key(el, 'Escape');
+    key(el, '?');
+    expect((el.shadowRoot?.querySelector('.wd-help') as HTMLElement).hidden).toBe(false);
+    key(el, 'm');
+    expect(el.markdownMode).toBe(false);
+    key(el, 'Escape');
+    // And with every surface closed, M works again.
+    key(el, 'm');
+    expect(el.markdownMode).toBe(true);
+  });
+
+  it('malformed and empty edits never blank the editor; an emptied deck can be repaired via M', () => {
+    const el = createDeck('# One\n\n- A\n');
+    key(el, 'm');
+    vi.useFakeTimers();
+    try {
+      type(el, '{{{ not a deck\n\n<!-- reveal: ;;; -->\n');
+      vi.advanceTimersByTime(300);
+      expect(el.markdownMode).toBe(true);
+      type(el, '   \n');
+      vi.advanceTimersByTime(300);
+      expect(el.markdownMode).toBe(true);
+      expect(el.screens).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+    exitBtn(el).click();
+    expect(el.markdownMode).toBe(false);
+    expect((el.shadowRoot?.querySelector('.wd-empty') as HTMLElement).hidden).toBe(false);
+    // Source survives the empty deck, so M re-enters to repair it.
+    key(el, 'm');
+    expect(el.markdownMode).toBe(true);
+    type(el, '# Back\n\n- A\n');
+    exitBtn(el).click();
+    expect(el.screens[0]?.title).toBe('Back');
+  });
+
+  it('a host loading a new deck exits the mode without flushing pending edits', () => {
+    const el = createDeck('# One\n\n- A\n');
+    const events: string[] = [];
+    el.addEventListener('markdown-change', (e) => {
+      events.push((e as CustomEvent<{ markdown: string }>).detail.markdown);
+    });
+    key(el, 'm');
+    type(el, '# Pending edit\n\n- A\n');
+    el.markdown = '# Host deck\n\n- B\n';
+    expect(el.markdownMode).toBe(false);
+    expect(el.markdown).toBe('# Host deck\n\n- B\n');
+    expect(el.screens[0]?.title).toBe('Host deck');
+    expect(events).toEqual([]);
   });
 });

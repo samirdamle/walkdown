@@ -44,6 +44,7 @@
  * The element is the orchestrator; each job lives in its own
  * module: `facts.ts` (derived deck facts), `nav-menu.ts` (the
  * §6.6 menu), `overview.ts` (the §6.10 overview grid),
+ * `markdown.ts` (the §6.13 Markdown mode),
  * `layout.ts` (layout + the font-fit measurement pass),
  * `gestures.ts` (swipe/tap), `effects.ts` (enter
  * animations), `scroll.ts` (reveal auto-scroll), `render.ts`
@@ -90,6 +91,7 @@ import { DeckFacts } from './facts.js';
 import { PointerTracker, isInteractiveTarget } from './gestures.js';
 import { ShortcutHelp } from './help.js';
 import { LayoutController } from './layout.js';
+import { MarkdownMode } from './markdown.js';
 import { NavMenu } from './nav-menu.js';
 import { OverviewGrid } from './overview.js';
 import { PresenterChannel, newPresenterChannelId, presenterPageUrl } from './presenter.js';
@@ -117,6 +119,8 @@ import type { VariableValues } from './variables.js';
 
 const IDLE_HIDE_MS = 2500;
 const SCROLL_STEP_FRACTION = 0.4;
+/** Markdown-mode edit debounce (§6.13): typing coalesces into one live apply. */
+const MARKDOWN_EDIT_DEBOUNCE_MS = 300;
 
 /** Pause / play icons for the auto-advance control (§6.8): inline SVGs like the chevrons (issue #145) — geometry exact, sized as a fraction of the button, never of the fitted body size. No aria-pressed: the label changes between Pause and Play, and the motion guide forbids both (a pressed "Play" would be announced). */
 const AUTO_ADVANCE_PAUSE_SVG =
@@ -153,6 +157,11 @@ export interface VariablesChangeDetail {
 /** `variables-diagnostics` detail (§12.8): the full current diagnostic list. */
 export interface VariablesDiagnosticsDetail {
   diagnostics: VariableDiagnostic[];
+}
+
+/** `markdown-change` detail (§6.13): the edited source, after a Markdown-mode edit applies. */
+export interface MarkdownChangeDetail {
+  markdown: string;
 }
 
 /** Options for the adapter seam (§12.11, issue #309). */
@@ -192,6 +201,10 @@ export class WalkdownDeckElement extends HTMLElement {
   private overviewEl!: HTMLDivElement;
   /** The shortcut help overlay (`help.ts`). */
   private helpEl!: HTMLDivElement;
+  /** The Markdown mode surface (`markdown.ts`). */
+  private markdownEl!: HTMLDivElement;
+  private markdownEditorEl!: HTMLTextAreaElement;
+  private markdownExitBtn!: HTMLButtonElement;
   private scrollCueEl!: HTMLDivElement;
   private controlsEl!: HTMLDivElement;
   /** The jump-by-number indicator (§6.11, issue #172). */
@@ -251,6 +264,11 @@ export class WalkdownDeckElement extends HTMLElement {
   private _overview!: OverviewGrid;
   /** Shortcut help overlay (`help.ts`). */
   private _help!: ShortcutHelp;
+  /** Markdown mode (`markdown.ts`, §6.13). */
+  private _markdownMode!: MarkdownMode;
+  /** Pending debounced Markdown-mode edit (§6.13), null when none is waiting to apply. */
+  private _pendingMarkdownText: string | null = null;
+  private _markdownEditTimer: ReturnType<typeof setTimeout> | null = null;
   /** Swipe/tap state machine (`gestures.ts`). */
   private _tracker = new PointerTracker();
   private _resizeObserver: ResizeObserver | null = null;
@@ -362,6 +380,7 @@ export class WalkdownDeckElement extends HTMLElement {
         <div class="wd-blank" aria-hidden="true" hidden></div>
         <div class="wd-overview" role="dialog" aria-modal="true" aria-label="Overview" hidden><div class="wd-overview-grid"></div></div>
         <div class="wd-help" role="dialog" aria-modal="true" aria-labelledby="wd-help-title" tabindex="-1" hidden><h2 id="wd-help-title" class="wd-help-title">Keyboard shortcuts</h2><dl class="wd-help-list"></dl></div>
+        <div class="wd-markdown" role="region" aria-label="Markdown mode" hidden><div class="wd-markdown-bar"><button class="wd-markdown-exit" type="button" aria-keyshortcuts="m">Walkdown <span class="wd-nav-menu-item-shortcut">(M)</span></button></div><textarea class="wd-markdown-editor" aria-label="Deck Markdown" spellcheck="false"></textarea></div>
       </div>`;
     this.deckEl = this.shadow.querySelector('.wd-deck') as HTMLDivElement;
     this.screenEl = this.shadow.querySelector('.wd-screen') as HTMLDivElement;
@@ -384,6 +403,9 @@ export class WalkdownDeckElement extends HTMLElement {
     this.blankEl = this.shadow.querySelector('.wd-blank') as HTMLDivElement;
     this.overviewEl = this.shadow.querySelector('.wd-overview') as HTMLDivElement;
     this.helpEl = this.shadow.querySelector('.wd-help') as HTMLDivElement;
+    this.markdownEl = this.shadow.querySelector('.wd-markdown') as HTMLDivElement;
+    this.markdownEditorEl = this.shadow.querySelector('.wd-markdown-editor') as HTMLTextAreaElement;
+    this.markdownExitBtn = this.shadow.querySelector('.wd-markdown-exit') as HTMLButtonElement;
     this.themeStyleEl = this.shadow.querySelector('#wd-theme') as HTMLStyleElement;
     this.externalStyleEl = this.shadow.querySelector('#wd-external') as HTMLStyleElement;
     this.inlineStyleEl = this.shadow.querySelector('#wd-inline') as HTMLStyleElement;
@@ -418,6 +440,16 @@ export class WalkdownDeckElement extends HTMLElement {
     this._help = new ShortcutHelp(
       this.helpEl,
       this.helpEl.querySelector('.wd-help-list') as HTMLDListElement,
+      this.deckEl,
+      this.screenEl,
+      {
+        onOpen: () => this._armIdleTimer(),
+        onClose: () => this._armIdleTimer(),
+      },
+    );
+    this._markdownMode = new MarkdownMode(
+      this.markdownEl,
+      this.markdownEditorEl,
       this.deckEl,
       this.screenEl,
       {
@@ -682,6 +714,11 @@ export class WalkdownDeckElement extends HTMLElement {
     return this._pendingJump;
   }
 
+  /** Whether Markdown mode (§6.13, issue #329) is open — the editable raw-source surface. */
+  get markdownMode(): boolean {
+    return this._markdownMode.isOpen;
+  }
+
   /** Total steps in the deck (the progress indicator counts these, §1.3). */
   get stepsTotal(): number {
     return this._facts === null ? 0 : this._facts.totalSteps;
@@ -721,6 +758,14 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   private _loadDeck(deck: Deck | null, deckUrl?: string): void {
+    // A host loading a new deck exits Markdown mode without
+    // flushing pending edits (§6.13): the new source wins,
+    // and the editor would otherwise show the old deck's
+    // text over the new presentation. Edit applies never
+    // come through here — they use _applyResolvedDeck — so
+    // live editing is unaffected.
+    this._discardPendingMarkdownEdit();
+    if (this._markdownMode.isOpen) this._markdownMode.close(false);
     this._deck = deck;
     this._facts = deck === null ? null : new DeckFacts(deck);
     this._deckUrl = deckUrl;
@@ -1102,6 +1147,10 @@ export class WalkdownDeckElement extends HTMLElement {
     // underneath them — the same gate as the overview, for
     // the same reason.
     if (this._help.isOpen) return undefined;
+    // Markdown mode open (§6.13): the presenter is editing
+    // the source, and the deck must not advance underneath
+    // the editor — the same gate again.
+    if (this._markdownMode.isOpen) return undefined;
     if (prefersReducedMotion()) return undefined;
     try {
       if (document.hidden) return undefined;
@@ -1360,6 +1409,114 @@ export class WalkdownDeckElement extends HTMLElement {
   private _onHelpClick = (): void => {
     this._setHelp(false);
   };
+
+  // --- Markdown mode (§6.13, issue #329) --------------------------------
+
+  /**
+   * Enter or exit Markdown mode. Entering closes the menu
+   * first (one surface at a time — the blanking precedent,
+   * §6.9), clears a pending jump number (digits typed in
+   * the editor are text, §6.11), and clears the
+   * auto-advance countdown at once (the deck must not
+   * advance underneath the editor — the gate in
+   * `_autoAdvanceDelayMs` also keeps the resume timer from
+   * firing while open). The editor shows the current
+   * template source, placeholders intact. Exiting flushes
+   * any pending debounced edit first, so the presentation
+   * the user returns to already carries it, then re-arms
+   * auto-advance with a fresh delay. A no-op when the state
+   * does not change.
+   */
+  private _setMarkdownMode(open: boolean): void {
+    if (open === this._markdownMode.isOpen) return;
+    if (open) {
+      if (this._navMenu.isOpen) this._navMenu.close();
+      this._clearPendingJump();
+      this._clearAutoAdvanceTimers();
+      this._markdownMode.open(this._markdownText);
+    } else {
+      this._flushMarkdownEdit();
+      this._markdownMode.close();
+      this._armAutoAdvance();
+    }
+  }
+
+  /** The Walkdown button (§6.13): the always-visible way back to the presentation. */
+  private _onMarkdownExitClick = (): void => {
+    this._setMarkdownMode(false);
+  };
+
+  /**
+   * An edit in the editor (§6.13): record the text and
+   * debounce the apply, so a burst of typing coalesces
+   * into one re-resolve. The pending text is flushed early
+   * on exit, and discarded if the host loads a new deck.
+   */
+  private _onMarkdownInput = (): void => {
+    this._pendingMarkdownText = this._markdownMode.text;
+    if (this._markdownEditTimer !== null) clearTimeout(this._markdownEditTimer);
+    this._markdownEditTimer = setTimeout(() => {
+      this._markdownEditTimer = null;
+      this._flushMarkdownEdit();
+    }, MARKDOWN_EDIT_DEBOUNCE_MS);
+  };
+
+  /** Apply a pending edit now, if it actually changes the source. */
+  private _flushMarkdownEdit(): void {
+    if (this._markdownEditTimer !== null) {
+      clearTimeout(this._markdownEditTimer);
+      this._markdownEditTimer = null;
+    }
+    const text = this._pendingMarkdownText;
+    this._pendingMarkdownText = null;
+    if (text === null || text === this._markdownText) return;
+    this._applyMarkdownEdit(text);
+  }
+
+  /** Drop a pending edit without applying it (host load, disconnect). */
+  private _discardPendingMarkdownEdit(): void {
+    if (this._markdownEditTimer !== null) {
+      clearTimeout(this._markdownEditTimer);
+      this._markdownEditTimer = null;
+    }
+    this._pendingMarkdownText = null;
+  }
+
+  /**
+   * Apply edited source live (§6.13): recompile as a
+   * template against the current host/adapter/update
+   * values and apply the resolved deck over the live
+   * presentation — the variables-update path (§12.8), so
+   * place is preserved by identity where possible and
+   * clamped otherwise, and the editor (never rebuilt)
+   * keeps focus and caret. The `markdown` property then
+   * reads the edited source, and `markdown-change` carries
+   * it to the host, which owns persistence. Malformed
+   * source parses tolerantly (§3.3) — even an edit down to
+   * empty applies, showing the empty state on exit while
+   * the editor stays open to repair it.
+   */
+  private _applyMarkdownEdit(text: string): void {
+    this._markdownText = text;
+    this._template = parseDeckTemplate(text);
+    const resolved = resolveDeck(this._template, this._hostVariables, {
+      adapterValues: this._adapterValues(),
+      updates: this._variableUpdates,
+      lastGoodFragments: this._lastGoodFragments,
+    });
+    this._variableDependencies = resolved.dependencies;
+    this._resolveDiagnostics = resolved.diagnostics;
+    this._applyResolvedDeck(resolved);
+    this._notifyDeclarationsChange();
+    this._reportDiagnosticsIfChanged();
+    this.dispatchEvent(
+      new CustomEvent<MarkdownChangeDetail>('markdown-change', {
+        detail: { markdown: text },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
 
   // --- Jump by number (§6.11, issue #172) ------------------------------
 
@@ -1632,6 +1789,8 @@ export class WalkdownDeckElement extends HTMLElement {
     this.overviewEl.addEventListener('click', this._onOverviewClick);
     this.overviewEl.addEventListener('keydown', this._onOverviewKeyDown);
     this.helpEl.addEventListener('click', this._onHelpClick);
+    this.markdownEditorEl.addEventListener('input', this._onMarkdownInput);
+    this.markdownExitBtn.addEventListener('click', this._onMarkdownExitClick);
     this.blankEl.addEventListener('click', this._onBlankClick);
     this.restartBtn.addEventListener('click', this._onRestartClick);
     document.addEventListener('pointerdown', this._onDocumentPointerDown);
@@ -1701,6 +1860,9 @@ export class WalkdownDeckElement extends HTMLElement {
     this.overviewEl.removeEventListener('click', this._onOverviewClick);
     this.overviewEl.removeEventListener('keydown', this._onOverviewKeyDown);
     this.helpEl.removeEventListener('click', this._onHelpClick);
+    this.markdownEditorEl.removeEventListener('input', this._onMarkdownInput);
+    this.markdownExitBtn.removeEventListener('click', this._onMarkdownExitClick);
+    this._discardPendingMarkdownEdit();
     this.blankEl.removeEventListener('click', this._onBlankClick);
     this.restartBtn.removeEventListener('click', this._onRestartClick);
     document.removeEventListener('pointerdown', this._onDocumentPointerDown);
@@ -1768,6 +1930,8 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   private _showEmpty(message: string): void {
+    this._discardPendingMarkdownEdit();
+    if (this._markdownMode.isOpen) this._markdownMode.close(false);
     this._deck = null;
     this._facts = null;
     const p = this.emptyEl.querySelector('p');
@@ -2379,17 +2543,24 @@ export class WalkdownDeckElement extends HTMLElement {
    * was already generated (the old failure was the menu
    * hiding between the press and the click, so no click was
    * generated at all). A click on the menu background, not on
-   * an item, just closes it. The one exception is the "All
-   * screens (O)" button (issue #328): it opens the overview
-   * grid instead — closing the menu and moving focus to the
-   * current tile, exactly as `O` does — unless the deck is
-   * blanked, where the blank owns the screen and the grid
-   * must not open under it (§6.10).
+   * an item, just closes it. The exceptions are the two
+   * buttons: "All screens (O)" (issue #328) opens the
+   * overview grid instead — closing the menu and moving
+   * focus to the current tile, exactly as `O` does — and
+   * "View markdown (M)" (issue #329) enters Markdown mode,
+   * closing the menu and moving focus into the editor,
+   * exactly as `M` does. Neither opens while the deck is
+   * blanked, where the blank owns the screen (§6.10,
+   * §6.13).
    */
   private _onNavMenuClick = (e: MouseEvent): void => {
     const target = e.target as Element | null;
     if (this._blank === null && target?.closest('.wd-nav-menu-item--all-screens') !== null) {
       this._setOverview(true);
+      return;
+    }
+    if (this._blank === null && target?.closest('.wd-nav-menu-item--view-markdown') !== null) {
+      this._setMarkdownMode(true);
       return;
     }
     this._navMenu.close();
@@ -2727,6 +2898,31 @@ export class WalkdownDeckElement extends HTMLElement {
       e.preventDefault();
       return;
     }
+    // While Markdown mode is open (§6.13, issue #329), the
+    // editor owns the keys: typing never triggers a deck
+    // shortcut — arrows move the caret, `/` and digits and
+    // `M` type, Home/End are the line's. Only Escape (exit,
+    // flushing the pending edit) and `M` outside the editor
+    // (on the Walkdown button, say) leave the mode; Tab
+    // moves focus natively. Everything else returns here
+    // untouched — no preventDefault, so the textarea's
+    // native behaviour runs exactly as typed.
+    if (this._markdownMode.isOpen) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this._setMarkdownMode(false);
+        return;
+      }
+      if (
+        (e.key === 'm' || e.key === 'M') &&
+        !this._isTextInputTarget(e.composedPath()[0] ?? null)
+      ) {
+        e.preventDefault();
+        this._setMarkdownMode(false);
+        return;
+      }
+      return;
+    }
     // While the navigation menu is open, ArrowUp/ArrowDown/Home/End belong
     // to the menu (§6.6, issue #72): the menu's own keydown handler moves
     // between items and stops the event, but a key pressed with focus
@@ -2931,6 +3127,25 @@ export class WalkdownDeckElement extends HTMLElement {
           this._setOverview(true);
         }
         break;
+      case 'm':
+      case 'M':
+        // Markdown mode (§6.13, issue #329): like Space and
+        // `o`, only when the target is not interactive — `m`
+        // must type in an input, not enter the mode. With no
+        // deck and no Markdown source there is nothing to
+        // edit; a deck edited down to empty keeps its source,
+        // so `M` still re-enters to repair it. `M` while
+        // blanked, grid-open, or help-open is swallowed by
+        // those branches above, and `M` inside the mode is
+        // the markdown branch's exit — reaching here means
+        // the deck itself has the keys.
+        if (
+          (this._deck !== null || this._markdownText !== '') &&
+          !this._isInteractiveTarget(e.composedPath()[0] ?? null)
+        ) {
+          this._setMarkdownMode(true);
+        }
+        break;
       case '?':
         // Shortcut help (§6.12, issue #173): like Space and
         // `p`, only when the target is not interactive — `?`
@@ -3100,6 +3315,10 @@ export class WalkdownDeckElement extends HTMLElement {
       // is picking a screen, and the cursor must stay visible
       // over the grid. Closing the grid re-arms (onClose).
       if (this._overview.isOpen) return;
+      // Markdown mode is not idle (§6.13): the user is
+      // editing, and the cursor must stay visible over the
+      // editor. Closing the mode re-arms (onClose).
+      if (this._markdownMode.isOpen) return;
       // No layout re-check on hide either (issue #203): see above.
       this.deckEl.classList.add('wd-deck--idle');
     }, IDLE_HIDE_MS);

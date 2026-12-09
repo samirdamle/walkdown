@@ -206,9 +206,10 @@ Every class the renderer assigns, grouped. All are `wd-` prefixed; that prefix i
 | Class | On | Meaning |
 | --- | --- | --- |
 | `.wd-nav-menu` | Menu | Section/screen jump menu (from the pill) |
-| `.wd-nav-menu-item` | Item | One menu entry (a real anchor; All screens is a button) |
+| `.wd-nav-menu-item` | Item | One menu entry (a real anchor; All screens and View markdown are buttons) |
 | `.wd-nav-menu-item--all-screens` | Item | The All screens (O) entry, opens the overview |
-| `.wd-nav-menu-item-shortcut` | Part | The muted shortcut suffix, e.g. (O), (Home), (End) |
+| `.wd-nav-menu-item--view-markdown` | Item | The View markdown (M) entry, enters Markdown mode |
+| `.wd-nav-menu-item-shortcut` | Part | The muted shortcut suffix, e.g. (O), (Home), (End), (M) |
 | `.wd-nav-menu-item--current` | Item (state) | The current screen's entry |
 | `.wd-overview` / `.wd-overview-grid` | Overlay / grid | Overview of all screens (O) |
 | `.wd-overview-tile` | Tile | One screen's tile (a real anchor) |
@@ -216,6 +217,10 @@ Every class the renderer assigns, grouped. All are `wd-` prefixed; that prefix i
 | `.wd-overview-tile-number` / `-section` / `-title` | Parts | Tile number, Section, title |
 | `.wd-help` | Overlay | Shortcut help (?) |
 | `.wd-help-title` / `-list` / `-row` / `-key` / `-action` | Parts | Help heading, list, row, key, action |
+| `.wd-markdown` | Region | Markdown mode surface (M) |
+| `.wd-markdown-bar` / `.wd-markdown-exit` | Bar / button | Top bar and its Walkdown (M) exit button |
+| `.wd-markdown-editor` | Textarea | The editable raw Markdown source |
+| `.wd-deck--markdown-open` | Deck (state) | Markdown mode is open; presentation chrome hidden |
 
 ### Static (no-JS) render
 
