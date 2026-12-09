@@ -58,6 +58,20 @@ el.markdown = await (await fetch('deck.md')).text();
   Hosts supply URLs/headers/auth; failures keep last-good values
   with diagnostics, and diagnostics/events never carry raw
   values or auth headers.
+- `src/editor.ts` — shared editor surface (§12.11–§12.12, issue
+  #311), imported from `@walkdown/renderer/editor`: the opt-in
+  `<walkdown-variables-panel>` generated from declarations
+  (bind via the `deck` property or `for="<deck-id>"`; edits
+  preserve presenter place, invalid input diagnoses inline),
+  named preview/sample data sets layered below live values,
+  pure `placeholderCompletions()` for editors,
+  `wireVariableConnectors()` for URL/JSON/local-file/form
+  sources, and an offline last-good snapshot
+  (`saveOfflineVariablesSnapshot` /
+  `restoreOfflineVariablesSnapshot`, injectable storage,
+  secrets excluded, stale state explicit). This is the shared
+  web layer desktop/mobile shells consume — no app shell, and
+  presenting never carries it unless the host adds the panel.
 
 ## Themes
 

@@ -492,6 +492,17 @@ export class WalkdownDeckElement extends HTMLElement {
     });
   }
 
+  /**
+   * All supplied variable layers in §12.3 precedence order —
+   * adapters, then host initial values, then explicit updates —
+   * excluding declaration defaults. A clone for editor/offline
+   * surfaces (issue #311) to display and snapshot last-good
+   * values; events/diagnostics still never carry raw values.
+   */
+  get suppliedVariables(): Record<string, DeckVariableValue> {
+    return this._suppliedVariables();
+  }
+
   /** Frontmatter variable declarations of the current template ({} when none). */
   get variableDeclarations(): Record<string, VariableDeclaration> {
     if (this._template === null) return {};

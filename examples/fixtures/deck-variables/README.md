@@ -1,6 +1,6 @@
 # Deck-variables fixtures
 
-Status: **core compiler asserted (#305); renderer live updates asserted (#306); stylesheet manager asserted (#307); fragment identity asserted (#308); adapters asserted (#309).**
+Status: **core compiler asserted (#305); renderer live updates asserted (#306); stylesheet manager asserted (#307); fragment identity asserted (#308); adapters asserted (#309); React asserted (#310); editor surface asserted (#311).**
 
 These decks encode `docs/spec.md` §12 for implementation issues
 #304–#308. They were added by issue #303 (spec and fixtures only)
@@ -21,6 +21,10 @@ assertions live in `packages/core/test/fragments-identity.test.ts`,
 `packages/renderer/test/variables.test.ts`, and the #308
 Playwright structural test. URL-query and JSON/polling adapter
 assertions live in `packages/renderer/test/adapters.test.ts`.
+React variables assertions live in
+`packages/react/test/walkdown.test.tsx`; editor panel, preview
+sets, autocomplete, connectors, and offline-snapshot assertions
+live in `packages/renderer/test/editor.test.ts`.
 The pending
 markers in the fixture decks stay until the remaining phases
 land, because these behaviours are not yet proven end to end:
