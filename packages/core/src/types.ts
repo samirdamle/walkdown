@@ -148,6 +148,29 @@ export interface Deck {
   sections: Section[];
 }
 
+/**
+ * Structural source identity (spec §12.8, issue #308), parallel
+ * to the Deck model: one entry per Section, Screen, and Panel,
+ * in deck order. Authored units are identified by template
+ * source position, embedded-fragment units by placeholder path
+ * plus fragment-local position, and any unit may instead carry
+ * an explicit marker `id:`. The renderer maps the presenter's
+ * place across live structural updates by these identities.
+ */
+export interface DeckIdentity {
+  sections: SectionIdentity[];
+}
+
+export interface SectionIdentity {
+  id: string;
+  screens: ScreenIdentity[];
+}
+
+export interface ScreenIdentity {
+  id: string;
+  panels: string[];
+}
+
 /** The entire walk state (spec §1.2): two numbers plus a zoom level. */
 export interface WalkState {
   /** 0-based, over the deck's screens in flat order. */

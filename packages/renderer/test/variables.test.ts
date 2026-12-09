@@ -456,3 +456,191 @@ describe('deck variables API (§12.8)', () => {
     expect(el.variableDiagnostics).toEqual([]);
   });
 });
+
+describe('structural identity live updates (§12.8/§12.10, issue #308)', () => {
+  const STRUCT = '# One\n- a\n---\n\n{{{extra}}}\n\n---\n<!-- reveal: step -->\n# Three\n- x\n- y\n';
+  const title = (el: WalkdownDeckElement): string =>
+    screenEl(el).querySelector('.wd-title')?.textContent ?? '';
+  const currentPanelText = (el: WalkdownDeckElement): string =>
+    el.shadowRoot?.querySelector('.wd-panel--current')?.textContent ?? '';
+
+  it('insertion before the current screen preserves place by identity', async () => {
+    const el = createDeck(STRUCT);
+    el.variables = { extra: '' };
+    await tick();
+    el.jumpTo(1);
+    el.zoomInStep();
+    screenEl(el).focus();
+    expect(title(el)).toBe('Three');
+    expect(window.location.hash).toBe('#/2/1');
+    el.setVariable('extra', '# Two\n- inserted');
+    await tick();
+    expect(el.screens).toHaveLength(3);
+    expect(title(el)).toBe('Three');
+    expect(el.state).toEqual({ screenIndex: 2, stepIndex: 0, zoom: 1 });
+    expect(window.location.hash).toBe('#/3/1');
+    expect(el.shadowRoot?.activeElement).toBe(screenEl(el));
+    // No navigation animation for a resolution-driven hash rewrite.
+    expect(screenEl(el).className).not.toContain('wd-screen-enter');
+    key(el, 'ArrowLeft');
+    expect(title(el)).toBe('Two');
+    key(el, 'ArrowRight');
+    expect(title(el)).toBe('Three');
+  });
+
+  it('insertion after the current screen does not move place or hash', async () => {
+    const el = createDeck(STRUCT);
+    el.variables = { extra: '' };
+    await tick();
+    expect(title(el)).toBe('One');
+    const hash = window.location.hash;
+    el.setVariable('extra', '# Two\n- inserted');
+    await tick();
+    expect(title(el)).toBe('One');
+    expect(el.state.screenIndex).toBe(0);
+    expect(window.location.hash).toBe(hash);
+    key(el, 'ArrowRight');
+    expect(title(el)).toBe('Two');
+  });
+
+  it('removing the current screen falls back to the nearest previous surviving screen', async () => {
+    const el = createDeck(STRUCT);
+    el.variables = { extra: '# Two\n- inserted' };
+    await tick();
+    el.jumpTo(1);
+    expect(title(el)).toBe('Two');
+    el.setVariable('extra', '');
+    await tick();
+    expect(title(el)).toBe('One');
+    expect(el.state.screenIndex).toBe(0);
+    expect(window.location.hash).toBe('#/1/1');
+    key(el, 'ArrowRight');
+    expect(title(el)).toBe('Three');
+  });
+
+  it('removing the first screen while on it clamps to the first surviving screen', async () => {
+    const el = createDeck('{{{extra}}}\n\n---\n# One\n- a\n---\n# Two\n- b\n');
+    el.variables = { extra: '# Zero\n- inserted\n---' };
+    await tick();
+    // Place was preserved on One when Zero inserted before it.
+    expect(title(el)).toBe('One');
+    el.jumpTo(0);
+    expect(title(el)).toBe('Zero');
+    el.setVariable('extra', '');
+    await tick();
+    expect(title(el)).toBe('One');
+    expect(el.state.screenIndex).toBe(0);
+  });
+
+  it('panel insertion/removal preserves the current panel by identity', async () => {
+    const el = createDeck('<!-- reveal: step -->\n# S\n- a\n\n{{{extra}}}\n\n- c\n');
+    el.variables = { extra: '' };
+    await tick();
+    el.next();
+    expect(currentPanelText(el)).toContain('c');
+    expect(el.state.stepIndex).toBe(1);
+    el.setVariable('extra', '- b');
+    await tick();
+    expect(currentPanelText(el)).toContain('c');
+    expect(el.state.stepIndex).toBe(2);
+    el.setVariable('extra', '- b\n- b2');
+    await tick();
+    expect(currentPanelText(el)).toContain('c');
+    expect(el.state.stepIndex).toBe(3);
+    // Step back onto b2, then remove it: nearest previous surviving panel (b).
+    el.prev();
+    expect(currentPanelText(el)).toContain('b2');
+    el.setVariable('extra', '- b');
+    await tick();
+    expect(currentPanelText(el)).toContain('b');
+    expect(currentPanelText(el)).not.toContain('b2');
+    expect(el.state.stepIndex).toBe(1);
+  });
+
+  it('panel focus follows its panel when a panel is inserted before it', async () => {
+    const el = createDeck(
+      '# S\n- [A](https://example.com/a)\n\n{{{extra}}}\n\n- [C](https://example.com/c)\n',
+    );
+    el.variables = { extra: '' };
+    await tick();
+    const links = Array.from(el.shadowRoot?.querySelectorAll('.wd-panels a') ?? []) as HTMLElement[];
+    links.find((link) => link.textContent === 'C')?.focus();
+    expect((el.shadowRoot?.activeElement as HTMLElement)?.textContent).toBe('C');
+    el.setVariable('extra', '- [B](https://example.com/b)');
+    await tick();
+    expect((el.shadowRoot?.activeElement as HTMLElement)?.textContent).toBe('C');
+  });
+
+  it('nav menu focus follows its Section when a Section is inserted before it', async () => {
+    const el = createDeck(
+      '<!-- section: Alpha -->\n# One\n- a\n---\n\n{{{extra}}}\n\n---\n<!-- section: Gamma -->\n# Three\n- z\n',
+    );
+    el.variables = { extra: '' };
+    await tick();
+    (el.shadowRoot?.querySelector('.wd-progress-text') as HTMLButtonElement).click();
+    const items = () =>
+      Array.from(el.shadowRoot?.querySelectorAll('.wd-nav-menu-item') ?? []) as HTMLElement[];
+    items().find((item) => item.textContent === 'Gamma')?.focus();
+    expect((el.shadowRoot?.activeElement as HTMLElement)?.textContent).toBe('Gamma');
+    el.setVariable('extra', '<!-- section: Beta -->\n# Two\n- inserted');
+    await tick();
+    expect((el.shadowRoot?.activeElement as HTMLElement)?.textContent).toBe('Gamma');
+  });
+
+  it('overview focus follows its screen when a screen is inserted before it', async () => {
+    const el = createDeck(STRUCT);
+    el.variables = { extra: '' };
+    await tick();
+    key(el, 'o');
+    const tiles = () =>
+      Array.from(el.shadowRoot?.querySelectorAll('.wd-overview-tile') ?? []) as HTMLElement[];
+    tiles().find((tile) => tile.textContent?.includes('Three'))?.focus();
+    expect((el.shadowRoot?.activeElement as HTMLElement)?.textContent).toContain('Three');
+    el.setVariable('extra', '# Two\n- inserted');
+    await tick();
+    expect((el.shadowRoot?.activeElement as HTMLElement)?.textContent).toContain('Three');
+    key(el, 'ArrowLeft');
+    expect((el.shadowRoot?.activeElement as HTMLElement)?.textContent).toContain('Two');
+  });
+
+  it('last-good fragment survives an invalid update; clear and new templates do not resurrect it', async () => {
+    const el = createDeck(STRUCT);
+    el.variables = { extra: '# Two\n- inserted' };
+    await tick();
+    el.jumpTo(1);
+    expect(title(el)).toBe('Two');
+    el.setVariable('extra', 42 as unknown as string);
+    await tick();
+    expect(title(el)).toBe('Two');
+    expect(el.variableDiagnostics.map((d) => d.code)).toContain('fragment-last-good');
+    // A new template is a new presentation: no last-good leak.
+    el.markdown = STRUCT;
+    expect(el.screens.map((screen) => screen.title)).toEqual(['One', 'Three']);
+    // Clear is an intentional reset to defaults.
+    el.setVariable('extra', '# Two\n- inserted');
+    await tick();
+    expect(el.screens).toHaveLength(3);
+    el.clearVariables();
+    await tick();
+    expect(el.screens.map((screen) => screen.title)).toEqual(['One', 'Three']);
+  });
+
+  it('blank, zoom, and step totals survive structural insertion', async () => {
+    const el = createDeck(STRUCT);
+    el.variables = { extra: '' };
+    await tick();
+    el.jumpTo(1);
+    el.zoomInStep();
+    const stepsBefore = el.stepsTotal;
+    key(el, 'b');
+    expect(el.blank).toBe('black');
+    el.setVariable('extra', '<!-- reveal: step -->\n# Two\n- p\n- q');
+    await tick();
+    expect(el.blank).toBe('black');
+    expect(el.state.zoom).toBe(1);
+    expect(title(el)).toBe('Three');
+    expect(el.stepsTotal).toBe(stepsBefore + 2);
+    key(el, 'Escape');
+    expect(el.blank).toBeNull();
+  });
+});

@@ -567,7 +567,7 @@ marker    := "<!--" WS "reveal" ":" param-list WS "-->"
 param-list:= param (";" param)*
 param     := key ":" value | bare-value
 bare-value:= "step" | "all"
-key       := "sequence" | "effect" | "duration" | "direction" | "columns" | "class" | "panel-class" | "background"
+key       := "sequence" | "effect" | "duration" | "direction" | "columns" | "class" | "panel-class" | "background" | "id"
 value     := <text up to the next ";" or "-->">
 ```
 
@@ -593,8 +593,8 @@ Rules:
   the first wins and the second is ignored.
 - A `reveal:` comment line anywhere else in a screen — after
   the title, or between panels — is a **panel marker**: it
-  applies to the next panel only, and only its `effect` and
-  `duration` take effect. `mode`, `sequence`, `direction`,
+  applies to the next panel only, and only its `effect`,
+  `duration`, and `id` (§12.8) take effect. `mode`, `sequence`, `direction`,
   `columns`, `class`, `panel-class`, and `background` in a panel marker are ignored:
   they are screen-level settings. `stack` as a panel marker's
   effect is likewise ignored — `stack` is screen-level only
@@ -625,6 +625,7 @@ Rules:
 | `panel-class` | space-separated class names, applied to every panel on this screen | none |
 | `background` | a CSS colour or an image URL, e.g. `#0B2545` or `./images/title.jpg` | none |
 | `auto-advance` | seconds (number, optional `s` suffix) or `off` | none |
+| `id` | identity token (`[A-Za-z0-9][A-Za-z0-9._-]*`), structural identity (§12.8) | source position |
 
 - `sequence` lists the order panels reveal in. It MUST contain
   each panel index exactly once to be valid; an invalid sequence
@@ -2790,11 +2791,20 @@ clearVariables(): void;
   explicit marker `id:` where authors need durability;
   embedded fragments by placeholder path plus fragment-local
   position; repeated content (later phase) by item key where
-  available, otherwise index. If the current screen/panel
-  disappears, the renderer MUST fall back to the nearest
-  previous surviving screen, then clamp (§1.4). Hash updates
-  from variable resolution MUST NOT trigger a navigation
-  animation or steal focus.
+  available, otherwise index. Explicit ids are written
+  `<!-- section: Title; id: intro -->`,
+  `<!-- reveal: step; id: intro -->`, and for a panel
+  `<!-- id: key-panel -->` (own line, inline, or in its panel
+  reveal marker); an `id:` alone never flips reveal mode, and a
+  variable-supplied id MUST be token-validated. Duplicate
+  explicit ids degrade deterministically by occurrence order
+  with a diagnostic. If the current screen disappears, the
+  renderer MUST fall back to the nearest previous surviving
+  screen, then clamp (§1.4); if the current panel disappears,
+  to the nearest previous surviving revealed panel. Focus
+  follows identity in panels, the navigation menu, and the
+  overview. Hash updates from variable resolution MUST NOT
+  trigger a navigation animation or steal focus.
 - Rapid updates SHOULD be coalesced, no-op changes skipped, and
   re-resolution limited to depended-on paths where practical.
   Live metric updates MUST NOT cause layout thrash beyond the
@@ -2848,7 +2858,13 @@ stylesheet attachment.
   same value tree. Recursion depth, cycle detection, and total
   expanded size MUST be capped; exceeding a cap produces a
   diagnostic and renders the last good fragment or nothing,
-  never an infinite loop.
+  never an infinite loop. An update failure — invalid fragment
+  value, cycle, or cap, including one nested inside the
+  fragment — keeps the last good fragment; a missing or
+  intentionally emptied fragment renders empty and MUST NOT
+  resurrect last-good content. Raw HTML and unsafe
+  links/images inside fragments obey §3.2 exactly as authored
+  content does.
 - Async content is host-supplied: an adapter fetches Markdown
   and calls `setVariable`. Core MUST NOT fetch content. While a
   fragment is loading, the previous fragment SHOULD remain

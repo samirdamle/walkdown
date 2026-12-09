@@ -820,4 +820,64 @@ stylesheets: "{{brand.sheets}}"
     await page.keyboard.press('ArrowRight');
     await expect(deck(page).locator('.wd-panels')).toContainText('Beta');
   });
+
+  test('structural fragment insertion before/after current screen preserves place (issue #308)', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        variables: Record<string, unknown>;
+        markdown: string;
+        shadowRoot: ShadowRoot;
+      };
+      el.variables = { extra: '' };
+      el.markdown = '# One\n- a\n---\n\n{{{extra}}}\n\n---\n# Three\n- z\n';
+      (el.shadowRoot.querySelector('.wd-screen') as HTMLElement).focus();
+    });
+    await expect(title(page)).toHaveText('One');
+    await page.keyboard.press('ArrowRight');
+    await expect(title(page)).toHaveText('Three');
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/2/1');
+    // Insert a screen before the current one: place follows identity.
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        setVariable(path: string, value: unknown): void;
+      };
+      el.setVariable('extra', '# Two\n- inserted');
+    });
+    await expect(title(page)).toHaveText('Three');
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/3/1');
+    const activeClass = await page.evaluate(() => {
+      const root = document.querySelector('walkdown-deck')?.shadowRoot as ShadowRoot;
+      return (root.activeElement as HTMLElement | null)?.className ?? '';
+    });
+    expect(activeClass).toContain('wd-screen');
+    expect(activeClass).not.toContain('wd-screen-enter');
+    await page.keyboard.press('ArrowLeft');
+    await expect(title(page)).toHaveText('Two');
+    await page.keyboard.press('ArrowLeft');
+    await expect(title(page)).toHaveText('One');
+    // Insertion after the current screen does not move place.
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        setVariable(path: string, value: unknown): void;
+      };
+      el.setVariable('extra', '# Two\n- inserted\n---\n# Two B\n- more');
+    });
+    await expect(title(page)).toHaveText('One');
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/1/1');
+    await page.keyboard.press('ArrowRight');
+    await expect(title(page)).toHaveText('Two');
+    // Removing the current screen falls back to the previous surviving screen.
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        setVariable(path: string, value: unknown): void;
+      };
+      el.setVariable('extra', '');
+    });
+    await expect(title(page)).toHaveText('One');
+    await page.keyboard.press('ArrowRight');
+    await expect(title(page)).toHaveText('Three');
+  });
 });

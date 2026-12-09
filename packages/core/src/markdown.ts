@@ -56,6 +56,25 @@ export function isSafeLinkUrl(url: string): boolean {
 }
 
 /**
+ * Whether an image source may become a live `<img src>` (§3.2,
+ * issue #308): http/https, relative/fragment references, and
+ * `data:image/...` (an `<img>` never runs script from its
+ * source). Any other scheme — `javascript:`, `data:text/html`,
+ * `vbscript:`, unknown schemes — renders as the alt text only,
+ * the image analogue of the link rule. Fragment-supplied images
+ * obey the same rule as authored ones.
+ */
+export function isSafeImageUrl(url: string): boolean {
+  const cleaned = url.replace(/^[\u0000-\u0020]+/, '');
+  const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(cleaned);
+  if (scheme === null) return true;
+  const name = (scheme[1] ?? '').toLowerCase();
+  if (name === 'http' || name === 'https') return true;
+  if (name === 'data') return /^data:image\/(png|gif|jpe?g|webp|avif|svg\+xml)[;,]/i.test(cleaned);
+  return false;
+}
+
+/**
  * Scan a link destination starting just after `(` at `start`.
  * Returns the destination and the index just past the link's closing
  * `)`, or null when there is no well-formed destination here.
@@ -297,11 +316,11 @@ export function renderInline(text: string): string {
   // `\u0001`/`\u0002`/`\u0003` — so the arrays can never collide.
   const imageTitles: string[] = [];
   const imageSrcs: string[] = [];
-  out = mapImages(
-    out,
-    false,
-    (alt, src, title) =>
-      `<img alt="${alt}" src="\u0004${imageSrcs.push(src) - 1}\u0004"${title === null ? '' : ` title="\u0003${imageTitles.push(title) - 1}\u0003"`}>`,
+  out = mapImages(out, false, (alt, src, title) =>
+    // An unsafe scheme renders as alt text only (§3.2, #308).
+    isSafeImageUrl(src)
+      ? `<img alt="${alt}" src="\u0004${imageSrcs.push(src) - 1}\u0004"${title === null ? '' : ` title="\u0003${imageTitles.push(title) - 1}\u0003"`}>`
+      : alt,
   );
   // Link URLs are tokenised like code spans: the emphasis passes
   // below would otherwise mangle a URL containing an underscore

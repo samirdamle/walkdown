@@ -74,6 +74,7 @@ import {
 } from '@walkdown/core';
 import type {
   Deck,
+  DeckIdentity,
   DeckTemplate,
   DeckVariableValue,
   Panel,
@@ -287,6 +288,12 @@ export class WalkdownDeckElement extends HTMLElement {
   private _resolveDiagnostics: VariableDiagnostic[] = [];
   private _inputDiagnostics: VariableDiagnostic[] = [];
   private _variableDependencies: string[] = [];
+  /** Structural source identity of the current resolved deck (§12.8, issue #308); null for a directly-loaded Deck. */
+  private _identity: DeckIdentity | null = null;
+  /** Effective fragments of the last resolve, retained as last-good on update failure (§12.10). */
+  private _lastGoodFragments: Record<string, string> = {};
+  /** clearVariables is an intentional reset: last-good fragments must not resurrect cleared values. */
+  private _clearFragmentsOnNextResolve = false;
   private _pendingChangedPaths = new Set<string>();
   private _variableFlushScheduled = false;
   /** Diagnostics last reported via `variables-diagnostics`, for change detection. */
@@ -530,6 +537,9 @@ export class WalkdownDeckElement extends HTMLElement {
 
   /** Clear host values and explicit updates, back to declaration defaults (§12.8). */
   clearVariables(): void {
+    if (Object.keys(combinedVariables(this._hostVariables, this._variableUpdates)).length > 0) {
+      this._clearFragmentsOnNextResolve = true;
+    }
     this._acceptVariableChange(() => {
       this._hostVariables = {};
       this._variableUpdates = {};
@@ -581,6 +591,8 @@ export class WalkdownDeckElement extends HTMLElement {
     this._template = null;
     this._variableDependencies = [];
     this._resolveDiagnostics = [];
+    this._identity = null;
+    this._lastGoodFragments = {};
     this._loadDeck(deck, deckUrl);
     this._reportDiagnosticsIfChanged();
   }
@@ -591,6 +603,8 @@ export class WalkdownDeckElement extends HTMLElement {
     const resolved = resolveDeck(this._template, this._hostVariables, { updates: this._variableUpdates });
     this._variableDependencies = resolved.dependencies;
     this._resolveDiagnostics = resolved.diagnostics;
+    this._identity = resolved.identity;
+    this._lastGoodFragments = resolved.fragments;
     this._loadDeck(resolved.deck, deckUrl);
     this._reportDiagnosticsIfChanged();
   }
@@ -678,11 +692,14 @@ export class WalkdownDeckElement extends HTMLElement {
   private _flushVariables(): void {
     const changedPaths = [...this._pendingChangedPaths];
     this._pendingChangedPaths.clear();
+    const clearFragments = this._clearFragmentsOnNextResolve;
+    this._clearFragmentsOnNextResolve = false;
     if (changedPaths.length > 0 && this._template !== null && this._deck !== null) {
       const dependencies = [...new Set([...this._template.dependencies, ...this._variableDependencies])];
       if (pathsIntersectDependencies(changedPaths, dependencies)) {
         const resolved = resolveDeck(this._template, this._hostVariables, {
           updates: this._variableUpdates,
+          lastGoodFragments: clearFragments ? {} : this._lastGoodFragments,
         });
         this._variableDependencies = resolved.dependencies;
         this._resolveDiagnostics = resolved.diagnostics;
@@ -725,25 +742,89 @@ export class WalkdownDeckElement extends HTMLElement {
 
   /**
    * Apply a freshly resolved deck over the live presentation
-   * (§12.8): screen/step clamp only when structure shrinks;
-   * zoom, blank, pause latch, pending jump, presentation timer
-   * origin, and overlay open states are untouched fields, so
-   * they survive by construction. Focus inside rebuilt panels
-   * is restored by the render; focus in the nav menu is
-   * restored by item index here. The hash is rewritten only
-   * when clamping moved the position.
+   * (§12.8): place is preserved by structural identity, with
+   * nearest-previous-surviving fallback when the current
+   * screen/panel is removed; zoom, blank, pause latch, pending
+   * jump, presentation timer origin, and overlay open states
+   * are untouched fields, so they survive by construction.
+   * Focus follows identity too. The hash is rewritten (replace,
+   * never navigation) only when identity mapping moved the
+   * numeric position.
    */
   private _applyResolvedDeck(resolved: ResolvedDeck): void {
     const prevState = this._state;
     const prevScreen = this._facts?.screen(prevState.screenIndex);
+    const prevIdentity = this._identity;
     const active = this.shadow.activeElement;
-    const navItems = Array.from(this.navMenuEl.querySelectorAll('.wd-nav-menu-item'));
+    const navItems = Array.from(this.navMenuEl.querySelectorAll('.wd-nav-menu-item')) as HTMLElement[];
     const navFocusIndex = active instanceof HTMLElement ? navItems.indexOf(active) : -1;
+    const navFocusSection =
+      navFocusIndex >= 0 ? navItems[navFocusIndex]?.dataset.section : undefined;
+    const overviewTiles = Array.from(
+      this.overviewEl.querySelectorAll('.wd-overview-tile'),
+    ) as HTMLElement[];
+    const overviewFocusIndex = active instanceof HTMLElement ? overviewTiles.indexOf(active) : -1;
+    const savedPanelFocus = this._savePanelsFocus();
+
+    const prevScreens = prevIdentity?.sections.flatMap((section) => section.screens) ?? [];
+    const nextScreens = resolved.identity.sections.flatMap((section) => section.screens);
+    const prevScreenIdentity = prevScreens[prevState.screenIndex];
+    const nextIndexById = new Map(nextScreens.map((screen, i) => [screen.id, i]));
+
+    // Place by identity (§12.8): the current screen keeps the
+    // presenter even when structure inserted before it shifts
+    // its index; a removed current screen falls back to the
+    // nearest previous surviving screen, then clamps.
+    let nextScreenIndex: number | undefined;
+    let sameScreen = false;
+    if (prevScreenIdentity !== undefined) {
+      nextScreenIndex = nextIndexById.get(prevScreenIdentity.id);
+      sameScreen = nextScreenIndex !== undefined;
+      if (nextScreenIndex === undefined) {
+        for (let i = prevState.screenIndex - 1; i >= 0; i--) {
+          const candidate = prevScreens[i];
+          if (candidate === undefined) continue;
+          nextScreenIndex = nextIndexById.get(candidate.id);
+          if (nextScreenIndex !== undefined) break;
+        }
+      }
+    }
+    const clamped = clampState(resolved.deck, prevState);
+    const screenIndex = nextScreenIndex ?? clamped.screenIndex;
+    const nextFacts = new DeckFacts(resolved.deck);
+    const nextScreenModel = nextFacts.screen(screenIndex);
+    let stepIndex = Math.min(prevState.stepIndex, Math.max(0, (nextScreenModel?.reveal.sequence.length ?? 1) - 1));
+    if (sameScreen && prevScreen !== undefined && nextScreenModel !== undefined && prevScreenIdentity !== undefined) {
+      if (nextScreenModel.reveal.mode === 'all') {
+        stepIndex = 0;
+      } else {
+        // Step by current-panel identity: the most recently
+        // revealed panel keeps its place; if it was removed,
+        // the nearest previous surviving revealed panel does.
+        const nextPanelIds = nextScreens[screenIndex]?.panels ?? [];
+        const prevVisible = visiblePanelIndexes(prevScreen, prevState.stepIndex);
+        stepIndex = 0;
+        for (let i = prevVisible.length - 1; i >= 0; i--) {
+          const panelId = prevScreenIdentity.panels[prevVisible[i] ?? -1];
+          if (panelId === undefined) continue;
+          const panelIndex = nextPanelIds.indexOf(panelId);
+          if (panelIndex === -1) continue;
+          const sequenceIndex = nextScreenModel.reveal.sequence.indexOf(panelIndex);
+          if (sequenceIndex !== -1) {
+            stepIndex = sequenceIndex;
+            break;
+          }
+        }
+      }
+    }
+
     this._cancelStackAnimation();
     this._deck = resolved.deck;
-    this._facts = new DeckFacts(resolved.deck);
+    this._facts = nextFacts;
+    this._identity = resolved.identity;
+    this._lastGoodFragments = resolved.fragments;
     this._controlsAlways = resolved.deck.controls === 'always';
-    this._state = clampState(resolved.deck, prevState);
+    this._state = { screenIndex, stepIndex, zoom: prevState.zoom };
     const moved =
       this._state.screenIndex !== prevState.screenIndex || this._state.stepIndex !== prevState.stepIndex;
     if (moved) {
@@ -755,11 +836,61 @@ export class WalkdownDeckElement extends HTMLElement {
     }
     this._applyThemeVars();
     this._applyDeckStyles();
-    this._render({ animate: false, prev: prevState });
+    this._render({ animate: false, prev: prevState, sameScreen });
     if (this._facts.screens.length > 0) this._syncDeckBackground();
-    if (navFocusIndex >= 0 && this._navMenu.isOpen) {
+
+    // Focus by identity: panel focus follows its panel (or the
+    // nearest previous surviving panel on the same screen),
+    // nav focus follows its Section, overview focus follows
+    // its screen — insertions before the focused item must not
+    // shift focus onto a different item.
+    if (savedPanelFocus !== null && sameScreen && prevScreenIdentity !== undefined) {
+      const nextPanelIds = nextScreens[screenIndex]?.panels ?? [];
+      let targetPanel = -1;
+      const focusedId = prevScreenIdentity.panels[savedPanelFocus.panelIndex];
+      if (focusedId !== undefined) targetPanel = nextPanelIds.indexOf(focusedId);
+      if (targetPanel === -1) {
+        for (let i = savedPanelFocus.panelIndex - 1; i >= 0; i--) {
+          const candidate = prevScreenIdentity.panels[i];
+          if (candidate === undefined) continue;
+          targetPanel = nextPanelIds.indexOf(candidate);
+          if (targetPanel !== -1) break;
+        }
+      }
+      if (targetPanel !== -1) {
+        this._restorePanelsFocus({ panelIndex: targetPanel, focusableIndex: savedPanelFocus.focusableIndex });
+      } else {
+        this.screenEl.focus();
+      }
+    } else if (overviewFocusIndex >= 0 && this._overview.isOpen) {
+      const focusedScreen = prevScreens[overviewFocusIndex];
+      let target = focusedScreen === undefined ? undefined : nextIndexById.get(focusedScreen.id);
+      if (target === undefined) {
+        for (let i = overviewFocusIndex - 1; i >= 0; i--) {
+          const candidate = prevScreens[i];
+          if (candidate === undefined) continue;
+          target = nextIndexById.get(candidate.id);
+          if (target !== undefined) break;
+        }
+      }
+      this._overview.selectScreen(target ?? this._state.screenIndex);
+    } else if (navFocusIndex >= 0 && this._navMenu.isOpen) {
       const items = Array.from(this.navMenuEl.querySelectorAll('.wd-nav-menu-item')) as HTMLElement[];
-      (items[navFocusIndex] ?? items[0])?.focus();
+      let target: HTMLElement | undefined;
+      if (navFocusSection !== undefined && prevIdentity !== null) {
+        const sectionId = prevIdentity.sections[Number(navFocusSection)]?.id;
+        const nextSectionIndex =
+          sectionId === undefined
+            ? -1
+            : resolved.identity.sections.findIndex((section) => section.id === sectionId);
+        if (nextSectionIndex !== -1) {
+          target = items.find((item) => item.dataset.section === String(nextSectionIndex));
+        }
+      }
+      if (target === undefined && navFocusIndex === navItems.length - 1) {
+        target = items[items.length - 1];
+      }
+      (target ?? items[navFocusIndex] ?? items[0])?.focus();
     } else if (
       active instanceof HTMLElement &&
       active.isConnected &&
@@ -778,7 +909,6 @@ export class WalkdownDeckElement extends HTMLElement {
     if (moved || prevScreen?.autoAdvanceMs !== nextScreen?.autoAdvanceMs) this._armAutoAdvance();
     if (moved) this._broadcastState();
   }
-
   /**
    * Override the measured container size (CSS px). Normally the
    * element measures itself; this exists for tests and embedded
@@ -1774,7 +1904,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this._restorePanelsFocus(saved);
   }
 
-  private _render(opts: { animate: boolean; jump?: boolean; prev?: WalkState }): void {
+  private _render(opts: { animate: boolean; jump?: boolean; prev?: WalkState; sameScreen?: boolean }): void {
     const deck = this._deck;
     const empty = deck === null || isEmptyDeck(deck) || this.screens.length === 0;
     this.emptyEl.hidden = !empty;
@@ -1805,7 +1935,9 @@ export class WalkdownDeckElement extends HTMLElement {
     const screen = facts.screen(this._state.screenIndex);
     if (screen === undefined) return;
     const prev = opts.prev;
-    const screenChanged = prev !== undefined && prev.screenIndex !== this._state.screenIndex;
+    const screenChanged =
+      prev !== undefined &&
+      (opts.sameScreen !== undefined ? !opts.sameScreen : prev.screenIndex !== this._state.screenIndex);
     const prevVisible = prev !== undefined && !screenChanged ? visiblePanelIndexes(screen, prev.stepIndex) : [];
     // The current panel (§5) is the most recently revealed one:
     // the last visible panel in reveal order. It is a pure
