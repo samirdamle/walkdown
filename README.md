@@ -95,6 +95,21 @@ walk it again.
 file URL. The demo page, `demo/index.html`, is the same
 pattern pointed at `examples/walkdown-itself.md`.)
 
+## Dynamic decks (deck variables)
+
+A deck can be a data-bound template: `{{customer.name}}` for
+escaped values, `{{{intro}}}` for embedded Markdown, with
+optional frontmatter declarations, defaults, and validation.
+Theme, classes, CSS values, and the stylesheet list can all be
+variable-driven, and live updates preserve the presenter's
+place. See [docs/deck-variables.md](docs/deck-variables.md)
+and the working example
+[examples/dynamic-deck.md](examples/dynamic-deck.md), which
+renders from its declaration defaults. Resolved snapshot
+export (`exportDeckSnapshot` in `@walkdown/core`) produces
+static HTML plus a secret-free manifest, with opt-in strict
+failure on required/missing/invalid variables.
+
 ## Layout
 
 - `packages/core` — `@walkdown/core`: the parser, the model
@@ -116,10 +131,12 @@ pattern pointed at `examples/walkdown-itself.md`.)
 - `policies/` — structured design tokens (`design-tokens.json`),
   the machine-readable form of `docs/design-policies.md` §8.
 - `examples/` — the demo deck `examples/walkdown-itself.md`
-  (a deck explaining Walkdown itself) and its stylesheet
-  `walkdown-theme.css`; `examples/fixtures/` holds the eight
+  (a deck explaining Walkdown itself), its stylesheet
+  `walkdown-theme.css`, and `examples/dynamic-deck.md` (the
+  deck-variables example); `examples/fixtures/` holds the
   spec §9 fixture decks, each parsed to an asserted model by
-  `packages/core/test/fixture-decks.test.ts`.
+  `packages/core/test/fixture-decks.test.ts`, plus the
+  deck-variables fixtures.
 
 ## Development
 
@@ -137,7 +154,7 @@ Issues first, branch second, code third.
 ## Tests
 
 Two suites. The unit tests (`npm test`, `npm run test:ci`)
-pin wiring in jsdom — 907 tests across core and renderer. The
+pin wiring in jsdom across core, renderer, and react. The
 interaction suite (`npm run test:e2e`, `e2e/`) runs in real
 Chromium against the locally built demo and pins the behaviour
 jsdom cannot see: pill-menu clicks and taps, overview-grid

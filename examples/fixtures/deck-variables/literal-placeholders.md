@@ -1,6 +1,5 @@
 ---
-title: PENDING deck variables literal placeholders
-x-fixture-status: pending-deck-variables
+title: Deck variables literal placeholders
 variables:
   name:
     type: string
