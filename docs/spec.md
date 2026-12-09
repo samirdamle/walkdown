@@ -2881,6 +2881,18 @@ stylesheet attachment.
   form binding, stream, and file/local data. An adapter MUST
   push values through the same validation/diagnostic path as
   host values; it MUST NOT bypass context encoding.
+- The renderer ships thin URL-query and JSON fetch/polling
+  adapters (`@walkdown/renderer/adapters`, issue #309). They
+  coerce values using declarations (invalid values are omitted
+  with a diagnostic so lower layers/defaults show through) and
+  push through the element's adapter seam, so adapter layers
+  keep §12.3 precedence in registration order. JSON polling
+  aborts superseded fetches, ignores stale completions, backs
+  off on failure, and keeps last-good values with a diagnostic
+  instead of blanking the deck. Adapter lifecycle is
+  start/stop/dispose; stopping freezes last-good values,
+  disposing removes the layer, and element disconnect stops
+  timers/fetches.
 - Hosts own fetching, authentication, authorisation, secret
   storage, and redaction. Core MUST NOT fetch data, store
   credentials, or require secrets in the deck file. Secrets

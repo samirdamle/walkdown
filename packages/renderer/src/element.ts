@@ -107,6 +107,7 @@ import {
   dedupeVariableDiagnostics,
   diffVariablePaths,
   isVariableRecord,
+  layeredVariables,
   mergeVariables,
   pathsIntersectDependencies,
   setVariablePath,
@@ -152,6 +153,23 @@ export interface VariablesChangeDetail {
 /** `variables-diagnostics` detail (§12.8): the full current diagnostic list. */
 export interface VariablesDiagnosticsDetail {
   diagnostics: VariableDiagnostic[];
+}
+
+/** Options for the adapter seam (§12.11, issue #309). */
+export interface AdapterVariablesOptions {
+  /** Adapter diagnostics for this source; replaces the source's previous list. Never raw values. */
+  diagnostics?: readonly VariableDiagnostic[];
+  /** Called after a new template's declarations are known, so adapters can re-coerce. */
+  onDeclarationsChange?: () => void;
+  /** Called when the element disconnects, so adapters can stop timers/fetches. */
+  onDisconnect?: () => void;
+}
+
+interface AdapterLayer {
+  values: VariableValues;
+  diagnostics: VariableDiagnostic[];
+  onDeclarationsChange?: () => void;
+  onDisconnect?: () => void;
 }
 
 export class WalkdownDeckElement extends HTMLElement {
@@ -285,6 +303,8 @@ export class WalkdownDeckElement extends HTMLElement {
   private _template: DeckTemplate | null = null;
   private _hostVariables: VariableValues = {};
   private _variableUpdates: VariableValues = {};
+  /** Adapter value layers in registration order (§12.3, issue #309): below host, above defaults. */
+  private _adapterLayers = new Map<object, AdapterLayer>();
   private _resolveDiagnostics: VariableDiagnostic[] = [];
   private _inputDiagnostics: VariableDiagnostic[] = [];
   private _variableDependencies: string[] = [];
@@ -495,6 +515,7 @@ export class WalkdownDeckElement extends HTMLElement {
   get variableDiagnostics(): VariableDiagnostic[] {
     return dedupeVariableDiagnostics([
       ...this._inputDiagnostics,
+      ...[...this._adapterLayers.values()].flatMap((layer) => layer.diagnostics),
       ...this._resolveDiagnostics,
       ...this._stylesheetDiagnostics,
     ]);
@@ -547,6 +568,80 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   /**
+   * Adapter seam (§12.11, issue #309): set one adapter source's
+   * values. Sources layer in first-registration order, below host
+   * initial values and explicit updates, above declaration
+   * defaults (§12.3). Updating an existing source keeps its
+   * registration position. This is the path the URL-query and
+   * JSON/polling adapters in `@walkdown/renderer/adapters` push
+   * through; values still go through core validation and context
+   * encoding, so an adapter cannot bypass either.
+   */
+  setAdapterVariables(
+    source: object,
+    values: Record<string, DeckVariableValue>,
+    options: AdapterVariablesOptions = {},
+  ): void {
+    if (!isVariableRecord(values)) {
+      this._reportInputDiagnostic({
+        code: 'invalid-variables',
+        severity: 'error',
+        message: 'Adapter variables must be a plain object of JSON-like values.',
+      });
+      return;
+    }
+    const diagnostics = (options.diagnostics ?? []).map((d) => ({ ...d }));
+    const prevDiagnostics = this.variableDiagnostics;
+    this._acceptVariableChange(() => {
+      const existing = this._adapterLayers.get(source);
+      this._adapterLayers.set(source, {
+        values: cloneVariables(values),
+        diagnostics,
+        onDeclarationsChange: options.onDeclarationsChange ?? existing?.onDeclarationsChange,
+        onDisconnect: options.onDisconnect ?? existing?.onDisconnect,
+      });
+    });
+    // A diagnostics-only change (e.g. a failed poll keeping
+    // last-good values) still reports, without a variables-change.
+    if (!variableDiagnosticsEqual(prevDiagnostics, this.variableDiagnostics)) {
+      this._scheduleVariableFlush();
+    }
+  }
+
+  /** Remove one adapter source's layer and diagnostics; lower layers/defaults show through again. */
+  clearAdapterVariables(source: object): void {
+    if (!this._adapterLayers.has(source)) return;
+    const prevDiagnostics = this.variableDiagnostics;
+    this._acceptVariableChange(() => {
+      this._adapterLayers.delete(source);
+    });
+    if (!variableDiagnosticsEqual(prevDiagnostics, this.variableDiagnostics)) {
+      this._scheduleVariableFlush();
+    }
+  }
+
+  /** Adapter layers in registration order, for resolve calls. */
+  private _adapterValues(): VariableValues[] {
+    return [...this._adapterLayers.values()].map((layer) => layer.values);
+  }
+
+  /** Effective supplied values across adapter/host/update layers (defaults excluded: they are template-constant). */
+  private _suppliedVariables(): VariableValues {
+    return layeredVariables(this._adapterValues(), this._hostVariables, this._variableUpdates);
+  }
+
+  /** Notify adapters that declarations changed (new template or direct deck), so they can re-coerce. */
+  private _notifyDeclarationsChange(): void {
+    for (const layer of [...this._adapterLayers.values()]) {
+      try {
+        layer.onDeclarationsChange?.();
+      } catch {
+        // An adapter callback must never break deck loading.
+      }
+    }
+  }
+
+  /**
    * Whether this element owns `document.title` (§6.2, issue #86):
    * with the `document-title` attribute the tab title follows the
    * current screen; without it (the default) the element never
@@ -594,18 +689,23 @@ export class WalkdownDeckElement extends HTMLElement {
     this._identity = null;
     this._lastGoodFragments = {};
     this._loadDeck(deck, deckUrl);
+    this._notifyDeclarationsChange();
     this._reportDiagnosticsIfChanged();
   }
 
   /** Compile Markdown as a deck template against current host values and load it as a new presentation (§12.8: setting markdown/src keeps host values). */
   private _loadMarkdown(text: string, deckUrl: string | undefined): void {
     this._template = parseDeckTemplate(text);
-    const resolved = resolveDeck(this._template, this._hostVariables, { updates: this._variableUpdates });
+    const resolved = resolveDeck(this._template, this._hostVariables, {
+      adapterValues: this._adapterValues(),
+      updates: this._variableUpdates,
+    });
     this._variableDependencies = resolved.dependencies;
     this._resolveDiagnostics = resolved.diagnostics;
     this._identity = resolved.identity;
     this._lastGoodFragments = resolved.fragments;
     this._loadDeck(resolved.deck, deckUrl);
+    this._notifyDeclarationsChange();
     this._reportDiagnosticsIfChanged();
   }
 
@@ -671,9 +771,9 @@ export class WalkdownDeckElement extends HTMLElement {
 
   /** Apply a host-layer mutation, diff the combined snapshot, and schedule one coalesced flush. */
   private _acceptVariableChange(mutate: () => void): void {
-    const prev = combinedVariables(this._hostVariables, this._variableUpdates);
+    const prev = this._suppliedVariables();
     mutate();
-    const next = combinedVariables(this._hostVariables, this._variableUpdates);
+    const next = this._suppliedVariables();
     const changed = diffVariablePaths(prev, next);
     if (changed.length === 0) return; // no-op: no event, no re-resolve
     for (const path of changed) this._pendingChangedPaths.add(path);
@@ -698,6 +798,7 @@ export class WalkdownDeckElement extends HTMLElement {
       const dependencies = [...new Set([...this._template.dependencies, ...this._variableDependencies])];
       if (pathsIntersectDependencies(changedPaths, dependencies)) {
         const resolved = resolveDeck(this._template, this._hostVariables, {
+          adapterValues: this._adapterValues(),
           updates: this._variableUpdates,
           lastGoodFragments: clearFragments ? {} : this._lastGoodFragments,
         });
@@ -707,9 +808,7 @@ export class WalkdownDeckElement extends HTMLElement {
       } else {
         // Dependency-aware skip: the deck cannot change, but
         // invalid host values still diagnose (§12.6).
-        this._resolveDiagnostics = validateDeckVariableValue(
-          combinedVariables(this._hostVariables, this._variableUpdates),
-        );
+        this._resolveDiagnostics = validateDeckVariableValue(this._suppliedVariables());
       }
     }
     if (changedPaths.length > 0) {
@@ -1610,6 +1709,16 @@ export class WalkdownDeckElement extends HTMLElement {
     // A disconnected element must not advance anything (§6.8):
     // the timers die with the connection.
     this._clearAutoAdvanceTimers();
+    // Adapters stop their timers/fetches with the connection
+    // (§12.11): last-good adapter values stay layered, so a
+    // reconnect shows the same deck until the host restarts them.
+    for (const layer of [...this._adapterLayers.values()]) {
+      try {
+        layer.onDisconnect?.();
+      } catch {
+        // An adapter callback must never break disconnect.
+      }
+    }
     // Leaving the page leaves the presenter channel (§6.7):
     // the presenter window keeps its last state but stops
     // syncing — the window itself is the user's to close.
