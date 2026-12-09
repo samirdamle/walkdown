@@ -78,6 +78,31 @@ test.describe('pill menu (desktop, mouse)', () => {
   });
 });
 
+test.describe('overview grid from the pill menu (desktop, keyboard, issue #328)', () => {
+  test('Home lands on All screens (O); Enter opens the grid; Escape closes it', async ({ page }) => {
+    await gotoDeck(page);
+    await pill(page).click();
+    await expect(menu(page)).toBeVisible();
+    await page.keyboard.press('Home');
+    const focusedText = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck');
+      return el?.shadowRoot?.activeElement?.textContent ?? '';
+    });
+    expect(focusedText).toBe('All screens (O)');
+
+    await page.keyboard.press('Enter');
+    await expect(menu(page)).toBeHidden();
+    await expect(grid(page)).toBeVisible();
+    await expect(tiles(page)).toHaveCount(26);
+    await expect(pill(page)).toHaveText('1 / 26');
+
+    await page.keyboard.press('Escape');
+    await expect(grid(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('1 / 26');
+    await expect(title(page)).toHaveText('Walkdown');
+  });
+});
+
 test.describe('overview grid (desktop, mouse)', () => {
   test('clicking a tile navigates and closes the grid', async ({ page }) => {
     await gotoDeck(page);

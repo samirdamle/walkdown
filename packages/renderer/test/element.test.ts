@@ -1888,30 +1888,36 @@ describe('navigation menu (§6.6)', () => {
     expect(menu(el).getAttribute('role')).toBe('menu');
   });
 
-  it('clicking the indicator opens the menu with First, every Section by name, Last — and focuses the current Section', () => {
+  it('clicking the indicator opens the menu with All screens, First, every Section by name, Last — and focuses the current Section', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
     expect(menu(el).hidden).toBe(false);
     expect(indicator(el).getAttribute('aria-expanded')).toBe('true');
     expect(menuLabels(el)).toEqual([
-      'First screen',
+      'All screens (O)',
+      'First screen (Home)',
       'Intro',
       'How it works',
       'Walking',
       'Customize',
       'Examples',
       'Themes',
-      'Last screen',
+      'Last screen (End)',
     ]);
-    for (const item of menuItems(el)) {
+    // "All screens (O)" is a real button (it opens the grid,
+    // issue #328); every jump item is a real anchor.
+    expect(menuItems(el)[0]?.tagName).toBe('BUTTON');
+    for (const item of menuItems(el).slice(1)) {
       expect(item.tagName).toBe('A');
+    }
+    for (const item of menuItems(el)) {
       expect(item.getAttribute('role')).toBe('menuitem');
     }
-    // Items are real anchors to the deep link (§1.4): the
+    // Jump items are real anchors to the deep link (§1.4): the
     // first step of each screen, the last screen's last step
     // for "Last screen" (the same as End, §6.2) — no handler
     // of any kind on an item (issue #287).
-    expect(menuItems(el).map((a) => a.getAttribute('href'))).toEqual([
+    expect(menuItems(el).slice(1).map((a) => a.getAttribute('href'))).toEqual([
       '#/1/1',
       '#/1/1',
       '#/4/1',
@@ -1989,7 +1995,7 @@ describe('navigation menu (§6.6)', () => {
     const el = createDeck(SAMPLE_DECK);
     el.goToEnd();
     indicator(el).click();
-    const first = menuItems(el).find((b) => b.textContent === 'First screen');
+    const first = menuItems(el).find((b) => b.textContent === 'First screen (Home)');
     expect(first?.getAttribute('href')).toBe('#/1/1');
     first?.click();
     expect(menu(el).hidden).toBe(true);
@@ -1997,7 +2003,7 @@ describe('navigation menu (§6.6)', () => {
     window.dispatchEvent(new window.HashChangeEvent('hashchange'));
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     indicator(el).click();
-    const last = menuItems(el).find((b) => b.textContent === 'Last screen');
+    const last = menuItems(el).find((b) => b.textContent === 'Last screen (End)');
     expect(last?.getAttribute('href')).toBe('#/26/3');
     last?.click();
     expect(menu(el).hidden).toBe(true);
@@ -2005,6 +2011,82 @@ describe('navigation menu (§6.6)', () => {
     window.dispatchEvent(new window.HashChangeEvent('hashchange'));
     expect(el.state.screenIndex).toBe(25);
     expect(el.state.stepIndex).toBe(2);
+  });
+
+  it('"All screens (O)" is a button with a muted shortcut suffix; First/Last carry theirs (issue #328)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    indicator(el).click();
+    const items = menuItems(el);
+    const all = items[0] as unknown as HTMLButtonElement;
+    expect(all.tagName).toBe('BUTTON');
+    expect(all.type).toBe('button');
+    expect(all.getAttribute('role')).toBe('menuitem');
+    expect(all.classList.contains('wd-nav-menu-item--all-screens')).toBe(true);
+    expect(all.getAttribute('aria-keyshortcuts')).toBe('o');
+    expect(all.getAttribute('href')).toBeNull();
+    // The shortcut is visible text (so it is in the accessible
+    // name), in its own muted span.
+    expect(all.textContent).toBe('All screens (O)');
+    expect(all.querySelector('.wd-nav-menu-item-shortcut')?.textContent).toBe('(O)');
+    const first = items.find((b) => b.textContent === 'First screen (Home)');
+    expect(first?.getAttribute('aria-keyshortcuts')).toBe('Home');
+    expect(first?.querySelector('.wd-nav-menu-item-shortcut')?.textContent).toBe('(Home)');
+    const last = items.find((b) => b.textContent === 'Last screen (End)');
+    expect(last?.getAttribute('aria-keyshortcuts')).toBe('End');
+    expect(last?.querySelector('.wd-nav-menu-item-shortcut')?.textContent).toBe('(End)');
+    // Section items carry no shortcut suffix.
+    const intro = items.find((b) => b.textContent === 'Intro');
+    expect(intro?.getAttribute('aria-keyshortcuts')).toBeNull();
+    expect(intro?.querySelector('.wd-nav-menu-item-shortcut')).toBeNull();
+    // The suffix is muted, not hidden.
+    expect(DEFAULT_CSS).toContain('.wd-nav-menu-item-shortcut { opacity: 0.55; }');
+  });
+
+  it('activating "All screens (O)" closes the menu and opens the grid on the current tile (issue #328)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    el.jumpTo(7);
+    const before = el.state;
+    indicator(el).click();
+    expect(menu(el).hidden).toBe(false);
+    const overview = el.shadowRoot?.querySelector('.wd-overview') as HTMLElement;
+    expect(overview.hidden).toBe(true);
+    // Click the muted suffix span, not the button itself: the
+    // menu-level listener must route by closest(), as a real
+    // tap on the "(O)" text would land there.
+    const suffix = menuItems(el)[0]?.querySelector('.wd-nav-menu-item-shortcut') as HTMLElement;
+    suffix.click();
+    expect(menu(el).hidden).toBe(true);
+    expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
+    expect(overview.hidden).toBe(false);
+    const tiles = [...(el.shadowRoot?.querySelectorAll('.wd-overview-tile') as NodeListOf<HTMLAnchorElement>)];
+    expect(tiles).toHaveLength(26);
+    // Focus lands on the current screen's tile, exactly as O does,
+    // and opening the grid does not move the walk.
+    expect(shadowActive(el)).toBe(tiles[7]);
+    expect(el.state).toEqual(before);
+    // A tile click then closes the grid (its anchor is the route).
+    tiles[22]?.click();
+    expect(overview.hidden).toBe(true);
+    window.location.hash = '#/23/1';
+    window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    expect(el.state).toEqual({ screenIndex: 22, stepIndex: 0, zoom: 0 });
+  });
+
+  it('keyboard: Home lands on "All screens (O)", arrows walk through it (issue #328)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    indicator(el).click();
+    // Focus starts on the current Section, "Intro".
+    expect(shadowActive(el)?.textContent).toBe('Intro');
+    menuKey(el, 'Home');
+    expect(shadowActive(el)?.textContent).toBe('All screens (O)');
+    menuKey(el, 'ArrowDown');
+    expect(shadowActive(el)?.textContent).toBe('First screen (Home)');
+    menuKey(el, 'ArrowUp');
+    expect(shadowActive(el)?.textContent).toBe('All screens (O)');
+    menuKey(el, 'ArrowUp');
+    expect(shadowActive(el)?.textContent).toBe('Last screen (End)');
+    expect(menu(el).hidden).toBe(false);
+    expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
 
   it('clicking the indicator again closes the menu', () => {
@@ -2043,11 +2125,11 @@ describe('navigation menu (§6.6)', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
     menuKey(el, 'End');
-    expect(shadowActive(el)?.textContent).toBe('Last screen');
+    expect(shadowActive(el)?.textContent).toBe('Last screen (End)');
     menuKey(el, 'ArrowDown');
-    expect(shadowActive(el)?.textContent).toBe('First screen');
+    expect(shadowActive(el)?.textContent).toBe('All screens (O)');
     menuKey(el, 'ArrowUp');
-    expect(shadowActive(el)?.textContent).toBe('Last screen');
+    expect(shadowActive(el)?.textContent).toBe('Last screen (End)');
   });
 
   it('Home jumps to the first item, End to the last', () => {
@@ -2057,9 +2139,9 @@ describe('navigation menu (§6.6)', () => {
     menuKey(el, 'ArrowDown');
     expect(shadowActive(el)?.textContent).toBe('Walking');
     menuKey(el, 'Home');
-    expect(shadowActive(el)?.textContent).toBe('First screen');
+    expect(shadowActive(el)?.textContent).toBe('All screens (O)');
     menuKey(el, 'End');
-    expect(shadowActive(el)?.textContent).toBe('Last screen');
+    expect(shadowActive(el)?.textContent).toBe('Last screen (End)');
     expect(menu(el).hidden).toBe(false);
   });
 
@@ -2091,16 +2173,16 @@ describe('navigation menu (§6.6)', () => {
     indicator(el).click();
     menuKey(el, 'Home');
     const seen: string[] = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 9; i++) {
       seen.push(shadowActive(el)?.textContent ?? '');
       menuKey(el, 'ArrowDown');
     }
-    expect(seen).toEqual(['First screen', 'Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes', 'Last screen']);
-    // After the eighth ArrowDown focus wrapped to the first item;
+    expect(seen).toEqual(['All screens (O)', 'First screen (Home)', 'Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes', 'Last screen (End)']);
+    // After the ninth ArrowDown focus wrapped to the first item;
     // ArrowUp from there lands back on the last.
-    expect(shadowActive(el)?.textContent).toBe('First screen');
+    expect(shadowActive(el)?.textContent).toBe('All screens (O)');
     menuKey(el, 'ArrowUp');
-    expect(shadowActive(el)?.textContent).toBe('Last screen');
+    expect(shadowActive(el)?.textContent).toBe('Last screen (End)');
     // Focusing an item scrolls it into view in a real browser, so the
     // menu's own scroll (overflow-y: auto) is reachable by keyboard;
     // jsdom does no layout, so the focus walk above is the provable form.
@@ -2250,7 +2332,7 @@ describe('navigation menu (§6.6)', () => {
     // open with the new items (the grid's rule, §6.10).
     el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
     expect(menu(el).hidden).toBe(false);
-    expect(menuLabels(el)).toEqual(['First screen', 'Section 1', 'Last screen']);
+    expect(menuLabels(el)).toEqual(['All screens (O)', 'First screen (Home)', 'Section 1', 'Last screen (End)']);
     // And a genuine Tab after the load still closes it.
     menuKey(el, 'Tab');
     expect(menu(el).hidden).toBe(true);
@@ -2305,7 +2387,7 @@ describe('navigation menu (§6.6)', () => {
   it('a Section with no title is labelled Section N', () => {
     const el = createDeck(`# One\n\n- A\n\n---\n\n# Two\n\n- B\n`);
     indicator(el).click();
-    expect(menuLabels(el)).toEqual(['First screen', 'Section 1', 'Last screen']);
+    expect(menuLabels(el)).toEqual(['All screens (O)', 'First screen (Home)', 'Section 1', 'Last screen (End)']);
   });
 
   it('the menu is capped in height and scrolls within itself, anchored one space above the controls', () => {

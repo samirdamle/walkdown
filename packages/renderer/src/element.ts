@@ -2379,9 +2379,19 @@ export class WalkdownDeckElement extends HTMLElement {
    * was already generated (the old failure was the menu
    * hiding between the press and the click, so no click was
    * generated at all). A click on the menu background, not on
-   * an item, just closes it.
+   * an item, just closes it. The one exception is the "All
+   * screens (O)" button (issue #328): it opens the overview
+   * grid instead — closing the menu and moving focus to the
+   * current tile, exactly as `O` does — unless the deck is
+   * blanked, where the blank owns the screen and the grid
+   * must not open under it (§6.10).
    */
-  private _onNavMenuClick = (): void => {
+  private _onNavMenuClick = (e: MouseEvent): void => {
+    const target = e.target as Element | null;
+    if (this._blank === null && target?.closest('.wd-nav-menu-item--all-screens') !== null) {
+      this._setOverview(true);
+      return;
+    }
     this._navMenu.close();
   };
 
