@@ -2917,6 +2917,29 @@ stylesheet attachment.
   during SSR MUST NOT evaluate the custom-element class.
   Re-rendering with equal values under a new identity MUST
   NOT reset presenter state.
+- The shared editor surface (`@walkdown/renderer/editor`,
+  issue #311) is the framework-free layer desktop/mobile/editor
+  shells consume; it is not an app shell. It ships an opt-in
+  `<walkdown-variables-panel>` generated from declarations
+  (label, type, default, required, validation, inline
+  diagnostics; native labelled controls, keyboard-operable,
+  themeable via `--wd-color-*` tokens) whose edits push through
+  `setVariable` preserving presenter place, and invalid input
+  diagnoses inline without overwriting last-good values. Named
+  preview/sample data sets layer below host values and explicit
+  edits, so switching preview never clobbers live data.
+  Placeholder autocomplete helpers are pure and
+  declaration-driven (auto-discovered and current-value paths
+  included; escaped/code contexts complete nothing, the
+  trailing CSS fence still completes). Connector wiring reuses
+  the URL-query and JSON adapters and adds local-file (JSON
+  values, or Markdown/CSS text bound to one declared path) and
+  form (the panel) sources under one start/stop/dispose
+  lifecycle. The element exposes a read-only `suppliedVariables`
+  clone (adapter + host + update layers, defaults excluded)
+  for editor/offline surfaces. Phone presenting MUST NOT be
+  blocked by editor UI: the panel is a separate element the
+  host adds only where editing belongs.
 - Dynamic updates MUST NOT steal focus, reset scroll
   unexpectedly, or announce every metric change. Screen-reader
   announcements for variable changes MUST be opt-in and
@@ -2937,7 +2960,16 @@ stylesheet attachment.
   per §12.7.
 - Offline/desktop/mobile decks SHOULD store last-good values
   with the deck so reopening is not blank, with stale state
-  visible to the host/author where appropriate.
+  visible to the host/author where appropriate. The editor
+  surface's offline snapshot (issue #311) stores supplied
+  values in injectable storage (localStorage by default),
+  excluding credential-looking and host-named secret paths
+  before serialising and again on load; corrupt, oversized, or
+  wrong-version snapshots diagnose and are ignored. Restoring
+  layers the snapshot above declaration defaults and below
+  host values/explicit edits, so live values win on arrival,
+  with explicit stale state shown to the author. Credentials
+  MUST never be persisted in a snapshot or placed in a deck.
 - Existing decks without placeholders MUST render identically.
   `parseDeck` remains available. Literal `{{...}}` in prose
   becomes a placeholder once variable compilation is used;
