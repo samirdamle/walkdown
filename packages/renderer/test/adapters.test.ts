@@ -48,9 +48,9 @@ function panelsText(el: WalkdownDeckElement): string {
   return el.shadowRoot?.querySelector('.wd-panels')?.textContent ?? '';
 }
 async function tick(): Promise<void> {
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
+  // Macrotask flush: fetch/text() hops need more than microtasks on CI.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function jsonResponse(payload: unknown, status = 200): Response {
