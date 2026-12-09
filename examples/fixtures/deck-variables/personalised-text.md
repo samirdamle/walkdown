@@ -1,6 +1,5 @@
 ---
-title: "PENDING deck variables: {{customer.name}} quarterly review"
-x-fixture-status: pending-deck-variables
+title: "Deck variables: {{customer.name}} quarterly review"
 variables:
   customer:
     type: object

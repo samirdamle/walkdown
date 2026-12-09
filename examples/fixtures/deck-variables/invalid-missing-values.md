@@ -1,6 +1,5 @@
 ---
-title: PENDING deck variables invalid and missing values
-x-fixture-status: pending-deck-variables
+title: Deck variables invalid and missing values
 theme: "{{brand.theme}}"
 variables:
   revenue:

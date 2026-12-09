@@ -1,9 +1,10 @@
 # @walkdown/core
 
 Walkdown core: the Markdown parser, the deck model, the walk
-state machine, and the layout engine. Vanilla TypeScript, zero
-runtime dependencies. The renderer (Phase 3) consumes this
-package; it never re-parses or re-resolves defaults.
+state machine, the layout engine, the deck-variables compiler,
+and resolved snapshot export. Vanilla TypeScript, zero runtime
+dependencies. The renderer consumes this package; it never
+re-parses or re-resolves defaults.
 
 ```ts
 import { parseDeck, totalSteps, nextState, computeLayout } from '@walkdown/core';
@@ -40,6 +41,19 @@ If the subset proves too small, revisit: `marked` or
   + column count, per spec §7.2 and `policies/design-tokens.json`.
 - `src/tokens.ts` — the settled token values (fonts, colours,
   floors, maxima) the layout engine consumes.
+- `src/variables.ts` + `src/compile.ts` — deck variables
+  (spec §12): template scanning, declarations, context-aware
+  compilation to a resolved `Deck`, diagnostics, structural
+  identity. See `docs/deck-variables.md` and
+  `examples/dynamic-deck.md`.
+- `src/export.ts` — resolved snapshot export (spec §12.12):
+  `exportDeckSnapshot(markdown, values, options)` returns
+  static HTML plus a secret-free manifest (template/values
+  SHA-256 hashes, timestamp, diagnostics, Walkdown version);
+  `strict: true` throws `DeckExportError` on any error or
+  missing-variable diagnostic. `manifestValues: 'hash' | 'redacted' | 'none'`
+  and `secretPaths` control value recording; credential-looking
+  paths are always removed before hashing or embedding.
 
 ## Provisional items (spec §10), implemented as written
 
@@ -49,9 +63,9 @@ If the subset proves too small, revisit: `marked` or
 - Default effect fade-in at 300ms, clamped 0–2000ms.
 - Swipe threshold: ~48 CSS px or 1/8 of the screen width,
   whichever is smaller — `swipeThreshold(containerWidth)`.
-- Per-panel classes are deferred to v0.2 and are NOT
-  implemented; `panel-class:` applies to every panel on a
-  screen (§11.3).
+- Per-panel classes are implemented (§11.3): `panel-class:`
+  applies to every panel on a screen, and an own-line or inline
+  `<!-- class: x -->` comment classes one panel.
 
 ## Tests
 
@@ -60,5 +74,7 @@ npm test
 ```
 
 `test/sample-deck.test.ts` parses `examples/walkdown-itself.md`
-and asserts the expected model: 13 screens, 4 Sections,
-47 panels, 47 steps.
+and asserts the expected model: 26 screens, 6 Sections,
+85 panels, 85 steps. `test/export.test.ts` pins resolved
+snapshot export, strict failure, manifest redaction, and the
+dynamic example deck.

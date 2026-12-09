@@ -22,13 +22,16 @@
  */
 
 import {
+  isSecretVariablePath,
   parseVariablePath,
+  redactSecretVariableValues,
   resolveVariablePath,
   validateVariableValue,
   validateDeckVariableValue,
 } from '@walkdown/core';
 import type {
   DeckTemplate,
+  RedactedVariableValues,
   DeckVariableValue,
   VariableDeclaration,
   VariableDiagnostic,
@@ -109,68 +112,11 @@ function dedupeDiagnostics(diagnostics: readonly VariableDiagnostic[]): Variable
 }
 
 // --- Secret exclusion -------------------------------------------------------
-
-const SECRET_WORDS = [
-  'token',
-  'secret',
-  'password',
-  'passwd',
-  'credential',
-  'apikey',
-  'privatekey',
-  'session',
-  'cookie',
-];
-
-/** Whether a variable path looks credential-bearing and must never be persisted. */
-export function isSecretVariablePath(path: string): boolean {
-  return path.split('.').some((segment) => {
-    const normalized = segment.toLowerCase().replace(/[-_]/g, '');
-    if (SECRET_WORDS.some((word) => normalized.includes(word))) return true;
-    // `auth` alone or as a camel/snake prefix (`authToken` is
-    // already caught above); `author` is not a credential.
-    return segment === 'auth' || /^auth[-_A-Z]/.test(segment);
-  });
-}
-
-export interface RedactedVariableValues {
-  values: VariableValues;
-  /** Paths removed because they look secret or were named by the host. Paths only, never values. */
-  excludedPaths: string[];
-}
-
-/**
- * Clone values with credential-looking paths removed (any depth),
- * plus any host-named `secretPaths`. Getter/cycle-safe through the
- * renderer clone; the input is not mutated.
- */
-export function redactSecretVariableValues(
-  values: Record<string, DeckVariableValue>,
-  options: { secretPaths?: readonly string[] } = {},
-): RedactedVariableValues {
-  const named = new Set(
-    (options.secretPaths ?? []).map((p) => parseVariablePath(p).normalizedPath).filter(Boolean),
-  );
-  const excludedPaths: string[] = [];
-  const walk = (value: DeckVariableValue, path: string): DeckVariableValue => {
-    if (Array.isArray(value)) return value.map((item, i) => walk(item, `${path}.${i}`));
-    if (isVariableRecord(value)) {
-      const out: VariableValues = {};
-      for (const [key, item] of Object.entries(value)) {
-        const childPath = path === '' ? key : `${path}.${key}`;
-        if (named.has(childPath) || isSecretVariablePath(childPath)) {
-          excludedPaths.push(childPath);
-          continue;
-        }
-        out[key] = walk(item, childPath);
-      }
-      return out;
-    }
-    return value;
-  };
-  const cloned = cloneVariables(isVariableRecord(values) ? values : {});
-  return { values: walk(cloned, '') as VariableValues, excludedPaths };
-}
+// Owned by core (spec §12.11–§12.12, issues #311/#312) so the
+// offline snapshot and the export manifest redact identically;
+// re-exported here for editor-surface hosts.
+export { isSecretVariablePath, redactSecretVariableValues };
+export type { RedactedVariableValues };
 
 // --- Field model ------------------------------------------------------------
 

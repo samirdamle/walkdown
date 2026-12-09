@@ -2958,6 +2958,22 @@ stylesheet attachment.
   and Walkdown version. Strict export MAY fail on required,
   missing, or invalid variables; normal presenting degrades
   per §12.7.
+- Core ships this as `exportDeckSnapshot` /
+  `exportResolvedDeck` (issue #312): static HTML from the
+  resolved deck plus a `walkdown.deck-export/v1` manifest
+  (Walkdown version, timestamp, SHA-256 template hash,
+  diagnostics, dependencies, deck totals). `manifestValues`
+  selects value recording — `'hash'` (default, hash of the
+  canonical redacted effective values only), `'redacted'`
+  (hash plus redacted values), or `'none'`. Credential-looking
+  and host-named `secretPaths` are removed before hashing or
+  embedding in every mode, so secret rotation does not change
+  the values hash. `strict: true` throws `DeckExportError`
+  carrying the secret-free error diagnostics and manifest;
+  literal braces from escapes/code are content and pass.
+  Author docs are `docs/deck-variables.md`; the dynamic
+  example is `examples/dynamic-deck.md`, asserted strict-clean
+  from its defaults and re-rendered from supplied values.
 - Offline/desktop/mobile decks SHOULD store last-good values
   with the deck so reopening is not blank, with stale state
   visible to the host/author where appropriate. The editor
@@ -3007,13 +3023,15 @@ required for the first deck-variables release:
 
 ### 12.14 Conformance fixtures
 
-The pending fixtures in `examples/fixtures/deck-variables/`
-encode this section for implementation phases #304–#308. When
-those phases land, the fixtures MUST be asserted for resolved
-model, diagnostics, stylesheet list/order, embedded structure,
-literal/code behaviour, and state preservation where applicable,
-and the pending markers MUST be removed in the same change that
-makes them pass. Until then, §9's pending-fixture rule applies.
+The fixtures in `examples/fixtures/deck-variables/` encode
+this section and are asserted end to end (issues #304–#312):
+resolved model, diagnostics, stylesheet list/order, embedded
+structure, literal/code behaviour, state preservation, and
+strict export failure on the invalid/missing fixture. Their
+pending markers were removed when the final phase (#312)
+landed. A new fixture for unimplemented behaviour MUST carry
+a pending marker until the change that makes it pass, per
+§9's pending-fixture rule.
 
 
 ---

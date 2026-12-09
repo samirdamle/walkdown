@@ -72,17 +72,23 @@ el.markdown = await (await fetch('deck.md')).text();
   secrets excluded, stale state explicit). This is the shared
   web layer desktop/mobile shells consume — no app shell, and
   presenting never carries it unless the host adds the panel.
+- Resolved snapshot export lives in core
+  (`exportDeckSnapshot` in `@walkdown/core`, spec §12.12):
+  static HTML plus a secret-free manifest, strict failure
+  opt-in. The renderer presents resolved decks; it does not
+  export them.
 
 ## Themes
 
 The deck's frontmatter `theme:` (`light` | `dark` | `ocean` |
 `rose` | `terracotta`, default `light`) drives the palette; a
-`theme` attribute on the element overrides it. `light` and
-`dark` are settled; `ocean`, `rose` and `terracotta` are
-PROPOSAL (issues #164, #223, #226) — ocean and terracotta are
-dark schemes, rose is a light scheme. Terracotta renders body
-and title in the monospace stack, and rose's panel borders are
-2px (issue #226). The theme layer
+`theme` attribute on the element overrides it. All five themes
+are settled — ocean and terracotta are dark schemes, rose is a
+light scheme. Terracotta renders body and title in the
+monospace stack, and rose's panel borders are 2px. A screen
+can pin a built-in theme with `class: wd-theme--ocean` (and
+the other `wd-theme--*` classes) whatever the central theme
+is; see `docs/custom-themes.md`. The theme layer
 declares `color-scheme` from the theme's scheme, not its name
 — `light` for the light-scheme themes, `dark` for dark.
 There is no automatic `prefers-color-scheme` switching in v0.1
@@ -112,3 +118,5 @@ and `test/loader.test.ts` cover the stylesheet rules.
 - Progress indicator form: a thin bar + step count (§6.5 —
   the spec leaves dots vs. bar to the renderer; the bar was
   chosen, dots can replace it without touching the model).
+  The pill shows the screen count (`23 / 26`); the progress
+  bar counts steps by width.
