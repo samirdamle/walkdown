@@ -1,6 +1,6 @@
 # Deck-variables fixtures
 
-Status: **core compiler asserted (#305); renderer phases pending.**
+Status: **core compiler asserted (#305); renderer live updates asserted (#306); stylesheet manager and fragment identity pending.**
 
 These decks encode `docs/spec.md` §12 for implementation issues
 #304–#308. They were added by issue #303 (spec and fixtures only)
@@ -9,11 +9,13 @@ before the deck-variables compiler/renderer existed.
 The core compiler assertions live in
 `packages/core/test/compile.test.ts`: resolved model,
 diagnostics, stylesheet list/order at core level, embedded
-structure, and literal/code behaviour. The pending markers in
-the fixture decks stay until the renderer phases land, because
-these behaviours are not yet proven end to end:
+structure, and literal/code behaviour. Renderer live-update and
+state-preservation assertions live in
+`packages/renderer/test/variables.test.ts` and the deck-variables
+Playwright tests in `e2e/tests/interactions.spec.ts`. The pending
+markers in the fixture decks stay until the remaining phases
+land, because these behaviours are not yet proven end to end:
 
-- live renderer updates and state preservation (#306);
 - dynamic stylesheet manager, uniform sanitisation of external
   sheets, and cascade order under live changes (#307);
 - structural identity and presenter-place preservation for

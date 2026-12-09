@@ -57,7 +57,9 @@ import {
   isEmptyDeck,
   jumpToScreen,
   nextState,
-  parseDeck,
+  parseDeckTemplate,
+  parseVariablePath,
+  resolveDeck,
   screenThemeFromClasses,
   prevState,
   startState,
@@ -65,11 +67,23 @@ import {
   THEMES,
   THEME_SCHEMES,
   themeAvgCharWidthEm,
+  validateDeckVariableValue,
   visiblePanelIndexes,
   zoomIn,
   zoomOut,
 } from '@walkdown/core';
-import type { Deck, Panel, Screen, Theme, WalkState } from '@walkdown/core';
+import type {
+  Deck,
+  DeckTemplate,
+  DeckVariableValue,
+  Panel,
+  ResolvedDeck,
+  Screen,
+  Theme,
+  VariableDeclaration,
+  VariableDiagnostic,
+  WalkState,
+} from '@walkdown/core';
 import { animatePanelIn } from './effects.js';
 import { DeckFacts } from './facts.js';
 import { PointerTracker, isInteractiveTarget } from './gestures.js';
@@ -85,6 +99,18 @@ import { animateStackStep, isStackScreen, stackPanelsHtml } from './stack.js';
 import { loadStylesheets } from './loader.js';
 import { deckClassesOf, sanitizeCss } from './sanitize.js';
 import { DEFAULT_CSS, themeVarsCss } from './styles.js';
+import {
+  cloneVariables,
+  combinedVariables,
+  dedupeVariableDiagnostics,
+  diffVariablePaths,
+  isVariableRecord,
+  mergeVariables,
+  pathsIntersectDependencies,
+  setVariablePath,
+  variableDiagnosticsEqual,
+} from './variables.js';
+import type { VariableValues } from './variables.js';
 
 const IDLE_HIDE_MS = 2500;
 const SCROLL_STEP_FRACTION = 0.4;
@@ -116,8 +142,18 @@ function focusablesInPanel(panel: HTMLElement): HTMLElement[] {
   );
 }
 
+/** `variables-change` detail (§12.8): changed paths only, never raw values (§12.11). */
+export interface VariablesChangeDetail {
+  changedPaths: string[];
+}
+
+/** `variables-diagnostics` detail (§12.8): the full current diagnostic list. */
+export interface VariablesDiagnosticsDetail {
+  diagnostics: VariableDiagnostic[];
+}
+
 export class WalkdownDeckElement extends HTMLElement {
-  static observedAttributes = ['src', 'markdown', 'theme', 'document-title'];
+  static observedAttributes = ['src', 'markdown', 'theme', 'document-title', 'variables'];
 
   private shadow: ShadowRoot;
   private deckEl!: HTMLDivElement;
@@ -234,6 +270,28 @@ export class WalkdownDeckElement extends HTMLElement {
   private _presenterOwnsDeck = false;
   /** When the presentation started (`Date.now()` at deck load): the presenter's elapsed timer counts from here, not from when the presenter window opened. */
   private _presentationStartedAt: number | null = null;
+  /**
+   * Deck variables (spec §12.8, issue #306): the scanned
+   * template the current deck was resolved from (null when a
+   * parsed Deck was set directly — there is no template to
+   * re-resolve), the two host value layers (§12.3 precedence:
+   * explicit updates over host initial values), and the last
+   * resolution's diagnostics/dependencies. Rapid updates
+   * coalesce into one microtask flush; changed paths
+   * accumulate until it runs.
+   */
+  private _template: DeckTemplate | null = null;
+  private _hostVariables: VariableValues = {};
+  private _variableUpdates: VariableValues = {};
+  private _resolveDiagnostics: VariableDiagnostic[] = [];
+  private _inputDiagnostics: VariableDiagnostic[] = [];
+  private _variableDependencies: string[] = [];
+  private _pendingChangedPaths = new Set<string>();
+  private _variableFlushScheduled = false;
+  /** Diagnostics last reported via `variables-diagnostics`, for change detection. */
+  private _reportedDiagnostics: VariableDiagnostic[] = [];
+  /** Signature of the styles last applied, so a variables update that leaves styles untouched does not reload sheets. */
+  private _appliedStylesKey: string | null = null;
 
   constructor() {
     super();
@@ -347,13 +405,13 @@ export class WalkdownDeckElement extends HTMLElement {
     this.loadDeck(deck);
   }
 
-  /** Markdown text: parsed with `@walkdown/core`'s `parseDeck`. */
+  /** Markdown text: compiled as a deck template against the current host variables (§12.8). */
   get markdown(): string {
     return this._markdownText;
   }
   set markdown(text: string) {
     this._markdownText = text;
-    this.loadDeck(parseDeck(text), undefined);
+    this._loadMarkdown(text, undefined);
   }
   private _markdownText = '';
 
@@ -372,6 +430,101 @@ export class WalkdownDeckElement extends HTMLElement {
   /** Effective theme: the element's `theme` attribute wins over the deck's frontmatter `theme:`. */
   get theme(): Theme {
     return this._themeOverride ?? this._deck?.theme ?? 'light';
+  }
+
+  // --- Deck variables (spec §12.8, issue #306) -------------------------
+
+  /**
+   * Host variable values: initial values with explicit updates
+   * layered on top (§12.3). Setting replaces the host initial
+   * layer; explicit updates (`setVariable`/`updateVariables`)
+   * still win until `clearVariables`. The deck re-resolves
+   * live, preserving the presentation (§12.8) — never a fresh
+   * load. A non-record value is diagnosed, never thrown, and
+   * the last good values stay.
+   */
+  get variables(): Record<string, DeckVariableValue> {
+    return combinedVariables(this._hostVariables, this._variableUpdates);
+  }
+  set variables(values: Record<string, DeckVariableValue>) {
+    if (!isVariableRecord(values)) {
+      this._reportInputDiagnostic({
+        code: 'invalid-variables',
+        severity: 'error',
+        message: 'Host variables must be a plain object of JSON-like values.',
+      });
+      return;
+    }
+    this._acceptVariableChange(() => {
+      this._hostVariables = cloneVariables(values);
+    });
+  }
+
+  /** Frontmatter variable declarations of the current template ({} when none). */
+  get variableDeclarations(): Record<string, VariableDeclaration> {
+    if (this._template === null) return {};
+    const out: Record<string, VariableDeclaration> = {};
+    for (const [name, declaration] of Object.entries(this._template.declarations)) {
+      out[name] = {
+        ...declaration,
+        ...(declaration.default !== undefined
+          ? { default: cloneVariables({ v: declaration.default }).v }
+          : {}),
+        ...(declaration.values !== undefined ? { values: [...declaration.values] } : {}),
+      };
+    }
+    return out;
+  }
+
+  /**
+   * Current variable diagnostics (input + resolution). They name
+   * paths and contexts, never raw values (§12.7/§12.11).
+   */
+  get variableDiagnostics(): VariableDiagnostic[] {
+    return dedupeVariableDiagnostics([...this._inputDiagnostics, ...this._resolveDiagnostics]);
+  }
+
+  /** Set one variable path, creating intermediate containers (§12.8). Invalid paths diagnose, never throw. */
+  setVariable(path: string, value: DeckVariableValue): void {
+    const parsed = parseVariablePath(path);
+    if (parsed.diagnostics.length > 0 || parsed.segments.length === 0) {
+      for (const d of parsed.diagnostics) this._reportInputDiagnostic(d);
+      if (parsed.diagnostics.length === 0) {
+        this._reportInputDiagnostic({
+          code: 'invalid-variable-path',
+          severity: 'error',
+          path,
+          message: `Variable path "${path}" is not a valid path.`,
+        });
+      }
+      return;
+    }
+    this._acceptVariableChange(() => {
+      this._variableUpdates = setVariablePath(this._variableUpdates, parsed.segments, value);
+    });
+  }
+
+  /** Merge values into the explicit-updates layer: plain objects recursively, arrays/scalars replace (§12.8). */
+  updateVariables(values: Record<string, DeckVariableValue>): void {
+    if (!isVariableRecord(values)) {
+      this._reportInputDiagnostic({
+        code: 'invalid-variables',
+        severity: 'error',
+        message: 'Host variables must be a plain object of JSON-like values.',
+      });
+      return;
+    }
+    this._acceptVariableChange(() => {
+      this._variableUpdates = mergeVariables(this._variableUpdates, values);
+    });
+  }
+
+  /** Clear host values and explicit updates, back to declaration defaults (§12.8). */
+  clearVariables(): void {
+    this._acceptVariableChange(() => {
+      this._hostVariables = {};
+      this._variableUpdates = {};
+    });
   }
 
   /**
@@ -414,8 +567,26 @@ export class WalkdownDeckElement extends HTMLElement {
     return this._facts === null ? [] : this._facts.screens;
   }
 
-  /** Load a parsed deck, optionally with the URL it came from (for stylesheet resolution). */
+  /** Load a parsed deck, optionally with the URL it came from (for stylesheet resolution). A directly-loaded deck has no template: host variables are kept for the next Markdown load, but cannot re-resolve this deck. */
   loadDeck(deck: Deck | null, deckUrl?: string): void {
+    this._template = null;
+    this._variableDependencies = [];
+    this._resolveDiagnostics = [];
+    this._loadDeck(deck, deckUrl);
+    this._reportDiagnosticsIfChanged();
+  }
+
+  /** Compile Markdown as a deck template against current host values and load it as a new presentation (§12.8: setting markdown/src keeps host values). */
+  private _loadMarkdown(text: string, deckUrl: string | undefined): void {
+    this._template = parseDeckTemplate(text);
+    const resolved = resolveDeck(this._template, this._hostVariables, { updates: this._variableUpdates });
+    this._variableDependencies = resolved.dependencies;
+    this._resolveDiagnostics = resolved.diagnostics;
+    this._loadDeck(resolved.deck, deckUrl);
+    this._reportDiagnosticsIfChanged();
+  }
+
+  private _loadDeck(deck: Deck | null, deckUrl?: string): void {
     this._deck = deck;
     this._facts = deck === null ? null : new DeckFacts(deck);
     this._deckUrl = deckUrl;
@@ -450,6 +621,146 @@ export class WalkdownDeckElement extends HTMLElement {
     this._updateScrollCue();
     this._armAutoAdvance();
     this._applyInitialIdleState();
+  }
+
+  // --- Deck variables engine (§12.8) -----------------------------------
+  //
+  // A variables update is never a fresh loadDeck: the template
+  // re-resolves and the resolved deck is applied over the live
+  // presentation, preserving screen/step, zoom, focus, hash,
+  // timer origin, blank, pause, and pending jump. Rapid updates
+  // coalesce into one microtask flush; no-op changes are
+  // skipped; a change touching no depended-on path does not
+  // re-resolve at all.
+
+  /** Record an input diagnostic (bad attribute JSON, bad path, bad values shape) and report it. */
+  private _reportInputDiagnostic(diagnostic: VariableDiagnostic): void {
+    this._inputDiagnostics = dedupeVariableDiagnostics([...this._inputDiagnostics, diagnostic]);
+    this._scheduleVariableFlush();
+  }
+
+  /** Apply a host-layer mutation, diff the combined snapshot, and schedule one coalesced flush. */
+  private _acceptVariableChange(mutate: () => void): void {
+    const prev = combinedVariables(this._hostVariables, this._variableUpdates);
+    mutate();
+    const next = combinedVariables(this._hostVariables, this._variableUpdates);
+    const changed = diffVariablePaths(prev, next);
+    if (changed.length === 0) return; // no-op: no event, no re-resolve
+    for (const path of changed) this._pendingChangedPaths.add(path);
+    this._scheduleVariableFlush();
+  }
+
+  private _scheduleVariableFlush(): void {
+    if (this._variableFlushScheduled) return;
+    this._variableFlushScheduled = true;
+    queueMicrotask(() => {
+      this._variableFlushScheduled = false;
+      this._flushVariables();
+    });
+  }
+
+  private _flushVariables(): void {
+    const changedPaths = [...this._pendingChangedPaths];
+    this._pendingChangedPaths.clear();
+    if (changedPaths.length > 0 && this._template !== null && this._deck !== null) {
+      const dependencies = [...new Set([...this._template.dependencies, ...this._variableDependencies])];
+      if (pathsIntersectDependencies(changedPaths, dependencies)) {
+        const resolved = resolveDeck(this._template, this._hostVariables, {
+          updates: this._variableUpdates,
+        });
+        this._variableDependencies = resolved.dependencies;
+        this._resolveDiagnostics = resolved.diagnostics;
+        this._applyResolvedDeck(resolved);
+      } else {
+        // Dependency-aware skip: the deck cannot change, but
+        // invalid host values still diagnose (§12.6).
+        this._resolveDiagnostics = validateDeckVariableValue(
+          combinedVariables(this._hostVariables, this._variableUpdates),
+        );
+      }
+    }
+    if (changedPaths.length > 0) {
+      // Changed paths only — never raw values (§12.11), so a
+      // secret-looking value cannot leak through the event.
+      this.dispatchEvent(
+        new CustomEvent('variables-change', {
+          detail: { changedPaths },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    }
+    this._reportDiagnosticsIfChanged();
+  }
+
+  /** Emit `variables-diagnostics` when the diagnostic list actually changed. */
+  private _reportDiagnosticsIfChanged(): void {
+    const diagnostics = this.variableDiagnostics;
+    if (variableDiagnosticsEqual(diagnostics, this._reportedDiagnostics)) return;
+    this._reportedDiagnostics = diagnostics;
+    this.dispatchEvent(
+      new CustomEvent('variables-diagnostics', {
+        detail: { diagnostics },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  /**
+   * Apply a freshly resolved deck over the live presentation
+   * (§12.8): screen/step clamp only when structure shrinks;
+   * zoom, blank, pause latch, pending jump, presentation timer
+   * origin, and overlay open states are untouched fields, so
+   * they survive by construction. Focus inside rebuilt panels
+   * is restored by the render; focus in the nav menu is
+   * restored by item index here. The hash is rewritten only
+   * when clamping moved the position.
+   */
+  private _applyResolvedDeck(resolved: ResolvedDeck): void {
+    const prevState = this._state;
+    const prevScreen = this._facts?.screen(prevState.screenIndex);
+    const active = this.shadow.activeElement;
+    const navItems = Array.from(this.navMenuEl.querySelectorAll('.wd-nav-menu-item'));
+    const navFocusIndex = active instanceof HTMLElement ? navItems.indexOf(active) : -1;
+    this._cancelStackAnimation();
+    this._deck = resolved.deck;
+    this._facts = new DeckFacts(resolved.deck);
+    this._controlsAlways = resolved.deck.controls === 'always';
+    this._state = clampState(resolved.deck, prevState);
+    const moved =
+      this._state.screenIndex !== prevState.screenIndex || this._state.stepIndex !== prevState.stepIndex;
+    if (moved) {
+      try {
+        history.replaceState(null, '', hashFor(this._state));
+      } catch {
+        // Non-browser or restricted context: the walk still works.
+      }
+    }
+    this._applyThemeVars();
+    void this._applyDeckStyles();
+    this._render({ animate: false, prev: prevState });
+    if (this._facts.screens.length > 0) this._syncDeckBackground();
+    if (navFocusIndex >= 0 && this._navMenu.isOpen) {
+      const items = Array.from(this.navMenuEl.querySelectorAll('.wd-nav-menu-item')) as HTMLElement[];
+      (items[navFocusIndex] ?? items[0])?.focus();
+    } else if (
+      active instanceof HTMLElement &&
+      active.isConnected &&
+      this.shadow.activeElement === null
+    ) {
+      active.focus();
+    }
+    this._applyDocumentTitle();
+    this._applyLayout();
+    this._updateScrollCue();
+    // Auto-advance: a metric update must not restart the
+    // countdown. Re-arm only when the position was clamped or
+    // the current screen's configured delay itself changed;
+    // the latched pause is honoured by _armAutoAdvance.
+    const nextScreen = this._facts.screen(this._state.screenIndex);
+    if (moved || prevScreen?.autoAdvanceMs !== nextScreen?.autoAdvanceMs) this._armAutoAdvance();
+    if (moved) this._broadcastState();
   }
 
   /**
@@ -1007,6 +1318,43 @@ export class WalkdownDeckElement extends HTMLElement {
       // does not wait for the next navigation.
       this._applyDocumentTitle();
     }
+    if (name === 'variables') {
+      // Declarative JSON form (§12.8): the property is preferred
+      // for large or sensitive values. Invalid JSON diagnoses
+      // and keeps the last good values — never blanks the deck.
+      // Removing the attribute clears the host initial layer.
+      if (value === null) {
+        this._acceptVariableChange(() => {
+          this._hostVariables = {};
+        });
+        return;
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(value) as unknown;
+      } catch {
+        this._reportInputDiagnostic({
+          code: 'invalid-variables-attribute',
+          severity: 'error',
+          message: 'The variables attribute is not valid JSON; last good values kept.',
+        });
+        return;
+      }
+      if (!isVariableRecord(parsed)) {
+        this._reportInputDiagnostic({
+          code: 'invalid-variables-attribute',
+          severity: 'error',
+          message: 'The variables attribute must be a JSON object; last good values kept.',
+        });
+        return;
+      }
+      this._inputDiagnostics = this._inputDiagnostics.filter(
+        (d) => d.code !== 'invalid-variables-attribute',
+      );
+      this._acceptVariableChange(() => {
+        this._hostVariables = cloneVariables(parsed);
+      });
+    }
   }
 
   connectedCallback(): void {
@@ -1150,7 +1498,7 @@ export class WalkdownDeckElement extends HTMLElement {
     }
     this._markdownText = await res.text();
     this._srcLoading = null;
-    this.loadDeck(parseDeck(this._markdownText), absolute);
+    this._loadMarkdown(this._markdownText, absolute);
   }
 
   private _showEmpty(message: string): void {
@@ -1161,12 +1509,20 @@ export class WalkdownDeckElement extends HTMLElement {
     this._render({ animate: false });
   }
 
-  /** Apply the deck's stylesheets (external, then inline) into the Shadow DOM, in cascade order (§11.2). */
+  /** Apply the deck's stylesheets (external, then inline) into the Shadow DOM, in cascade order (§11.2). Unchanged styles are not reloaded: a variables update that leaves the CSS and stylesheet list alone must not refetch sheets (the diffing manager is #307; this is only a same-signature skip). */
   private async _applyDeckStyles(): Promise<void> {
+    if (this._deck === null) {
+      this._appliedStylesKey = null;
+      this.externalStyleEl.textContent = '';
+      this.inlineStyleEl.textContent = '';
+      return;
+    }
+    const deck = this._deck;
+    const key = JSON.stringify([this._deckUrl ?? '', deck.styles, deck.stylesheets]);
+    if (key === this._appliedStylesKey) return;
+    this._appliedStylesKey = key;
     this.externalStyleEl.textContent = '';
     this.inlineStyleEl.textContent = '';
-    if (this._deck === null) return;
-    const deck = this._deck;
     if (deck.styles !== '') {
       this.inlineStyleEl.textContent = sanitizeCss(deck.styles, { deckClasses: deckClassesOf(deck) });
     }
@@ -1176,7 +1532,7 @@ export class WalkdownDeckElement extends HTMLElement {
     }
     // Render first with the default theme; stylesheets apply as they arrive (§11.4).
     const loaded = await loadStylesheets(deck.stylesheets, this._deckUrl);
-    if (this._deck !== deck) return; // a newer deck loaded meanwhile
+    if (key !== this._appliedStylesKey) return; // superseded styles meanwhile
     this.externalStyleEl.textContent = loaded.map((s) => s.css).join('\n');
     this._stylesLoaded = true;
   }
