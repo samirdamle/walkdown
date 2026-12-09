@@ -39,6 +39,15 @@ export function combinedVariables(host: VariableValues, updates: VariableValues)
   return effectiveDeckVariableValues({ hostValues: host, updates }).values;
 }
 
+/** Adapter layers (registration order), then host, then explicit updates (§12.3). */
+export function layeredVariables(
+  adapters: readonly VariableValues[],
+  host: VariableValues,
+  updates: VariableValues,
+): VariableValues {
+  return effectiveDeckVariableValues({ adapterValues: [...adapters], hostValues: host, updates }).values;
+}
+
 function isPlainRecord(value: DeckVariableValue | undefined): value is VariableValues {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

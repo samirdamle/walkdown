@@ -50,6 +50,14 @@ el.markdown = await (await fetch('deck.md')).text();
 - `src/styles.ts` — the default theme (§11.2, layer 1):
   consumes the `--wd-*` custom properties on `.wd-deck`,
   settled palette from `policies/design-tokens.json`.
+- `src/adapters.ts` — deck-variable adapters (§12.11, issue
+  #309), imported from `@walkdown/renderer/adapters`:
+  `urlQueryAdapter` and `jsonPollingAdapter` coerce values using
+  declarations and push them through the element's adapter seam
+  (precedence: defaults < adapters < host < explicit updates).
+  Hosts supply URLs/headers/auth; failures keep last-good values
+  with diagnostics, and diagnostics/events never carry raw
+  values or auth headers.
 
 ## Themes
 
