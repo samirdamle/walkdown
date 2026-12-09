@@ -43,6 +43,21 @@ export {
 export { bottomReservePx, CONTROLS_HEIGHT_FALLBACK_PX, controlsHeightFallbackPx, controlSizePx, fallbackReservePx } from './reserve.js';
 export { renderInline, renderBlocks, plainText, isSafeLinkUrl } from './markdown.js';
 export { renderStatic } from './static.js';
+export {
+  exportDeckSnapshot,
+  exportResolvedDeck,
+  isSecretVariablePath,
+  redactSecretVariableValues,
+  DeckExportError,
+  WALKDOWN_VERSION,
+} from './export.js';
+export type {
+  DeckExport,
+  DeckExportManifest,
+  DeckExportManifestValues,
+  DeckExportOptions,
+  RedactedVariableValues,
+} from './export.js';
 export { classifyVideoUrl, videoEmbedHtml } from './video.js';
 export type { VideoEmbed } from './video.js';
 export { parseBackground } from './background.js';
@@ -83,6 +98,13 @@ export type {
   VariableType,
 } from './variables.js';
 export {
+  resolveDeck,
+  compileDeck,
+  VARIABLE_MAX_FRAGMENT_DEPTH,
+  VARIABLE_MAX_EXPANDED_FRAGMENT_LENGTH,
+} from './compile.js';
+export type { ResolvedDeck, ResolveDeckOptions } from './compile.js';
+export {
   themeVars,
   themeClassName,
   screenThemeFromClasses,
@@ -118,6 +140,7 @@ export type {
   BlockType,
   ControlsMode,
   Deck,
+  DeckIdentity,
   LayoutInput,
   LayoutResult,
   Panel,
@@ -128,7 +151,9 @@ export type {
   RevealMode,
   Screen,
   ScreenBackground,
+  ScreenIdentity,
   Section,
+  SectionIdentity,
   Theme,
   WalkState,
 } from './types.js';

@@ -116,6 +116,11 @@ export class OverviewGrid {
     this._callbacks.onOpen();
   }
 
+  /** Select a screen's tile by index and focus it (identity-mapped focus after a live structural update, §12.8). */
+  selectScreen(index: number): void {
+    this._select(index, { focus: true });
+  }
+
   /** Close the grid; focus returns to the screen region (§6.10). */
   close(returnFocus = true): void {
     if (!this._open) return;

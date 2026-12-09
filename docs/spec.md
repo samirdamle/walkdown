@@ -567,7 +567,7 @@ marker    := "<!--" WS "reveal" ":" param-list WS "-->"
 param-list:= param (";" param)*
 param     := key ":" value | bare-value
 bare-value:= "step" | "all"
-key       := "sequence" | "effect" | "duration" | "direction" | "columns" | "class" | "panel-class" | "background"
+key       := "sequence" | "effect" | "duration" | "direction" | "columns" | "class" | "panel-class" | "background" | "id"
 value     := <text up to the next ";" or "-->">
 ```
 
@@ -593,8 +593,8 @@ Rules:
   the first wins and the second is ignored.
 - A `reveal:` comment line anywhere else in a screen — after
   the title, or between panels — is a **panel marker**: it
-  applies to the next panel only, and only its `effect` and
-  `duration` take effect. `mode`, `sequence`, `direction`,
+  applies to the next panel only, and only its `effect`,
+  `duration`, and `id` (§12.8) take effect. `mode`, `sequence`, `direction`,
   `columns`, `class`, `panel-class`, and `background` in a panel marker are ignored:
   they are screen-level settings. `stack` as a panel marker's
   effect is likewise ignored — `stack` is screen-level only
@@ -625,6 +625,7 @@ Rules:
 | `panel-class` | space-separated class names, applied to every panel on this screen | none |
 | `background` | a CSS colour or an image URL, e.g. `#0B2545` or `./images/title.jpg` | none |
 | `auto-advance` | seconds (number, optional `s` suffix) or `off` | none |
+| `id` | identity token (`[A-Za-z0-9][A-Za-z0-9._-]*`), structural identity (§12.8) | source position |
 
 - `sequence` lists the order panels reveal in. It MUST contain
   each panel index exactly once to be valid; an invalid sequence
@@ -2452,7 +2453,11 @@ error.
   readable with the default theme while stylesheets load.
 - When the stylesheet list is variable-driven, §12.9 adds
   diffing, caching, abort/stale handling, last-good sheets,
-  and uniform sanitisation of external stylesheet CSS.
+  and uniform sanitisation of external stylesheet CSS. A live
+  swap is atomic: the previous sheets stay applied until the
+  whole new list is ready, and a failed swap keeps the last
+  good sheets (with a diagnostic) instead of flashing partial
+  or unstyled presentation.
 
 ## 12. Deck variables
 
@@ -2786,11 +2791,20 @@ clearVariables(): void;
   explicit marker `id:` where authors need durability;
   embedded fragments by placeholder path plus fragment-local
   position; repeated content (later phase) by item key where
-  available, otherwise index. If the current screen/panel
-  disappears, the renderer MUST fall back to the nearest
-  previous surviving screen, then clamp (§1.4). Hash updates
-  from variable resolution MUST NOT trigger a navigation
-  animation or steal focus.
+  available, otherwise index. Explicit ids are written
+  `<!-- section: Title; id: intro -->`,
+  `<!-- reveal: step; id: intro -->`, and for a panel
+  `<!-- id: key-panel -->` (own line, inline, or in its panel
+  reveal marker); an `id:` alone never flips reveal mode, and a
+  variable-supplied id MUST be token-validated. Duplicate
+  explicit ids degrade deterministically by occurrence order
+  with a diagnostic. If the current screen disappears, the
+  renderer MUST fall back to the nearest previous surviving
+  screen, then clamp (§1.4); if the current panel disappears,
+  to the nearest previous surviving revealed panel. Focus
+  follows identity in panels, the navigation menu, and the
+  overview. Hash updates from variable resolution MUST NOT
+  trigger a navigation animation or steal focus.
 - Rapid updates SHOULD be coalesced, no-op changes skipped, and
   re-resolution limited to depended-on paths where practical.
   Live metric updates MUST NOT cause layout thrash beyond the
@@ -2844,7 +2858,13 @@ stylesheet attachment.
   same value tree. Recursion depth, cycle detection, and total
   expanded size MUST be capped; exceeding a cap produces a
   diagnostic and renders the last good fragment or nothing,
-  never an infinite loop.
+  never an infinite loop. An update failure — invalid fragment
+  value, cycle, or cap, including one nested inside the
+  fragment — keeps the last good fragment; a missing or
+  intentionally emptied fragment renders empty and MUST NOT
+  resurrect last-good content. Raw HTML and unsafe
+  links/images inside fragments obey §3.2 exactly as authored
+  content does.
 - Async content is host-supplied: an adapter fetches Markdown
   and calls `setVariable`. Core MUST NOT fetch content. While a
   fragment is loading, the previous fragment SHOULD remain
@@ -2861,6 +2881,18 @@ stylesheet attachment.
   form binding, stream, and file/local data. An adapter MUST
   push values through the same validation/diagnostic path as
   host values; it MUST NOT bypass context encoding.
+- The renderer ships thin URL-query and JSON fetch/polling
+  adapters (`@walkdown/renderer/adapters`, issue #309). They
+  coerce values using declarations (invalid values are omitted
+  with a diagnostic so lower layers/defaults show through) and
+  push through the element's adapter seam, so adapter layers
+  keep §12.3 precedence in registration order. JSON polling
+  aborts superseded fetches, ignores stale completions, backs
+  off on failure, and keeps last-good values with a diagnostic
+  instead of blanking the deck. Adapter lifecycle is
+  start/stop/dispose; stopping freezes last-good values,
+  disposing removes the layer, and element disconnect stops
+  timers/fetches.
 - Hosts own fetching, authentication, authorisation, secret
   storage, and redaction. Core MUST NOT fetch data, store
   credentials, or require secrets in the deck file. Secrets
@@ -2875,6 +2907,39 @@ stylesheet attachment.
 - Diagnostics, events, logs, and export manifests MUST NOT
   expose raw secret values by default. Export manifests MAY
   hash or redact values (§12.12).
+- The React viewer (`@walkdown/react`, issue #310) is a thin
+  controlled wrapper around the element: a `variables` prop
+  mirroring the host-values layer, diagnostics/change
+  callbacks forwarding the element events, and no second
+  variables model. It is client-only; server rendering MUST
+  produce an explicit placeholder containing neither the
+  Markdown nor variable values, and importing the package
+  during SSR MUST NOT evaluate the custom-element class.
+  Re-rendering with equal values under a new identity MUST
+  NOT reset presenter state.
+- The shared editor surface (`@walkdown/renderer/editor`,
+  issue #311) is the framework-free layer desktop/mobile/editor
+  shells consume; it is not an app shell. It ships an opt-in
+  `<walkdown-variables-panel>` generated from declarations
+  (label, type, default, required, validation, inline
+  diagnostics; native labelled controls, keyboard-operable,
+  themeable via `--wd-color-*` tokens) whose edits push through
+  `setVariable` preserving presenter place, and invalid input
+  diagnoses inline without overwriting last-good values. Named
+  preview/sample data sets layer below host values and explicit
+  edits, so switching preview never clobbers live data.
+  Placeholder autocomplete helpers are pure and
+  declaration-driven (auto-discovered and current-value paths
+  included; escaped/code contexts complete nothing, the
+  trailing CSS fence still completes). Connector wiring reuses
+  the URL-query and JSON adapters and adds local-file (JSON
+  values, or Markdown/CSS text bound to one declared path) and
+  form (the panel) sources under one start/stop/dispose
+  lifecycle. The element exposes a read-only `suppliedVariables`
+  clone (adapter + host + update layers, defaults excluded)
+  for editor/offline surfaces. Phone presenting MUST NOT be
+  blocked by editor UI: the panel is a separate element the
+  host adds only where editing belongs.
 - Dynamic updates MUST NOT steal focus, reset scroll
   unexpectedly, or announce every metric change. Screen-reader
   announcements for variable changes MUST be opt-in and
@@ -2893,9 +2958,34 @@ stylesheet attachment.
   and Walkdown version. Strict export MAY fail on required,
   missing, or invalid variables; normal presenting degrades
   per §12.7.
+- Core ships this as `exportDeckSnapshot` /
+  `exportResolvedDeck` (issue #312): static HTML from the
+  resolved deck plus a `walkdown.deck-export/v1` manifest
+  (Walkdown version, timestamp, SHA-256 template hash,
+  diagnostics, dependencies, deck totals). `manifestValues`
+  selects value recording — `'hash'` (default, hash of the
+  canonical redacted effective values only), `'redacted'`
+  (hash plus redacted values), or `'none'`. Credential-looking
+  and host-named `secretPaths` are removed before hashing or
+  embedding in every mode, so secret rotation does not change
+  the values hash. `strict: true` throws `DeckExportError`
+  carrying the secret-free error diagnostics and manifest;
+  literal braces from escapes/code are content and pass.
+  Author docs are `docs/deck-variables.md`; the dynamic
+  example is `examples/dynamic-deck.md`, asserted strict-clean
+  from its defaults and re-rendered from supplied values.
 - Offline/desktop/mobile decks SHOULD store last-good values
   with the deck so reopening is not blank, with stale state
-  visible to the host/author where appropriate.
+  visible to the host/author where appropriate. The editor
+  surface's offline snapshot (issue #311) stores supplied
+  values in injectable storage (localStorage by default),
+  excluding credential-looking and host-named secret paths
+  before serialising and again on load; corrupt, oversized, or
+  wrong-version snapshots diagnose and are ignored. Restoring
+  layers the snapshot above declaration defaults and below
+  host values/explicit edits, so live values win on arrival,
+  with explicit stale state shown to the author. Credentials
+  MUST never be persisted in a snapshot or placed in a deck.
 - Existing decks without placeholders MUST render identically.
   `parseDeck` remains available. Literal `{{...}}` in prose
   becomes a placeholder once variable compilation is used;
@@ -2933,13 +3023,15 @@ required for the first deck-variables release:
 
 ### 12.14 Conformance fixtures
 
-The pending fixtures in `examples/fixtures/deck-variables/`
-encode this section for implementation phases #304–#308. When
-those phases land, the fixtures MUST be asserted for resolved
-model, diagnostics, stylesheet list/order, embedded structure,
-literal/code behaviour, and state preservation where applicable,
-and the pending markers MUST be removed in the same change that
-makes them pass. Until then, §9's pending-fixture rule applies.
+The fixtures in `examples/fixtures/deck-variables/` encode
+this section and are asserted end to end (issues #304–#312):
+resolved model, diagnostics, stylesheet list/order, embedded
+structure, literal/code behaviour, state preservation, and
+strict export failure on the invalid/missing fixture. Their
+pending markers were removed when the final phase (#312)
+landed. A new fixture for unimplemented behaviour MUST carry
+a pending marker until the change that makes it pass, per
+§9's pending-fixture rule.
 
 
 ---

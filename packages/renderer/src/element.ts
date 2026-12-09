@@ -57,7 +57,9 @@ import {
   isEmptyDeck,
   jumpToScreen,
   nextState,
-  parseDeck,
+  parseDeckTemplate,
+  parseVariablePath,
+  resolveDeck,
   screenThemeFromClasses,
   prevState,
   startState,
@@ -65,11 +67,24 @@ import {
   THEMES,
   THEME_SCHEMES,
   themeAvgCharWidthEm,
+  validateDeckVariableValue,
   visiblePanelIndexes,
   zoomIn,
   zoomOut,
 } from '@walkdown/core';
-import type { Deck, Panel, Screen, Theme, WalkState } from '@walkdown/core';
+import type {
+  Deck,
+  DeckIdentity,
+  DeckTemplate,
+  DeckVariableValue,
+  Panel,
+  ResolvedDeck,
+  Screen,
+  Theme,
+  VariableDeclaration,
+  VariableDiagnostic,
+  WalkState,
+} from '@walkdown/core';
 import { animatePanelIn } from './effects.js';
 import { DeckFacts } from './facts.js';
 import { PointerTracker, isInteractiveTarget } from './gestures.js';
@@ -82,9 +97,23 @@ import type { PresenterMessage } from './presenter.js';
 import { panelsHtml } from './render.js';
 import { panelContentRect, prefersReducedMotion, scrollPanelIntoView } from './scroll.js';
 import { animateStackStep, isStackScreen, stackPanelsHtml } from './stack.js';
-import { loadStylesheets } from './loader.js';
+import { StylesheetManager } from './loader.js';
+import type { StylesheetDiagnostic, StylesheetUpdateResult } from './loader.js';
 import { deckClassesOf, sanitizeCss } from './sanitize.js';
 import { DEFAULT_CSS, themeVarsCss } from './styles.js';
+import {
+  cloneVariables,
+  combinedVariables,
+  dedupeVariableDiagnostics,
+  diffVariablePaths,
+  isVariableRecord,
+  layeredVariables,
+  mergeVariables,
+  pathsIntersectDependencies,
+  setVariablePath,
+  variableDiagnosticsEqual,
+} from './variables.js';
+import type { VariableValues } from './variables.js';
 
 const IDLE_HIDE_MS = 2500;
 const SCROLL_STEP_FRACTION = 0.4;
@@ -116,8 +145,35 @@ function focusablesInPanel(panel: HTMLElement): HTMLElement[] {
   );
 }
 
+/** `variables-change` detail (§12.8): changed paths only, never raw values (§12.11). */
+export interface VariablesChangeDetail {
+  changedPaths: string[];
+}
+
+/** `variables-diagnostics` detail (§12.8): the full current diagnostic list. */
+export interface VariablesDiagnosticsDetail {
+  diagnostics: VariableDiagnostic[];
+}
+
+/** Options for the adapter seam (§12.11, issue #309). */
+export interface AdapterVariablesOptions {
+  /** Adapter diagnostics for this source; replaces the source's previous list. Never raw values. */
+  diagnostics?: readonly VariableDiagnostic[];
+  /** Called after a new template's declarations are known, so adapters can re-coerce. */
+  onDeclarationsChange?: () => void;
+  /** Called when the element disconnects, so adapters can stop timers/fetches. */
+  onDisconnect?: () => void;
+}
+
+interface AdapterLayer {
+  values: VariableValues;
+  diagnostics: VariableDiagnostic[];
+  onDeclarationsChange?: () => void;
+  onDisconnect?: () => void;
+}
+
 export class WalkdownDeckElement extends HTMLElement {
-  static observedAttributes = ['src', 'markdown', 'theme', 'document-title'];
+  static observedAttributes = ['src', 'markdown', 'theme', 'document-title', 'variables'];
 
   private shadow: ShadowRoot;
   private deckEl!: HTMLDivElement;
@@ -234,6 +290,40 @@ export class WalkdownDeckElement extends HTMLElement {
   private _presenterOwnsDeck = false;
   /** When the presentation started (`Date.now()` at deck load): the presenter's elapsed timer counts from here, not from when the presenter window opened. */
   private _presentationStartedAt: number | null = null;
+  /**
+   * Deck variables (spec §12.8, issue #306): the scanned
+   * template the current deck was resolved from (null when a
+   * parsed Deck was set directly — there is no template to
+   * re-resolve), the two host value layers (§12.3 precedence:
+   * explicit updates over host initial values), and the last
+   * resolution's diagnostics/dependencies. Rapid updates
+   * coalesce into one microtask flush; changed paths
+   * accumulate until it runs.
+   */
+  private _template: DeckTemplate | null = null;
+  private _hostVariables: VariableValues = {};
+  private _variableUpdates: VariableValues = {};
+  /** Adapter value layers in registration order (§12.3, issue #309): below host, above defaults. */
+  private _adapterLayers = new Map<object, AdapterLayer>();
+  private _resolveDiagnostics: VariableDiagnostic[] = [];
+  private _inputDiagnostics: VariableDiagnostic[] = [];
+  private _variableDependencies: string[] = [];
+  /** Structural source identity of the current resolved deck (§12.8, issue #308); null for a directly-loaded Deck. */
+  private _identity: DeckIdentity | null = null;
+  /** Effective fragments of the last resolve, retained as last-good on update failure (§12.10). */
+  private _lastGoodFragments: Record<string, string> = {};
+  /** clearVariables is an intentional reset: last-good fragments must not resurrect cleared values. */
+  private _clearFragmentsOnNextResolve = false;
+  private _pendingChangedPaths = new Set<string>();
+  private _variableFlushScheduled = false;
+  /** Diagnostics last reported via `variables-diagnostics`, for change detection. */
+  private _reportedDiagnostics: VariableDiagnostic[] = [];
+  /** Signature of the styles last applied, so a variables update that leaves styles untouched does not reload sheets. */
+  private _appliedStylesKey: string | null = null;
+  /** Dynamic stylesheet manager (§12.9, issue #307): diff/cache/abort/last-good. */
+  private _stylesheetManager = new StylesheetManager();
+  /** Stylesheet load/sanitisation diagnostics (never raw URLs or values). */
+  private _stylesheetDiagnostics: StylesheetDiagnostic[] = [];
 
   constructor() {
     super();
@@ -347,13 +437,13 @@ export class WalkdownDeckElement extends HTMLElement {
     this.loadDeck(deck);
   }
 
-  /** Markdown text: parsed with `@walkdown/core`'s `parseDeck`. */
+  /** Markdown text: compiled as a deck template against the current host variables (§12.8). */
   get markdown(): string {
     return this._markdownText;
   }
   set markdown(text: string) {
     this._markdownText = text;
-    this.loadDeck(parseDeck(text), undefined);
+    this._loadMarkdown(text, undefined);
   }
   private _markdownText = '';
 
@@ -372,6 +462,194 @@ export class WalkdownDeckElement extends HTMLElement {
   /** Effective theme: the element's `theme` attribute wins over the deck's frontmatter `theme:`. */
   get theme(): Theme {
     return this._themeOverride ?? this._deck?.theme ?? 'light';
+  }
+
+  // --- Deck variables (spec §12.8, issue #306) -------------------------
+
+  /**
+   * Host variable values: initial values with explicit updates
+   * layered on top (§12.3). Setting replaces the host initial
+   * layer; explicit updates (`setVariable`/`updateVariables`)
+   * still win until `clearVariables`. The deck re-resolves
+   * live, preserving the presentation (§12.8) — never a fresh
+   * load. A non-record value is diagnosed, never thrown, and
+   * the last good values stay.
+   */
+  get variables(): Record<string, DeckVariableValue> {
+    return combinedVariables(this._hostVariables, this._variableUpdates);
+  }
+  set variables(values: Record<string, DeckVariableValue>) {
+    if (!isVariableRecord(values)) {
+      this._reportInputDiagnostic({
+        code: 'invalid-variables',
+        severity: 'error',
+        message: 'Host variables must be a plain object of JSON-like values.',
+      });
+      return;
+    }
+    this._acceptVariableChange(() => {
+      this._hostVariables = cloneVariables(values);
+    });
+  }
+
+  /**
+   * All supplied variable layers in §12.3 precedence order —
+   * adapters, then host initial values, then explicit updates —
+   * excluding declaration defaults. A clone for editor/offline
+   * surfaces (issue #311) to display and snapshot last-good
+   * values; events/diagnostics still never carry raw values.
+   */
+  get suppliedVariables(): Record<string, DeckVariableValue> {
+    return this._suppliedVariables();
+  }
+
+  /** Frontmatter variable declarations of the current template ({} when none). */
+  get variableDeclarations(): Record<string, VariableDeclaration> {
+    if (this._template === null) return {};
+    const out: Record<string, VariableDeclaration> = {};
+    for (const [name, declaration] of Object.entries(this._template.declarations)) {
+      out[name] = {
+        ...declaration,
+        ...(declaration.default !== undefined
+          ? { default: cloneVariables({ v: declaration.default }).v }
+          : {}),
+        ...(declaration.values !== undefined ? { values: [...declaration.values] } : {}),
+      };
+    }
+    return out;
+  }
+
+  /**
+   * Current variable diagnostics (input + resolution). They name
+   * paths and contexts, never raw values (§12.7/§12.11).
+   */
+  get variableDiagnostics(): VariableDiagnostic[] {
+    return dedupeVariableDiagnostics([
+      ...this._inputDiagnostics,
+      ...[...this._adapterLayers.values()].flatMap((layer) => layer.diagnostics),
+      ...this._resolveDiagnostics,
+      ...this._stylesheetDiagnostics,
+    ]);
+  }
+
+  /** Set one variable path, creating intermediate containers (§12.8). Invalid paths diagnose, never throw. */
+  setVariable(path: string, value: DeckVariableValue): void {
+    const parsed = parseVariablePath(path);
+    if (parsed.diagnostics.length > 0 || parsed.segments.length === 0) {
+      for (const d of parsed.diagnostics) this._reportInputDiagnostic(d);
+      if (parsed.diagnostics.length === 0) {
+        this._reportInputDiagnostic({
+          code: 'invalid-variable-path',
+          severity: 'error',
+          path,
+          message: `Variable path "${path}" is not a valid path.`,
+        });
+      }
+      return;
+    }
+    this._acceptVariableChange(() => {
+      this._variableUpdates = setVariablePath(this._variableUpdates, parsed.segments, value);
+    });
+  }
+
+  /** Merge values into the explicit-updates layer: plain objects recursively, arrays/scalars replace (§12.8). */
+  updateVariables(values: Record<string, DeckVariableValue>): void {
+    if (!isVariableRecord(values)) {
+      this._reportInputDiagnostic({
+        code: 'invalid-variables',
+        severity: 'error',
+        message: 'Host variables must be a plain object of JSON-like values.',
+      });
+      return;
+    }
+    this._acceptVariableChange(() => {
+      this._variableUpdates = mergeVariables(this._variableUpdates, values);
+    });
+  }
+
+  /** Clear host values and explicit updates, back to declaration defaults (§12.8). */
+  clearVariables(): void {
+    if (Object.keys(combinedVariables(this._hostVariables, this._variableUpdates)).length > 0) {
+      this._clearFragmentsOnNextResolve = true;
+    }
+    this._acceptVariableChange(() => {
+      this._hostVariables = {};
+      this._variableUpdates = {};
+    });
+  }
+
+  /**
+   * Adapter seam (§12.11, issue #309): set one adapter source's
+   * values. Sources layer in first-registration order, below host
+   * initial values and explicit updates, above declaration
+   * defaults (§12.3). Updating an existing source keeps its
+   * registration position. This is the path the URL-query and
+   * JSON/polling adapters in `@walkdown/renderer/adapters` push
+   * through; values still go through core validation and context
+   * encoding, so an adapter cannot bypass either.
+   */
+  setAdapterVariables(
+    source: object,
+    values: Record<string, DeckVariableValue>,
+    options: AdapterVariablesOptions = {},
+  ): void {
+    if (!isVariableRecord(values)) {
+      this._reportInputDiagnostic({
+        code: 'invalid-variables',
+        severity: 'error',
+        message: 'Adapter variables must be a plain object of JSON-like values.',
+      });
+      return;
+    }
+    const diagnostics = (options.diagnostics ?? []).map((d) => ({ ...d }));
+    const prevDiagnostics = this.variableDiagnostics;
+    this._acceptVariableChange(() => {
+      const existing = this._adapterLayers.get(source);
+      this._adapterLayers.set(source, {
+        values: cloneVariables(values),
+        diagnostics,
+        onDeclarationsChange: options.onDeclarationsChange ?? existing?.onDeclarationsChange,
+        onDisconnect: options.onDisconnect ?? existing?.onDisconnect,
+      });
+    });
+    // A diagnostics-only change (e.g. a failed poll keeping
+    // last-good values) still reports, without a variables-change.
+    if (!variableDiagnosticsEqual(prevDiagnostics, this.variableDiagnostics)) {
+      this._scheduleVariableFlush();
+    }
+  }
+
+  /** Remove one adapter source's layer and diagnostics; lower layers/defaults show through again. */
+  clearAdapterVariables(source: object): void {
+    if (!this._adapterLayers.has(source)) return;
+    const prevDiagnostics = this.variableDiagnostics;
+    this._acceptVariableChange(() => {
+      this._adapterLayers.delete(source);
+    });
+    if (!variableDiagnosticsEqual(prevDiagnostics, this.variableDiagnostics)) {
+      this._scheduleVariableFlush();
+    }
+  }
+
+  /** Adapter layers in registration order, for resolve calls. */
+  private _adapterValues(): VariableValues[] {
+    return [...this._adapterLayers.values()].map((layer) => layer.values);
+  }
+
+  /** Effective supplied values across adapter/host/update layers (defaults excluded: they are template-constant). */
+  private _suppliedVariables(): VariableValues {
+    return layeredVariables(this._adapterValues(), this._hostVariables, this._variableUpdates);
+  }
+
+  /** Notify adapters that declarations changed (new template or direct deck), so they can re-coerce. */
+  private _notifyDeclarationsChange(): void {
+    for (const layer of [...this._adapterLayers.values()]) {
+      try {
+        layer.onDeclarationsChange?.();
+      } catch {
+        // An adapter callback must never break deck loading.
+      }
+    }
   }
 
   /**
@@ -414,12 +692,46 @@ export class WalkdownDeckElement extends HTMLElement {
     return this._facts === null ? [] : this._facts.screens;
   }
 
-  /** Load a parsed deck, optionally with the URL it came from (for stylesheet resolution). */
+  /** Load a parsed deck, optionally with the URL it came from (for stylesheet resolution). A directly-loaded deck has no template: host variables are kept for the next Markdown load, but cannot re-resolve this deck. */
   loadDeck(deck: Deck | null, deckUrl?: string): void {
+    this._template = null;
+    this._variableDependencies = [];
+    this._resolveDiagnostics = [];
+    this._identity = null;
+    this._lastGoodFragments = {};
+    this._loadDeck(deck, deckUrl);
+    this._notifyDeclarationsChange();
+    this._reportDiagnosticsIfChanged();
+  }
+
+  /** Compile Markdown as a deck template against current host values and load it as a new presentation (§12.8: setting markdown/src keeps host values). */
+  private _loadMarkdown(text: string, deckUrl: string | undefined): void {
+    this._template = parseDeckTemplate(text);
+    const resolved = resolveDeck(this._template, this._hostVariables, {
+      adapterValues: this._adapterValues(),
+      updates: this._variableUpdates,
+    });
+    this._variableDependencies = resolved.dependencies;
+    this._resolveDiagnostics = resolved.diagnostics;
+    this._identity = resolved.identity;
+    this._lastGoodFragments = resolved.fragments;
+    this._loadDeck(resolved.deck, deckUrl);
+    this._notifyDeclarationsChange();
+    this._reportDiagnosticsIfChanged();
+  }
+
+  private _loadDeck(deck: Deck | null, deckUrl?: string): void {
     this._deck = deck;
     this._facts = deck === null ? null : new DeckFacts(deck);
     this._deckUrl = deckUrl;
     this._stylesLoaded = false;
+    // A new deck is a new presentation: last-good sheets from
+    // the previous deck must not leak into it (§12.9). The URL
+    // cache survives, so re-applying known sheets is instant.
+    this._stylesheetManager.reset();
+    this._stylesheetDiagnostics = [];
+    this._appliedStylesKey = null;
+    this.externalStyleEl.textContent = '';
     // Nav-bar mode comes from the deck (§6.5, issue #169):
     // a new deck is a new presentation, so its mode applies
     // at once, including the starting idle state below.
@@ -452,6 +764,261 @@ export class WalkdownDeckElement extends HTMLElement {
     this._applyInitialIdleState();
   }
 
+  // --- Deck variables engine (§12.8) -----------------------------------
+  //
+  // A variables update is never a fresh loadDeck: the template
+  // re-resolves and the resolved deck is applied over the live
+  // presentation, preserving screen/step, zoom, focus, hash,
+  // timer origin, blank, pause, and pending jump. Rapid updates
+  // coalesce into one microtask flush; no-op changes are
+  // skipped; a change touching no depended-on path does not
+  // re-resolve at all.
+
+  /** Record an input diagnostic (bad attribute JSON, bad path, bad values shape) and report it. */
+  private _reportInputDiagnostic(diagnostic: VariableDiagnostic): void {
+    this._inputDiagnostics = dedupeVariableDiagnostics([...this._inputDiagnostics, diagnostic]);
+    this._scheduleVariableFlush();
+  }
+
+  /** Apply a host-layer mutation, diff the combined snapshot, and schedule one coalesced flush. */
+  private _acceptVariableChange(mutate: () => void): void {
+    const prev = this._suppliedVariables();
+    mutate();
+    const next = this._suppliedVariables();
+    const changed = diffVariablePaths(prev, next);
+    if (changed.length === 0) return; // no-op: no event, no re-resolve
+    for (const path of changed) this._pendingChangedPaths.add(path);
+    this._scheduleVariableFlush();
+  }
+
+  private _scheduleVariableFlush(): void {
+    if (this._variableFlushScheduled) return;
+    this._variableFlushScheduled = true;
+    queueMicrotask(() => {
+      this._variableFlushScheduled = false;
+      this._flushVariables();
+    });
+  }
+
+  private _flushVariables(): void {
+    const changedPaths = [...this._pendingChangedPaths];
+    this._pendingChangedPaths.clear();
+    const clearFragments = this._clearFragmentsOnNextResolve;
+    this._clearFragmentsOnNextResolve = false;
+    if (changedPaths.length > 0 && this._template !== null && this._deck !== null) {
+      const dependencies = [...new Set([...this._template.dependencies, ...this._variableDependencies])];
+      if (pathsIntersectDependencies(changedPaths, dependencies)) {
+        const resolved = resolveDeck(this._template, this._hostVariables, {
+          adapterValues: this._adapterValues(),
+          updates: this._variableUpdates,
+          lastGoodFragments: clearFragments ? {} : this._lastGoodFragments,
+        });
+        this._variableDependencies = resolved.dependencies;
+        this._resolveDiagnostics = resolved.diagnostics;
+        this._applyResolvedDeck(resolved);
+      } else {
+        // Dependency-aware skip: the deck cannot change, but
+        // invalid host values still diagnose (§12.6).
+        this._resolveDiagnostics = validateDeckVariableValue(this._suppliedVariables());
+      }
+    }
+    if (changedPaths.length > 0) {
+      // Changed paths only — never raw values (§12.11), so a
+      // secret-looking value cannot leak through the event.
+      this.dispatchEvent(
+        new CustomEvent('variables-change', {
+          detail: { changedPaths },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    }
+    this._reportDiagnosticsIfChanged();
+  }
+
+  /** Emit `variables-diagnostics` when the diagnostic list actually changed. */
+  private _reportDiagnosticsIfChanged(): void {
+    const diagnostics = this.variableDiagnostics;
+    if (variableDiagnosticsEqual(diagnostics, this._reportedDiagnostics)) return;
+    this._reportedDiagnostics = diagnostics;
+    this.dispatchEvent(
+      new CustomEvent('variables-diagnostics', {
+        detail: { diagnostics },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  /**
+   * Apply a freshly resolved deck over the live presentation
+   * (§12.8): place is preserved by structural identity, with
+   * nearest-previous-surviving fallback when the current
+   * screen/panel is removed; zoom, blank, pause latch, pending
+   * jump, presentation timer origin, and overlay open states
+   * are untouched fields, so they survive by construction.
+   * Focus follows identity too. The hash is rewritten (replace,
+   * never navigation) only when identity mapping moved the
+   * numeric position.
+   */
+  private _applyResolvedDeck(resolved: ResolvedDeck): void {
+    const prevState = this._state;
+    const prevScreen = this._facts?.screen(prevState.screenIndex);
+    const prevIdentity = this._identity;
+    const active = this.shadow.activeElement;
+    const navItems = Array.from(this.navMenuEl.querySelectorAll('.wd-nav-menu-item')) as HTMLElement[];
+    const navFocusIndex = active instanceof HTMLElement ? navItems.indexOf(active) : -1;
+    const navFocusSection =
+      navFocusIndex >= 0 ? navItems[navFocusIndex]?.dataset.section : undefined;
+    const overviewTiles = Array.from(
+      this.overviewEl.querySelectorAll('.wd-overview-tile'),
+    ) as HTMLElement[];
+    const overviewFocusIndex = active instanceof HTMLElement ? overviewTiles.indexOf(active) : -1;
+    const savedPanelFocus = this._savePanelsFocus();
+
+    const prevScreens = prevIdentity?.sections.flatMap((section) => section.screens) ?? [];
+    const nextScreens = resolved.identity.sections.flatMap((section) => section.screens);
+    const prevScreenIdentity = prevScreens[prevState.screenIndex];
+    const nextIndexById = new Map(nextScreens.map((screen, i) => [screen.id, i]));
+
+    // Place by identity (§12.8): the current screen keeps the
+    // presenter even when structure inserted before it shifts
+    // its index; a removed current screen falls back to the
+    // nearest previous surviving screen, then clamps.
+    let nextScreenIndex: number | undefined;
+    let sameScreen = false;
+    if (prevScreenIdentity !== undefined) {
+      nextScreenIndex = nextIndexById.get(prevScreenIdentity.id);
+      sameScreen = nextScreenIndex !== undefined;
+      if (nextScreenIndex === undefined) {
+        for (let i = prevState.screenIndex - 1; i >= 0; i--) {
+          const candidate = prevScreens[i];
+          if (candidate === undefined) continue;
+          nextScreenIndex = nextIndexById.get(candidate.id);
+          if (nextScreenIndex !== undefined) break;
+        }
+      }
+    }
+    const clamped = clampState(resolved.deck, prevState);
+    const screenIndex = nextScreenIndex ?? clamped.screenIndex;
+    const nextFacts = new DeckFacts(resolved.deck);
+    const nextScreenModel = nextFacts.screen(screenIndex);
+    let stepIndex = Math.min(prevState.stepIndex, Math.max(0, (nextScreenModel?.reveal.sequence.length ?? 1) - 1));
+    if (sameScreen && prevScreen !== undefined && nextScreenModel !== undefined && prevScreenIdentity !== undefined) {
+      if (nextScreenModel.reveal.mode === 'all') {
+        stepIndex = 0;
+      } else {
+        // Step by current-panel identity: the most recently
+        // revealed panel keeps its place; if it was removed,
+        // the nearest previous surviving revealed panel does.
+        const nextPanelIds = nextScreens[screenIndex]?.panels ?? [];
+        const prevVisible = visiblePanelIndexes(prevScreen, prevState.stepIndex);
+        stepIndex = 0;
+        for (let i = prevVisible.length - 1; i >= 0; i--) {
+          const panelId = prevScreenIdentity.panels[prevVisible[i] ?? -1];
+          if (panelId === undefined) continue;
+          const panelIndex = nextPanelIds.indexOf(panelId);
+          if (panelIndex === -1) continue;
+          const sequenceIndex = nextScreenModel.reveal.sequence.indexOf(panelIndex);
+          if (sequenceIndex !== -1) {
+            stepIndex = sequenceIndex;
+            break;
+          }
+        }
+      }
+    }
+
+    this._cancelStackAnimation();
+    this._deck = resolved.deck;
+    this._facts = nextFacts;
+    this._identity = resolved.identity;
+    this._lastGoodFragments = resolved.fragments;
+    this._controlsAlways = resolved.deck.controls === 'always';
+    this._state = { screenIndex, stepIndex, zoom: prevState.zoom };
+    const moved =
+      this._state.screenIndex !== prevState.screenIndex || this._state.stepIndex !== prevState.stepIndex;
+    if (moved) {
+      try {
+        history.replaceState(null, '', hashFor(this._state));
+      } catch {
+        // Non-browser or restricted context: the walk still works.
+      }
+    }
+    this._applyThemeVars();
+    this._applyDeckStyles();
+    this._render({ animate: false, prev: prevState, sameScreen });
+    if (this._facts.screens.length > 0) this._syncDeckBackground();
+
+    // Focus by identity: panel focus follows its panel (or the
+    // nearest previous surviving panel on the same screen),
+    // nav focus follows its Section, overview focus follows
+    // its screen — insertions before the focused item must not
+    // shift focus onto a different item.
+    if (savedPanelFocus !== null && sameScreen && prevScreenIdentity !== undefined) {
+      const nextPanelIds = nextScreens[screenIndex]?.panels ?? [];
+      let targetPanel = -1;
+      const focusedId = prevScreenIdentity.panels[savedPanelFocus.panelIndex];
+      if (focusedId !== undefined) targetPanel = nextPanelIds.indexOf(focusedId);
+      if (targetPanel === -1) {
+        for (let i = savedPanelFocus.panelIndex - 1; i >= 0; i--) {
+          const candidate = prevScreenIdentity.panels[i];
+          if (candidate === undefined) continue;
+          targetPanel = nextPanelIds.indexOf(candidate);
+          if (targetPanel !== -1) break;
+        }
+      }
+      if (targetPanel !== -1) {
+        this._restorePanelsFocus({ panelIndex: targetPanel, focusableIndex: savedPanelFocus.focusableIndex });
+      } else {
+        this.screenEl.focus();
+      }
+    } else if (overviewFocusIndex >= 0 && this._overview.isOpen) {
+      const focusedScreen = prevScreens[overviewFocusIndex];
+      let target = focusedScreen === undefined ? undefined : nextIndexById.get(focusedScreen.id);
+      if (target === undefined) {
+        for (let i = overviewFocusIndex - 1; i >= 0; i--) {
+          const candidate = prevScreens[i];
+          if (candidate === undefined) continue;
+          target = nextIndexById.get(candidate.id);
+          if (target !== undefined) break;
+        }
+      }
+      this._overview.selectScreen(target ?? this._state.screenIndex);
+    } else if (navFocusIndex >= 0 && this._navMenu.isOpen) {
+      const items = Array.from(this.navMenuEl.querySelectorAll('.wd-nav-menu-item')) as HTMLElement[];
+      let target: HTMLElement | undefined;
+      if (navFocusSection !== undefined && prevIdentity !== null) {
+        const sectionId = prevIdentity.sections[Number(navFocusSection)]?.id;
+        const nextSectionIndex =
+          sectionId === undefined
+            ? -1
+            : resolved.identity.sections.findIndex((section) => section.id === sectionId);
+        if (nextSectionIndex !== -1) {
+          target = items.find((item) => item.dataset.section === String(nextSectionIndex));
+        }
+      }
+      if (target === undefined && navFocusIndex === navItems.length - 1) {
+        target = items[items.length - 1];
+      }
+      (target ?? items[navFocusIndex] ?? items[0])?.focus();
+    } else if (
+      active instanceof HTMLElement &&
+      active.isConnected &&
+      this.shadow.activeElement === null
+    ) {
+      active.focus();
+    }
+    this._applyDocumentTitle();
+    this._applyLayout();
+    this._updateScrollCue();
+    // Auto-advance: a metric update must not restart the
+    // countdown. Re-arm only when the position was clamped or
+    // the current screen's configured delay itself changed;
+    // the latched pause is honoured by _armAutoAdvance.
+    const nextScreen = this._facts.screen(this._state.screenIndex);
+    if (moved || prevScreen?.autoAdvanceMs !== nextScreen?.autoAdvanceMs) this._armAutoAdvance();
+    if (moved) this._broadcastState();
+  }
   /**
    * Override the measured container size (CSS px). Normally the
    * element measures itself; this exists for tests and embedded
@@ -1007,6 +1574,43 @@ export class WalkdownDeckElement extends HTMLElement {
       // does not wait for the next navigation.
       this._applyDocumentTitle();
     }
+    if (name === 'variables') {
+      // Declarative JSON form (§12.8): the property is preferred
+      // for large or sensitive values. Invalid JSON diagnoses
+      // and keeps the last good values — never blanks the deck.
+      // Removing the attribute clears the host initial layer.
+      if (value === null) {
+        this._acceptVariableChange(() => {
+          this._hostVariables = {};
+        });
+        return;
+      }
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(value) as unknown;
+      } catch {
+        this._reportInputDiagnostic({
+          code: 'invalid-variables-attribute',
+          severity: 'error',
+          message: 'The variables attribute is not valid JSON; last good values kept.',
+        });
+        return;
+      }
+      if (!isVariableRecord(parsed)) {
+        this._reportInputDiagnostic({
+          code: 'invalid-variables-attribute',
+          severity: 'error',
+          message: 'The variables attribute must be a JSON object; last good values kept.',
+        });
+        return;
+      }
+      this._inputDiagnostics = this._inputDiagnostics.filter(
+        (d) => d.code !== 'invalid-variables-attribute',
+      );
+      this._acceptVariableChange(() => {
+        this._hostVariables = cloneVariables(parsed);
+      });
+    }
   }
 
   connectedCallback(): void {
@@ -1116,6 +1720,16 @@ export class WalkdownDeckElement extends HTMLElement {
     // A disconnected element must not advance anything (§6.8):
     // the timers die with the connection.
     this._clearAutoAdvanceTimers();
+    // Adapters stop their timers/fetches with the connection
+    // (§12.11): last-good adapter values stay layered, so a
+    // reconnect shows the same deck until the host restarts them.
+    for (const layer of [...this._adapterLayers.values()]) {
+      try {
+        layer.onDisconnect?.();
+      } catch {
+        // An adapter callback must never break disconnect.
+      }
+    }
     // Leaving the page leaves the presenter channel (§6.7):
     // the presenter window keeps its last state but stops
     // syncing — the window itself is the user's to close.
@@ -1150,7 +1764,7 @@ export class WalkdownDeckElement extends HTMLElement {
     }
     this._markdownText = await res.text();
     this._srcLoading = null;
-    this.loadDeck(parseDeck(this._markdownText), absolute);
+    this._loadMarkdown(this._markdownText, absolute);
   }
 
   private _showEmpty(message: string): void {
@@ -1161,24 +1775,54 @@ export class WalkdownDeckElement extends HTMLElement {
     this._render({ animate: false });
   }
 
-  /** Apply the deck's stylesheets (external, then inline) into the Shadow DOM, in cascade order (§11.2). */
-  private async _applyDeckStyles(): Promise<void> {
-    this.externalStyleEl.textContent = '';
-    this.inlineStyleEl.textContent = '';
-    if (this._deck === null) return;
-    const deck = this._deck;
-    if (deck.styles !== '') {
-      this.inlineStyleEl.textContent = sanitizeCss(deck.styles, { deckClasses: deckClassesOf(deck) });
-    }
-    if (deck.stylesheets.length === 0) {
-      this._stylesLoaded = true;
+  /**
+   * Apply the deck's stylesheets (external, then inline) into
+   * the Shadow DOM, in cascade order (§11.2). External sheets
+   * go through the manager (§12.9, issue #307): cached
+   * add/remove/reorder swaps apply synchronously, fetches swap
+   * atomically when ready, and a failed live swap keeps the
+   * last good sheets — the previous CSS is never cleared
+   * first, so presenting never flashes unstyled. Unchanged
+   * styles are not reloaded: a variables update that leaves
+   * the CSS, stylesheet list, and deck classes alone must not
+   * refetch or re-sanitise sheets.
+   */
+  private _applyDeckStyles(): void {
+    if (this._deck === null) {
+      this._appliedStylesKey = null;
+      this._stylesheetManager.reset();
+      this._stylesheetDiagnostics = [];
+      this.externalStyleEl.textContent = '';
+      this.inlineStyleEl.textContent = '';
       return;
     }
-    // Render first with the default theme; stylesheets apply as they arrive (§11.4).
-    const loaded = await loadStylesheets(deck.stylesheets, this._deckUrl);
-    if (this._deck !== deck) return; // a newer deck loaded meanwhile
-    this.externalStyleEl.textContent = loaded.map((s) => s.css).join('\n');
-    this._stylesLoaded = true;
+    const deck = this._deck;
+    const deckClasses = deckClassesOf(deck);
+    const key = JSON.stringify([this._deckUrl ?? '', deck.styles, deck.stylesheets, deckClasses]);
+    if (key === this._appliedStylesKey) return;
+    this._appliedStylesKey = key;
+    this.inlineStyleEl.textContent =
+      deck.styles === '' ? '' : sanitizeCss(deck.styles, { deckClasses });
+    const applyResult = (result: StylesheetUpdateResult): void => {
+      if (key !== this._appliedStylesKey) return; // superseded styles meanwhile
+      this.externalStyleEl.textContent = result.css;
+      this._stylesLoaded = true;
+      this._stylesheetDiagnostics = result.diagnostics;
+      this._reportDiagnosticsIfChanged();
+      this._applyLayout();
+    };
+    const cached = this._stylesheetManager.tryApplyCached(deck.stylesheets, this._deckUrl, deckClasses);
+    if (cached !== null) {
+      applyResult(cached);
+      return;
+    }
+    // Render first with the current styling; sheets swap in
+    // atomically as they arrive (§11.4, §12.9).
+    void this._stylesheetManager
+      .update(deck.stylesheets, this._deckUrl, deckClasses)
+      .then((result) => {
+        if (result !== null) applyResult(result);
+      });
   }
 
   // --- Rendering --------------------------------------------------------
@@ -1380,7 +2024,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this._restorePanelsFocus(saved);
   }
 
-  private _render(opts: { animate: boolean; jump?: boolean; prev?: WalkState }): void {
+  private _render(opts: { animate: boolean; jump?: boolean; prev?: WalkState; sameScreen?: boolean }): void {
     const deck = this._deck;
     const empty = deck === null || isEmptyDeck(deck) || this.screens.length === 0;
     this.emptyEl.hidden = !empty;
@@ -1411,7 +2055,9 @@ export class WalkdownDeckElement extends HTMLElement {
     const screen = facts.screen(this._state.screenIndex);
     if (screen === undefined) return;
     const prev = opts.prev;
-    const screenChanged = prev !== undefined && prev.screenIndex !== this._state.screenIndex;
+    const screenChanged =
+      prev !== undefined &&
+      (opts.sameScreen !== undefined ? !opts.sameScreen : prev.screenIndex !== this._state.screenIndex);
     const prevVisible = prev !== undefined && !screenChanged ? visiblePanelIndexes(screen, prev.stepIndex) : [];
     // The current panel (§5) is the most recently revealed one:
     // the last visible panel in reveal order. It is a pure

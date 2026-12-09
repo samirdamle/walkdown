@@ -1,6 +1,5 @@
 ---
-title: PENDING deck variables embedded Markdown
-x-fixture-status: pending-deck-variables
+title: Deck variables embedded Markdown
 variables:
   customer:
     type: object

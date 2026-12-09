@@ -50,17 +50,45 @@ el.markdown = await (await fetch('deck.md')).text();
 - `src/styles.ts` — the default theme (§11.2, layer 1):
   consumes the `--wd-*` custom properties on `.wd-deck`,
   settled palette from `policies/design-tokens.json`.
+- `src/adapters.ts` — deck-variable adapters (§12.11, issue
+  #309), imported from `@walkdown/renderer/adapters`:
+  `urlQueryAdapter` and `jsonPollingAdapter` coerce values using
+  declarations and push them through the element's adapter seam
+  (precedence: defaults < adapters < host < explicit updates).
+  Hosts supply URLs/headers/auth; failures keep last-good values
+  with diagnostics, and diagnostics/events never carry raw
+  values or auth headers.
+- `src/editor.ts` — shared editor surface (§12.11–§12.12, issue
+  #311), imported from `@walkdown/renderer/editor`: the opt-in
+  `<walkdown-variables-panel>` generated from declarations
+  (bind via the `deck` property or `for="<deck-id>"`; edits
+  preserve presenter place, invalid input diagnoses inline),
+  named preview/sample data sets layered below live values,
+  pure `placeholderCompletions()` for editors,
+  `wireVariableConnectors()` for URL/JSON/local-file/form
+  sources, and an offline last-good snapshot
+  (`saveOfflineVariablesSnapshot` /
+  `restoreOfflineVariablesSnapshot`, injectable storage,
+  secrets excluded, stale state explicit). This is the shared
+  web layer desktop/mobile shells consume — no app shell, and
+  presenting never carries it unless the host adds the panel.
+- Resolved snapshot export lives in core
+  (`exportDeckSnapshot` in `@walkdown/core`, spec §12.12):
+  static HTML plus a secret-free manifest, strict failure
+  opt-in. The renderer presents resolved decks; it does not
+  export them.
 
 ## Themes
 
 The deck's frontmatter `theme:` (`light` | `dark` | `ocean` |
 `rose` | `terracotta`, default `light`) drives the palette; a
-`theme` attribute on the element overrides it. `light` and
-`dark` are settled; `ocean`, `rose` and `terracotta` are
-PROPOSAL (issues #164, #223, #226) — ocean and terracotta are
-dark schemes, rose is a light scheme. Terracotta renders body
-and title in the monospace stack, and rose's panel borders are
-2px (issue #226). The theme layer
+`theme` attribute on the element overrides it. All five themes
+are settled — ocean and terracotta are dark schemes, rose is a
+light scheme. Terracotta renders body and title in the
+monospace stack, and rose's panel borders are 2px. A screen
+can pin a built-in theme with `class: wd-theme--ocean` (and
+the other `wd-theme--*` classes) whatever the central theme
+is; see `docs/custom-themes.md`. The theme layer
 declares `color-scheme` from the theme's scheme, not its name
 — `light` for the light-scheme themes, `dark` for dark.
 There is no automatic `prefers-color-scheme` switching in v0.1
@@ -90,3 +118,5 @@ and `test/loader.test.ts` cover the stylesheet rules.
 - Progress indicator form: a thin bar + step count (§6.5 —
   the spec leaves dots vs. bar to the renderer; the bar was
   chosen, dots can replace it without touching the model).
+  The pill shows the screen count (`23 / 26`); the progress
+  bar counts steps by width.

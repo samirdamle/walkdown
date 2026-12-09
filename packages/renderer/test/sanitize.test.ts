@@ -117,6 +117,44 @@ describe('sanitizeCss', () => {
   it('returns empty string for unparseable input instead of throwing', () => {
     expect(() => sanitizeCss('.a { color: red;')).not.toThrow();
   });
+
+  it('hiding declarations cannot hide behind !important, comments, or escapes', () => {
+    expect(sanitizeCss('.wd-panel { display: none !important; }').trim()).toBe('');
+    expect(sanitizeCss('.wd-panel { display: /*x*/ none; }').trim()).toBe('');
+    expect(sanitizeCss('.wd-panel { display: n\\6f ne; }').trim()).toBe('');
+    expect(sanitizeCss('.wd-screen { opacity: 0% !important; }').trim()).toBe('');
+    expect(sanitizeCss('.wd-panel { animation: x 1s forwards !important; }').trim()).toBe('');
+  });
+
+  it('broad selectors that can match screens/panels cannot hide them', () => {
+    for (const selector of ['*', 'div', 'h1', ':host', '[data-panel]', '[role="region"]', '.wd-deck', 'div:first-child']) {
+      expect(sanitizeCss(`${selector} { display: none; }`).trim(), selector).toBe('');
+    }
+    // Qualified author elements and decorative descendants stay allowed.
+    expect(sanitizeCss('div.note { display: none; }')).toContain('display: none');
+    expect(sanitizeCss('.wd-panel .note { display: none; }')).toContain('display: none');
+  });
+
+  it('drops script-bearing values and newer hiding properties', () => {
+    expect(sanitizeCss('.a { width: expression(alert(1)); color: red; }')).not.toContain('expression');
+    expect(sanitizeCss('.a { background: javascript:alert(1); color: red; }')).not.toContain('javascript:');
+    expect(sanitizeCss('.wd-panel { content-visibility: hidden; }').trim()).toBe('');
+    expect(sanitizeCss('.wd-panel { transform: scale(0); }').trim()).toBe('');
+    expect(sanitizeCss('.wd-panel { max-height: 0; }').trim()).toBe('');
+  });
+
+  it('warn:false silences console warnings and onDrop counts drops', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let drops = 0;
+    const out = sanitizeCss('.wd-panel { display: none; } @import "x.css"; .a { color: red; }', {
+      warn: false,
+      onDrop: () => drops++,
+    });
+    expect(out).toContain('.a { color: red; }');
+    expect(drops).toBe(2);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
 });
 
 describe('deckClassesOf', () => {

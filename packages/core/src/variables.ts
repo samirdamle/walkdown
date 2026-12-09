@@ -530,13 +530,36 @@ export function validateDeckVariableValue(value: unknown, path = ''): VariableDi
   return diagnostics;
 }
 
-function cloneValue(value: DeckVariableValue): DeckVariableValue {
-  if (Array.isArray(value)) return value.map(cloneValue);
-  if (isPlainObject(value)) {
-    const out: Record<string, DeckVariableValue> = {};
-    for (const [key, child] of Object.entries(value)) {
-      if (!REJECTED_SEGMENTS.has(key)) out[key] = cloneValue(child as DeckVariableValue);
+function cloneValue(
+  value: DeckVariableValue,
+  stack: WeakSet<object> = new WeakSet(),
+): DeckVariableValue {
+  // Cycle- and getter-safe: hostile host trees are diagnosed by
+  // validateDeckVariableValue, and cloning must neither recurse
+  // forever nor invoke a getter (spec §12.6). A cycle clones to
+  // an empty container rather than a cyclic result.
+  if (Array.isArray(value)) {
+    if (stack.has(value)) return [];
+    const out: DeckVariableValue[] = [];
+    stack.add(value);
+    for (let i = 0; i < value.length; i++) {
+      const desc = Object.getOwnPropertyDescriptor(value, String(i));
+      out.push(desc !== undefined && 'value' in desc ? cloneValue(desc.value as DeckVariableValue, stack) : null);
     }
+    stack.delete(value);
+    return out;
+  }
+  if (isPlainObject(value)) {
+    if (stack.has(value)) return {};
+    const out: Record<string, DeckVariableValue> = {};
+    stack.add(value);
+    for (const key of Object.keys(value)) {
+      if (REJECTED_SEGMENTS.has(key)) continue;
+      const desc = Object.getOwnPropertyDescriptor(value, key);
+      if (desc === undefined || !('value' in desc)) continue;
+      out[key] = cloneValue(desc.value as DeckVariableValue, stack);
+    }
+    stack.delete(value);
     return out;
   }
   return value;
@@ -547,8 +570,11 @@ function mergeInto(
   source: Record<string, DeckVariableValue>,
   diagnostics: VariableDiagnostic[],
   prefix: string,
+  stack: WeakSet<object> = new WeakSet(),
 ): void {
-  for (const [key, value] of Object.entries(source)) {
+  if (stack.has(source)) return;
+  stack.add(source);
+  for (const key of Object.keys(source)) {
     const path = prefix ? `${prefix}.${key}` : key;
     if (REJECTED_SEGMENTS.has(key)) {
       diagnostics.push(
@@ -556,13 +582,28 @@ function mergeInto(
       );
       continue;
     }
+    const desc = Object.getOwnPropertyDescriptor(source, key);
+    if (desc === undefined || !('value' in desc)) {
+      diagnostics.push(
+        diagnostic('getter-not-allowed', 'error', 'Variable getters are never invoked.', { path }),
+      );
+      continue;
+    }
+    const value = desc.value as DeckVariableValue;
     const existing = target[key];
     if (isPlainObject(existing) && isPlainObject(value)) {
-      mergeInto(existing as Record<string, DeckVariableValue>, value as Record<string, DeckVariableValue>, diagnostics, path);
+      mergeInto(
+        existing as Record<string, DeckVariableValue>,
+        value as Record<string, DeckVariableValue>,
+        diagnostics,
+        path,
+        stack,
+      );
     } else {
       target[key] = cloneValue(value);
     }
   }
+  stack.delete(source);
 }
 
 /**
@@ -1116,9 +1157,12 @@ interface FrontmatterRegion {
 }
 
 function frontmatterRegion(lines: SourceLine[]): FrontmatterRegion | undefined {
-  if ((lines[0]?.text.trim() ?? '') !== '---') return undefined;
+  // Delimiters sit at column 0: an indented --- inside a
+  // declaration block scalar is Markdown fragment content
+  // (embedded-markdown fixture), not the frontmatter close.
+  if (!/^---[ \t]*$/.test(lines[0]?.text ?? '')) return undefined;
   for (let i = 1; i < lines.length; i++) {
-    if ((lines[i]?.text.trim() ?? '') === '---') {
+    if (/^---[ \t]*$/.test(lines[i]?.text ?? '')) {
       return {
         start: lines[0]?.start ?? 0,
         end: lines[i]?.end ?? 0,

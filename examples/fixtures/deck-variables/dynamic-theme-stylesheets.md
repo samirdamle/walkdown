@@ -1,6 +1,5 @@
 ---
-title: PENDING deck variables dynamic theme and stylesheets
-x-fixture-status: pending-deck-variables
+title: Deck variables dynamic theme and stylesheets
 theme: "{{brand.theme}}"
 stylesheets: "{{brand.stylesheets}}"
 variables:

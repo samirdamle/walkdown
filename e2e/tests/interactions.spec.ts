@@ -638,3 +638,246 @@ test.describe('pinned theme screens (issue #316)', () => {
     });
   }
 });
+
+test.describe('deck variables live updates (issue #306)', () => {
+  const TEMPLATE = `---
+theme: "{{brand.theme}}"
+variables:
+  revenue:
+    type: number
+    default: 10
+---
+# {{customer.name}}
+- Revenue {{revenue}}
+- [Open]({{customer.url}})
+---
+<!-- reveal: step; class: {{brand.class}} -->
+# Metrics
+- Revenue is {{revenue}}
+- Owner {{customer.name}}
+---
+<!-- reveal: step; class: wd-theme--terracotta -->
+# Pinned
+- Pinned {{revenue}}
+\`\`\`css
+.wd-screen.accent { --wd-color-accent: {{brand.accent}}; }
+.wd-panel a { color: var(--wd-color-accent); }
+\`\`\`
+`;
+
+  async function loadTemplate(page: import('@playwright/test').Page): Promise<void> {
+    await gotoDeck(page);
+    await page.evaluate((markdown) => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        variables: Record<string, unknown>;
+        markdown: string;
+      };
+      el.variables = {
+        customer: { name: 'Acme', url: 'https://example.com/acme' },
+        brand: { theme: 'ocean', class: 'accent', accent: '#005a7a' },
+      };
+      el.markdown = markdown;
+    }, TEMPLATE);
+    await expect(pill(page)).toHaveText('1 / 3');
+    await expect(title(page)).toHaveText('Acme');
+  }
+
+  test('metric update while presenting preserves position, hash, focus, and keyboard navigation', async ({
+    page,
+  }) => {
+    await loadTemplate(page);
+    await page.evaluate(() => {
+      window.location.hash = '#/2/2';
+    });
+    await expect(title(page)).toHaveText('Metrics');
+    await expect(deck(page).locator('.wd-panels')).toContainText('Revenue is 10');
+    const before = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        state: unknown;
+        shadowRoot: ShadowRoot;
+      };
+      (el.shadowRoot.querySelector('.wd-screen') as HTMLElement).focus();
+      return { state: el.state, hash: window.location.hash };
+    });
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        setVariable(path: string, value: unknown): void;
+      };
+      el.setVariable('revenue', 42);
+    });
+    await expect(deck(page).locator('.wd-panels')).toContainText('Revenue is 42');
+    const after = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        state: unknown;
+        shadowRoot: ShadowRoot;
+      };
+      return {
+        state: el.state,
+        hash: window.location.hash,
+        activeClass: (el.shadowRoot.activeElement as HTMLElement | null)?.className ?? '',
+      };
+    });
+    expect(after.state).toEqual(before.state);
+    expect(after.hash).toBe(before.hash);
+    expect(after.activeClass).toContain('wd-screen');
+    await page.keyboard.press('ArrowRight');
+    await expect(title(page)).toHaveText('Pinned');
+  });
+
+  test('theme, class, and CSS value updates re-render live; pinned screen stays pinned', async ({ page }) => {
+    await loadTemplate(page);
+    await page.evaluate(() => {
+      window.location.hash = '#/2/1';
+    });
+    await expect(title(page)).toHaveText('Metrics');
+    await expect(screen(page)).toHaveClass(/accent/);
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        updateVariables(values: Record<string, unknown>): void;
+      };
+      el.updateVariables({ brand: { theme: 'rose', class: 'highlight', accent: '#a62b4f' } });
+    });
+    await expect(screen(page)).toHaveClass(/highlight/);
+    await expect(screen(page)).not.toHaveClass(/accent/);
+    const theme = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as { theme: string };
+      return el.theme;
+    });
+    expect(theme).toBe('rose');
+    await page.evaluate(() => {
+      window.location.hash = '#/3/1';
+    });
+    await expect(title(page)).toHaveText('Pinned');
+    await expect(screen(page)).toHaveClass(/wd-theme--terracotta/);
+    const pinnedBg = await page.evaluate(() => {
+      const root = document.querySelector('walkdown-deck')?.shadowRoot as ShadowRoot;
+      return getComputedStyle(root.querySelector('.wd-screen') as Element).backgroundColor;
+    });
+    expect(pinnedBg).toBe('rgb(58, 36, 19)');
+  });
+
+  test('stylesheet swap while presenting is sanitised and preserves position, hash, focus, keyboard (issue #307)', async ({
+    page,
+  }) => {
+    await page.route('https://example.com/*.css', async (route) => {
+      const url = route.request().url();
+      const css = url.includes('hostile')
+        ? '.wd-panel { display: none; color: rgb(1, 2, 3); }'
+        : '.wd-panel { color: rgb(4, 5, 6); }';
+      await route.fulfill({ contentType: 'text/css', body: css });
+    });
+    await gotoDeck(page);
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        variables: Record<string, unknown>;
+        markdown: string;
+      };
+      el.variables = { brand: { sheets: ['https://example.com/brand.css'] } };
+      el.markdown = `---
+stylesheets: "{{brand.sheets}}"
+---
+# One
+- First
+---
+<!-- reveal: step -->
+# Two
+- Alpha
+- Beta
+`;
+    });
+    await expect(pill(page)).toHaveText('1 / 2');
+    await page.evaluate(() => {
+      window.location.hash = '#/2/1';
+      const root = document.querySelector('walkdown-deck')?.shadowRoot as ShadowRoot;
+      (root.querySelector('.wd-screen') as HTMLElement).focus();
+    });
+    await expect(title(page)).toHaveText('Two');
+    const panelColor = () =>
+      page.evaluate(() => {
+        const root = document.querySelector('walkdown-deck')?.shadowRoot as ShadowRoot;
+        const panel = root.querySelector('.wd-panel') as Element;
+        const style = getComputedStyle(panel);
+        return { color: style.color, display: style.display };
+      });
+    await expect.poll(async () => (await panelColor()).color).toBe('rgb(4, 5, 6)');
+    const hashBefore = await page.evaluate(() => window.location.hash);
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        setVariable(path: string, value: unknown): void;
+      };
+      el.setVariable('brand.sheets', ['https://example.com/hostile.css']);
+    });
+    // New sheet applies, but its hiding rule was sanitised away.
+    await expect.poll(async () => (await panelColor()).color).toBe('rgb(1, 2, 3)');
+    expect((await panelColor()).display).not.toBe('none');
+    await expect(title(page)).toHaveText('Two');
+    expect(await page.evaluate(() => window.location.hash)).toBe(hashBefore);
+    const activeClass = await page.evaluate(() => {
+      const root = document.querySelector('walkdown-deck')?.shadowRoot as ShadowRoot;
+      return (root.activeElement as HTMLElement | null)?.className ?? '';
+    });
+    expect(activeClass).toContain('wd-screen');
+    await page.keyboard.press('ArrowRight');
+    await expect(deck(page).locator('.wd-panels')).toContainText('Beta');
+  });
+
+  test('structural fragment insertion before/after current screen preserves place (issue #308)', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        variables: Record<string, unknown>;
+        markdown: string;
+        shadowRoot: ShadowRoot;
+      };
+      el.variables = { extra: '' };
+      el.markdown = '# One\n- a\n---\n\n{{{extra}}}\n\n---\n# Three\n- z\n';
+      (el.shadowRoot.querySelector('.wd-screen') as HTMLElement).focus();
+    });
+    await expect(title(page)).toHaveText('One');
+    await page.keyboard.press('ArrowRight');
+    await expect(title(page)).toHaveText('Three');
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/2/1');
+    // Insert a screen before the current one: place follows identity.
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        setVariable(path: string, value: unknown): void;
+      };
+      el.setVariable('extra', '# Two\n- inserted');
+    });
+    await expect(title(page)).toHaveText('Three');
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/3/1');
+    const activeClass = await page.evaluate(() => {
+      const root = document.querySelector('walkdown-deck')?.shadowRoot as ShadowRoot;
+      return (root.activeElement as HTMLElement | null)?.className ?? '';
+    });
+    expect(activeClass).toContain('wd-screen');
+    expect(activeClass).not.toContain('wd-screen-enter');
+    await page.keyboard.press('ArrowLeft');
+    await expect(title(page)).toHaveText('Two');
+    await page.keyboard.press('ArrowLeft');
+    await expect(title(page)).toHaveText('One');
+    // Insertion after the current screen does not move place.
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        setVariable(path: string, value: unknown): void;
+      };
+      el.setVariable('extra', '# Two\n- inserted\n---\n# Two B\n- more');
+    });
+    await expect(title(page)).toHaveText('One');
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/1/1');
+    await page.keyboard.press('ArrowRight');
+    await expect(title(page)).toHaveText('Two');
+    // Removing the current screen falls back to the previous surviving screen.
+    await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as {
+        setVariable(path: string, value: unknown): void;
+      };
+      el.setVariable('extra', '');
+    });
+    await expect(title(page)).toHaveText('One');
+    await page.keyboard.press('ArrowRight');
+    await expect(title(page)).toHaveText('Three');
+  });
+});
