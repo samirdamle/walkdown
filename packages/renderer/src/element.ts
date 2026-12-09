@@ -96,7 +96,8 @@ import type { PresenterMessage } from './presenter.js';
 import { panelsHtml } from './render.js';
 import { panelContentRect, prefersReducedMotion, scrollPanelIntoView } from './scroll.js';
 import { animateStackStep, isStackScreen, stackPanelsHtml } from './stack.js';
-import { loadStylesheets } from './loader.js';
+import { StylesheetManager } from './loader.js';
+import type { StylesheetDiagnostic, StylesheetUpdateResult } from './loader.js';
 import { deckClassesOf, sanitizeCss } from './sanitize.js';
 import { DEFAULT_CSS, themeVarsCss } from './styles.js';
 import {
@@ -292,6 +293,10 @@ export class WalkdownDeckElement extends HTMLElement {
   private _reportedDiagnostics: VariableDiagnostic[] = [];
   /** Signature of the styles last applied, so a variables update that leaves styles untouched does not reload sheets. */
   private _appliedStylesKey: string | null = null;
+  /** Dynamic stylesheet manager (§12.9, issue #307): diff/cache/abort/last-good. */
+  private _stylesheetManager = new StylesheetManager();
+  /** Stylesheet load/sanitisation diagnostics (never raw URLs or values). */
+  private _stylesheetDiagnostics: StylesheetDiagnostic[] = [];
 
   constructor() {
     super();
@@ -481,7 +486,11 @@ export class WalkdownDeckElement extends HTMLElement {
    * paths and contexts, never raw values (§12.7/§12.11).
    */
   get variableDiagnostics(): VariableDiagnostic[] {
-    return dedupeVariableDiagnostics([...this._inputDiagnostics, ...this._resolveDiagnostics]);
+    return dedupeVariableDiagnostics([
+      ...this._inputDiagnostics,
+      ...this._resolveDiagnostics,
+      ...this._stylesheetDiagnostics,
+    ]);
   }
 
   /** Set one variable path, creating intermediate containers (§12.8). Invalid paths diagnose, never throw. */
@@ -591,6 +600,13 @@ export class WalkdownDeckElement extends HTMLElement {
     this._facts = deck === null ? null : new DeckFacts(deck);
     this._deckUrl = deckUrl;
     this._stylesLoaded = false;
+    // A new deck is a new presentation: last-good sheets from
+    // the previous deck must not leak into it (§12.9). The URL
+    // cache survives, so re-applying known sheets is instant.
+    this._stylesheetManager.reset();
+    this._stylesheetDiagnostics = [];
+    this._appliedStylesKey = null;
+    this.externalStyleEl.textContent = '';
     // Nav-bar mode comes from the deck (§6.5, issue #169):
     // a new deck is a new presentation, so its mode applies
     // at once, including the starting idle state below.
@@ -738,7 +754,7 @@ export class WalkdownDeckElement extends HTMLElement {
       }
     }
     this._applyThemeVars();
-    void this._applyDeckStyles();
+    this._applyDeckStyles();
     this._render({ animate: false, prev: prevState });
     if (this._facts.screens.length > 0) this._syncDeckBackground();
     if (navFocusIndex >= 0 && this._navMenu.isOpen) {
@@ -1509,32 +1525,54 @@ export class WalkdownDeckElement extends HTMLElement {
     this._render({ animate: false });
   }
 
-  /** Apply the deck's stylesheets (external, then inline) into the Shadow DOM, in cascade order (§11.2). Unchanged styles are not reloaded: a variables update that leaves the CSS and stylesheet list alone must not refetch sheets (the diffing manager is #307; this is only a same-signature skip). */
-  private async _applyDeckStyles(): Promise<void> {
+  /**
+   * Apply the deck's stylesheets (external, then inline) into
+   * the Shadow DOM, in cascade order (§11.2). External sheets
+   * go through the manager (§12.9, issue #307): cached
+   * add/remove/reorder swaps apply synchronously, fetches swap
+   * atomically when ready, and a failed live swap keeps the
+   * last good sheets — the previous CSS is never cleared
+   * first, so presenting never flashes unstyled. Unchanged
+   * styles are not reloaded: a variables update that leaves
+   * the CSS, stylesheet list, and deck classes alone must not
+   * refetch or re-sanitise sheets.
+   */
+  private _applyDeckStyles(): void {
     if (this._deck === null) {
       this._appliedStylesKey = null;
+      this._stylesheetManager.reset();
+      this._stylesheetDiagnostics = [];
       this.externalStyleEl.textContent = '';
       this.inlineStyleEl.textContent = '';
       return;
     }
     const deck = this._deck;
-    const key = JSON.stringify([this._deckUrl ?? '', deck.styles, deck.stylesheets]);
+    const deckClasses = deckClassesOf(deck);
+    const key = JSON.stringify([this._deckUrl ?? '', deck.styles, deck.stylesheets, deckClasses]);
     if (key === this._appliedStylesKey) return;
     this._appliedStylesKey = key;
-    this.externalStyleEl.textContent = '';
-    this.inlineStyleEl.textContent = '';
-    if (deck.styles !== '') {
-      this.inlineStyleEl.textContent = sanitizeCss(deck.styles, { deckClasses: deckClassesOf(deck) });
-    }
-    if (deck.stylesheets.length === 0) {
+    this.inlineStyleEl.textContent =
+      deck.styles === '' ? '' : sanitizeCss(deck.styles, { deckClasses });
+    const applyResult = (result: StylesheetUpdateResult): void => {
+      if (key !== this._appliedStylesKey) return; // superseded styles meanwhile
+      this.externalStyleEl.textContent = result.css;
       this._stylesLoaded = true;
+      this._stylesheetDiagnostics = result.diagnostics;
+      this._reportDiagnosticsIfChanged();
+      this._applyLayout();
+    };
+    const cached = this._stylesheetManager.tryApplyCached(deck.stylesheets, this._deckUrl, deckClasses);
+    if (cached !== null) {
+      applyResult(cached);
       return;
     }
-    // Render first with the default theme; stylesheets apply as they arrive (§11.4).
-    const loaded = await loadStylesheets(deck.stylesheets, this._deckUrl);
-    if (key !== this._appliedStylesKey) return; // superseded styles meanwhile
-    this.externalStyleEl.textContent = loaded.map((s) => s.css).join('\n');
-    this._stylesLoaded = true;
+    // Render first with the current styling; sheets swap in
+    // atomically as they arrive (§11.4, §12.9).
+    void this._stylesheetManager
+      .update(deck.stylesheets, this._deckUrl, deckClasses)
+      .then((result) => {
+        if (result !== null) applyResult(result);
+      });
   }
 
   // --- Rendering --------------------------------------------------------

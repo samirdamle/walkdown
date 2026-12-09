@@ -412,7 +412,7 @@ describe('deck variables API (§12.8)', () => {
   });
 
   it('resolved stylesheet list applies through the existing loading path; unchanged styles do not refetch', async () => {
-    const fetchMock = vi.fn(async (url: string) => new Response(`/* ${url} */`, { status: 200 }));
+    const fetchMock = vi.fn(async (url: string) => new Response(`.x { --sheet: "${url}"; }`, { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     const el = createDeck(
       '---\nstylesheets: "{{brand.sheets}}"\n---\n# Styled {{revenue}}\n\n- One\n',

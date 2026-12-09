@@ -9,12 +9,12 @@ import { LayoutController } from '../src/layout.js';
 import { PresenterChannel } from '../src/presenter.js';
 import { DEFAULT_CSS } from '../src/styles.js';
 
-/** Read a repo fixture. Under the jsdom environment import.meta.url is not a file: URL, so fall back to cwd. */
+/** Read a repo fixture. Cwd first: Vite rewrites `new URL('*.css', import.meta.url)` to the importing file itself, which silently made THEME_CSS this test file's own source (exposed by #307 sanitisation). */
 function fixture(name: string): string {
   try {
-    return readFileSync(fileURLToPath(new URL(`../../../examples/${name}`, import.meta.url)), 'utf8');
-  } catch {
     return readFileSync(resolve(process.cwd(), '../../examples', name), 'utf8');
+  } catch {
+    return readFileSync(fileURLToPath(new URL(`../../../examples/${name}`, import.meta.url)), 'utf8');
   }
 }
 
