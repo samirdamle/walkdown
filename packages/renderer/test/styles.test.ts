@@ -829,6 +829,14 @@ describe('chevron centring (issue #145)', () => {
     expect(pill).toContain('height: auto;');
     expect(pill).toContain('font-size: var(--wd-font-small);');
     expect(pill).toContain('line-height: 1;');
+    // Count-to-caret gap (issue #332); centring itself comes
+    // from the base button flex rule.
+    expect(pill).toContain('gap: calc(var(--wd-space) * 0.25);');
+    const caret = ruleBlock('.wd-progress-caret {');
+    expect(caret).toContain('width: 1em;');
+    expect(caret).toContain('height: 1em;');
+    expect(caret).toContain('flex: none;');
+    expect(DEFAULT_CSS).toContain('.wd-progress-caret[hidden] { display: none; }');
     // And the base rule carries no text sizing for it to inherit.
     const button = ruleBlock('.wd-controls button {');
     expect(button).not.toContain('font-size:');

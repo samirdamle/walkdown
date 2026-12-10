@@ -899,8 +899,23 @@ export const DEFAULT_CSS = `
      chevron is an SVG now — so the pill carries its own. */
   line-height: 1;
   cursor: pointer;
+  /* Count and caret side by side (issue #332): the base button
+     rule is already flex with align-items: center, so the
+     caret centres on the count; this is the small gap. */
+  gap: calc(var(--wd-space) * 0.25);
 }
 .wd-progress-text[aria-expanded="true"] { border-color: var(--_wd-color-accent); }
+/* The up caret after the count (issue #332): an inline SVG
+   chevron, sized to the pill text like the scroll cue arrow,
+   in the pill colour. Decorative (aria-hidden in the markup);
+   it says the pill opens a menu above it. Hidden on an empty
+   deck, where there is no count to sit beside. */
+.wd-progress-caret {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+.wd-progress-caret[hidden] { display: none; }
 
 /* Visually-hidden utility (accessibility guide, §3; issue #82):
    hides content visually but keeps it in the accessibility tree

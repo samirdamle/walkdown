@@ -192,6 +192,8 @@ export class WalkdownDeckElement extends HTMLElement {
   private sectionEl!: HTMLDivElement;
   private progressBarEl!: HTMLDivElement;
   private progressTextEl!: HTMLButtonElement;
+  private progressCountEl!: HTMLSpanElement;
+  private progressCaretEl!: HTMLElement;
   private progressDescEl!: HTMLSpanElement;
   private prevBtn!: HTMLButtonElement;
   private nextBtn!: HTMLButtonElement;
@@ -368,7 +370,7 @@ export class WalkdownDeckElement extends HTMLElement {
         <div class="wd-controls">
           <button class="wd-prev" type="button" aria-label="Previous step"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg></button>
           <div class="wd-controls-center">
-            <button class="wd-progress-text" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="wd-nav-menu" aria-describedby="wd-progress-desc" aria-live="polite"></button>
+            <button class="wd-progress-text" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="wd-nav-menu" aria-describedby="wd-progress-desc" aria-live="polite"><span class="wd-progress-count"></span><svg class="wd-progress-caret" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button>
             <div class="wd-scroll-cue" aria-hidden="true"><span>Scroll</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>
           </div>
           <span id="wd-progress-desc" class="wd-visually-hidden"></span>
@@ -389,6 +391,8 @@ export class WalkdownDeckElement extends HTMLElement {
     this.panelsEl = this.shadow.querySelector('.wd-panels') as HTMLDivElement;
     this.progressBarEl = this.shadow.querySelector('.wd-progress-bar') as HTMLDivElement;
     this.progressTextEl = this.shadow.querySelector('.wd-progress-text') as HTMLButtonElement;
+    this.progressCountEl = this.shadow.querySelector('.wd-progress-count') as HTMLSpanElement;
+    this.progressCaretEl = this.shadow.querySelector('.wd-progress-caret') as unknown as HTMLElement;
     this.progressDescEl = this.shadow.querySelector('#wd-progress-desc') as HTMLSpanElement;
     this.prevBtn = this.shadow.querySelector('.wd-prev') as HTMLButtonElement;
     this.nextBtn = this.shadow.querySelector('.wd-next') as HTMLButtonElement;
@@ -2202,7 +2206,8 @@ export class WalkdownDeckElement extends HTMLElement {
       // #159) and let the deck fall back to its theme background.
       this.deckEl.style.background = '';
       this.progressBarEl.style.width = '0%';
-      this.progressTextEl.textContent = '';
+      this.progressCountEl.textContent = '';
+      this.progressCaretEl.hidden = true;
       this.progressDescEl.textContent = '';
       this.endNoteEl.hidden = true;
       this._navMenu.close(false);
@@ -2351,7 +2356,11 @@ export class WalkdownDeckElement extends HTMLElement {
     // is announced after the name and can be skipped, never
     // packed into the label. The span sits outside the button,
     // so its text changes do not trigger the button's aria-live.
-    this.progressTextEl.textContent = `${screenNumber} / ${screenTotal}`;
+    // The count goes in its own span so the decorative caret
+    // after it (issue #332) survives every render; the caret
+    // is aria-hidden and text-free, so the name stays the count.
+    this.progressCountEl.textContent = `${screenNumber} / ${screenTotal}`;
+    this.progressCaretEl.hidden = false;
     this.progressDescEl.textContent = `Screen ${screenNumber} of ${screenTotal}. Activate to jump to a screen.`;
     this.prevBtn.disabled = facts.isAtStart(this._state);
     this.nextBtn.disabled = facts.isAtEnd(this._state);
