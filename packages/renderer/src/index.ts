@@ -9,7 +9,12 @@
 import { WalkdownDeckElement } from './element.js';
 
 export { WalkdownDeckElement } from './element.js';
-export type { AdapterVariablesOptions, VariablesChangeDetail, VariablesDiagnosticsDetail } from './element.js';
+export type {
+  AdapterVariablesOptions,
+  MarkdownChangeDetail,
+  VariablesChangeDetail,
+  VariablesDiagnosticsDetail,
+} from './element.js';
 export { sanitizeCss, deckClassesOf } from './sanitize.js';
 export type { SanitizeOptions } from './sanitize.js';
 export { loadStylesheets, fetchStylesheet, resolveStylesheetUrl, StylesheetManager } from './loader.js';

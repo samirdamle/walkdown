@@ -510,8 +510,10 @@ describe('idle auto-hide (§6.5, issue #77)', () => {
     // screen, and the cursor must stay visible over the tiles.
     // The help-open guard (§6.12, issue #173) keeps it over
     // the list for the same reason: the user is reading it.
+    // The markdown-open guard (§6.13, issue #329) keeps it
+    // over the editor: the user is editing.
     expect(DEFAULT_CSS).toContain(
-      '.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open):not(.wd-deck--help-open) { cursor: none; }',
+      '.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open):not(.wd-deck--help-open):not(.wd-deck--markdown-open) { cursor: none; }',
     );
   });
 });
@@ -753,8 +755,9 @@ describe('focus ring on panel links and the screen region (issue #270)', () => {
       'outline: 2px solid var(--_wd-color-accent);',
     ).length - 1;
     // Controls, menu items, overview tiles, help, end note,
-    // panel links, screen region: one ring rule each.
-    expect(accentRings).toBe(7);
+    // panel links, screen region, Markdown exit button and
+    // editor (§6.13): one ring rule each.
+    expect(accentRings).toBe(9);
   });
 });
 
@@ -778,9 +781,10 @@ describe('double-tap zoom on the chrome buttons (issue #144)', () => {
       const block = DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
       expect(block).toContain('touch-action: manipulation;');
     }
-    // Exactly four declarations — one per button rule — and
-    // the screen's pan-y is still the only other touch-action.
-    expect(DEFAULT_CSS.split('touch-action: manipulation;').length - 1).toBe(4);
+    // Exactly five declarations — one per button rule, the
+    // Markdown exit button (§6.13) included — and the
+    // screen's pan-y is still the only other touch-action.
+    expect(DEFAULT_CSS.split('touch-action: manipulation;').length - 1).toBe(5);
     expect(DEFAULT_CSS.split('touch-action: pan-y;').length - 1).toBe(1);
   });
 });
@@ -825,6 +829,14 @@ describe('chevron centring (issue #145)', () => {
     expect(pill).toContain('height: auto;');
     expect(pill).toContain('font-size: var(--wd-font-small);');
     expect(pill).toContain('line-height: 1;');
+    // Count-to-caret gap (issue #332); centring itself comes
+    // from the base button flex rule.
+    expect(pill).toContain('gap: calc(var(--wd-space) * 0.25);');
+    const caret = ruleBlock('.wd-progress-caret {');
+    expect(caret).toContain('width: 1em;');
+    expect(caret).toContain('height: 1em;');
+    expect(caret).toContain('flex: none;');
+    expect(DEFAULT_CSS).toContain('.wd-progress-caret[hidden] { display: none; }');
     // And the base rule carries no text sizing for it to inherit.
     const button = ruleBlock('.wd-controls button {');
     expect(button).not.toContain('font-size:');
@@ -1101,8 +1113,9 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(current).toContain('color-mix(in srgb, var(--_wd-color-accent) 20%, var(--_wd-color-panel))');
     expect(current).not.toContain('border-left');
     // The idle cursor stays visible over the grid (§6.10) —
-    // and over the help (§6.12), for the same reason.
-    expect(DEFAULT_CSS).toContain('.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open):not(.wd-deck--help-open) { cursor: none; }');
+    // and over the help (§6.12) and Markdown editor (§6.13),
+    // for the same reason.
+    expect(DEFAULT_CSS).toContain('.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open):not(.wd-deck--help-open):not(.wd-deck--markdown-open) { cursor: none; }');
     // An empty deck hides the grid with the rest of the chrome.
     expect(DEFAULT_CSS).toContain('.wd-deck--empty .wd-overview,');
   });
@@ -1231,5 +1244,27 @@ describe('built-in per-screen theme classes (issue #316)', () => {
     expect(DEFAULT_CSS).toContain('.wd-screen.dark .wd-panel,');
     expect(DEFAULT_CSS).toContain(`--_wd-color-panel: var(--wd-color-panel, ${COLORS.dark.panel});`);
     expect(DEFAULT_CSS).toContain('.wd-screen.dark ~ .wd-controls .wd-scroll-cue');
+  });
+});
+
+describe('Markdown mode (§6.13, issue #329)', () => {
+  it('is a full-deck surface above the help, with a monospace editor and hidden presentation chrome', () => {
+    const start = DEFAULT_CSS.indexOf('.wd-markdown {');
+    expect(start).toBeGreaterThanOrEqual(0);
+    const surface = DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+    expect(surface).toContain('position: absolute;');
+    expect(surface).toContain('inset: 0;');
+    expect(surface).toContain('z-index: 8;');
+    expect(DEFAULT_CSS).toContain('.wd-markdown[hidden] { display: none; }');
+    const editorStart = DEFAULT_CSS.indexOf('.wd-markdown-editor {');
+    const editor = DEFAULT_CSS.slice(editorStart, DEFAULT_CSS.indexOf('}', editorStart));
+    expect(editor).toContain('font-family: var(--_wd-font-family-code);');
+    expect(editor).toContain('resize: none;');
+    expect(editor).toContain('overscroll-behavior: contain;');
+    // Chrome hides by visibility, so Tab never lands behind the editor.
+    expect(DEFAULT_CSS).toContain('.wd-deck--markdown-open .wd-controls,');
+    expect(DEFAULT_CSS).toContain('visibility: hidden;');
+    // An edited-to-empty deck must not hide the editor with the chrome.
+    expect(DEFAULT_CSS).not.toContain('.wd-deck--empty .wd-markdown');
   });
 });

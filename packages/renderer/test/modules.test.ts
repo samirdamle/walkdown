@@ -154,14 +154,14 @@ describe('navMenuTargets (nav-menu.ts)', () => {
     const deck = parseDeck(SAMPLE_DECK);
     const facts = new DeckFacts(deck);
     expect(navMenuTargets(deck, facts)).toEqual([
-      { label: 'First screen', kind: 'first', screenIndex: 0 },
+      { label: 'First screen', kind: 'first', screenIndex: 0, shortcut: 'Home' },
       { label: 'Intro', kind: 'section', screenIndex: 0, sectionIndex: 0 },
       { label: 'How it works', kind: 'section', screenIndex: 3, sectionIndex: 1 },
       { label: 'Walking', kind: 'section', screenIndex: 7, sectionIndex: 2 },
       { label: 'Customize', kind: 'section', screenIndex: 9, sectionIndex: 3 },
       { label: 'Examples', kind: 'section', screenIndex: 15, sectionIndex: 4 },
       { label: 'Themes', kind: 'section', screenIndex: 22, sectionIndex: 5 },
-      { label: 'Last screen', kind: 'last', screenIndex: 25 },
+      { label: 'Last screen', kind: 'last', screenIndex: 25, shortcut: 'End' },
     ]);
   });
 

@@ -862,6 +862,7 @@ MUST ignore them if they appear in a `class:` list.
 | Progress indicator | `.wd-progress` | Progress container | No | Yes |
 | Progress bar fill | `.wd-progress-bar` | Thin progress bar (if that form is used) | No | Yes |
 | Progress dots | `.wd-progress-dots`, `.wd-progress-dot`, `.wd-progress-dot--current` | Dots form (if used), current step | No — renderer state for `--current` | Yes |
+| Screen-count pill | `.wd-progress-text`, `.wd-progress-count`, `.wd-progress-caret` | The "N / M" pill with a decorative up caret after the count; opens the navigation menu (spec §6.6, issue #332) | No — renderer state | Yes |
 | Navigation controls | `.wd-nav` | Controls container | No | Yes |
 | Previous / Next buttons | `.wd-nav-prev`, `.wd-nav-next` | Chevron buttons | No | Yes |
 | Auto-advance Pause / Resume | `.wd-auto-advance` | Pause / Resume control, shown only on auto-advance decks (spec §6.8, issue #167) | No — renderer state | Yes |
@@ -870,7 +871,8 @@ MUST ignore them if they appear in a `class:` list.
 | Jump-by-number indicator | `.wd-jump` | Small pill showing the pending jump number while typing, bottom-centred above the controls band, outside `.wd-controls` (spec §6.11, issue #172) | No — renderer state | Yes |
 | Shortcut help | `.wd-help`, `.wd-help-title`, `.wd-help-list`, `.wd-help-row`, `.wd-help-key`, `.wd-help-action` | Full-deck overlay listing every keyboard shortcut as a definition list: the key in a `<kbd>`, the action in plain text; rows at menu size, title one step larger, centred (spec §6.12, issue #173) | No — renderer state | Yes |
 | Start / End controls | `.wd-nav-start`, `.wd-nav-end` | Start / End (in the navigation menu, spec §6.6) | No | Yes |
-| Navigation menu | `.wd-nav-menu`, `.wd-nav-menu-item`, `.wd-nav-menu-item--current` | Jump menu above the controls: First screen, Sections, Last screen (spec §6.6) | No | Yes |
+| Navigation menu | `.wd-nav-menu`, `.wd-nav-menu-item`, `.wd-nav-menu-item--all-screens`, `.wd-nav-menu-item--view-markdown`, `.wd-nav-menu-item-shortcut`, `.wd-nav-menu-item--current` | Jump menu above the controls: All screens (O), First screen (Home), Sections, Last screen (End), View markdown (M) (spec §6.6) | No | Yes |
+| Markdown mode | `.wd-markdown`, `.wd-markdown-bar`, `.wd-markdown-exit`, `.wd-markdown-editor`, `.wd-deck--markdown-open` | Editable raw-source surface replacing the presentation: top bar with the Walkdown (M) exit button, monospace textarea below; presentation chrome visibility-hidden while open (spec §6.13, issue #329) | No — renderer state | Yes |
 | Zoom controls | `.wd-zoom`, `.wd-zoom-in`, `.wd-zoom-out` | Zoom buttons | No | Yes |
 | Scroll cue | `.wd-scroll-cue` | The "there is more" cue in the controls band, immediately right of the screen-count pill — "Scroll" with a down chevron, at the pill's height, visible only when the screen is scrollable and not at the bottom (spec §7.4, issue #208) | No | Yes (its look, not its presence) |
 | End-of-deck state | `.wd-end-state` | The subtle end indication (§6.2) | No | Yes |

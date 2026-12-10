@@ -4,23 +4,31 @@
  * Owns the menu's DOM, its open state, and which deck it was
  * built for; the element only tells it the current deck and
  * Section and hands it open/close callbacks. Navigation is the
- * items themselves: each item is a real anchor to the deck's
- * deep link (`#/N/1`, the last item to the last screen's last
- * step), so the browser's native activation plus the deck's
- * hash router does the jump — no item carries any handler of
- * any kind (issue #287). Sections never change mid-walk, so
- * the items are rebuilt only for a new deck.
+ * items themselves: each jump item is a real anchor to the
+ * deck's deep link (`#/N/1`, the last item to the last screen's
+ * last step), so the browser's native activation plus the
+ * deck's hash router does the jump — no item carries any
+ * handler of any kind (issue #287). The first item, "All
+ * screens (O)", is a real button that opens the overview grid
+ * (issue #328), and the last, "View markdown (M)", is a real
+ * button that enters Markdown mode (issue #329) — the
+ * element's one menu-level click listener routes both, so
+ * they too carry no handler of their own.
+ * Sections never change mid-walk, so the items are rebuilt
+ * only for a new deck.
  */
 import { stepsForScreen } from '@walkdown/core';
 import type { Deck } from '@walkdown/core';
 import type { DeckFacts } from './facts.js';
 
-/** One menu item, in order: First screen, one per Section, Last screen. */
+/** One jump item, in order: First screen, one per Section, Last screen. (The "All screens (O)" button is prepended at build time — it opens the overview grid, it does not jump.) */
 export interface NavMenuTarget {
   label: string;
   kind: 'first' | 'section' | 'last';
   screenIndex: number;
   sectionIndex?: number;
+  /** The item's keyboard shortcut, shown muted after the label (§6.6, issue #328): Home for First, End for Last. */
+  shortcut?: 'Home' | 'End';
 }
 
 /**
@@ -30,7 +38,7 @@ export interface NavMenuTarget {
  * Section with no title is labelled `Section N` (§6.6).
  */
 export function navMenuTargets(deck: Deck, facts: DeckFacts): NavMenuTarget[] {
-  const items: NavMenuTarget[] = [{ label: 'First screen', kind: 'first', screenIndex: 0 }];
+  const items: NavMenuTarget[] = [{ label: 'First screen', kind: 'first', screenIndex: 0, shortcut: 'Home' }];
   deck.sections.forEach((section, i) => {
     const first = section.screens[0];
     if (first === undefined) return;
@@ -38,7 +46,7 @@ export function navMenuTargets(deck: Deck, facts: DeckFacts): NavMenuTarget[] {
     if (screenIndex < 0) return;
     items.push({ label: section.title ?? `Section ${i + 1}`, kind: 'section', screenIndex, sectionIndex: i });
   });
-  items.push({ label: 'Last screen', kind: 'last', screenIndex: facts.screens.length - 1 });
+  items.push({ label: 'Last screen', kind: 'last', screenIndex: facts.screens.length - 1, shortcut: 'End' });
   return items;
 }
 
@@ -177,11 +185,18 @@ export class NavMenu {
     if (!this._host.contains(e.target as Node)) this.close();
   }
 
-  /** Build the menu items for a new deck (built with the DOM API, so Section titles need no escaping). Each item is a real anchor to the deck's deep link (§1.4): `#/N/1` for the first step of a screen, and the last screen's last step for "Last screen" (the same as End, §6.2). No handler of any kind is attached to an item (issue #287) — the browser's native activation plus the deck's hash router does the jump. */
+  /** Build the menu items for a new deck (built with the DOM API, so Section titles need no escaping). The first item is the "All screens (O)" button (issue #328): a real button, not an anchor, because it opens the overview grid (§6.10) instead of jumping — the touch trigger for a grid that otherwise needs the O key. The last item is the "View markdown (M)" button (issue #329), the same shape: it enters Markdown mode (§6.13), the touch trigger for a mode that otherwise needs the M key. Each jump item is a real anchor to the deck's deep link (§1.4): `#/N/1` for the first step of a screen, and the last screen's last step for "Last screen" (the same as End, §6.2). Items with a shortcut show it muted after the label — "First screen (Home)", "Last screen (End)" — and carry aria-keyshortcuts. No handler of any kind is attached to an item (issue #287) — the browser's native activation plus the deck's hash router does the jump, and the element's one menu-level click listener routes the buttons. */
   private _build(deck: Deck | null, facts: DeckFacts | null): void {
     if (deck === null || facts === null || deck === this._menuDeck) return;
     this._menuDeck = deck;
     this._menuEl.replaceChildren();
+    const all = document.createElement('button');
+    all.type = 'button';
+    all.setAttribute('role', 'menuitem');
+    all.className = 'wd-nav-menu-item wd-nav-menu-item--all-screens';
+    all.setAttribute('aria-keyshortcuts', 'o');
+    appendLabel(all, 'All screens', 'O');
+    this._menuEl.appendChild(all);
     for (const target of navMenuTargets(deck, facts)) {
       const screen = facts.screens[target.screenIndex];
       const step = target.kind === 'last' && screen !== undefined ? stepsForScreen(screen) : 1;
@@ -190,8 +205,35 @@ export class NavMenu {
       a.className = 'wd-nav-menu-item';
       a.href = `#/${target.screenIndex + 1}/${step}`;
       if (target.sectionIndex !== undefined) a.dataset.section = String(target.sectionIndex);
-      a.textContent = target.label;
+      if (target.shortcut !== undefined) a.setAttribute('aria-keyshortcuts', target.shortcut);
+      appendLabel(a, target.label, target.shortcut);
       this._menuEl.appendChild(a);
     }
+    const view = document.createElement('button');
+    view.type = 'button';
+    view.setAttribute('role', 'menuitem');
+    view.className = 'wd-nav-menu-item wd-nav-menu-item--view-markdown';
+    view.setAttribute('aria-keyshortcuts', 'm');
+    appendLabel(view, 'View markdown', 'M');
+    this._menuEl.appendChild(view);
   }
+}
+
+/**
+ * An item's visible label, with its keyboard shortcut muted
+ * after it when it has one — "All screens (O)", "First screen
+ * (Home)" (§6.6, issue #328). The shortcut is part of the
+ * visible text, so it is part of the accessible name too
+ * (Label in Name).
+ */
+function appendLabel(item: HTMLElement, label: string, shortcut: string | undefined): void {
+  if (shortcut === undefined) {
+    item.textContent = label;
+    return;
+  }
+  item.append(document.createTextNode(`${label} `));
+  const span = document.createElement('span');
+  span.className = 'wd-nav-menu-item-shortcut';
+  span.textContent = `(${shortcut})`;
+  item.append(span);
 }

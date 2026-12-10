@@ -17,6 +17,9 @@ import {
   gotoDeck,
   grid,
   help,
+  markdown,
+  markdownEditor,
+  markdownExit,
   menu,
   menuItems,
   pill,
@@ -27,6 +30,25 @@ import {
 } from './helpers';
 
 test.describe('pill menu (desktop, mouse)', () => {
+  test('the pill shows the count with a decorative up caret (issue #332)', async ({ page }) => {
+    await gotoDeck(page);
+    await expect(pill(page)).toHaveText('1 / 26');
+    const caret = pill(page).locator('.wd-progress-caret');
+    await expect(caret).toBeVisible();
+    await expect(caret).toHaveAttribute('aria-hidden', 'true');
+    // Caret sits after the count, vertically centred on it.
+    const countBox = await pill(page).locator('.wd-progress-count').boundingBox();
+    const caretBox = await caret.boundingBox();
+    expect(countBox).not.toBeNull();
+    expect(caretBox).not.toBeNull();
+    if (countBox && caretBox) {
+      expect(caretBox.x).toBeGreaterThanOrEqual(countBox.x + countBox.width);
+      const countMid = countBox.y + countBox.height / 2;
+      const caretMid = caretBox.y + caretBox.height / 2;
+      expect(Math.abs(caretMid - countMid)).toBeLessThanOrEqual(1);
+    }
+  });
+
   test('clicking a Section item navigates and closes the menu', async ({ page }) => {
     await gotoDeck(page);
     await pill(page).click();
@@ -74,6 +96,62 @@ test.describe('pill menu (desktop, mouse)', () => {
     await pill(page).click();
     await menuItems(page).filter({ hasText: 'First screen' }).click();
     await expect(pill(page)).toHaveText('1 / 26');
+    await expect(title(page)).toHaveText('Walkdown');
+  });
+});
+
+test.describe('overview grid from the pill menu (desktop, keyboard, issue #328)', () => {
+  test('Home lands on All screens (O); Enter opens the grid; Escape closes it', async ({ page }) => {
+    await gotoDeck(page);
+    await pill(page).click();
+    await expect(menu(page)).toBeVisible();
+    await page.keyboard.press('Home');
+    const focusedText = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck');
+      return el?.shadowRoot?.activeElement?.textContent ?? '';
+    });
+    expect(focusedText).toBe('All screens (O)');
+
+    await page.keyboard.press('Enter');
+    await expect(menu(page)).toBeHidden();
+    await expect(grid(page)).toBeVisible();
+    await expect(tiles(page)).toHaveCount(26);
+    await expect(pill(page)).toHaveText('1 / 26');
+
+    await page.keyboard.press('Escape');
+    await expect(grid(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('1 / 26');
+    await expect(title(page)).toHaveText('Walkdown');
+  });
+});
+
+test.describe('Markdown mode (desktop, keyboard, issue #329)', () => {
+  test('M enters with focus in the editor, M types there, Escape exits; M re-enters and the Walkdown button exits', async ({ page }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('m');
+    await expect(markdown(page)).toBeVisible();
+    expect(await shadowActiveClass(page)).toContain('wd-markdown-editor');
+    const source = await markdownEditor(page).inputValue();
+    expect(source).toContain('# Walkdown');
+
+    // Inside the editor, deck shortcuts are text: m types and
+    // the mode stays open; arrows move the caret, not the deck.
+    await page.keyboard.press('m');
+    await page.keyboard.press('ArrowRight');
+    await expect(markdown(page)).toBeVisible();
+    // Restore the source, so the typed character is not an edit.
+    await markdownEditor(page).fill(source);
+
+    await page.keyboard.press('Escape');
+    await expect(markdown(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('1 / 26');
+    expect(await shadowActiveClass(page)).toContain('wd-screen');
+
+    await page.keyboard.press('m');
+    await expect(markdown(page)).toBeVisible();
+    await markdownExit(page).click();
+    await expect(markdown(page)).toBeHidden();
     await expect(title(page)).toHaveText('Walkdown');
   });
 });

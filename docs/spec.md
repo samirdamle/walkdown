@@ -957,11 +957,12 @@ Scroll and advance are separate inputs by design (settled, brief
 | `P` | Pause / resume auto-advance (§6.8) — the same latched pause as the Pause / Resume button — only when focus is not on a control (button, link, input, media player, …), like Space (§6.1, issue #73) |
 | `B` | Blank the screen to black (§6.9) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | `W` | Blank the screen to white (§6.9) — same scoping as `B` |
-| `O` | Open the overview grid (§6.10) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
+| `O` | Open the overview grid (§6.10) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73). The navigation menu's "All screens (O)" item (§6.6) opens it on touch, where there is no `O` key (issue #328) |
+| `M` | Toggle Markdown mode (§6.13) — enter from the deck, exit from Markdown mode outside the editor; only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73), except the mode's own Walkdown button, where `M` exits. Inside the editor `M` types. The navigation menu's "View markdown (M)" item (§6.6) enters it on touch (issue #329) |
 | `?` | Open the shortcut help overlay (§6.12) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | Digits `0`–`9` | Type a screen number to jump to (§6.11) — only when focus is not on a control (button, link, input, media player, …), like Space and `P` (§6.1, issue #73) |
 | `Enter` | Confirm the pending jump number (§6.11) — jumps to that screen's first step; with no pending number, does nothing |
-| `Escape` | Close the topmost overlay — menu, overview or help — un-blank the screen, or cancel a pending jump number (§6.6, §6.9, §6.10, §6.11, §6.12) |
+| `Escape` | Close the topmost overlay — menu, overview or help — exit Markdown mode, un-blank the screen, or cancel a pending jump number (§6.6, §6.9, §6.10, §6.11, §6.12, §6.13) |
 | Pause / Resume button (in the controls, only on auto-advance decks) | Pause or resume the auto-advance countdown (§6.8) — `P` does the same from the keyboard |
 
 - The deck host is a delegating tab stop, not a bare one: the
@@ -1126,6 +1127,14 @@ through it — the way Start and End are reached on screen.
   to the bar on touch. The trigger is a real `<button>` with
   `aria-haspopup="menu"` and `aria-expanded` reflecting the
   menu's state.
+- **Caret (issue #332):** the indicator reads `N / M` followed
+  by an up caret, so it is clear it opens a menu above it. The
+  caret is a decorative inline SVG chevron-up
+  (`aria-hidden="true"`, `currentColor`, vertically centred
+  beside the count) — never the keyboard `^` character or a
+  Unicode glyph, whose font metrics do not align with the
+  count. It carries no text, so the accessible name stays
+  exactly `N / M`.
 - **Accessible name (WCAG 2.5.3 Label in Name, issue #82):**
   the indicator's accessible name MUST be its visible text
   (`N / M` — the screen count), so a voice-control user saying
@@ -1134,23 +1143,38 @@ through it — the way Start and End are reached on screen.
   the label; it is an accessible description, via
   `aria-describedby` pointing at a visually-hidden element,
   announced after the name.
-- **Contents, in deck order:** "First screen", one item per
-  Section, "Last screen". A Section's item carries the
-  Section's name as its text. A Section with no title (§2.4)
-  is labelled `Section N`, counting Sections from 1. Each
-  item is a real anchor to the deck's deep link (§1.4) —
-  `#/N/1` for the first step of a screen — and carries NO
-  handler of any kind: no click, no focus, no blur, nothing
-  (issue #287). Navigation is the browser's native anchor
-  activation plus the deck's hash router; the menu never
-  navigates by code.
-- **Targets:** "First screen" goes to the first step of the
-  first screen (the same as Start, §6.2); a Section goes to
-  the first step of that Section's first screen; "Last
-  screen" goes to the last step of the last screen (the same
-  as End, §6.2) — its anchor carries the last step number,
-  not step 1. A jump shows the target with no reveal
-  animation (§5). Selecting any item closes the menu.
+- **Contents, in deck order:** "All screens (O)", "First
+  screen (Home)", one item per Section, "Last screen
+  (End)", "View markdown (M)" (issues #328, #329). The
+  parenthesised shortcut is part of the visible label,
+  rendered muted, and each of those four items carries
+  `aria-keyshortcuts` naming its key (`o`, `Home`, `End`,
+  `m` — §6.1, §6.10, §6.13). A Section's item carries the
+  Section's name as its text. A Section with no title
+  (§2.4) is labelled `Section N`, counting Sections from
+  1. "All screens (O)" and "View markdown (M)" are real
+  `<button>`s: activating the first closes the menu and
+  opens the overview grid (§6.10), exactly as `O` does;
+  activating the last closes the menu and enters Markdown
+  mode (§6.13), exactly as `M` does — they are the touch
+  triggers, since touch has no `O` or `M` key. Every
+  other item is a real anchor to the deck's deep link
+  (§1.4) — `#/N/1` for the first step of a screen — and
+  carries NO handler of any kind: no click, no focus, no
+  blur, nothing (issue #287). Navigation is the browser's
+  native anchor activation plus the deck's hash router;
+  the menu never navigates by code.
+- **Targets:** "All screens (O)" opens the overview grid
+  (§6.10) and does not move the walk. "First screen
+  (Home)" goes to the first step of the first screen (the
+  same as Start, §6.2); a Section goes to the first step
+  of that Section's first screen; "Last screen (End)" goes
+  to the last step of the last screen (the same as End,
+  §6.2) — its anchor carries the last step number, not
+  step 1. "View markdown (M)" enters Markdown mode
+  (§6.13) and does not move the walk. A jump shows the
+  target with no reveal animation (§5). Selecting any
+  item closes the menu.
 - **Positioning:** the menu sits just above the bottom nav —
   its bottom edge aligned to the top edge of the controls
   bar with one `--wd-space` of margin between. The gap is
@@ -1208,8 +1232,10 @@ through it — the way Start and End are reached on screen.
   Focusing an item scrolls it into view, so the
   menu's own scroll is reachable by keyboard. Enter/Space
   activate an item natively — the browser follows the
-  anchor, no handler involved. Tab closes the menu without
-  moving focus (see Closing above).
+  anchor, or clicks the "All screens (O)" button, which
+  opens the grid (§6.10), or the "View markdown (M)"
+  button, which enters Markdown mode (§6.13). Tab closes
+  the menu without moving focus (see Closing above).
 - **Idle:** while the menu is open the controls MUST NOT
   auto-hide (§6.5) — the menu is anchored to them. The deck
   never goes idle while the menu is open, and closing the
@@ -1458,6 +1484,14 @@ grid of all screens to jump to one you can picture. The
 section menu (§6.6) is text-only — there is no way to jump
 to a screen visually — so the grid is the visual jump.
 
+- **Trigger:** `O` toggles the overview (§6.1), and the
+  navigation menu's "All screens (O)" item (§6.6, issue
+  #328) opens it — the touch path, since touch has no `O`
+  key. Activating the item closes the menu and opens the
+  grid with focus on the current screen's tile, exactly as
+  `O` does; while blanked it does not open the grid (the
+  blank owns the screen, see Overlay precedence below).
+
 - **Keys:** `O` toggles the overview (§6.1); Escape closes
   it (`O` toggles it too). While the grid is open, the
   deck's navigation keys belong to the grid (the menu's
@@ -1665,7 +1699,7 @@ answers `?` with a static list of every shortcut (issue
   without a binding) fails the suite.
 - **Inclusion rule:** the table lists exactly the keys
   `_onKeyDown` handles, plus their shifted variants — arrows,
-  Space, PageUp/Down, Home/End, +/-, Escape, `/`, B, W, O,
+  Space, PageUp/Down, Home/End, +/-, Escape, `/`, B, W, O, M,
   digits+Enter, and P, which pauses and resumes auto-advance
   (issue #190 rebound it from opening the presenter view —
   the job was a one-row change here, the P row's action, not
@@ -1674,8 +1708,9 @@ answers `?` with a static list of every shortcut (issue
   button, not a key — `P` is its keyboard twin), mouse/touch
   gestures (click halves, swipe — not keyboard shortcuts).
 - **Escape's row describes its context-dependent behaviour**
-  (close the menu, overview or help; un-blank the screen;
-  cancel a pending number), not a single flat action — the
+  (close the menu, overview or help; exit Markdown mode;
+  un-blank the screen; cancel a pending number), not a
+  single flat action — the
   list says what the key does where it is pressed, and the
   help's own Escape closes only the help.
 - **Overlay precedence:** one overlay at a time. Opening the
@@ -1712,9 +1747,10 @@ answers `?` with a static list of every shortcut (issue
   is deck-independent, so unlike the overview (§6.10) there
   is no stale highlight to close for.
 - **Structure:** a `role="dialog"` with `aria-modal="true"`
-  and `aria-labelledby` to its heading, `tabindex="-1"`, the
-  deck's last child at z-index 7 (above the overview's 6, the
-  blank's 5, the menu's 4, the controls' 3), the idle cursor
+  and `aria-labelledby` to its heading, `tabindex="-1"`, at
+  z-index 7 (above the overview's 6, the blank's 5, the
+  menu's 4, the controls' 3; below Markdown mode's 8,
+  §6.13), the idle cursor
   guard extended so the cursor stays visible over it (§6.5),
   hidden with the rest of the chrome on an empty deck.
 - **Accessibility:** the help is a deck-scoped overlay, not
@@ -1742,6 +1778,78 @@ answers `?` with a static list of every shortcut (issue
   opens, so the two never speak at once.
 - **Reduced motion:** the help has no animation of its own,
   so `prefers-reduced-motion` changes nothing.
+
+### 6.13 Markdown mode
+
+The raw source, editable in place (issue #329): "View
+markdown (M)" in the navigation menu (§6.6), or `M` from
+the keyboard, replaces the presentation with the deck's
+Markdown in a plain monospace `<textarea>`; the
+**Walkdown** button switches back. No editor library, no
+new dependencies — native selection, undo, and mobile
+keyboards do the editing.
+
+- **Entry:** the menu's last item, "View markdown (M)"
+  (§6.6), or `M` (§6.1, scoped to non-interactive targets
+  like `O`/`P`/`B`/`W`). Entering closes the menu, clears
+  a pending jump number, and moves focus into the editor.
+  With no deck and no Markdown source there is nothing to
+  edit and `M` does nothing; a deck edited down to empty
+  keeps its source, so `M` still re-enters to repair it.
+- **Source:** the editor shows the current template source
+  — deck-variable placeholders (`{{…}}`, §12) intact,
+  never resolved values. A deck loaded from a parsed model
+  with no Markdown source shows an empty editor; editing
+  then authors a new source.
+- **Exit:** the always-visible **Walkdown (M)** button in
+  the mode's top bar, `M` pressed outside the editor
+  (including on that button), or Escape. Inside the
+  editor `M` types, like every other character. Exiting
+  flushes any pending edit first, then returns focus to
+  the screen region; the walk resumes at the preserved
+  place (see Edits).
+- **Edits:** edits apply live to the deck in memory,
+  debounced, through the same resolved-deck path as a
+  variables update (§12.8): presenter place is preserved
+  by structural identity where possible, clamped
+  otherwise; zoom, blank, pause latch, and timer origin
+  survive. The edited source is readable via the element's
+  `markdown` property, and each applied edit fires a
+  `markdown-change` event whose detail carries the new
+  source. No file saving — hosts own persistence.
+  Malformed Markdown never blanks the deck: the parser is
+  tolerant (§3.3), an edit down to empty shows the empty
+  state on exit and the editor stays open while editing,
+  and deck CSS sanitisation (§11) is unchanged.
+- **Keys while editing:** typing never triggers deck
+  shortcuts — arrows, `/`, digits, Home/End, `M`, Space
+  all belong to the editor. Tab moves focus natively
+  (editor ↔ Walkdown button ↔ out of the deck); there is
+  no focus trap and no focus-based close.
+- **Overlay precedence:** one surface at a time. Entering
+  Markdown mode closes the menu; `M` is swallowed while
+  blanked, while the overview grid is open, or while the
+  help is open — the open surface owns the keys (§6.9,
+  §6.10, §6.12), and the menu item cannot be reached
+  under the blank. While in Markdown mode the presentation
+  chrome is hidden, so no other overlay can open over the
+  editor. A host loading a new deck (`markdown`, `src`, or
+  a parsed model) exits the mode without flushing pending
+  edits — the new source wins.
+- **Auto-advance pauses (§6.8):** entering clears the
+  countdown at once, and the delay gate keeps the resume
+  timer from re-arming underneath the editor. Exiting
+  re-arms with a fresh delay from the current screen.
+- **Accessibility:** the mode is a labelled region
+  (`role="region"`, "Markdown mode"), the editor carries
+  its own label ("Deck Markdown"), focus lands in the
+  editor on entry and returns to the screen region on
+  exit, and the Walkdown button's visible label includes
+  its shortcut ("Walkdown (M)", muted suffix,
+  `aria-keyshortcuts="m"` — Label in Name, §6.6). It is
+  not a modal dialog: Tab is not trapped.
+- **Shortcut help:** `M` is documented here and in §6.1;
+  the shortcut table (§6.12) lists it.
 
 ## 7. Responsive layout
 

@@ -15,6 +15,9 @@ export const menuItems = (page: Page) => deck(page).locator('.wd-nav-menu-item')
 export const grid = (page: Page) => deck(page).locator('.wd-overview');
 export const tiles = (page: Page) => deck(page).locator('.wd-overview-tile');
 export const help = (page: Page) => deck(page).locator('.wd-help');
+export const markdown = (page: Page) => deck(page).locator('.wd-markdown');
+export const markdownEditor = (page: Page) => deck(page).locator('.wd-markdown-editor');
+export const markdownExit = (page: Page) => deck(page).locator('.wd-markdown-exit');
 
 /** Load the demo and wait for the deck to render (pill "1 / 26"). */
 export async function gotoDeck(page: Page): Promise<void> {

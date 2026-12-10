@@ -899,8 +899,23 @@ export const DEFAULT_CSS = `
      chevron is an SVG now — so the pill carries its own. */
   line-height: 1;
   cursor: pointer;
+  /* Count and caret side by side (issue #332): the base button
+     rule is already flex with align-items: center, so the
+     caret centres on the count; this is the small gap. */
+  gap: calc(var(--wd-space) * 0.25);
 }
 .wd-progress-text[aria-expanded="true"] { border-color: var(--_wd-color-accent); }
+/* The up caret after the count (issue #332): an inline SVG
+   chevron, sized to the pill text like the scroll cue arrow,
+   in the pill colour. Decorative (aria-hidden in the markup);
+   it says the pill opens a menu above it. Hidden on an empty
+   deck, where there is no count to sit beside. */
+.wd-progress-caret {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+.wd-progress-caret[hidden] { display: none; }
 
 /* Visually-hidden utility (accessibility guide, §3; issue #82):
    hides content visually but keeps it in the accessibility tree
@@ -971,7 +986,7 @@ export const DEFAULT_CSS = `
    the tiles — and for the shortcut help (§6.12): the user
    is reading the list, and the cursor must stay visible
    over it. A no-op on touch, which has no cursor. */
-.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open):not(.wd-deck--help-open) { cursor: none; }
+.wd-deck--idle:not(.wd-deck--nav-open):not(.wd-deck--overview-open):not(.wd-deck--help-open):not(.wd-deck--markdown-open) { cursor: none; }
 /* While the menu is open the controls stay visible (§6.6): the
    menu is anchored to them, and hiding them would strand it —
    including focus returning to the indicator on close. */
@@ -979,7 +994,8 @@ export const DEFAULT_CSS = `
 .wd-deck--nav-open .wd-controls button.wd-next,
 .wd-deck--nav-open .wd-controls button.wd-auto-advance { opacity: 1; visibility: visible; }
 
-/* --- Navigation menu (§6.6): First screen, Sections, Last screen.
+/* --- Navigation menu (§6.6): All screens (O), First screen
+   (Home), Sections, Last screen (End), View markdown (M).
    Bottom-anchored above the controls band: the bottom edge sits
    one space unit above the top edge of the controls bar. The
    reserve is the controls' height plus half-space clearance
@@ -1036,6 +1052,10 @@ export const DEFAULT_CSS = `
   outline: 2px solid var(--_wd-color-accent);
   outline-offset: -2px;
 }
+/* The muted shortcut suffix on All screens / First / Last /
+   View markdown (issues #328, #329): part of the visible
+   label, quieter than it. */
+.wd-nav-menu-item-shortcut { opacity: 0.55; }
 .wd-nav-menu-item--current {
   /* Background highlight only — no left border, no rounded
      corners. The tint mixes the theme accent with the panel
@@ -1205,6 +1225,82 @@ export const DEFAULT_CSS = `
 .wd-help:focus-visible {
   outline: 2px solid var(--_wd-color-accent);
   outline-offset: -2px;
+}
+
+/* --- Markdown mode (§6.13, issue #329): the raw source in a
+   plain monospace textarea, replacing the presentation. A
+   full-deck surface like the overview and help, one z-index
+   above the help (8 over 7): the surfaces never coexist
+   (entry closes the menu; the other overlays cannot open
+   over the editor), so the order is a belt under the
+   precedence rule. The top bar carries the always-visible
+   Walkdown exit button; the editor fills the rest and
+   scrolls within itself. While the mode is open the
+   presentation chrome is visibility-hidden — not merely
+   covered — so Tab never lands on a control behind the
+   editor and no invisible focus ring can appear there. --- */
+.wd-markdown {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  background: var(--_wd-color-bg);
+  padding: var(--wd-space-screen-y) var(--wd-space-screen-x);
+  box-sizing: border-box;
+}
+.wd-markdown[hidden] { display: none; }
+.wd-markdown-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--wd-space);
+}
+.wd-markdown-exit {
+  font-family: var(--_wd-font-family-body);
+  font-size: clamp(1rem, 1.2vw + 0.625rem, 1.25rem);
+  line-height: 1.4;
+  min-height: clamp(48px, 3vw + 12px, 56px);
+  color: var(--_wd-color-ink);
+  background: var(--_wd-color-panel);
+  border: 1px solid var(--_wd-color-border);
+  border-radius: 999px;
+  padding: calc(var(--wd-space) * 0.5) var(--wd-space);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wd-markdown-exit:hover { border-color: var(--_wd-color-accent); }
+.wd-markdown-exit:focus-visible {
+  outline: 2px solid var(--_wd-color-accent);
+  outline-offset: 2px;
+}
+.wd-markdown-editor {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  font-family: var(--_wd-font-family-code);
+  font-size: clamp(1rem, 1.2vw + 0.625rem, 1.25rem);
+  line-height: 1.55;
+  color: var(--_wd-color-ink);
+  background: var(--_wd-color-panel);
+  border: 1px solid var(--_wd-color-border);
+  border-radius: var(--wd-radius-panel);
+  padding: var(--wd-space);
+  overscroll-behavior: contain;
+}
+.wd-markdown-editor:focus-visible {
+  outline: 2px solid var(--_wd-color-accent);
+  outline-offset: -2px;
+}
+.wd-deck--markdown-open .wd-screen,
+.wd-deck--markdown-open .wd-controls,
+.wd-deck--markdown-open .wd-progress,
+.wd-deck--markdown-open .wd-nav-menu,
+.wd-deck--markdown-open .wd-end-note,
+.wd-deck--markdown-open .wd-jump,
+.wd-deck--markdown-open .wd-scroll-cue {
+  visibility: hidden;
 }
 
 /* --- End state (§6.2): a subtle indication, not a dead end.
