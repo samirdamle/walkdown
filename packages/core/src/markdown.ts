@@ -354,6 +354,13 @@ export function renderInline(text: string): string {
   out = out.replace(/\u0003(\d+)\u0003/g, (_m, i: string) => imageTitles[Number(i)] ?? '');
   out = out.replace(/\u0004(\d+)\u0004/g, (_m, i: string) => imageSrcs[Number(i)] ?? '');
   out = out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => codeSpans[Number(i)] ?? '');
+  // Hard breaks (§3.2, issue #336) become a real `<br>` here, at
+  // the very end, after every sentinel is restored — so a break
+  // survives escaping while raw `<br>` text stays escaped.
+  // (A sentinel inside an inline code span — a span straddling
+  // a hard-break line — lands inside the `<code>` as a break;
+  // that input is undefined by the spec and vanishingly rare.)
+  out = out.replace(/\u0005/g, '<br>');
   return out;
 }
 
@@ -362,6 +369,12 @@ export function plainText(markdown: string): string {
   let out = markdown
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/`([^`]+)`/g, '$1');
+  // A hard-break backslash before a newline is a break, not text
+  // (§3.2, issue #336): drop it so the layout estimate does not
+  // count a phantom character per break. (Trailing spaces already
+  // collapse in the whitespace pass below.) An escaped backslash
+  // keeps one literal backslash: the regex takes the second one.
+  out = out.replace(/\\\n/g, ' ');
   // Images strip to their alt text, with the source scanned the same
   // balanced-paren way as renderInline (issue #126) — otherwise a
   // paren image leaves a phantom `)` in the estimated text. Spaces are
@@ -386,6 +399,55 @@ interface Line {
 
 function toLines(markdown: string): Line[] {
   return markdown.split('\n').map((raw) => ({ indent: indentWidth(raw), text: stripIndent(raw) }));
+}
+
+/**
+ * Hard-break sentinel (spec §3.2, issue #336): `\u0005` — not
+ * `\u0000`–`\u0004`, the code/link/image sentinels — so it can
+ * never collide with them. `joinInlineLines` puts it where a
+ * line ends in a hard break; `renderInline` turns it into `<br>`
+ * at the very end, after every sentinel is restored.
+ */
+const HARD_BREAK = '\u0005';
+
+/**
+ * Join the lines of one list item or paragraph (spec §3.2, issue
+ * #336). A line ending in two or more spaces, or in an odd number
+ * of trailing backslashes (one backslash escapes the next, so an
+ * even count is literal), is a hard break: the marker is stripped
+ * and the sentinel joins, with no space after it. Any other line
+ * joins with a single space, as before — a plain newline still
+ * collapses. The last line never breaks: trailing spaces there
+ * are trimmed by the caller and a trailing backslash stays
+ * literal.
+ */
+function joinInlineLines(lines: string[]): string {
+  let out = '';
+  lines.forEach((line, i) => {
+    // Leading indent is structural (list indentation), not
+    // content: the old join kept it, so a continuation line
+    // rendered with phantom spaces before its first word.
+    const text = i === 0 ? line : line.replace(/^\s+/, '');
+    const last = i === lines.length - 1;
+    if (!last) {
+      const backslashes = /\\+$/.exec(text);
+      if (backslashes !== null && backslashes[0].length % 2 === 1) {
+        // Strip the marker backslash and any spaces before it —
+        // spaces before a hard break are invisible either way.
+        out += text.replace(/ *\\$/, '') + HARD_BREAK;
+        return;
+      }
+      if (/ {2,}$/.test(text)) {
+        out += text.replace(/ +$/, '') + HARD_BREAK;
+        return;
+      }
+    }
+    // A plain line: trailing spaces are meaningless once the
+    // join supplies the space, so strip them — otherwise a
+    // one-space line end renders with a doubled space.
+    out += text.replace(/ +$/, '') + (last ? '' : ' ');
+  });
+  return out;
 }
 
 function renderList(lines: Line[], start: number, baseIndent: number): { html: string; next: number } {
@@ -416,7 +478,9 @@ function renderList(lines: Line[], start: number, baseIndent: number): { html: s
       }
       // Split the item's lines into its own text and a nested list, if any.
       const nestedAt = itemLines.findIndex((l) => LIST_MARKER.test(l.trimStart()));
-      const ownText = (nestedAt === -1 ? itemLines : itemLines.slice(0, nestedAt)).join(' ').trim();
+      const ownText = joinInlineLines(
+        nestedAt === -1 ? itemLines : itemLines.slice(0, nestedAt),
+      ).trim();
       html += `<li>${renderInline(ownText)}`;
       if (nestedAt !== -1) {
         const nestedLines = itemLines.slice(nestedAt).map((l) => {
@@ -539,7 +603,7 @@ export function renderBlocks(markdown: string): string {
       }
       break;
     }
-    out.push(`<p>${renderInline(para.join(' '))}</p>`);
+    out.push(`<p>${renderInline(joinInlineLines(para))}</p>`);
   }
   return out.join('\n');
 }

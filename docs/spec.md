@@ -491,6 +491,21 @@ pair in the source is not rewritten into emphasis:
 `![alt](https://example.com/a_b_c.png)` renders with the full
 source intact (issue #128).
 
+Hard breaks (issue #336): a line ending in two or more spaces, or
+in a single trailing backslash, is a hard break — it renders as
+`<br>`. A plain single newline still collapses to a space, as
+before. A raw `<br>` in deck text stays escaped literal text,
+never an element. A trailing backslash at the end of a block — no
+following line — stays literal, as does an even number of trailing
+backslashes (the first escapes the second, so `foo\\` at a line
+end is a literal backslash, not a break). Hard breaks apply in
+list items and paragraphs, including inside blockquotes, which
+render through the same path; fenced code blocks and inline code
+spans are unaffected. Trailing spaces are invisible in most
+editors and some tools strip them on save — the backslash
+spelling is the visible alternative, and authors who edit in such
+a tool should use it.
+
 A video marker is a `<!-- video: <url> -->` comment line on its
 own (§2.5, issue #163): the URL becomes a player. The paragraph
 and fenced code block that follow it with no blank line between
