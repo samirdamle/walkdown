@@ -10,7 +10,7 @@
 // focusout close left to swallow a tap — the iOS-ordering
 // scenario is pinned in interactions.spec.ts instead.
 import { expect, test, type Page } from '@playwright/test';
-import { deck, gotoDeck, grid, hardBreakGap, markdown, markdownEditor, markdownExit, menu, menuItems, pill, screen, tiles, title } from './helpers';
+import { deck, gotoDeck, grid, hardBreakGap, markdown, markdownEditor, markdownExit, markdownModeBtn, markdownView, menu, menuItems, pill, screen, tiles, title } from './helpers';
 
 test.describe('pill menu (mobile, touch, 390px)', () => {
   test('tapping a Section item navigates and closes the menu', async ({ page }) => {
@@ -83,6 +83,19 @@ test.describe('Markdown mode (mobile, touch, issue #329)', () => {
     await expect(markdown(page)).toBeVisible();
     await expect(markdownExit(page)).toBeVisible();
     await expect(markdownExit(page)).toHaveText('Walkdown (M)');
+    // The mode opens in View (read-only, plumbing folded);
+    // editing needs the Edit toggle first (issue #344).
+    await expect(markdownView(page)).toBeVisible();
+    await expect(markdownView(page)).toContainText('Three palettes, settled');
+    // At 390px the standard padding is the 16px end of the fluid clamp.
+    const padding = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as { shadowRoot: ShadowRoot };
+      const surface = el.shadowRoot.querySelector('.wd-markdown') as HTMLElement;
+      return window.getComputedStyle(surface).paddingLeft;
+    });
+    expect(padding).toBe('16px');
+    await markdownModeBtn(page).tap();
+    await expect(markdownModeBtn(page)).toHaveText('Edit');
     const source = await markdownEditor(page).inputValue();
     expect(source).toContain('Three palettes, settled');
 

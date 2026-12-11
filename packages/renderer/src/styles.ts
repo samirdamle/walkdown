@@ -1272,71 +1272,160 @@ export const DEFAULT_CSS = `
   outline-offset: -2px;
 }
 
-/* --- Markdown mode (§6.13, issue #329): the raw source in a
-   plain monospace textarea, replacing the presentation. A
-   full-deck surface like the overview and help, one z-index
-   above the help (8 over 7): the surfaces never coexist
-   (entry closes the menu; the other overlays cannot open
-   over the editor), so the order is a belt under the
-   precedence rule. The top bar carries the always-visible
-   Walkdown exit button; the editor fills the rest and
-   scrolls within itself. While the mode is open the
-   presentation chrome is visibility-hidden — not merely
-   covered — so Tab never lands on a control behind the
-   editor and no invisible focus ring can appear there. --- */
+/* --- Markdown mode (§6.13, issues #329, #344): the raw
+   source as a reader-first editor, replacing the
+   presentation. A full-deck surface like the overview and
+   help, one z-index above the help (8 over 7): the surfaces
+   never coexist (entry closes the menu; the other overlays
+   cannot open over the editor), so the order is a belt
+   under the precedence rule. The top bar carries View /
+   Edit, Walkdown Code, Dark / Light, and the always-visible
+   Walkdown exit button; below it, the read-only view or the
+   editor fills the rest and scrolls within itself. While
+   the mode is open the presentation chrome is
+   visibility-hidden — not merely covered — so Tab never
+   lands on a control behind the editor and no invisible
+   focus ring can appear there.
+   The mode is decoupled from the deck theme: its own
+   neutral palette below (the light/dark theme tokens, so
+   the values can never drift from the settled AAA pairs),
+   the Walkdown body font for the editor and view lines,
+   the title font for heading lines, monospace for fenced
+   code lines. Padding is fluid (16px on a phone, 24px on a
+   desktop) and the content column is capped at 900px and
+   centred. --- */
 .wd-markdown {
+  --_wd-md-bg: ${COLORS.light.bg};
+  --_wd-md-panel: ${COLORS.light.panel};
+  --_wd-md-ink: ${COLORS.light.ink};
+  --_wd-md-muted: ${COLORS.light.muted};
+  --_wd-md-border: ${COLORS.light.border};
+  --_wd-md-accent: ${COLORS.light.accent};
   position: absolute;
   inset: 0;
   z-index: 8;
   display: flex;
   flex-direction: column;
-  background: var(--_wd-color-bg);
-  padding: var(--wd-space-screen-y) var(--wd-space-screen-x);
+  align-items: center;
+  background: var(--_wd-md-bg);
+  color: var(--_wd-md-ink);
+  color-scheme: light;
+  padding: clamp(16px, 3vw, 24px);
   box-sizing: border-box;
 }
+.wd-markdown--dark {
+  --_wd-md-bg: ${COLORS.dark.bg};
+  --_wd-md-panel: ${COLORS.dark.panel};
+  --_wd-md-ink: ${COLORS.dark.ink};
+  --_wd-md-muted: ${COLORS.dark.muted};
+  --_wd-md-border: ${COLORS.dark.border};
+  --_wd-md-accent: ${COLORS.dark.accent};
+  color-scheme: dark;
+}
 .wd-markdown[hidden] { display: none; }
+.wd-markdown-inner {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 900px;
+}
 .wd-markdown-bar {
   display: flex;
-  justify-content: flex-end;
+  gap: calc(var(--wd-space) * 0.5);
+  align-items: center;
   margin-bottom: var(--wd-space);
 }
+.wd-markdown-mode,
+.wd-markdown-code,
+.wd-markdown-scheme,
 .wd-markdown-exit {
   font-family: var(--_wd-font-family-body);
   font-size: clamp(1rem, 1.2vw + 0.625rem, 1.25rem);
   line-height: 1.4;
   min-height: clamp(48px, 3vw + 12px, 56px);
-  color: var(--_wd-color-ink);
-  background: var(--_wd-color-panel);
-  border: 1px solid var(--_wd-color-border);
+  color: var(--_wd-md-ink);
+  background: var(--_wd-md-panel);
+  border: 1px solid var(--_wd-md-border);
   border-radius: 999px;
   padding: calc(var(--wd-space) * 0.5) var(--wd-space);
   cursor: pointer;
   touch-action: manipulation;
+  white-space: nowrap;
 }
-.wd-markdown-exit:hover { border-color: var(--_wd-color-accent); }
+.wd-markdown-mode:hover,
+.wd-markdown-code:hover,
+.wd-markdown-scheme:hover,
+.wd-markdown-exit:hover { border-color: var(--_wd-md-accent); }
+.wd-markdown-mode:focus-visible,
+.wd-markdown-code:focus-visible,
+.wd-markdown-scheme:focus-visible,
 .wd-markdown-exit:focus-visible {
-  outline: 2px solid var(--_wd-color-accent);
+  outline: 2px solid var(--_wd-md-accent);
   outline-offset: 2px;
 }
+.wd-markdown-exit { margin-left: auto; }
+.wd-markdown-view,
 .wd-markdown-editor {
   flex: 1;
   min-height: 0;
   width: 100%;
   box-sizing: border-box;
-  resize: none;
-  font-family: var(--_wd-font-family-code);
+  font-family: var(--_wd-font-family-body);
   font-size: clamp(1rem, 1.2vw + 0.625rem, 1.25rem);
   line-height: 1.55;
-  color: var(--_wd-color-ink);
-  background: var(--_wd-color-panel);
-  border: 1px solid var(--_wd-color-border);
+  color: var(--_wd-md-ink);
+  background: var(--_wd-md-panel);
+  border: 1px solid var(--_wd-md-border);
   border-radius: var(--wd-radius-panel);
   padding: var(--wd-space);
   overscroll-behavior: contain;
 }
+.wd-markdown-view { overflow-y: auto; }
+.wd-markdown-view[hidden],
+.wd-markdown-editor[hidden] { display: none; }
+.wd-markdown-editor { resize: none; }
+.wd-markdown-view:focus-visible,
 .wd-markdown-editor:focus-visible {
-  outline: 2px solid var(--_wd-color-accent);
+  outline: 2px solid var(--_wd-md-accent);
   outline-offset: -2px;
+}
+/* A view line is one source line: pre-wrap keeps the
+   author's spacing, break-word keeps long lines inside
+   the column, and the min-height keeps an empty line one
+   line tall so the view's lines always match the source's. */
+.wd-markdown-line {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  min-height: 1.55em;
+}
+.wd-markdown-line--heading {
+  font-family: var(--_wd-font-family-title);
+  font-weight: 600;
+}
+.wd-markdown-line--code {
+  font-family: var(--_wd-font-family-code);
+}
+.wd-markdown-fold {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font-family: var(--_wd-font-family-body);
+  font-size: inherit;
+  line-height: 1.55;
+  color: var(--_wd-md-muted);
+  background: transparent;
+  border: 1px dashed var(--_wd-md-border);
+  border-radius: var(--wd-radius-panel);
+  padding: 0.25em 0.5em;
+  margin: 0.25em 0;
+  cursor: pointer;
+}
+.wd-markdown-fold:hover { border-color: var(--_wd-md-accent); }
+.wd-markdown-fold:focus-visible {
+  outline: 2px solid var(--_wd-md-accent);
+  outline-offset: 2px;
 }
 .wd-deck--markdown-open .wd-screen,
 .wd-deck--markdown-open .wd-controls,

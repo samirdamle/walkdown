@@ -19,8 +19,12 @@ import {
   hardBreakGap,
   help,
   markdown,
+  markdownCodeBtn,
   markdownEditor,
   markdownExit,
+  markdownModeBtn,
+  markdownSchemeBtn,
+  markdownView,
   menu,
   menuItems,
   pill,
@@ -126,15 +130,44 @@ test.describe('overview grid from the pill menu (desktop, keyboard, issue #328)'
   });
 });
 
-test.describe('Markdown mode (desktop, keyboard, issue #329)', () => {
-  test('M enters with focus in the editor, M types there, Escape exits; M re-enters and the Walkdown button exits', async ({ page }) => {
+test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
+  test('M enters in View with focus in the read-only view; Edit types; Escape exits; Walkdown button exits', async ({
+    page,
+  }) => {
     await gotoDeck(page);
     await focusDeck(page);
     await page.keyboard.press('m');
     await expect(markdown(page)).toBeVisible();
+    expect(await shadowActiveClass(page)).toContain('wd-markdown-view');
+    await expect(markdownView(page)).toBeVisible();
+    await expect(markdownEditor(page)).toBeHidden();
+    // The demo deck's plumbing is folded: the first visible
+    // content is the title, and a fold placeholder is shown.
+    await expect(markdownView(page)).toContainText('# Walkdown');
+    await expect(markdownView(page)).not.toContainText('title: Walkdown');
+    await expect(markdown(page).locator('.wd-markdown-fold').first()).toBeVisible();
+    await expect(markdownModeBtn(page)).toHaveText('View');
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code Off');
+    // The demo deck is ocean (light scheme): the mode opens Light.
+    await expect(markdownSchemeBtn(page)).toHaveText('Light');
+
+    // Switch to Edit: the textarea takes focus and shows
+    // the folded projection, Code still Off.
+    await markdownModeBtn(page).click();
     expect(await shadowActiveClass(page)).toContain('wd-markdown-editor');
+    const folded = await markdownEditor(page).inputValue();
+    expect(folded).toContain('# Walkdown');
+    expect(folded).not.toContain('title: Walkdown');
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code Off');
+    // Code On in Edit stays in Edit and shows the full source.
+    await markdownCodeBtn(page).click();
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code On');
     const source = await markdownEditor(page).inputValue();
     expect(source).toContain('# Walkdown');
+    expect(source).toContain('title: Walkdown');
+    // Clicking the toggle moved focus to the button; back in
+    // the editor before typing, or `m` would exit the mode.
+    await markdownEditor(page).click();
 
     // Inside the editor, deck shortcuts are text: m types and
     // the mode stays open; arrows move the caret, not the deck.
@@ -154,6 +187,167 @@ test.describe('Markdown mode (desktop, keyboard, issue #329)', () => {
     await markdownExit(page).click();
     await expect(markdown(page)).toBeHidden();
     await expect(title(page)).toHaveText('Walkdown');
+  });
+
+  test('Walkdown Code toggles the folds in View and in Edit; the source round-trips byte-identical', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('m');
+    const source = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as { markdown: string };
+      return el.markdown;
+    });
+    // Code On in View reveals the plumbing, read-only.
+    await markdownCodeBtn(page).click();
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code On');
+    await expect(markdownView(page)).toContainText('title: Walkdown');
+    await expect(markdown(page).locator('.wd-markdown-fold')).toHaveCount(0);
+    // Code Off folds it away again.
+    await markdownCodeBtn(page).click();
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code Off');
+    await expect(markdownView(page)).not.toContainText('title: Walkdown');
+    expect(await markdown(page).locator('.wd-markdown-fold').count()).toBeGreaterThan(0);
+    // Clicking a fold placeholder reveals the code too.
+    await markdown(page).locator('.wd-markdown-fold').first().click();
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code On');
+    // Edit keeps Code On here; flipping Code Off in Edit
+    // stays in Edit with the folded editor, and flipping
+    // On again shows the full source.
+    await markdownModeBtn(page).click();
+    await expect(markdownModeBtn(page)).toHaveText('Edit');
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code On');
+    await markdownCodeBtn(page).click();
+    await expect(markdownModeBtn(page)).toHaveText('Edit');
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code Off');
+    await expect(markdownEditor(page)).toBeVisible();
+    await markdownCodeBtn(page).click();
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code On');
+    // Nothing above touched the source: the round-trip is exact.
+    const after = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as { markdown: string };
+      return el.markdown;
+    });
+    expect(after).toBe(source);
+  });
+
+  test('adversarial: Backspace, Delete, and paste in View cannot eat folded plumbing', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('m');
+    const before = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as { markdown: string };
+      return el.markdown;
+    });
+    expect(before).toContain('<!-- reveal: step -->');
+    // Focus the first visible line — the title, directly under
+    // the folded frontmatter — and hammer the fold boundary:
+    // Backspace at the line start, Delete, a paste across it.
+    await markdownView(page).locator('.wd-markdown-line').first().click();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Delete');
+    await page.keyboard.press('End');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('ControlOrMeta+v');
+    await page.keyboard.press('m');
+    // M from the view exits; the source is byte-identical and
+    // every fold is still in place.
+    await expect(markdown(page)).toBeHidden();
+    const after = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck') as unknown as { markdown: string };
+      return el.markdown;
+    });
+    expect(after).toBe(before);
+    await page.keyboard.press('m');
+    await expect(markdown(page)).toBeVisible();
+    expect(await markdown(page).locator('.wd-markdown-fold').count()).toBeGreaterThan(0);
+    await expect(markdownView(page)).toContainText('# Walkdown');
+  });
+
+  test('editing while folded: real typing edits visible lines, Backspace at a fold moves the caret, plumbing survives', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    const md = '# One\n- A\n<!-- reveal: step -->\n# Two\n- B\n';
+    await page.evaluate((text) => {
+      (document.querySelector('walkdown-deck') as { markdown: string }).markdown = text;
+    }, md);
+    // Setting the deck may drop focus; focus the deck again
+    // (it is a 1-screen deck now, so no pill assertion here).
+    await page.evaluate(() => {
+      (document.querySelector('walkdown-deck') as HTMLElement).focus();
+    });
+    await page.keyboard.press('m');
+    await markdownModeBtn(page).click();
+    await expect(markdownModeBtn(page)).toHaveText('Edit');
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code Off');
+    // The folded editor shows the projection, not the marker.
+    const folded = await markdownEditor(page).inputValue();
+    expect(folded).toBe('# One\n- A\n# Two\n- B\n');
+    // Two edits in one fill (two hunks) apply, and the
+    // marker survives both (polled: the apply is debounced).
+    await markdownEditor(page).fill('# One\n- A edited\n# Two\n- B edited\n');
+    await expect
+      .poll(async () => {
+        return page.evaluate(() => {
+          const el = document.querySelector('walkdown-deck') as unknown as { markdown: string };
+          return el.markdown;
+        });
+      })
+      .toBe('# One\n- A edited\n<!-- reveal: step -->\n# Two\n- B edited\n');
+    // Real typing: caret to the end of '- A edited', type more.
+    await markdownEditor(page).evaluate((el) => {
+      const value = (el as HTMLTextAreaElement).value;
+      const at = value.indexOf('\n# Two');
+      (el as HTMLTextAreaElement).setSelectionRange(at, at);
+    });
+    await page.keyboard.type('!');
+    // Real Backspace at the start of '# Two': the keydown
+    // guard moves the caret to the end of the previous
+    // visible line instead of merging across the fold.
+    await markdownEditor(page).evaluate((el) => {
+      const value = (el as HTMLTextAreaElement).value;
+      const at = value.indexOf('# Two');
+      (el as HTMLTextAreaElement).setSelectionRange(at, at);
+    });
+    await page.keyboard.press('Backspace');
+    const afterKeys = await markdownEditor(page).inputValue();
+    expect(afterKeys).toBe('# One\n- A edited!\n# Two\n- B edited\n');
+    const caret = await markdownEditor(page).evaluate((el) => (el as HTMLTextAreaElement).selectionStart);
+    expect(caret).toBe(afterKeys.indexOf('\n# Two'));
+    await expect
+      .poll(async () => {
+        return page.evaluate(() => {
+          const el = document.querySelector('walkdown-deck') as unknown as { markdown: string };
+          return el.markdown;
+        });
+      })
+      .toBe('# One\n- A edited!\n<!-- reveal: step -->\n# Two\n- B edited\n');
+  });
+
+  test('the Dark / Light toggle flips the neutral scheme and persists across re-entry', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('m');
+    await expect(markdownSchemeBtn(page)).toHaveText('Light');
+    await expect(markdown(page)).not.toHaveClass(/wd-markdown--dark/);
+    await markdownSchemeBtn(page).click();
+    await expect(markdownSchemeBtn(page)).toHaveText('Dark');
+    await expect(markdown(page)).toHaveClass(/wd-markdown--dark/);
+    await markdownExit(page).click();
+    await page.keyboard.press('m');
+    // The stored choice survives the re-entry.
+    await expect(markdownSchemeBtn(page)).toHaveText('Dark');
+    await expect(markdown(page)).toHaveClass(/wd-markdown--dark/);
+    await markdownSchemeBtn(page).click();
+    await expect(markdownSchemeBtn(page)).toHaveText('Light');
   });
 });
 

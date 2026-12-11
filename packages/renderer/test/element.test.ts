@@ -1959,9 +1959,10 @@ describe('navigation menu (§6.6)', () => {
     // the amber accent out of the tint; they are retired now
     // the accent IS the ocean green.)
     expect(DEFAULT_CSS).toContain('background: color-mix(in srgb, var(--_wd-color-accent) 20%, var(--_wd-color-panel));');
-    // The light accent literal appears once, in the generated
-    // wd-theme--light rule (issue #316) — never in the tint.
-    expect(DEFAULT_CSS.split('#2E7D6B').length - 1).toBe(1);
+    // The light accent literal appears twice: in the generated
+    // wd-theme--light rule (issue #316) and in the Markdown
+    // mode's neutral light rule (issue #344) — never in the tint.
+    expect(DEFAULT_CSS.split('#2E7D6B').length - 1).toBe(2);
     // No border or radius in the item rules themselves (a global
     // assertion cannot be used: border-radius appears on other
     // elements, and the item keeps its `border: none` reset).
@@ -5773,9 +5774,44 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   function exitBtn(el: WalkdownDeckElement): HTMLButtonElement {
     return el.shadowRoot?.querySelector('.wd-markdown-exit') as HTMLButtonElement;
   }
+  function markdownView(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-markdown-view') as HTMLElement;
+  }
+  function modeBtn(el: WalkdownDeckElement): HTMLButtonElement {
+    return el.shadowRoot?.querySelector('.wd-markdown-mode') as HTMLButtonElement;
+  }
+  function codeBtn(el: WalkdownDeckElement): HTMLButtonElement {
+    return el.shadowRoot?.querySelector('.wd-markdown-code') as HTMLButtonElement;
+  }
+  function schemeBtn(el: WalkdownDeckElement): HTMLButtonElement {
+    return el.shadowRoot?.querySelector('.wd-markdown-scheme') as HTMLButtonElement;
+  }
+  function barLabels(el: WalkdownDeckElement): string[] {
+    return [
+      ...(el.shadowRoot?.querySelectorAll('.wd-markdown-bar > button') as NodeListOf<HTMLButtonElement>),
+    ].map((b) => b.textContent ?? '');
+  }
+  function folds(el: WalkdownDeckElement): HTMLElement[] {
+    return [...(markdownView(el).querySelectorAll('.wd-markdown-fold') as NodeListOf<HTMLElement>)];
+  }
+  function viewLines(el: WalkdownDeckElement): string[] {
+    return [...(markdownView(el).querySelectorAll('.wd-markdown-line') as NodeListOf<HTMLElement>)].map(
+      (row) => row.textContent ?? '',
+    );
+  }
+  /** Enter Edit mode from the View default: the mode button is the only way in. */
+  function switchToEdit(el: WalkdownDeckElement): void {
+    modeBtn(el).click();
+    expect(el.markdownEditMode).toBe('edit');
+  }
   function shadowActive(el: WalkdownDeckElement): Element | null {
     return el.shadowRoot?.activeElement ?? null;
   }
+  // A stored scheme from an earlier test must never leak
+  // into a defaults assertion: each test starts unstored.
+  beforeEach(() => {
+    window.localStorage.removeItem('walkdown:markdown-scheme');
+  });
   function keyOn(target: Element, keyName: string): void {
     target.dispatchEvent(
       new window.KeyboardEvent('keydown', { key: keyName, bubbles: true, composed: true, cancelable: true }),
@@ -5811,15 +5847,24 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     expect(surface(el).getAttribute('aria-label')).toBe('Markdown mode');
     expect(editor(el).getAttribute('aria-label')).toBe('Deck Markdown');
     expect(editor(el).value).toBe(SAMPLE_DECK);
-    expect(shadowActive(el)).toBe(editor(el));
+    // View is the default: focus lands in the read-only view,
+    // the editor is hidden, and the bar reads left to right
+    // View / Edit · Walkdown Code · Dark / Light · Walkdown (M).
+    expect(el.markdownEditMode).toBe('view');
+    expect(el.markdownCodeVisible).toBe(false);
+    expect(markdownView(el).hidden).toBe(false);
+    expect(editor(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(markdownView(el));
+    expect(markdownView(el).getAttribute('aria-label')).toBe('Deck Markdown, read-only');
+    expect(barLabels(el)).toEqual(['View', 'Walkdown Code Off', 'Light', 'Walkdown (M)']);
     expect(el.state).toEqual(before);
     // The exit button is always visible in the mode, labelled with its shortcut.
     expect(exitBtn(el).textContent).toBe('Walkdown (M)');
     expect(exitBtn(el).getAttribute('aria-keyshortcuts')).toBe('m');
     expect(exitBtn(el).querySelector('.wd-nav-menu-item-shortcut')?.textContent).toBe('(M)');
-    // Editor is monospace; presentation chrome hides behind the mode.
+    // Editor is body font, not monospace; presentation chrome hides behind the mode.
     expect(DEFAULT_CSS).toContain('.wd-markdown-editor {');
-    expect(DEFAULT_CSS).toContain('font-family: var(--_wd-font-family-code);');
+    expect(DEFAULT_CSS).toContain('font-family: var(--_wd-font-family-body);');
     expect(DEFAULT_CSS).toContain('.wd-deck--markdown-open .wd-screen,');
   });
 
@@ -5827,8 +5872,18 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     const el = createDeck('# One\n\n- A\n');
     key(el, 'm');
     expect(el.markdownMode).toBe(true);
+    expect(el.markdownEditMode).toBe('view');
+    expect(shadowActive(el)).toBe(markdownView(el));
+    // M from the read-only view exits: the view is not a text
+    // input, so M is the exit key there, not a character.
+    keyOn(markdownView(el), 'm');
+    expect(el.markdownMode).toBe(false);
+    expect(surface(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(screenEl(el));
+    // Re-enter, switch to Edit, and M types there instead.
+    key(el, 'm');
+    switchToEdit(el);
     expect(shadowActive(el)).toBe(editor(el));
-    // Inside the editor M is a character, not an exit.
     keyOn(editor(el), 'm');
     keyOn(editor(el), 'M');
     expect(el.markdownMode).toBe(true);
@@ -5875,6 +5930,11 @@ describe('Markdown mode (§6.13, issue #329)', () => {
       events.push((e as CustomEvent<{ markdown: string }>).detail.markdown);
     });
     key(el, 'm');
+    switchToEdit(el);
+    // Code On: this test is about the debounce, not the
+    // folded surface, so type into the whole source.
+    codeBtn(el).click();
+    expect(el.markdownCodeVisible).toBe(true);
     vi.useFakeTimers();
     try {
       const edited = editor(el).value.replace('- C', '- C edited');
@@ -5901,6 +5961,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   it('exiting via the Walkdown button flushes a pending edit at once', () => {
     const el = createDeck('# One\n\n- A\n');
     key(el, 'm');
+    switchToEdit(el);
     type(el, '# One edited\n\n- A\n');
     exitBtn(el).click();
     expect(el.markdownMode).toBe(false);
@@ -5912,6 +5973,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   it('Escape exits and flushes a pending edit', () => {
     const el = createDeck('# One\n\n- A\n');
     key(el, 'm');
+    switchToEdit(el);
     type(el, '# Escaped\n\n- A\n');
     keyOn(editor(el), 'Escape');
     expect(el.markdownMode).toBe(false);
@@ -5922,6 +5984,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   it('typing in the editor never triggers deck shortcuts', () => {
     const el = createDeck('# One\n\n- A\n\n---\n\n# Two\n\n- B\n');
     key(el, 'm');
+    switchToEdit(el);
     const before = el.state;
     for (const k of ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End', '/', '2', 'Enter', ' ', 'b', 'w', 'o', '?', 'p', '+', '-']) {
       keyOn(editor(el), k);
@@ -5961,6 +6024,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   it('malformed and empty edits never blank the editor; an emptied deck can be repaired via M', () => {
     const el = createDeck('# One\n\n- A\n');
     key(el, 'm');
+    switchToEdit(el);
     vi.useFakeTimers();
     try {
       type(el, '{{{ not a deck\n\n<!-- reveal: ;;; -->\n');
@@ -5979,6 +6043,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     // Source survives the empty deck, so M re-enters to repair it.
     key(el, 'm');
     expect(el.markdownMode).toBe(true);
+    switchToEdit(el);
     type(el, '# Back\n\n- A\n');
     exitBtn(el).click();
     expect(el.screens[0]?.title).toBe('Back');
@@ -5991,12 +6056,402 @@ describe('Markdown mode (§6.13, issue #329)', () => {
       events.push((e as CustomEvent<{ markdown: string }>).detail.markdown);
     });
     key(el, 'm');
+    switchToEdit(el);
     type(el, '# Pending edit\n\n- A\n');
     el.markdown = '# Host deck\n\n- B\n';
     expect(el.markdownMode).toBe(false);
     expect(el.markdown).toBe('# Host deck\n\n- B\n');
     expect(el.screens[0]?.title).toBe('Host deck');
     expect(events).toEqual([]);
+  });
+
+  it('the scheme defaults to the deck theme and a toggle persists per host', () => {
+    // The demo deck is ocean — a light scheme — so the mode opens Light.
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'm');
+    expect(el.markdownScheme).toBe('light');
+    expect(schemeBtn(el).textContent).toBe('Light');
+    expect(surface(el).classList.contains('wd-markdown--dark')).toBe(false);
+    expect(window.localStorage.getItem('walkdown:markdown-scheme')).toBeNull();
+    // Toggle: Dark now, stored, and still Dark on re-entry —
+    // the stored choice beats the deck theme.
+    schemeBtn(el).click();
+    expect(el.markdownScheme).toBe('dark');
+    expect(schemeBtn(el).textContent).toBe('Dark');
+    expect(surface(el).classList.contains('wd-markdown--dark')).toBe(true);
+    expect(window.localStorage.getItem('walkdown:markdown-scheme')).toBe('dark');
+    exitBtn(el).click();
+    key(el, 'm');
+    expect(el.markdownScheme).toBe('dark');
+    expect(schemeBtn(el).textContent).toBe('Dark');
+    // A stored value that is not a scheme is ignored: the deck
+    // theme decides again.
+    window.localStorage.setItem('walkdown:markdown-scheme', 'ocean');
+    exitBtn(el).click();
+    key(el, 'm');
+    expect(el.markdownScheme).toBe('light');
+  });
+
+  it('a dark deck theme opens Dark with no stored choice', () => {
+    const el = createDeck('---\ntheme: dark\n---\n\n# One\n\n- A\n');
+    key(el, 'm');
+    expect(el.markdownScheme).toBe('dark');
+    expect(schemeBtn(el).textContent).toBe('Dark');
+    expect(surface(el).classList.contains('wd-markdown--dark')).toBe(true);
+    expect(barLabels(el)).toEqual(['View', 'Walkdown Code Off', 'Dark', 'Walkdown (M)']);
+  });
+
+  it('View / Edit and Walkdown Code follow the state model: Edit works with Code Off', () => {
+    const el = createDeck('# One\n\n- A\n\n<!-- reveal: step -->\n\n# Two\n');
+    key(el, 'm');
+    // Defaults: View, Code Off, view focused.
+    expect(el.markdownEditMode).toBe('view');
+    expect(el.markdownCodeVisible).toBe(false);
+    expect(modeBtn(el).getAttribute('aria-pressed')).toBe('false');
+    expect(codeBtn(el).getAttribute('aria-pressed')).toBe('false');
+    // Edit keeps Code Off and stays in Edit: the editor
+    // shows the folded projection, not the whole source.
+    modeBtn(el).click();
+    expect(el.markdownEditMode).toBe('edit');
+    expect(el.markdownCodeVisible).toBe(false);
+    expect(codeBtn(el).textContent).toBe('Walkdown Code Off');
+    expect(editor(el).hidden).toBe(false);
+    expect(markdownView(el).hidden).toBe(true);
+    expect(shadowActive(el)).toBe(editor(el));
+    expect(editor(el).value).not.toContain('<!-- reveal: step -->');
+    expect(editor(el).value).toContain('# Two');
+    // The buffer still holds the whole source.
+    expect(el.markdown).toContain('<!-- reveal: step -->');
+    // Flipping Code On in Edit stays in Edit and shows the
+    // whole source; flipping Off again stays in Edit too.
+    codeBtn(el).click();
+    expect(el.markdownEditMode).toBe('edit');
+    expect(el.markdownCodeVisible).toBe(true);
+    expect(editor(el).value).toContain('<!-- reveal: step -->');
+    codeBtn(el).click();
+    expect(el.markdownEditMode).toBe('edit');
+    expect(el.markdownCodeVisible).toBe(false);
+    expect(editor(el).value).not.toContain('<!-- reveal: step -->');
+    // Back in View, Code On reveals the plumbing read-only; Off folds it again.
+    modeBtn(el).click();
+    expect(el.markdownEditMode).toBe('view');
+    codeBtn(el).click();
+    expect(el.markdownCodeVisible).toBe(true);
+    expect(viewLines(el)).toContain('<!-- reveal: step -->');
+    expect(folds(el)).toHaveLength(0);
+    codeBtn(el).click();
+    expect(el.markdownCodeVisible).toBe(false);
+    expect(viewLines(el)).not.toContain('<!-- reveal: step -->');
+    expect(folds(el)).toHaveLength(1);
+    // The mode button toggles back and forth on its own too.
+    modeBtn(el).click();
+    expect(el.markdownEditMode).toBe('edit');
+    modeBtn(el).click();
+    expect(el.markdownEditMode).toBe('view');
+  });
+
+  // A deck with every fold kind: doc-start frontmatter,
+  // a whole-line reveal marker, a multi-line comment
+  // block, and a trailing CSS fence.
+  const FOLD_DECK =
+    '---\ntitle: Folded\n---\n\n# One\n\n- A\n\n<!-- reveal: step -->\n\n# Two\n\n- B\n\n<!--\nmulti\nline\n-->\n\n# Three\n\n- C\n\n```css\n.wd-panel { color: red; }\n```\n';
+  // Tight adjacency: the marker sits directly between two
+  // content lines, so the fold boundary is a keydown away.
+  const GUARD_DECK = '# One\n- A\n<!-- reveal: step -->\n# Two\n- B\n';
+
+  it('editing a visible sentence while folded keeps the plumbing byte-identical', () => {
+    const el = createDeck(FOLD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    expect(el.markdownCodeVisible).toBe(false);
+    const projection = editor(el).value;
+    expect(projection).not.toContain('title: Folded');
+    expect(projection).not.toContain('<!-- reveal: step -->');
+    expect(projection).not.toContain('.wd-panel');
+    expect(projection).toContain('- A');
+    vi.useFakeTimers();
+    try {
+      type(el, projection.replace('- A', '- A edited'));
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe(
+        FOLD_DECK.replace('- A\n', '- A edited\n'),
+      );
+      // The editor still shows the projection, with the edit.
+      expect(editor(el).value).toContain('- A edited');
+      expect(editor(el).value).not.toContain('<!-- reveal: step -->');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a folded edit fires markdown-change with the full source, folds included', () => {
+    const el = createDeck(GUARD_DECK);
+    const events: string[] = [];
+    el.addEventListener('markdown-change', (e) => {
+      events.push((e as CustomEvent<{ markdown: string }>).detail.markdown);
+    });
+    key(el, 'm');
+    switchToEdit(el);
+    vi.useFakeTimers();
+    try {
+      type(el, editor(el).value.replace('- B', '- B edited'));
+      expect(events).toEqual([]);
+      vi.advanceTimersByTime(300);
+      expect(events).toEqual(['# One\n- A\n<!-- reveal: step -->\n# Two\n- B edited\n']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Backspace at a line start next to a fold moves the caret instead of merging', () => {
+    const el = createDeck(GUARD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    const before = editor(el).value;
+    expect(before).toBe('# One\n- A\n# Two\n- B\n');
+    const twoStart = before.indexOf('# Two');
+    editor(el).setSelectionRange(twoStart, twoStart);
+    keyOn(editor(el), 'Backspace');
+    // Swallowed: the fold survives, the caret lands at the
+    // end of the previous visible line.
+    expect(editor(el).value).toBe(before);
+    expect(editor(el).selectionStart).toBe(twoStart - 1);
+    expect(el.markdown).toBe(GUARD_DECK);
+  });
+
+  it('Delete at a line end before a fold moves the caret instead of merging', () => {
+    const el = createDeck(GUARD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    const before = editor(el).value;
+    const aEnd = before.indexOf('\n# Two');
+    editor(el).setSelectionRange(aEnd, aEnd);
+    keyOn(editor(el), 'Delete');
+    expect(editor(el).value).toBe(before);
+    expect(editor(el).selectionStart).toBe(before.indexOf('# Two'));
+    expect(el.markdown).toBe(GUARD_DECK);
+  });
+
+  it('a merge across a fold is refused by the reconcile guard, even without the keydown guard', () => {
+    const el = createDeck(GUARD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    const before = editor(el).value;
+    vi.useFakeTimers();
+    try {
+      // What a paste (or a programmatic set) across the fold
+      // would leave in the textarea: the two lines joined.
+      type(el, '# One\n- A# Two\n- B\n');
+      expect(editor(el).value).toBe(before);
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe(GUARD_DECK);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a paste across a fold boundary is refused and the source is untouched', () => {
+    const el = createDeck(GUARD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    vi.useFakeTimers();
+    try {
+      // A selection from mid '- A' to mid '# Two', replaced
+      // by pasted text, joins the lines across the fold.
+      type(el, '# One\n- PASTEwo\n- B\n');
+      expect(editor(el).value).toBe('# One\n- A\n# Two\n- B\n');
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe(GUARD_DECK);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('deleting the line above a marker removes only that line', () => {
+    const el = createDeck(GUARD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    vi.useFakeTimers();
+    try {
+      type(el, '# One\n# Two\n- B\n');
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe('# One\n<!-- reveal: step -->\n# Two\n- B\n');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('inserting a line next to a fold lands before the fold, and after frontmatter at the top', () => {
+    const el = createDeck(GUARD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    vi.useFakeTimers();
+    try {
+      // Enter at the end of '- A': a blank line before the marker.
+      type(el, '# One\n- A\n\n# Two\n- B\n');
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe('# One\n- A\n\n<!-- reveal: step -->\n# Two\n- B\n');
+    } finally {
+      vi.useRealTimers();
+    }
+    // Enter at the very start of a frontmatter-folded deck:
+    // the new line lands after the frontmatter, never before it.
+    const el2 = createDeck(FOLD_DECK);
+    key(el2, 'm');
+    switchToEdit(el2);
+    const projection = editor(el2).value;
+    vi.useFakeTimers();
+    try {
+      type(el2, `NEW\n${projection}`);
+      vi.advanceTimersByTime(300);
+      expect(el2.markdown.startsWith('---\ntitle: Folded\n---\nNEW\n\n# One\n')).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('typing a whole-line comment folds it; editing it back unfolds it', () => {
+    const el = createDeck(GUARD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    const projection = editor(el).value;
+    vi.useFakeTimers();
+    try {
+      // Insert a comment line after '- B': it folds away on
+      // the next render, but the buffer keeps it.
+      type(el, `${projection}<!-- note -->\n`);
+      expect(editor(el).value).toBe(projection);
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe(`${GUARD_DECK}<!-- note -->\n`);
+      // Code On shows it; editing it into content unfolds it.
+      codeBtn(el).click();
+      expect(editor(el).value).toContain('<!-- note -->');
+      type(el, editor(el).value.replace('<!-- note -->', '- D'));
+      codeBtn(el).click();
+      expect(editor(el).value).toContain('- D');
+      expect(editor(el).value).not.toContain('<!-- note -->');
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe('# One\n- A\n<!-- reveal: step -->\n# Two\n- B\n- D\n');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a multi-line comment and the trailing CSS fence survive edits on both sides', () => {
+    const el = createDeck(FOLD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    const projection = editor(el).value;
+    vi.useFakeTimers();
+    try {
+      type(el, projection.replace('- B', '- B edited').replace('- C', '- C edited'));
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe(
+        FOLD_DECK.replace('- B\n', '- B edited\n').replace('- C\n', '- C edited\n'),
+      );
+      expect(el.markdown).toContain('<!--\nmulti\nline\n-->');
+      expect(el.markdown).toContain('```css\n.wd-panel { color: red; }\n```');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('fold/unfold round-trips byte-identical while folded edits apply', () => {
+    const el = createDeck(FOLD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    const projection = editor(el).value;
+    vi.useFakeTimers();
+    try {
+      type(el, projection.replace('- A', '- A edited'));
+      codeBtn(el).click();
+      expect(editor(el).value).toBe(FOLD_DECK.replace('- A\n', '- A edited\n'));
+      codeBtn(el).click();
+      expect(editor(el).value).toBe(projection.replace('- A', '- A edited'));
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe(FOLD_DECK.replace('- A\n', '- A edited\n'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('re-entering resets to View with Code Off, even after leaving in Edit', () => {
+    const el = createDeck('# One\n\n- A\n');
+    key(el, 'm');
+    switchToEdit(el);
+    exitBtn(el).click();
+    key(el, 'm');
+    expect(el.markdownEditMode).toBe('view');
+    expect(el.markdownCodeVisible).toBe(false);
+    expect(shadowActive(el)).toBe(markdownView(el));
+  });
+
+  it('the demo deck folds its plumbing in View and reveals it with Code On, byte-identical', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'm');
+    // Frontmatter, comments, and the trailing CSS fence are
+    // folded: the first visible content is the title, and no
+    // plumbing line shows.
+    expect(folds(el).length).toBeGreaterThan(0);
+    for (const fold of folds(el)) {
+      expect(fold.textContent).toMatch(/^Walkdown code hidden · \d+ lines?$/);
+    }
+    const visible = viewLines(el);
+    expect(visible).toContain('# Walkdown');
+    expect(visible).not.toContain('title: Walkdown');
+    expect(visible).not.toContain('<!-- reveal: step -->');
+    expect(visible.filter((line) => line !== '')[0]).toBe('# Walkdown');
+    // Heading lines take the title font, fenced-code lines the
+    // monospace stack — checked on the revealed view below.
+    const titleRow = [...(markdownView(el).querySelectorAll('.wd-markdown-line') as NodeListOf<HTMLElement>)].find(
+      (row) => row.textContent === '# Walkdown',
+    );
+    expect(titleRow?.classList.contains('wd-markdown-line--heading')).toBe(true);
+    // Clicking a fold placeholder reveals the code, read-only.
+    folds(el)[0]?.click();
+    expect(el.markdownCodeVisible).toBe(true);
+    expect(folds(el)).toHaveLength(0);
+    expect(viewLines(el)).toContain('title: Walkdown');
+    expect(viewLines(el)).toContain('<!-- reveal: step -->');
+    const codeRow = [...(markdownView(el).querySelectorAll('.wd-markdown-line') as NodeListOf<HTMLElement>)].find(
+      (row) => (row.textContent ?? '').includes('.wd-panel.dimmed'),
+    );
+    expect(codeRow?.classList.contains('wd-markdown-line--code')).toBe(true);
+    // Toggling Off folds it all away again, and the source never moved.
+    codeBtn(el).click();
+    expect(folds(el).length).toBeGreaterThan(0);
+    expect(el.markdown).toBe(SAMPLE_DECK);
+  });
+
+  it('the View is read-only: keys and input attempts leave the source untouched', () => {
+    const el = createDeck('# One\n\n- A\n\n<!-- reveal: step -->\n\n# Two\n');
+    key(el, 'm');
+    expect(markdownView(el).getAttribute('contenteditable')).toBeNull();
+    for (const k of ['Backspace', 'Delete', 'a', 'Enter', ' ']) {
+      keyOn(markdownView(el), k);
+    }
+    markdownView(el).dispatchEvent(new window.Event('input', { bubbles: true, composed: true }));
+    expect(el.markdown).toBe('# One\n\n- A\n\n<!-- reveal: step -->\n\n# Two\n');
+    expect(el.markdownMode).toBe(true);
+    expect(folds(el)).toHaveLength(1);
+    // M from the view still exits, Escape too.
+    keyOn(markdownView(el), 'Escape');
+    expect(el.markdownMode).toBe(false);
+  });
+
+  it('switching back to View renders the buffer, including an unapplied edit', () => {
+    const el = createDeck('# One\n\n- A\n');
+    key(el, 'm');
+    switchToEdit(el);
+    type(el, '# One edited\n\n- A\n');
+    // Still debounced: the deck property has not applied yet.
+    expect(el.markdown).toBe('# One\n\n- A\n');
+    modeBtn(el).click();
+    expect(el.markdownEditMode).toBe('view');
+    expect(viewLines(el)).toContain('# One edited');
+    // Exiting flushes the pending edit.
+    exitBtn(el).click();
+    expect(el.markdown).toBe('# One edited\n\n- A\n');
   });
 });
 
