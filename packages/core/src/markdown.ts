@@ -363,14 +363,32 @@ export function renderInline(text: string): string {
   out = out.replace(/\u0003(\d+)\u0003/g, (_m, i: string) => imageTitles[Number(i)] ?? '');
   out = out.replace(/\u0004(\d+)\u0004/g, (_m, i: string) => imageSrcs[Number(i)] ?? '');
   out = out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => codeSpans[Number(i)] ?? '');
-  // Hard breaks (§3.2, issue #336) become a real `<br>` here, at
+  // Hard breaks (§3.2, issue #336) become real breaks here, at
   // the very end, after every sentinel is restored — so a break
   // survives escaping while raw `<br>` text stays escaped.
   // (A sentinel inside an inline code span — a span straddling
   // a hard-break line — lands inside the `<code>` as a break;
   // that input is undefined by the spec and vanishingly rare.)
-  out = out.replace(/\u0005/g, '<br>');
+  // Two breaks, not one (issue #341): the second is the blank
+  // line between sentences. No CSS on a `<br>` can create it —
+  // `display`, `margin`, `height`, `content`, and `::after`
+  // are all ignored by Chromium (probed 2026-12-11) — so the
+  // gap is markup, and `HARD_BREAK_HTML` below is its one
+  // definition: the fit counts breaks by counting it.
+  out = out.replace(/\u0005/g, HARD_BREAK_HTML);
   return out;
+}
+
+/**
+ * The HTML one hard break renders as (spec §3.2, issue #341):
+ * a line break plus one blank line. Single source of truth
+ * for the emitted markup — `countHardBreaks` counts it.
+ */
+export const HARD_BREAK_HTML = '<br><br>';
+
+/** Count hard breaks in rendered panel HTML (layout estimation). */
+export function countHardBreaks(html: string): number {
+  return html.split(HARD_BREAK_HTML).length - 1;
 }
 
 /** Strip Markdown syntax down to plain text (layout estimation). */

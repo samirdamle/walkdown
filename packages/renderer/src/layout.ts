@@ -7,7 +7,7 @@
  * only tells it the current facts and state; the fitted
  * body size lives here, never in the element.
  */
-import { AVG_CHAR_WIDTH_EM, bottomReservePx, codeSizePx, computeLayout, controlsHeightFallbackPx, estimateScreenHeight, FONT_FLOOR_PX, fontScaleFactor, longestHeadingWordLength, longestWordLength } from '@walkdown/core';
+import { AVG_CHAR_WIDTH_EM, bottomReservePx, codeSizePx, computeLayout, controlsHeightFallbackPx, countHardBreaks, estimateScreenHeight, FONT_FLOOR_PX, fontScaleFactor, longestHeadingWordLength, longestWordLength } from '@walkdown/core';
 import type { LayoutResult, WalkState } from '@walkdown/core';
 import type { DeckFacts } from './facts.js';
 import { isStackScreen } from './stack.js';
@@ -127,6 +127,14 @@ export class LayoutController {
       containerHeight: height,
       panelCount: screen.panels.length,
       contentLengths: screen.panels.map((p) => p.text.length),
+      // Hard breaks (issue #341): each renders as a blank
+      // line (§3.2), so the fit adds one line-height per break
+      // to that panel's estimated height — counted from the
+      // panels' rendered block HTML, the one place the breaks
+      // survive as markup.
+      hardBreaks: screen.panels.map((p) =>
+        p.blocks.reduce((n, b) => n + countHardBreaks(b.html), 0),
+      ),
       isStack: isStackScreen(screen),
       // Author column cap (issue #154): the screen's resolved
       // `maxColumns` replaces the token default (3) as the cap

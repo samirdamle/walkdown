@@ -1442,6 +1442,115 @@ describe('video panel fit (§7.2, issue #163)', () => {
   });
 });
 
+describe('hard-break blank line in the fit (§7.2, issue #341)', () => {
+  // Same fixture as the video-panel estimate above (40px body,
+  // two panels in two columns): without breaks the screen is
+  // 237px tall — one line per panel (62px) plus 64px padding,
+  // under a 40 + 55 + 16 title block.
+  const base = {
+    fontBodyPx: 40,
+    contentLengths: [0, 10],
+    columns: 2,
+    columnWidth: 429.3,
+    screenPadYPx: 20,
+    titlePx: 50,
+    gapTitlePx: 16,
+    padPanelPx: 32,
+    gapPanelPx: 28,
+  };
+
+  it('estimateScreenHeight adds one line-height per hard break', () => {
+    // Two breaks in the first panel: its row is 3 lines tall
+    // (1 text line + 2 blank lines) — 3×62 + 64 = 250, so the
+    // screen is 40 + 55 + 16 + 250 = 361.
+    expect(estimateScreenHeight({ ...base, hardBreaks: [2, 0] })).toBeCloseTo(361, 1);
+    // Three breaks in the second panel bind instead.
+    expect(estimateScreenHeight({ ...base, hardBreaks: [0, 3] })).toBeCloseTo(423, 1);
+    // One break in each: both panels two lines, 2×62 + 64 = 188.
+    expect(estimateScreenHeight({ ...base, hardBreaks: [1, 1] })).toBeCloseTo(299, 1);
+    // Omitting hardBreaks changes nothing — the old 237 holds.
+    expect(estimateScreenHeight(base)).toBeCloseTo(237, 1);
+    expect(estimateScreenHeight({ ...base, hardBreaks: [0, 0] })).toBeCloseTo(237, 1);
+  });
+
+  it('a captioned video panel counts its breaks on top of its caption lines', () => {
+    // The 46-char caption is 3 lines (see the #234 test above):
+    // with two breaks the caption block is 5 lines — the video
+    // row is 205.5 + 5×62 + 64 = 579.5, screen 690.5.
+    const captioned = { ...base, contentLengths: [46, 10], videoPanels: [true, false], videoHeightPx: 205.5 };
+    expect(estimateScreenHeight({ ...captioned, hardBreaks: [2, 0] })).toBeCloseTo(690.5, 1);
+  });
+
+  it('fitFontSize shrinks with breaks, and the fitted size still fits with them counted', () => {
+    const geo = {
+      containerHeight: 900,
+      columns: 3,
+      columnWidth: 381,
+      screenPadYPx: 35,
+      titlePx: 56,
+      gapTitlePx: 36,
+      padPanelPx: 32,
+      gapPanelPx: 28,
+    };
+    const lengths = [200, 200, 200, 200];
+    const plain = fitFontSize({ ...geo, contentLengths: lengths });
+    const broken = fitFontSize({ ...geo, contentLengths: lengths, hardBreaks: [2, 2, 2, 2] });
+    expect(broken).toBeLessThan(plain);
+    expect(broken).toBeGreaterThan(14);
+    // The broken fit really fits the reduced height, and one
+    // pixel more would not — the fit is the largest fitting
+    // size with the breaks counted, to 0.1px.
+    expect(
+      estimateScreenHeight({ ...geo, contentLengths: lengths, hardBreaks: [2, 2, 2, 2], fontBodyPx: broken }),
+    ).toBeLessThanOrEqual(900);
+    expect(
+      estimateScreenHeight({ ...geo, contentLengths: lengths, hardBreaks: [2, 2, 2, 2], fontBodyPx: broken + 0.2 }),
+    ).toBeGreaterThan(900);
+    // Zero breaks are the same as omitting them.
+    expect(fitFontSize({ ...geo, contentLengths: lengths, hardBreaks: [0, 0, 0, 0] })).toBe(plain);
+  });
+
+  it('computeLayout passes hardBreaks through to the fit and the measurement estimate', () => {
+    const baseLayout = {
+      containerWidth: 1440,
+      containerHeight: 900,
+      panelCount: 4,
+      contentLengths: [200, 200, 200, 200],
+    };
+    const plain = computeLayout(baseLayout);
+    const broken = computeLayout({ ...baseLayout, hardBreaks: [2, 2, 2, 2] });
+    expect(broken.fontBodyPx).toBeLessThan(plain.fontBodyPx);
+    // The measurement pass reuses the fit estimate (§7.4,
+    // issue #269): it must carry the same breaks, or the
+    // pass would shrink for a height the fit never promised.
+    expect(broken.fitEstimate.hardBreaks).toEqual([2, 2, 2, 2]);
+    expect(plain.fitEstimate.hardBreaks).toEqual([]);
+    // Omitting hardBreaks changes nothing.
+    expect(computeLayout({ ...baseLayout, hardBreaks: [0, 0, 0, 0] }).fontBodyPx).toBe(plain.fontBodyPx);
+  });
+
+  it('a stack fit uses the most breaks on any panel (issue #146)', () => {
+    // The pile sizes type for the longest panel alone — and
+    // its breaks are the most breaks on any panel, so a short
+    // panel with many breaks never makes the fit smaller than
+    // the tallest card needs. Conservative, like the length:
+    // the fit with breaks on a short panel is the same as the
+    // fit with the same breaks on the longest panel.
+    const baseLayout = {
+      containerWidth: 1440,
+      containerHeight: 900,
+      panelCount: 2,
+      contentLengths: [400, 50],
+      isStack: true,
+    };
+    const onLong = computeLayout({ ...baseLayout, hardBreaks: [3, 0] });
+    const onShort = computeLayout({ ...baseLayout, hardBreaks: [0, 3] });
+    expect(onLong.fontBodyPx).toBe(onShort.fontBodyPx);
+    expect(onLong.fontBodyPx).toBeLessThan(computeLayout(baseLayout).fontBodyPx);
+    expect(onLong.fitEstimate.hardBreaks).toEqual([3]);
+  });
+});
+
 describe('line length (§2.3, issue #211)', () => {
   // The token's 45–75ch range is a design note for a single
   // column, not a fit input: the fit sizes type from the

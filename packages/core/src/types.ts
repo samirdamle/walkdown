@@ -198,6 +198,15 @@ export interface LayoutInput {
    */
   contentLengths: number[];
   /**
+   * Hard breaks per panel (issue #341), parallel to
+   * `contentLengths`: each hard break renders as a blank line
+   * (§3.2), so the fit adds one line-height per break to that
+   * panel's estimated height. The renderer counts them from
+   * the panels' rendered HTML (`countHardBreaks`). Default:
+   * no breaks.
+   */
+  hardBreaks?: number[];
+  /**
    * Whether this screen renders as a stack pile (§4.2, issue
    * #146): the pile shows one card at a time and stretches to
    * fill the available height, so the fit sizes the type for the

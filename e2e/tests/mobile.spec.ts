@@ -10,7 +10,7 @@
 // focusout close left to swallow a tap — the iOS-ordering
 // scenario is pinned in interactions.spec.ts instead.
 import { expect, test, type Page } from '@playwright/test';
-import { deck, gotoDeck, grid, markdown, markdownEditor, markdownExit, menu, menuItems, pill, screen, tiles, title } from './helpers';
+import { deck, gotoDeck, grid, hardBreakGap, markdown, markdownEditor, markdownExit, menu, menuItems, pill, screen, tiles, title } from './helpers';
 
 test.describe('pill menu (mobile, touch, 390px)', () => {
   test('tapping a Section item navigates and closes the menu', async ({ page }) => {
@@ -192,5 +192,22 @@ test.describe('tables (mobile, touch, 390px, issue #338)', () => {
     // scroll lands instead of reading the pre-scroll value.
     await expect.poll(() => screen(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
     await expect(pill(page)).toHaveText('1 / 1');
+  });
+});
+
+test.describe('hard-break blank line (issue #341)', () => {
+  test('a hard break leaves one blank line between sentences at 390px', async ({ page }) => {
+    // Same panel as the desktop test, on Samir's iPhone width:
+    // the blank line survives the narrow fit, and the first
+    // sentence may wrap — the helper measures across the
+    // lines either side of the break.
+    await page.goto('./#/2/3');
+    await expect(pill(page)).toHaveText('2 / 27');
+    await expect(deck(page).locator('.wd-panel--current')).toContainText(
+      'A deck is a plain Markdown file.',
+    );
+    const { gap, lineHeight } = await hardBreakGap(page);
+    expect(gap).toBeGreaterThan(lineHeight * 0.8);
+    expect(gap).toBeLessThan(lineHeight * 1.3);
   });
 });
