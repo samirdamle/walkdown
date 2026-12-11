@@ -172,12 +172,13 @@ Every class the renderer assigns, grouped. All are `wd-` prefixed; that prefix i
 | Class | On | Meaning |
 | --- | --- | --- |
 | `.wd-panel` | Each panel | Your `panel-class:` and the panel's `class:` land here too |
-| `.wd-panel--text` / `--image` / `--code` / `--quote` / `--video` | Panel | Panel kind. Hooks — mostly unstyled by default |
+| `.wd-panel--text` / `--image` / `--code` / `--quote` / `--video` / `--table` | Panel | Panel kind. Hooks — mostly unstyled by default |
 | `.wd-panel--current` | Panel (state) | The most recently revealed panel; exactly one at a time. **Hook — no default styling** |
 | `.wd-panel--stack` | Panel | Panel in a stack layout |
 | `.wd-panel--stack-dismissed` | Panel (state) | A stack card already dismissed |
 | `.wd-enter--fade-in` / `--slide-in-forward` / `--slide-in-backward` / `--zoom-in` | Panel (state) | Enter effect on the newly revealed panel |
 | `.wd-video` | Video | The video element wrapper |
+| `.wd-table` | Table | The table wrapper: horizontal scroll container; the `table` inside keeps its natural width |
 
 `.wd-panel--current` follows the step: on a step forward it is the newly revealed panel; on a jump, the last panel in the reveal sequence up to the target step; going backward, the last still-visible panel; on a new screen, the first panel; in a stack, the front card. Highlight it if you like:
 

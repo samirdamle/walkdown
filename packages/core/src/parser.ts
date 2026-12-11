@@ -507,8 +507,8 @@ function indentOf(line: string): number {
   return (line.match(/^ */)?.[0].length ?? 0) + (line.match(/^\t+/)?.[0].length ?? 0) * 2;
 }
 
-function makeBlock(type: Block['type'], markdown: string): Block {
-  return { type, markdown, html: renderBlocks(markdown), text: plainText(markdown) };
+function makeBlock(type: Block['type'], markdown: string, tableCaption?: string): Block {
+  return { type, markdown, html: renderBlocks(markdown, tableCaption), text: plainText(markdown) };
 }
 
 function panelKindFor(lines: string[], blockType: Block['type']): PanelKind {
@@ -516,6 +516,7 @@ function panelKindFor(lines: string[], blockType: Block['type']): PanelKind {
   if (blockType === 'code') return 'code';
   if (blockType === 'quote') return 'quote';
   if (blockType === 'image') return 'image';
+  if (blockType === 'table') return 'table';
   if (blockType === 'list') {
     const joined = lines.join('\n');
     if (/^\s*```/m.test(joined)) return 'code';
@@ -568,7 +569,11 @@ function videoMarkerBlocks(line: string, url: string): Block[] | null {
   ];
 }
 
-function parsePanels(lines: string[], origins: string[]): { panels: Panel[]; identities: string[] } {
+function parsePanels(
+  lines: string[],
+  origins: string[],
+  tableCaption?: string,
+): { panels: Panel[]; identities: string[] } {
   const blocks = scanBlocks(lines);
   const blockStarts: number[] = [];
   {
@@ -837,6 +842,16 @@ function parsePanels(lines: string[], origins: string[]): { panels: Panel[]; ide
       b++;
       continue;
     }
+    if (block.type === 'table') {
+      // A standalone table is one panel (§2.5, issue #338), with
+      // the screen's title as its caption. A table inside a list
+      // item never reaches this branch — the list branch below
+      // consumes indented lines into the item, so it stays in
+      // that item's panel, with no caption.
+      push([makeBlock('table', block.lines.join('\n'), tableCaption)], block.lines, b);
+      b++;
+      continue;
+    }
     if (block.type === 'heading') {
       const headingBlock = makeBlock('heading', (block.lines[0] ?? '').trim());
       // A heading immediately followed by a paragraph (blank
@@ -1006,7 +1021,7 @@ export function parseDeckWithIdentity(
       panelOrigins.splice(titleAt, 1);
     }
 
-    const { panels, identities: panelIdentities } = parsePanels(panelLines, panelOrigins);
+    const { panels, identities: panelIdentities } = parsePanels(panelLines, panelOrigins, title);
     if (panels.length === 0) continue; // an empty screen is dropped, not rendered blank (§1.1)
 
     if (sectionMarker) {

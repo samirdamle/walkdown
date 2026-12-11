@@ -15,7 +15,7 @@ export type RevealDirection = 'left' | 'right' | 'up' | 'down';
 export type Theme = 'light' | 'dark' | 'ocean' | 'rose' | 'terracotta';
 /** How the bottom nav bar behaves (issue #169, §6.5): `auto` hides it by default and shows it on pointer activity; `always` keeps today's behaviour (visible, auto-hide after idle on desktop, never on touch). */
 export type ControlsMode = 'auto' | 'always';
-export type PanelKind = 'text' | 'image' | 'code' | 'quote' | 'video';
+export type PanelKind = 'text' | 'image' | 'code' | 'quote' | 'video' | 'table';
 
 /**
  * A screen background (issue #166, §4.2): the `background:` value
@@ -44,7 +44,7 @@ export interface Reveal {
 }
 
 /** One block of content inside a panel (spec §2.5). */
-export type BlockType = 'paragraph' | 'list' | 'code' | 'image' | 'quote' | 'heading' | 'video';
+export type BlockType = 'paragraph' | 'list' | 'code' | 'image' | 'quote' | 'heading' | 'video' | 'table';
 
 export interface Block {
   type: BlockType;

@@ -319,10 +319,10 @@ describe('stack pile through the element', () => {
     expect(panelsContainer(el).classList.contains('wd-panels--stack')).toBe(true);
     expect(panelsContainer(el).dataset.stackDirection).toBe('left');
     expect(pile(el)).toHaveLength(3);
-    expect(progressText(el)).toBe('3 / 26');
+    expect(progressText(el)).toBe('3 / 27');
     el.next();
     expect(levels(el)).toEqual([-1, 0, 1]);
-    expect(progressText(el)).toBe('3 / 26');
+    expect(progressText(el)).toBe('3 / 27');
   });
 });
 

@@ -638,6 +638,13 @@ a separate layout mode. The kind changes content treatment:
 - **Quote:** text treatment, with a left border (4px, accent)
   and slightly larger type (body × 1.1) **[Proposal]** — a quote
   should read as a voice, not as another paragraph.
+- **Table:** the table sits in a `.wd-table` wrapper that scrolls
+  horizontally when the table is wider than the panel (spec §7.4,
+  issue #338). Cells wrap — never nowrap — at body type, header
+  row bold with a 2px bottom border, caption carrying the screen
+  title. The panel's height is the table's content height: no
+  internal vertical scroll; a table taller than the screen makes
+  the screen scroll vertically, as for any other content.
 
 ### 4.5 Overflow — what happens when content does not fit
 
@@ -851,7 +858,8 @@ MUST ignore them if they appear in a `class:` list.
 | Panels container, stack pile | `.wd-panels--stack` | Card-deck layout (§4.2): pile container stretches to fill the available height above the bottom nav bar, top padding absorbs the peek, dismiss direction | No — renderer state | Yes |
 | Panel, in a stack pile | `.wd-panel--stack`, `.wd-panel--stack-dismissed` | Pile level transform / shade; cards stretch to the pile height, content centred; dismissed state (flown away, faded) | No — renderer state | Yes |
 | Panel | `.wd-panel` (+ author `panel-class:` and the panel's own `class:`) | Card frame: padding, radius, border, shadow | Via `panel-class:` (all panels on the screen) and the panel's own `class:` (§4.2, issue #165) | Yes |
-| Panel, by kind | `.wd-panel--text`, `.wd-panel--image`, `.wd-panel--code`, `.wd-panel--quote` | Content treatment per kind (§4.4) | No — derived from content | Yes |
+| Panel, by kind | `.wd-panel--text`, `.wd-panel--image`, `.wd-panel--code`, `.wd-panel--quote`, `.wd-panel--table` | Content treatment per kind (§4.4) | No — derived from content | Yes |
+| Panel table wrapper | `.wd-table` | Horizontal scroll container for a table panel (§4.4, spec §7.4) | No — derived from content | Yes |
 | Panel, revealed / hidden | `.wd-panel--revealed`, `.wd-panel--hidden` | Step state: visible now, or waiting for its step | No — renderer state | Yes (e.g. a theme may restyle the hidden state, but MUST NOT make hidden panels visible or take space — §5 of the spec) |
 | Panel content | `.wd-panel-content` | Prose inside a panel: body type, line-height | No | Yes |
 | Panel media (image wrapper) | `.wd-panel-media` | Image sizing, aspect handling (§5) | No | Yes |

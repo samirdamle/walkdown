@@ -13,32 +13,66 @@ describe('examples/walkdown-itself.md', () => {
   const deck = parseDeck(SAMPLE_DECK);
   const screens = flatScreens(deck);
 
-  it('parses to 26 screens in 6 Sections', () => {
-    expect(screens).toHaveLength(26);
+  it('parses to 27 screens in 6 Sections', () => {
+    expect(screens).toHaveLength(27);
     expect(deck.sections.map((s) => s.title)).toEqual(['Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes']);
-    expect(deck.sections.map((s) => s.screens.length)).toEqual([3, 4, 2, 6, 7, 4]);
+    expect(deck.sections.map((s) => s.screens.length)).toEqual([3, 4, 3, 6, 7, 4]);
   });
 
-  it('parses to 85 panels and 85 steps', () => {
+  it('parses to 86 panels and 86 steps', () => {
     const panelCount = screens.reduce((sum, s) => sum + s.panels.length, 0);
-    expect(panelCount).toBe(85);
-    expect(totalSteps(deck)).toBe(85);
+    expect(panelCount).toBe(86);
+    expect(totalSteps(deck)).toBe(86);
+  });
+
+  it('every multi-sentence panel renders one sentence per line (issue #336)', () => {
+    // The deck uses the backslash hard break (§3.2): each
+    // sentence after the first starts on a new line in the same
+    // panel — 46 breaks in all, and the totals above are
+    // unchanged, so no sentence became a panel of its own.
+    const breaks = screens.map((s) =>
+      s.panels.reduce(
+        (sum, p) => sum + p.blocks.reduce((n, b) => n + (b.html.match(/<br>/g) ?? []).length, 0),
+        0,
+      ),
+    );
+    expect(breaks).toEqual([0, 1, 3, 2, 0, 0, 7, 3, 3, 0, 3, 2, 3, 2, 2, 4, 0, 0, 0, 2, 0, 3, 0, 1, 1, 2, 2]);
+    expect(breaks.reduce((a, b) => a + b, 0)).toBe(46);
+    // Spot checks: a two-sentence panel, a three-sentence one
+    // on the long screen, and a break inside a link-heavy panel.
+    expect(screens[1]?.panels[2]?.blocks[0]?.html).toBe(
+      '<p>A deck is a plain Markdown file.<br>Read it as a document, or walk it as a presentation.</p>',
+    );
+    expect(screens[6]?.panels[0]?.blocks[0]?.html).toBe(
+      '<p>A screen has a height, and sometimes the content is taller than it.<br>Walkdown does not shrink the words until they are unreadable, and it does not cut anything off.</p>',
+    );
+    expect(screens[23]?.panels[2]?.blocks[0]?.html).toContain(
+      'lands back here on this section.<br>The next three screens are pinned',
+    );
+    // The fenced example deck is literal code, not sentences:
+    // no break leaked into it.
+    expect(screens[14]?.panels[1]?.blocks[0]?.html).not.toContain('<br>');
+    // And the plain-text estimate carries no phantom backslash
+    // per break: the fit text joins the sentences with a space.
+    expect(screens[1]?.panels[2]?.text).toBe(
+      'A deck is a plain Markdown file. Read it as a document, or walk it as a presentation.',
+    );
   });
 
   it('the hero screen carries speaker notes; no other screen does (issue #162)', () => {
     expect(screens[0]?.notes).toBe(
       'Welcome the room: this deck explains Walkdown itself. The whole deck is one Markdown file — this screen is its first line.',
     );
-    expect(screens.slice(1).map((s) => s.notes)).toEqual(Array(25).fill(undefined));
+    expect(screens.slice(1).map((s) => s.notes)).toEqual(Array(26).fill(undefined));
   });
 
   it('the title screen carries a background image; no other screen does (issue #166)', () => {
     expect(screens[0]?.background).toEqual({ kind: 'image', value: './images/title-bg.svg' });
-    expect(screens.slice(1).map((s) => s.background)).toEqual(Array(25).fill(undefined));
+    expect(screens.slice(1).map((s) => s.background)).toEqual(Array(26).fill(undefined));
   });
 
   it('has the right panel counts per screen', () => {
-    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 3, 3, 4, 4, 3, 3, 3, 3, 2, 3, 2, 3, 3, 3, 3, 3, 3]);
+    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 1, 3, 3, 4, 4, 3, 3, 3, 3, 2, 3, 2, 3, 3, 3, 3, 3, 3]);
   });
 
   it('has the right screen titles', () => {
@@ -52,6 +86,7 @@ describe('examples/walkdown-itself.md', () => {
       'When a screen is too tall',
       'Next and Previous',
       'Scroll or advance, never both',
+      'Shortcuts at a glance',
       'Defaults, then overrides',
       'Make it look like yours',
       'Make it move',
@@ -70,6 +105,29 @@ describe('examples/walkdown-itself.md', () => {
       'Rose',
       'Terracotta',
     ]);
+  });
+
+  it('the shortcuts screen is one table panel with a caption (issue #338)', () => {
+    const screen = screens[9];
+    expect(screen?.title).toBe('Shortcuts at a glance');
+    expect(screen?.panels).toHaveLength(1);
+    const panel = screen?.panels[0];
+    expect(panel?.kind).toBe('table');
+    expect(panel?.blocks).toHaveLength(1);
+    expect(panel?.blocks[0]?.type).toBe('table');
+    expect(panel?.blocks[0]?.html).toBe(
+      '<div class="wd-table"><table><caption>Shortcuts at a glance</caption>' +
+        '<thead><tr><th scope="col">Key</th><th scope="col">Action</th><th scope="col">When</th></tr></thead>' +
+        '<tbody><tr><td>Right arrow</td><td>Next step</td><td>Always</td></tr>' +
+        '<tr><td>Left arrow</td><td>Previous step</td><td>Always</td></tr>' +
+        '<tr><td>O</td><td>All screens</td><td>Not blanked</td></tr>' +
+        '<tr><td>M</td><td>Markdown mode</td><td>Not blanked</td></tr></tbody></table></div>',
+    );
+    // The panel's text is the cell text, separator excluded:
+    // the fit counts the words, not the `|` or `---` syntax.
+    expect(panel?.text).toBe(
+      'Key Action When Right arrow Next step Always Left arrow Previous step Always O All screens Not blanked M Markdown mode Not blanked',
+    );
   });
 
   it('resolves the frontmatter defaults', () => {
@@ -136,16 +194,16 @@ describe('examples/walkdown-itself.md', () => {
 
   it('the last Section overrides to slide-in at 250ms with the dark class', () => {
     expect(deck.sections[3]?.classNames).toEqual(['dark']);
-    expect(screens[9]?.reveal).toEqual({ mode: 'step', sequence: [0, 1, 2], effect: 'slide-in', durationMs: 250, direction: 'left' });
+    expect(screens[10]?.reveal).toEqual({ mode: 'step', sequence: [0, 1, 2], effect: 'slide-in', durationMs: 250, direction: 'left' });
     // Screen 11 inherits the Section override (its own marker sets
     // only the step reveal, no effect/duration)…
-    expect(screens[10]?.reveal.effect).toBe('slide-in');
-    expect(screens[10]?.reveal.durationMs).toBe(250);
+    expect(screens[11]?.reveal.effect).toBe('slide-in');
+    expect(screens[11]?.reveal.durationMs).toBe(250);
     // …and inherits the Section's `dark` class (§11.3 cascade — the
     // accent/big demo was removed in #61, so the inherited class is
     // its only one). The whole Customize section carries it.
-    expect(screens[10]?.classNames).toEqual(['dark']);
-    expect(screens.slice(9, 15).map((s) => s.classNames)).toEqual([
+    expect(screens[11]?.classNames).toEqual(['dark']);
+    expect(screens.slice(10, 16).map((s) => s.classNames)).toEqual([
       ['dark'],
       ['dark'],
       ['dark'],
@@ -155,15 +213,15 @@ describe('examples/walkdown-itself.md', () => {
     ]);
     // The smallest-deck screen (#65) sits in this Section too, so it
     // gains the class as well — no marker of its own needed.
-    expect(screens[13]?.classNames).toEqual(['dark']);
+    expect(screens[14]?.classNames).toEqual(['dark']);
     // Outside the Section, only the hero has a class of its own.
     expect(screens[0]?.classNames).toEqual(['hero']);
-    expect(screens.slice(1, 9).map((s) => s.classNames)).toEqual([[], [], [], [], [], [], [], []]);
-    expect(screens[10]?.panels.every((p) => p.classNames.length === 0)).toBe(true);
+    expect(screens.slice(1, 10).map((s) => s.classNames)).toEqual([[], [], [], [], [], [], [], [], []]);
+    expect(screens[11]?.panels.every((p) => p.classNames.length === 0)).toBe(true);
   });
 
   it('the effects screen gives each panel its own effect', () => {
-    const screen = screens[11];
+    const screen = screens[12];
     expect(screen?.title).toBe('Make it move');
     expect(screen?.panels).toHaveLength(4);
     // fade-in, slide-in, zoom-in on the first three panels; the
@@ -176,7 +234,7 @@ describe('examples/walkdown-itself.md', () => {
   });
 
   it('the customization screen shows a styling sample and a live animation sample', () => {
-    const screen = screens[12];
+    const screen = screens[13];
     expect(screen?.title).toBe('Make it yours');
     expect(screen?.panels).toHaveLength(4);
     // The screen keeps the Section override (step, slide-in, 250ms).
@@ -203,7 +261,7 @@ describe('examples/walkdown-itself.md', () => {
   });
 
   it('the smallest deck screen shows a minimal sample deck as code', () => {
-    const screen = screens[13];
+    const screen = screens[14];
     expect(screen?.title).toBe('The smallest deck');
     expect(screen?.panels).toHaveLength(3);
     // No screen marker: the Section override applies (step, slide-in, 250ms).
@@ -295,21 +353,21 @@ describe('examples/walkdown-itself.md', () => {
     // The Examples section sets no class of its own: the first
     // three screens, the revert screen and the themes screen
     // carry none, and the showcase screen's class is its own.
-    expect(screens.slice(15, 18).map((s) => s.classNames)).toEqual([[], [], []]);
-    expect(screens[18]?.classNames).toEqual(['showcase']);
-    expect(screens[19]?.classNames).toEqual([]);
+    expect(screens.slice(16, 19).map((s) => s.classNames)).toEqual([[], [], []]);
+    expect(screens[19]?.classNames).toEqual(['showcase']);
     expect(screens[20]?.classNames).toEqual([]);
     expect(screens[21]?.classNames).toEqual([]);
+    expect(screens[22]?.classNames).toEqual([]);
     // Deck defaults apply to the whole section (step, fade-in,
     // 500ms) — the showcase screen's marker sets only its class.
-    expect(screens[18]?.reveal).toEqual({ mode: 'step', sequence: [0, 1, 2], effect: 'fade-in', durationMs: 500, direction: 'left' });
-    expect(screens[19]?.reveal).toEqual({ mode: 'step', sequence: [0, 1], effect: 'fade-in', durationMs: 500, direction: 'left' });
-    expect(screens[20]?.reveal).toEqual({ mode: 'step', sequence: [0, 1, 2], effect: 'fade-in', durationMs: 500, direction: 'left' });
+    expect(screens[19]?.reveal).toEqual({ mode: 'step', sequence: [0, 1, 2], effect: 'fade-in', durationMs: 500, direction: 'left' });
+    expect(screens[20]?.reveal).toEqual({ mode: 'step', sequence: [0, 1], effect: 'fade-in', durationMs: 500, direction: 'left' });
     expect(screens[21]?.reveal).toEqual({ mode: 'step', sequence: [0, 1, 2], effect: 'fade-in', durationMs: 500, direction: 'left' });
+    expect(screens[22]?.reveal).toEqual({ mode: 'step', sequence: [0, 1, 2], effect: 'fade-in', durationMs: 500, direction: 'left' });
   });
 
   it('the per-panel screen dims every panel and highlights exactly one, by its own class (issue #165)', () => {
-    const screen = screens[21];
+    const screen = screens[22];
     expect(screen?.title).toBe('One panel, standing out');
     expect(screen?.panels).toHaveLength(3);
     // The screen's `panel-class: dimmed` lands on all three
@@ -333,7 +391,7 @@ describe('examples/walkdown-itself.md', () => {
   });
 
   it('the built-in themes screen names the three new themes, and the deck itself runs on ocean (issue #164)', () => {
-    const screen = screens[20];
+    const screen = screens[21];
     expect(screen?.title).toBe('Built in themes');
     expect(screen?.panels).toHaveLength(3);
     // One panel per new theme, each naming its frontmatter value.
@@ -346,7 +404,7 @@ describe('examples/walkdown-itself.md', () => {
     // A class still wins over the theme: the showcase screen two
     // back keeps its own palette, and this screen (no class)
     // renders in the deck theme.
-    expect(screens[18]?.classNames).toEqual(['showcase']);
+    expect(screens[19]?.classNames).toEqual(['showcase']);
     expect(screen?.classNames).toEqual([]);
   });
 
@@ -363,7 +421,7 @@ describe('examples/walkdown-itself.md', () => {
     expect(deck.sections[5]?.screens.map((s) => s.panels.length)).toEqual([3, 3, 3, 3]);
     // The intro names the settled pair and the three settled
     // palettes, and links all three previews.
-    const intro = screens[22];
+    const intro = screens[23];
     // The preview links deep-link back to this intro screen
     // (issue #218): a bare `?theme=` reloads the deck at the
     // cover, whose fixed `title-bg.svg` background is
@@ -372,7 +430,7 @@ describe('examples/walkdown-itself.md', () => {
     // parsed deck, not hardcoded — if the section moves, the
     // links must move with it and this test says so.
     const introIndex = screens.findIndex((s) => s.title === 'Three palettes, settled');
-    expect(introIndex).toBe(22);
+    expect(introIndex).toBe(23);
     const deepLink = `#/${introIndex + 1}/1`;
     expect(intro?.panels[0]?.text).toContain('light');
     expect(intro?.panels[0]?.text).toContain('dark');
@@ -408,7 +466,7 @@ describe('examples/walkdown-itself.md', () => {
     // terracotta went dark and monospaced, rose's panel
     // borders went 2px. Reworked in #227: ocean went light
     // again, from Samir's photo.
-    const [ocean, rose, terracotta] = [screens[23], screens[24], screens[25]];
+    const [ocean, rose, terracotta] = [screens[24], screens[25], screens[26]];
     expect(ocean?.panels[0]?.blocks[0]?.html).toContain('<code>#A9DCD8</code>');
     expect(ocean?.panels[1]?.blocks[0]?.html).toContain('<code>#005A7A</code>');
     expect(ocean?.panels[2]?.text).toContain('ink 8.0:1, accent 5.1:1, muted 5.3:1');
@@ -445,7 +503,7 @@ describe('examples/walkdown-itself.md', () => {
   });
 
   it('the links screen exercises plain, titled, and balanced-paren links (issues #106, #107)', () => {
-    const screen = screens[15];
+    const screen = screens[16];
     expect(screen?.title).toBe('Links in the text');
     expect(screen?.panels).toHaveLength(3);
     const html = screen?.panels.map((p) => p.blocks[0]?.html ?? '');
@@ -455,7 +513,7 @@ describe('examples/walkdown-itself.md', () => {
   });
 
   it('the images screen exercises plain, titled, and balanced-paren images (issues #124, #126, #128)', () => {
-    const screen = screens[16];
+    const screen = screens[17];
     expect(screen?.title).toBe('Pictures in the deck');
     expect(screen?.panels).toHaveLength(3);
     const html = screen?.panels.map((p) => p.blocks[0]?.html ?? '');
@@ -471,7 +529,7 @@ describe('examples/walkdown-itself.md', () => {
   });
 
   it('the video screen embeds YouTube and a local clip through the `video:` marker (issue #163)', () => {
-    const screen = screens[17];
+    const screen = screens[18];
     expect(screen?.title).toBe('A video, right here');
     // Two panels, one per video (issue #234): each video's
     // caption and snippet ride in the video's own panel — the

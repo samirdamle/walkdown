@@ -9,8 +9,8 @@
 // menu items are real anchors with no handlers, so there is no
 // focusout close left to swallow a tap — the iOS-ordering
 // scenario is pinned in interactions.spec.ts instead.
-import { expect, test } from '@playwright/test';
-import { gotoDeck, grid, markdown, markdownEditor, markdownExit, menu, menuItems, pill, tiles, title } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { deck, gotoDeck, grid, markdown, markdownEditor, markdownExit, menu, menuItems, pill, screen, tiles, title } from './helpers';
 
 test.describe('pill menu (mobile, touch, 390px)', () => {
   test('tapping a Section item navigates and closes the menu', async ({ page }) => {
@@ -27,21 +27,21 @@ test.describe('pill menu (mobile, touch, 390px)', () => {
     await menuItems(page).filter({ hasText: 'Themes' }).tap();
 
     await expect(menu(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('23 / 26');
+    await expect(pill(page)).toHaveText('24 / 27');
     await expect(title(page)).toHaveText('Three palettes, settled');
-    await expect(page).toHaveURL(/#\/23\/1$/);
+    await expect(page).toHaveURL(/#\/24\/1$/);
   });
 
   test('tapping First screen and Last screen go to the deck ends', async ({ page }) => {
     await gotoDeck(page);
     await pill(page).tap();
     await menuItems(page).filter({ hasText: 'Last screen' }).tap();
-    await expect(pill(page)).toHaveText('26 / 26');
+    await expect(pill(page)).toHaveText('27 / 27');
     await expect(title(page)).toHaveText('Terracotta');
 
     await pill(page).tap();
     await menuItems(page).filter({ hasText: 'First screen' }).tap();
-    await expect(pill(page)).toHaveText('1 / 26');
+    await expect(pill(page)).toHaveText('1 / 27');
     await expect(title(page)).toHaveText('Walkdown');
   });
 
@@ -53,16 +53,16 @@ test.describe('pill menu (mobile, touch, 390px)', () => {
 
     await expect(menu(page)).toBeHidden();
     await expect(grid(page)).toBeVisible();
-    await expect(tiles(page)).toHaveCount(26);
+    await expect(tiles(page)).toHaveCount(27);
     // Opening the grid does not move the walk.
-    await expect(pill(page)).toHaveText('1 / 26');
+    await expect(pill(page)).toHaveText('1 / 27');
 
-    await tiles(page).nth(22).tap();
+    await tiles(page).nth(23).tap();
 
     await expect(grid(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('23 / 26');
+    await expect(pill(page)).toHaveText('24 / 27');
     await expect(title(page)).toHaveText('Three palettes, settled');
-    await expect(page).toHaveURL(/#\/23\/1$/);
+    await expect(page).toHaveURL(/#\/24\/1$/);
   });
 });
 
@@ -72,7 +72,7 @@ test.describe('Markdown mode (mobile, touch, issue #329)', () => {
     // Start mid-deck, so "same place" is provable.
     await pill(page).tap();
     await menuItems(page).filter({ hasText: 'Themes' }).tap();
-    await expect(pill(page)).toHaveText('23 / 26');
+    await expect(pill(page)).toHaveText('24 / 27');
     await expect(title(page)).toHaveText('Three palettes, settled');
 
     await pill(page).tap();
@@ -90,8 +90,107 @@ test.describe('Markdown mode (mobile, touch, issue #329)', () => {
     await markdownExit(page).tap();
 
     await expect(markdown(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('23 / 26');
+    await expect(pill(page)).toHaveText('24 / 27');
     await expect(title(page)).toHaveText('Three palettes, edited');
-    await expect(page).toHaveURL(/#\/23\/1$/);
+    await expect(page).toHaveURL(/#\/24\/1$/);
+  });
+});
+
+test.describe('tables (mobile, touch, 390px, issue #338)', () => {
+  const table = (page: Page) => deck(page).locator('.wd-table');
+  const tableEl = (page: Page) => deck(page).locator('.wd-table table');
+
+  test('the demo shortcuts screen renders a semantic table with a caption', async ({ page }) => {
+    await page.goto('./#/10/1');
+    await expect(pill(page)).toHaveText('10 / 27');
+    await expect(title(page)).toHaveText('Shortcuts at a glance');
+    await expect(table(page)).toHaveCount(1);
+    await expect(tableEl(page).locator('caption')).toHaveText('Shortcuts at a glance');
+    await expect(tableEl(page).locator('thead th')).toHaveCount(3);
+    for (const th of await tableEl(page).locator('thead th').all()) {
+      await expect(th).toHaveAttribute('scope', 'col');
+    }
+    await expect(tableEl(page).locator('tbody tr')).toHaveCount(4);
+    // The demo table fits a 390px panel: no horizontal scroll
+    // is needed, and the wrapper still declares the scroll
+    // behaviour a wider table would use.
+    const overflow = await table(page).evaluate((el) => getComputedStyle(el).overflowX);
+    expect(overflow).toBe('auto');
+    const widths = await table(page).evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }));
+    expect(widths.scroll).toBe(widths.client);
+  });
+
+  test('a tap on the table does not navigate; a tap beside it does', async ({ page }) => {
+    await page.goto('./#/10/1');
+    await expect(pill(page)).toHaveText('10 / 27');
+    const box = await table(page).boundingBox();
+    expect(box).not.toBeNull();
+    await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await expect(pill(page)).toHaveText('10 / 27');
+    // Tap the screen above the table (the title area): that is
+    // a plain tap, and it advances to the next screen.
+    const screenBox = await screen(page).boundingBox();
+    expect(screenBox).not.toBeNull();
+    await page.touchscreen.tap(screenBox!.x + screenBox!.width * 0.8, screenBox!.y + 30);
+    await expect(pill(page)).toHaveText('11 / 27');
+  });
+
+  test('a wide table scrolls horizontally under a drag and does not advance', async ({ page }) => {
+    await gotoDeck(page);
+    const wide =
+      '# Wide\n\n| ' +
+      'Long column header '.repeat(4) +
+      '| ' +
+      'Another long header '.repeat(3) +
+      '| Third |\n| --- | --- | --- |\n| ' +
+      'Supercalifragilistic '.repeat(3) +
+      '| ' +
+      'Some very long cell content here '.repeat(2) +
+      '| x |\n| a | b | c |\n';
+    await page.evaluate((md) => {
+      (document.querySelector('walkdown-deck') as { markdown: string }).markdown = md;
+    }, wide);
+    await expect(pill(page)).toHaveText('1 / 1');
+    await expect(table(page)).toHaveCount(1);
+    const widths = await table(page).evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }));
+    expect(widths.scroll).toBeGreaterThan(widths.client);
+    const box = await table(page).boundingBox();
+    expect(box).not.toBeNull();
+    const cx = box!.x + box!.width / 2;
+    const cy = box!.y + box!.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx - 100, cy, { steps: 10 });
+    await page.mouse.up();
+    const scrolled = await table(page).evaluate((el) => el.scrollLeft);
+    expect(scrolled).toBeGreaterThan(0);
+    await expect(pill(page)).toHaveText('1 / 1');
+  });
+
+  test('a tall table makes the screen scroll vertically, not the panel', async ({ page }) => {
+    await gotoDeck(page);
+    const rows = Array.from({ length: 40 }, (_, i) => `| Row ${i + 1} | Some content here | Always |`).join('\n');
+    const tall = '# Tall\n\n| Key | Action | When |\n| --- | --- | --- |\n' + rows + '\n';
+    await page.evaluate((md) => {
+      (document.querySelector('walkdown-deck') as { markdown: string }).markdown = md;
+    }, tall);
+    await expect(pill(page)).toHaveText('1 / 1');
+    const heights = await screen(page).evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+    expect(heights.scroll).toBeGreaterThan(heights.client);
+    // No internal vertical scroll on the table wrapper: the
+    // wrapper's height is its content height.
+    const wrapperHeights = await table(page).evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+    expect(wrapperHeights.scroll).toBe(wrapperHeights.client);
+    // The wheel has to land on the screen to scroll it: move
+    // the mouse to the screen centre first (a wheel at 0,0
+    // hits the chrome, not the scroll container).
+    const screenBox = await screen(page).boundingBox();
+    expect(screenBox).not.toBeNull();
+    await page.mouse.move(screenBox!.x + screenBox!.width / 2, screenBox!.y + screenBox!.height / 2);
+    await page.mouse.wheel(0, 400);
+    // The wheel scroll is compositor-async: poll until the
+    // scroll lands instead of reading the pre-scroll value.
+    await expect.poll(() => screen(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expect(pill(page)).toHaveText('1 / 1');
   });
 });
