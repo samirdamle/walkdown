@@ -1838,7 +1838,10 @@ Markdown; the **Walkdown** button switches back. No
 editor library, no new dependencies — native selection,
 undo, and mobile keyboards do the editing (in Edit mode,
 the plain `<textarea>`; in View mode, a read-only line
-projection of the same buffer).
+projection of the same buffer). Edit works with
+Walkdown Code On or Off: with Code Off the textarea
+shows the folded projection, and edits reconcile
+line-by-line into the buffer (see Editing while folded).
 
 - **Entry:** the menu's last item, "View markdown (M)"
   (§6.6), or `M` (§6.1, scoped to non-interactive targets
@@ -1853,11 +1856,13 @@ projection of the same buffer).
   mode's top bar, current-state label) toggles the mode;
   View is the default. View is clean and read-only: the
   source is shown line by line with Walkdown plumbing
-  folded away (see Folding). Edit shows the full source
-  in the plain `<textarea>`, editable, with Walkdown Code
-  forced On. Switching to Edit moves focus into the
-  textarea; switching back to View moves focus into the
-  view.
+  folded away (see Folding). Edit shows the source in the
+  plain `<textarea>`, editable, with Walkdown Code On or
+  Off — flipping Code Off while in Edit stays in Edit,
+  showing the folded projection as the edit surface (see
+  Editing while folded). Switching to Edit moves focus
+  into the textarea; switching back to View moves focus
+  into the view.
 - **Walkdown Code — folding, not filtering:** a
   **Walkdown Code Off/On** button (current-state label;
   Off = code hidden), second in the bar, default Off.
@@ -1881,13 +1886,47 @@ projection of the same buffer).
   toggling Code Off/On is a byte-identical round-trip.
   Clicking a fold placeholder reveals the code (Code On)
   in the read-only view.
+- **Editing while folded:** the mode owns one buffer —
+  the whole source — and the textarea is a surface onto
+  it. With Code Off, the textarea holds the folded
+  projection: one line per visible source line, each
+  bound to its source line number; folded ranges are
+  simply absent, never removed from the buffer. Every
+  input reconciles by a line diff against the previous
+  projection (common prefix/suffix, then an LCS walk over
+  the middle, so two edits in one input — a paste, a
+  programmatic whole-value set — stay two hunks instead
+  of one span that spuriously crosses a fold): each
+  changed hunk splices into the buffer at the mapped
+  source lines.
+  The one guard, enforced in the reconcile step so it
+  covers typing, paste, drag, IME, and programmatic
+  sets alike: an edit whose source span intersects a
+  folded range is refused and the projected text and
+  caret are restored — a merge across a fold can never
+  eat plumbing. Backspace at a line start and Delete at
+  a line end next to a fold are caught earlier, at
+  keydown: instead of merging, the caret moves to the
+  end of the previous visible line / the start of the
+  next one. A pure insertion at a fold boundary lands
+  deterministically: before the following fold, except
+  an insertion at the very start of the source lands
+  after a doc-start frontmatter fold, so the frontmatter
+  always still starts at line 0. An edit that creates
+  or destroys a foldable line (typing a whole-line
+  comment, say) re-renders the projection and restores
+  the caret by source line; ordinary typing never
+  re-renders, so native undo and IME composition are
+  untouched. The edited source — folds included — is
+  what the element's `markdown` property reads and what
+  `markdown-change` carries.
 - **State model:** View is always read-only (the Code
   toggle may reveal plumbing in the read-only view).
-  Edit is full source, editable, and Code is forced On —
-  Edit never allows Code Off. Flipping Code Off while in
-  Edit drops back to View. No unsafe combination exists:
-  there is no mode in which the user edits text while
-  lines are hidden. The mode's state is readable via the
+  Edit is editable with Code On or Off. Flipping Code
+  Off while in Edit stays in Edit. The only refused
+  edit is a merge across a folded range (see Editing
+  while folded); it is refused with the text restored,
+  never applied. The mode's state is readable via the
   element's `markdownEditMode` (`'view' | 'edit'`),
   `markdownCodeVisible`, and `markdownScheme`
   (`'light' | 'dark'`) getters.

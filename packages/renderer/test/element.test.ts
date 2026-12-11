@@ -5931,6 +5931,10 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     });
     key(el, 'm');
     switchToEdit(el);
+    // Code On: this test is about the debounce, not the
+    // folded surface, so type into the whole source.
+    codeBtn(el).click();
+    expect(el.markdownCodeVisible).toBe(true);
     vi.useFakeTimers();
     try {
       const edited = editor(el).value.replace('- C', '- C edited');
@@ -6097,7 +6101,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     expect(barLabels(el)).toEqual(['View', 'Walkdown Code Off', 'Dark', 'Walkdown (M)']);
   });
 
-  it('View / Edit and Walkdown Code follow the state model, with no unsafe combination', () => {
+  it('View / Edit and Walkdown Code follow the state model: Edit works with Code Off', () => {
     const el = createDeck('# One\n\n- A\n\n<!-- reveal: step -->\n\n# Two\n');
     key(el, 'm');
     // Defaults: View, Code Off, view focused.
@@ -6105,22 +6109,32 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     expect(el.markdownCodeVisible).toBe(false);
     expect(modeBtn(el).getAttribute('aria-pressed')).toBe('false');
     expect(codeBtn(el).getAttribute('aria-pressed')).toBe('false');
-    // Edit forces Code On and moves focus into the textarea.
+    // Edit keeps Code Off and stays in Edit: the editor
+    // shows the folded projection, not the whole source.
     modeBtn(el).click();
     expect(el.markdownEditMode).toBe('edit');
-    expect(el.markdownCodeVisible).toBe(true);
-    expect(codeBtn(el).textContent).toBe('Walkdown Code On');
+    expect(el.markdownCodeVisible).toBe(false);
+    expect(codeBtn(el).textContent).toBe('Walkdown Code Off');
     expect(editor(el).hidden).toBe(false);
     expect(markdownView(el).hidden).toBe(true);
     expect(shadowActive(el)).toBe(editor(el));
-    // Flipping Code Off while in Edit drops back to View, Code Off.
+    expect(editor(el).value).not.toContain('<!-- reveal: step -->');
+    expect(editor(el).value).toContain('# Two');
+    // The buffer still holds the whole source.
+    expect(el.markdown).toContain('<!-- reveal: step -->');
+    // Flipping Code On in Edit stays in Edit and shows the
+    // whole source; flipping Off again stays in Edit too.
     codeBtn(el).click();
-    expect(el.markdownEditMode).toBe('view');
+    expect(el.markdownEditMode).toBe('edit');
+    expect(el.markdownCodeVisible).toBe(true);
+    expect(editor(el).value).toContain('<!-- reveal: step -->');
+    codeBtn(el).click();
+    expect(el.markdownEditMode).toBe('edit');
     expect(el.markdownCodeVisible).toBe(false);
-    expect(markdownView(el).hidden).toBe(false);
-    expect(editor(el).hidden).toBe(true);
-    expect(shadowActive(el)).toBe(markdownView(el));
-    // In View, Code On reveals the plumbing read-only; Off folds it again.
+    expect(editor(el).value).not.toContain('<!-- reveal: step -->');
+    // Back in View, Code On reveals the plumbing read-only; Off folds it again.
+    modeBtn(el).click();
+    expect(el.markdownEditMode).toBe('view');
     codeBtn(el).click();
     expect(el.markdownCodeVisible).toBe(true);
     expect(viewLines(el)).toContain('<!-- reveal: step -->');
@@ -6134,6 +6148,231 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     expect(el.markdownEditMode).toBe('edit');
     modeBtn(el).click();
     expect(el.markdownEditMode).toBe('view');
+  });
+
+  // A deck with every fold kind: doc-start frontmatter,
+  // a whole-line reveal marker, a multi-line comment
+  // block, and a trailing CSS fence.
+  const FOLD_DECK =
+    '---\ntitle: Folded\n---\n\n# One\n\n- A\n\n<!-- reveal: step -->\n\n# Two\n\n- B\n\n<!--\nmulti\nline\n-->\n\n# Three\n\n- C\n\n```css\n.wd-panel { color: red; }\n```\n';
+  // Tight adjacency: the marker sits directly between two
+  // content lines, so the fold boundary is a keydown away.
+  const GUARD_DECK = '# One\n- A\n<!-- reveal: step -->\n# Two\n- B\n';
+
+  it('editing a visible sentence while folded keeps the plumbing byte-identical', () => {
+    const el = createDeck(FOLD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    expect(el.markdownCodeVisible).toBe(false);
+    const projection = editor(el).value;
+    expect(projection).not.toContain('title: Folded');
+    expect(projection).not.toContain('<!-- reveal: step -->');
+    expect(projection).not.toContain('.wd-panel');
+    expect(projection).toContain('- A');
+    vi.useFakeTimers();
+    try {
+      type(el, projection.replace('- A', '- A edited'));
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe(
+        FOLD_DECK.replace('- A\n', '- A edited\n'),
+      );
+      // The editor still shows the projection, with the edit.
+      expect(editor(el).value).toContain('- A edited');
+      expect(editor(el).value).not.toContain('<!-- reveal: step -->');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a folded edit fires markdown-change with the full source, folds included', () => {
+    const el = createDeck(GUARD_DECK);
+    const events: string[] = [];
+    el.addEventListener('markdown-change', (e) => {
+      events.push((e as CustomEvent<{ markdown: string }>).detail.markdown);
+    });
+    key(el, 'm');
+    switchToEdit(el);
+    vi.useFakeTimers();
+    try {
+      type(el, editor(el).value.replace('- B', '- B edited'));
+      expect(events).toEqual([]);
+      vi.advanceTimersByTime(300);
+      expect(events).toEqual(['# One\n- A\n<!-- reveal: step -->\n# Two\n- B edited\n']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('Backspace at a line start next to a fold moves the caret instead of merging', () => {
+    const el = createDeck(GUARD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    const before = editor(el).value;
+    expect(before).toBe('# One\n- A\n# Two\n- B\n');
+    const twoStart = before.indexOf('# Two');
+    editor(el).setSelectionRange(twoStart, twoStart);
+    keyOn(editor(el), 'Backspace');
+    // Swallowed: the fold survives, the caret lands at the
+    // end of the previous visible line.
+    expect(editor(el).value).toBe(before);
+    expect(editor(el).selectionStart).toBe(twoStart - 1);
+    expect(el.markdown).toBe(GUARD_DECK);
+  });
+
+  it('Delete at a line end before a fold moves the caret instead of merging', () => {
+    const el = createDeck(GUARD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    const before = editor(el).value;
+    const aEnd = before.indexOf('\n# Two');
+    editor(el).setSelectionRange(aEnd, aEnd);
+    keyOn(editor(el), 'Delete');
+    expect(editor(el).value).toBe(before);
+    expect(editor(el).selectionStart).toBe(before.indexOf('# Two'));
+    expect(el.markdown).toBe(GUARD_DECK);
+  });
+
+  it('a merge across a fold is refused by the reconcile guard, even without the keydown guard', () => {
+    const el = createDeck(GUARD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    const before = editor(el).value;
+    vi.useFakeTimers();
+    try {
+      // What a paste (or a programmatic set) across the fold
+      // would leave in the textarea: the two lines joined.
+      type(el, '# One\n- A# Two\n- B\n');
+      expect(editor(el).value).toBe(before);
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe(GUARD_DECK);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a paste across a fold boundary is refused and the source is untouched', () => {
+    const el = createDeck(GUARD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    vi.useFakeTimers();
+    try {
+      // A selection from mid '- A' to mid '# Two', replaced
+      // by pasted text, joins the lines across the fold.
+      type(el, '# One\n- PASTEwo\n- B\n');
+      expect(editor(el).value).toBe('# One\n- A\n# Two\n- B\n');
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe(GUARD_DECK);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('deleting the line above a marker removes only that line', () => {
+    const el = createDeck(GUARD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    vi.useFakeTimers();
+    try {
+      type(el, '# One\n# Two\n- B\n');
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe('# One\n<!-- reveal: step -->\n# Two\n- B\n');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('inserting a line next to a fold lands before the fold, and after frontmatter at the top', () => {
+    const el = createDeck(GUARD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    vi.useFakeTimers();
+    try {
+      // Enter at the end of '- A': a blank line before the marker.
+      type(el, '# One\n- A\n\n# Two\n- B\n');
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe('# One\n- A\n\n<!-- reveal: step -->\n# Two\n- B\n');
+    } finally {
+      vi.useRealTimers();
+    }
+    // Enter at the very start of a frontmatter-folded deck:
+    // the new line lands after the frontmatter, never before it.
+    const el2 = createDeck(FOLD_DECK);
+    key(el2, 'm');
+    switchToEdit(el2);
+    const projection = editor(el2).value;
+    vi.useFakeTimers();
+    try {
+      type(el2, `NEW\n${projection}`);
+      vi.advanceTimersByTime(300);
+      expect(el2.markdown.startsWith('---\ntitle: Folded\n---\nNEW\n\n# One\n')).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('typing a whole-line comment folds it; editing it back unfolds it', () => {
+    const el = createDeck(GUARD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    const projection = editor(el).value;
+    vi.useFakeTimers();
+    try {
+      // Insert a comment line after '- B': it folds away on
+      // the next render, but the buffer keeps it.
+      type(el, `${projection}<!-- note -->\n`);
+      expect(editor(el).value).toBe(projection);
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe(`${GUARD_DECK}<!-- note -->\n`);
+      // Code On shows it; editing it into content unfolds it.
+      codeBtn(el).click();
+      expect(editor(el).value).toContain('<!-- note -->');
+      type(el, editor(el).value.replace('<!-- note -->', '- D'));
+      codeBtn(el).click();
+      expect(editor(el).value).toContain('- D');
+      expect(editor(el).value).not.toContain('<!-- note -->');
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe('# One\n- A\n<!-- reveal: step -->\n# Two\n- B\n- D\n');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a multi-line comment and the trailing CSS fence survive edits on both sides', () => {
+    const el = createDeck(FOLD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    const projection = editor(el).value;
+    vi.useFakeTimers();
+    try {
+      type(el, projection.replace('- B', '- B edited').replace('- C', '- C edited'));
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe(
+        FOLD_DECK.replace('- B\n', '- B edited\n').replace('- C\n', '- C edited\n'),
+      );
+      expect(el.markdown).toContain('<!--\nmulti\nline\n-->');
+      expect(el.markdown).toContain('```css\n.wd-panel { color: red; }\n```');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('fold/unfold round-trips byte-identical while folded edits apply', () => {
+    const el = createDeck(FOLD_DECK);
+    key(el, 'm');
+    switchToEdit(el);
+    const projection = editor(el).value;
+    vi.useFakeTimers();
+    try {
+      type(el, projection.replace('- A', '- A edited'));
+      codeBtn(el).click();
+      expect(editor(el).value).toBe(FOLD_DECK.replace('- A\n', '- A edited\n'));
+      codeBtn(el).click();
+      expect(editor(el).value).toBe(projection.replace('- A', '- A edited'));
+      vi.advanceTimersByTime(300);
+      expect(el.markdown).toBe(FOLD_DECK.replace('- A\n', '- A edited\n'));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('re-entering resets to View with Code Off, even after leaving in Edit', () => {

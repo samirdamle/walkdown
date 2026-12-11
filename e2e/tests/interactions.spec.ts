@@ -151,14 +151,23 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
     // The demo deck is ocean (light scheme): the mode opens Light.
     await expect(markdownSchemeBtn(page)).toHaveText('Light');
 
-    // Switch to Edit: the textarea takes focus and shows the
-    // full source, Code forced On.
+    // Switch to Edit: the textarea takes focus and shows
+    // the folded projection, Code still Off.
     await markdownModeBtn(page).click();
     expect(await shadowActiveClass(page)).toContain('wd-markdown-editor');
+    const folded = await markdownEditor(page).inputValue();
+    expect(folded).toContain('# Walkdown');
+    expect(folded).not.toContain('title: Walkdown');
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code Off');
+    // Code On in Edit stays in Edit and shows the full source.
+    await markdownCodeBtn(page).click();
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code On');
     const source = await markdownEditor(page).inputValue();
     expect(source).toContain('# Walkdown');
     expect(source).toContain('title: Walkdown');
-    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code On');
+    // Clicking the toggle moved focus to the button; back in
+    // the editor before typing, or `m` would exit the mode.
+    await markdownEditor(page).click();
 
     // Inside the editor, deck shortcuts are text: m types and
     // the mode stays open; arrows move the caret, not the deck.
@@ -180,7 +189,7 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
     await expect(title(page)).toHaveText('Walkdown');
   });
 
-  test('Walkdown Code toggles the folds in View and drops out of Edit; the source round-trips byte-identical', async ({
+  test('Walkdown Code toggles the folds in View and in Edit; the source round-trips byte-identical', async ({
     page,
   }) => {
     await gotoDeck(page);
@@ -203,12 +212,18 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
     // Clicking a fold placeholder reveals the code too.
     await markdown(page).locator('.wd-markdown-fold').first().click();
     await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code On');
-    // Edit forces Code On; flipping Code Off there drops back to View.
+    // Edit keeps Code On here; flipping Code Off in Edit
+    // stays in Edit with the folded editor, and flipping
+    // On again shows the full source.
     await markdownModeBtn(page).click();
     await expect(markdownModeBtn(page)).toHaveText('Edit');
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code On');
     await markdownCodeBtn(page).click();
-    await expect(markdownModeBtn(page)).toHaveText('View');
+    await expect(markdownModeBtn(page)).toHaveText('Edit');
     await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code Off');
+    await expect(markdownEditor(page)).toBeVisible();
+    await markdownCodeBtn(page).click();
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code On');
     // Nothing above touched the source: the round-trip is exact.
     const after = await page.evaluate(() => {
       const el = document.querySelector('walkdown-deck') as unknown as { markdown: string };
@@ -251,6 +266,68 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
     await expect(markdown(page)).toBeVisible();
     expect(await markdown(page).locator('.wd-markdown-fold').count()).toBeGreaterThan(0);
     await expect(markdownView(page)).toContainText('# Walkdown');
+  });
+
+  test('editing while folded: real typing edits visible lines, Backspace at a fold moves the caret, plumbing survives', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    const md = '# One\n- A\n<!-- reveal: step -->\n# Two\n- B\n';
+    await page.evaluate((text) => {
+      (document.querySelector('walkdown-deck') as { markdown: string }).markdown = text;
+    }, md);
+    // Setting the deck may drop focus; focus the deck again
+    // (it is a 1-screen deck now, so no pill assertion here).
+    await page.evaluate(() => {
+      (document.querySelector('walkdown-deck') as HTMLElement).focus();
+    });
+    await page.keyboard.press('m');
+    await markdownModeBtn(page).click();
+    await expect(markdownModeBtn(page)).toHaveText('Edit');
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code Off');
+    // The folded editor shows the projection, not the marker.
+    const folded = await markdownEditor(page).inputValue();
+    expect(folded).toBe('# One\n- A\n# Two\n- B\n');
+    // Two edits in one fill (two hunks) apply, and the
+    // marker survives both (polled: the apply is debounced).
+    await markdownEditor(page).fill('# One\n- A edited\n# Two\n- B edited\n');
+    await expect
+      .poll(async () => {
+        return page.evaluate(() => {
+          const el = document.querySelector('walkdown-deck') as unknown as { markdown: string };
+          return el.markdown;
+        });
+      })
+      .toBe('# One\n- A edited\n<!-- reveal: step -->\n# Two\n- B edited\n');
+    // Real typing: caret to the end of '- A edited', type more.
+    await markdownEditor(page).evaluate((el) => {
+      const value = (el as HTMLTextAreaElement).value;
+      const at = value.indexOf('\n# Two');
+      (el as HTMLTextAreaElement).setSelectionRange(at, at);
+    });
+    await page.keyboard.type('!');
+    // Real Backspace at the start of '# Two': the keydown
+    // guard moves the caret to the end of the previous
+    // visible line instead of merging across the fold.
+    await markdownEditor(page).evaluate((el) => {
+      const value = (el as HTMLTextAreaElement).value;
+      const at = value.indexOf('# Two');
+      (el as HTMLTextAreaElement).setSelectionRange(at, at);
+    });
+    await page.keyboard.press('Backspace');
+    const afterKeys = await markdownEditor(page).inputValue();
+    expect(afterKeys).toBe('# One\n- A edited!\n# Two\n- B edited\n');
+    const caret = await markdownEditor(page).evaluate((el) => (el as HTMLTextAreaElement).selectionStart);
+    expect(caret).toBe(afterKeys.indexOf('\n# Two'));
+    await expect
+      .poll(async () => {
+        return page.evaluate(() => {
+          const el = document.querySelector('walkdown-deck') as unknown as { markdown: string };
+          return el.markdown;
+        });
+      })
+      .toBe('# One\n- A edited!\n<!-- reveal: step -->\n# Two\n- B edited\n');
   });
 
   test('the Dark / Light toggle flips the neutral scheme and persists across re-entry', async ({
