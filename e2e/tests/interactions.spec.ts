@@ -141,13 +141,15 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
     expect(await shadowActiveClass(page)).toContain('wd-markdown-view');
     await expect(markdownView(page)).toBeVisible();
     await expect(markdownEditor(page)).toBeHidden();
-    // The demo deck's plumbing is folded: the first visible
-    // content is the title, and a fold placeholder is shown.
-    await expect(markdownView(page)).toContainText('# Walkdown');
+    // View is a rendered preview: the deck title is a heading,
+    // no raw source lines and no fold placeholders show, and
+    // the Code button is hidden until Edit.
+    await expect(markdownView(page).locator('h1')).toHaveText('Walkdown');
     await expect(markdownView(page)).not.toContainText('title: Walkdown');
-    await expect(markdown(page).locator('.wd-markdown-fold').first()).toBeVisible();
+    await expect(markdownView(page)).not.toContainText('# Walkdown');
+    await expect(markdown(page).locator('.wd-markdown-fold')).toHaveCount(0);
     await expect(markdownModeBtn(page)).toHaveText('View');
-    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code Off');
+    await expect(markdownCodeBtn(page)).toBeHidden();
     // The demo deck is ocean (light scheme): the mode opens Light.
     await expect(markdownSchemeBtn(page)).toHaveText('Light');
 
@@ -189,7 +191,7 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
     await expect(title(page)).toHaveText('Walkdown');
   });
 
-  test('Walkdown Code toggles the folds in View and in Edit; the source round-trips byte-identical', async ({
+  test('Walkdown Code is hidden in View and toggles the folds in Edit; the source round-trips byte-identical', async ({
     page,
   }) => {
     await gotoDeck(page);
@@ -199,40 +201,43 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
       const el = document.querySelector('walkdown-deck') as unknown as { markdown: string };
       return el.markdown;
     });
-    // Code On in View reveals the plumbing, read-only.
-    await markdownCodeBtn(page).click();
-    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code On');
-    await expect(markdownView(page)).toContainText('title: Walkdown');
-    await expect(markdown(page).locator('.wd-markdown-fold')).toHaveCount(0);
-    // Code Off folds it away again.
-    await markdownCodeBtn(page).click();
-    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code Off');
+    // In View the Code button is hidden: plumbing never shows
+    // in the preview, so there is nothing to toggle.
+    await expect(markdownCodeBtn(page)).toBeHidden();
     await expect(markdownView(page)).not.toContainText('title: Walkdown');
-    expect(await markdown(page).locator('.wd-markdown-fold').count()).toBeGreaterThan(0);
-    // Clicking a fold placeholder reveals the code too.
-    await markdown(page).locator('.wd-markdown-fold').first().click();
-    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code On');
-    // Edit keeps Code On here; flipping Code Off in Edit
-    // stays in Edit with the folded editor, and flipping
-    // On again shows the full source.
+    await expect(markdown(page).locator('.wd-markdown-fold')).toHaveCount(0);
+    // Edit shows the Code button; flipping Code On in Edit
+    // stays in Edit with the full source, and flipping Off
+    // again folds it away, byte-identical.
     await markdownModeBtn(page).click();
     await expect(markdownModeBtn(page)).toHaveText('Edit');
-    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code On');
-    await markdownCodeBtn(page).click();
-    await expect(markdownModeBtn(page)).toHaveText('Edit');
     await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code Off');
-    await expect(markdownEditor(page)).toBeVisible();
+    const folded = await markdownEditor(page).inputValue();
+    expect(folded).not.toContain('title: Walkdown');
+    expect(folded).toContain('# Walkdown');
     await markdownCodeBtn(page).click();
     await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code On');
+    await expect(markdownEditor(page)).toBeVisible();
+    const full = await markdownEditor(page).inputValue();
+    expect(full).toContain('title: Walkdown');
+    await markdownCodeBtn(page).click();
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code Off');
+    const foldedAgain = await markdownEditor(page).inputValue();
+    expect(foldedAgain).toBe(folded);
     // Nothing above touched the source: the round-trip is exact.
     const after = await page.evaluate(() => {
       const el = document.querySelector('walkdown-deck') as unknown as { markdown: string };
       return el.markdown;
     });
     expect(after).toBe(source);
+    // Back in View, the preview is still rendered, Code hidden.
+    await markdownModeBtn(page).click();
+    await expect(markdownModeBtn(page)).toHaveText('View');
+    await expect(markdownCodeBtn(page)).toBeHidden();
+    await expect(markdownView(page).locator('h1')).toHaveText('Walkdown');
   });
 
-  test('adversarial: Backspace, Delete, and paste in View cannot eat folded plumbing', async ({
+  test('adversarial: Backspace, Delete, and paste in View cannot touch the source', async ({
     page,
   }) => {
     await gotoDeck(page);
@@ -243,10 +248,9 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
       return el.markdown;
     });
     expect(before).toContain('<!-- reveal: step -->');
-    // Focus the first visible line — the title, directly under
-    // the folded frontmatter — and hammer the fold boundary:
-    // Backspace at the line start, Delete, a paste across it.
-    await markdownView(page).locator('.wd-markdown-line').first().click();
+    // Focus the preview heading and hammer it: the preview is
+    // rendered, not editable, so nothing can eat the source.
+    await markdownView(page).locator('h1').click();
     await page.keyboard.press('Home');
     await page.keyboard.press('Backspace');
     await page.keyboard.press('Delete');
@@ -255,7 +259,7 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
     await page.keyboard.press('ControlOrMeta+v');
     await page.keyboard.press('m');
     // M from the view exits; the source is byte-identical and
-    // every fold is still in place.
+    // the preview still renders the deck.
     await expect(markdown(page)).toBeHidden();
     const after = await page.evaluate(() => {
       const el = document.querySelector('walkdown-deck') as unknown as { markdown: string };
@@ -264,8 +268,7 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
     expect(after).toBe(before);
     await page.keyboard.press('m');
     await expect(markdown(page)).toBeVisible();
-    expect(await markdown(page).locator('.wd-markdown-fold').count()).toBeGreaterThan(0);
-    await expect(markdownView(page)).toContainText('# Walkdown');
+    await expect(markdownView(page).locator('h1')).toHaveText('Walkdown');
   });
 
   test('editing while folded: real typing edits visible lines, Backspace at a fold moves the caret, plumbing survives', async ({

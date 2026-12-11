@@ -60,6 +60,7 @@ import {
   nextState,
   parseDeckTemplate,
   parseVariablePath,
+  renderStatic,
   resolveDeck,
   screenThemeFromClasses,
   prevState,
@@ -391,7 +392,7 @@ export class WalkdownDeckElement extends HTMLElement {
         <div class="wd-blank" aria-hidden="true" hidden></div>
         <div class="wd-overview" role="dialog" aria-modal="true" aria-label="Overview" hidden><div class="wd-overview-grid"></div></div>
         <div class="wd-help" role="dialog" aria-modal="true" aria-labelledby="wd-help-title" tabindex="-1" hidden><h2 id="wd-help-title" class="wd-help-title">Keyboard shortcuts</h2><dl class="wd-help-list"></dl></div>
-        <div class="wd-markdown" role="region" aria-label="Markdown mode" hidden><div class="wd-markdown-inner"><div class="wd-markdown-bar"><button class="wd-markdown-mode" type="button" aria-pressed="false">View</button><button class="wd-markdown-code" type="button" aria-pressed="false">Walkdown Code Off</button><button class="wd-markdown-scheme" type="button" aria-pressed="false">Light</button><button class="wd-markdown-exit" type="button" aria-keyshortcuts="m">Walkdown <span class="wd-nav-menu-item-shortcut">(M)</span></button></div><div class="wd-markdown-view" tabindex="0" aria-label="Deck Markdown, read-only" hidden></div><textarea class="wd-markdown-editor" aria-label="Deck Markdown" spellcheck="false" hidden></textarea></div></div>
+        <div class="wd-markdown" role="region" aria-label="Markdown mode" hidden><div class="wd-markdown-inner"><div class="wd-markdown-bar"><button class="wd-markdown-mode" type="button" aria-pressed="false">View</button><button class="wd-markdown-code" type="button" aria-pressed="false">Walkdown Code Off</button><button class="wd-markdown-scheme" type="button" aria-pressed="false">Light</button><button class="wd-markdown-exit" type="button" aria-keyshortcuts="m">Walkdown <span class="wd-nav-menu-item-shortcut">(M)</span></button></div><div class="wd-markdown-view" tabindex="0" aria-label="Deck preview, read-only" hidden></div><textarea class="wd-markdown-editor" aria-label="Deck Markdown" spellcheck="false" hidden></textarea></div></div>
       </div>`;
     this.deckEl = this.shadow.querySelector('.wd-deck') as HTMLDivElement;
     this.screenEl = this.shadow.querySelector('.wd-screen') as HTMLDivElement;
@@ -473,6 +474,15 @@ export class WalkdownDeckElement extends HTMLElement {
       {
         onOpen: () => this._armIdleTimer(),
         onClose: () => this._armIdleTimer(),
+        // The preview is the static render of the current
+        // resolved deck (§6.13 Preview) — null when there
+        // is no deck, or the deck has no screens, so the
+        // mode keeps its last good preview instead of
+        // blanking. Entering View flushes any pending edit
+        // first, so the preview shows the latest buffer.
+        getPreviewHtml: () =>
+          this._deck === null || isEmptyDeck(this._deck) ? null : renderStatic(this._deck),
+        onEnterView: () => this._flushMarkdownEdit(),
       },
     );
   }
@@ -1096,6 +1106,11 @@ export class WalkdownDeckElement extends HTMLElement {
     const nextScreen = this._facts.screen(this._state.screenIndex);
     if (moved || prevScreen?.autoAdvanceMs !== nextScreen?.autoAdvanceMs) this._armAutoAdvance();
     if (moved) this._broadcastState();
+    // The Markdown-mode preview follows the applied deck
+    // (§6.13 Preview): an edit or a variable change while
+    // the mode sits in View re-renders it. In Edit, or
+    // with the mode closed, refreshPreview is a no-op.
+    this._markdownMode.refreshPreview();
   }
   /**
    * Override the measured container size (CSS px). Normally the

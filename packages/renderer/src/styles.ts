@@ -1391,42 +1391,110 @@ export const DEFAULT_CSS = `
   outline: 2px solid var(--_wd-md-accent);
   outline-offset: -2px;
 }
-/* A view line is one source line: pre-wrap keeps the
-   author's spacing, break-word keeps long lines inside
-   the column, and the min-height keeps an empty line one
-   line tall so the view's lines always match the source's. */
-.wd-markdown-line {
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  min-height: 1.55em;
-}
-.wd-markdown-line--heading {
+/* The preview is the core's static render (§7.5) in document
+   flow: the section/screen/panel wrappers flatten away
+   (display: contents), so there are no cards, no screen
+   breaks, no reveal — just the deck's blocks in one column.
+   Block styles mirror the panel rules, but on the mode's
+   neutral aliases (--_wd-md-*), never the deck theme's
+   --_wd-color-* tokens: the table/video rules below are
+   unscoped or panel-scoped in the presentation, so the
+   preview re-pins the ones that would otherwise read the
+   deck palette. */
+.wd-markdown-view .wd-static-deck,
+.wd-markdown-view .wd-static-section,
+.wd-markdown-view .wd-static-screen,
+.wd-markdown-view .wd-static-panel { display: contents; }
+.wd-markdown-view .wd-static-deck-title,
+.wd-markdown-view h1,
+.wd-markdown-view h2,
+.wd-markdown-view h3,
+.wd-markdown-view h4,
+.wd-markdown-view h5,
+.wd-markdown-view h6 {
   font-family: var(--_wd-font-family-title);
-  font-weight: 600;
+  line-height: var(--wd-line-height-title);
+  margin: 0 0 0.5em;
+  text-wrap: balance;
 }
-.wd-markdown-line--code {
-  font-family: var(--_wd-font-family-code);
-}
-.wd-markdown-fold {
-  display: block;
-  width: 100%;
-  text-align: left;
-  font-family: var(--_wd-font-family-body);
-  font-size: inherit;
-  line-height: 1.55;
+.wd-markdown-view .wd-static-deck-title,
+.wd-markdown-view h1 { font-size: 1.5em; }
+.wd-markdown-view .wd-static-screen-title,
+.wd-markdown-view h2 { font-size: 1.25em; }
+.wd-markdown-view h3 { font-size: 1.125em; }
+.wd-markdown-view h4 { font-size: 1em; }
+.wd-markdown-view h5 { font-size: 0.875em; }
+.wd-markdown-view h6 { font-size: 0.75em; }
+.wd-markdown-view .wd-static-section-title {
+  font-size: 0.875em;
+  font-weight: 700;
   color: var(--_wd-md-muted);
-  background: transparent;
-  border: 1px dashed var(--_wd-md-border);
-  border-radius: var(--wd-radius-panel);
-  padding: 0.25em 0.5em;
-  margin: 0.25em 0;
-  cursor: pointer;
+  margin: 0 0 0.5em;
 }
-.wd-markdown-fold:hover { border-color: var(--_wd-md-accent); }
-.wd-markdown-fold:focus-visible {
+.wd-markdown-view p { margin: 0 0 0.6em; }
+.wd-markdown-view ul, .wd-markdown-view ol { margin: 0; padding-left: 1.25em; }
+.wd-markdown-view li { margin: 0.25em 0; }
+.wd-markdown-view li > ul, .wd-markdown-view li > ol { margin-top: 0.25em; }
+.wd-markdown-view blockquote {
+  margin: 0;
+  padding-left: 0.75em;
+  border-left: 3px solid var(--_wd-md-accent);
+  color: var(--_wd-md-muted);
+}
+.wd-markdown-view code {
+  font-family: var(--_wd-font-family-code);
+  font-size: var(--wd-font-code);
+  background: color-mix(in srgb, var(--_wd-md-ink) 7%, transparent);
+  border-radius: 0.25em;
+  padding: 0.1em 0.3em;
+}
+.wd-markdown-view pre {
+  margin: 0;
+  overflow: auto;
+  font-size: var(--wd-font-code);
+}
+.wd-markdown-view pre code {
+  background: none;
+  padding: 0;
+  display: block;
+  white-space: pre;
+}
+.wd-markdown-view img {
+  display: block;
+  max-width: 100%;
+  max-height: var(--wd-image-max-height);
+  width: auto;
+  height: auto;
+  object-fit: cover;
+  border-radius: calc(var(--wd-radius-panel) / 2);
+  margin: 0 auto;
+}
+.wd-markdown-view a { color: var(--_wd-md-accent); }
+.wd-markdown-view a:focus-visible {
   outline: 2px solid var(--_wd-md-accent);
   outline-offset: 2px;
 }
+.wd-markdown-view .wd-table caption { color: var(--_wd-md-muted); }
+.wd-markdown-view .wd-table th,
+.wd-markdown-view .wd-table td { border-color: var(--_wd-md-border); }
+.wd-markdown-view .wd-table { scrollbar-color: var(--_wd-md-border) transparent; }
+.wd-markdown-view .wd-static-panel--video .wd-video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: var(--wd-image-max-height);
+  margin: 0 auto;
+  background: #000;
+  border-radius: calc(var(--wd-radius-panel) / 2);
+  overflow: hidden;
+}
+.wd-markdown-view .wd-video iframe,
+.wd-markdown-view .wd-video video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.wd-markdown-view .wd-video video { object-fit: contain; }
 .wd-deck--markdown-open .wd-screen,
 .wd-deck--markdown-open .wd-controls,
 .wd-deck--markdown-open .wd-progress,

@@ -1,13 +1,18 @@
-// Markdown mode (§6.13, issues #329, #344): the deck's raw
-// source as a reader-first editor — a read-only View with
-// Walkdown plumbing folded away, and an Edit mode that
-// works with Walkdown Code On or Off.
+// Markdown mode (§6.13, issues #329, #344, #349): the deck as a
+// reader-first surface — a rendered preview in View (the core's
+// static render of the resolved deck, in document flow, not
+// screens), and an editable textarea in Edit mode that works
+// with Walkdown Code On or Off.
 //
 // The mode owns the DOM, the focus, and the open state; the
 // element owns entry/exit precedence, the debounced edit
 // apply, and the keys (its `_onKeyDown` routes around the
 // editor and the view while the mode is open, so typing
-// never triggers a deck shortcut).
+// never triggers a deck shortcut). The element also owns the
+// preview HTML: the mode asks for it through a callback, so
+// the preview is always the element's current resolved deck
+// — the same deck the presentation shows — and can never
+// drift from it.
 //
 // One buffer, two edit surfaces (§6.13, editing while
 // folded): the mode owns `_source` — the whole source —
@@ -51,6 +56,21 @@ export interface MarkdownModeCallbacks {
   /** Re-arm the idle timer when the mode opens or closes (§6.5). */
   onOpen?: () => void;
   onClose?: () => void;
+  /**
+   * The current preview HTML (the static render of the
+   * element's resolved deck, §6.13 Preview), or null when
+   * there is no deck to preview. The mode keeps the last
+   * good preview when this returns null, so a deck with no
+   * screens never blanks the view.
+   */
+  getPreviewHtml?: () => string | null;
+  /**
+   * Called before View renders, so the element can flush
+   * any pending edit first — the preview then shows the
+   * latest buffer, including an edit still inside its
+   * debounce (§6.13 Preview).
+   */
+  onEnterView?: () => void;
 }
 
 /** View (read-only) or Edit (textarea, Code On or Off). */
@@ -204,6 +224,14 @@ export class MarkdownMode {
   private _projected: ProjectedLine[] | null = null;
 
   /**
+   * The last good preview HTML. The view renders from the
+   * element's resolved deck through `getPreviewHtml`; when
+   * that returns null (no deck, or a deck with no screens)
+   * the last preview stays, so the view never blanks.
+   */
+  private _previewHtml = '';
+
+  /**
    * @param el the `.wd-markdown` region element.
    * @param viewEl the `.wd-markdown-view` read-only projection.
    * @param editorEl the `.wd-markdown-editor` textarea.
@@ -227,7 +255,6 @@ export class MarkdownMode {
     this.modeBtn.addEventListener('click', this._onModeClick);
     this.codeBtn.addEventListener('click', this._onCodeClick);
     this.schemeBtn.addEventListener('click', this._onSchemeClick);
-    this.viewEl.addEventListener('click', this._onViewClick);
     // Registered in the constructor, before the element's
     // own `input` listener (connectedCallback), so the
     // buffer is reconciled before the element reads `text`
@@ -241,7 +268,6 @@ export class MarkdownMode {
     this.modeBtn.removeEventListener('click', this._onModeClick);
     this.codeBtn.removeEventListener('click', this._onCodeClick);
     this.schemeBtn.removeEventListener('click', this._onSchemeClick);
-    this.viewEl.removeEventListener('click', this._onViewClick);
     this.editorEl.removeEventListener('input', this._onEditorInput);
     this.editorEl.removeEventListener('keydown', this._onEditorKeyDown);
   }
@@ -286,7 +312,7 @@ export class MarkdownMode {
     this._source = source;
     this._projected = null;
     this.editorEl.value = source;
-    this._renderView();
+    this._renderPreview();
     this._sync();
     this.viewEl.focus();
     this.callbacks.onOpen?.();
@@ -310,28 +336,44 @@ export class MarkdownMode {
   /**
    * Switch mode. Edit shows the editor surface for the
    * current Code state (whole source, or the folded
-   * projection — Code Off stays in Edit); View re-renders
-   * the projection from the buffer and takes focus.
+   * projection — Code Off stays in Edit); View flushes any
+   * pending edit first (so the preview shows the latest
+   * buffer) and re-renders the preview from the applied
+   * deck, then takes focus.
    */
   setMode(mode: MarkdownEditMode): void {
     if (!this._isOpen || mode === this._mode) return;
+    if (mode === 'view') this.callbacks.onEnterView?.();
     this._mode = mode;
     if (mode === 'edit') {
       this._showEditor();
       this._sync();
       this.editorEl.focus();
     } else {
-      this._renderView();
+      this._renderPreview();
       this._sync();
       this.viewEl.focus();
     }
   }
 
   /**
+   * Re-render the preview from the element's current deck.
+   * A no-op unless the mode is open in View — the element
+   * calls this after a resolved-deck apply, so an edit or a
+   * variable change while in View updates the preview.
+   */
+  refreshPreview(): void {
+    if (!this._isOpen || this._mode !== 'view') return;
+    this._renderPreview();
+  }
+
+  /**
    * Flip Walkdown Code. In Edit mode the edit surface is
    * re-rendered (whole source or folded projection) and
    * the mode stays Edit, caret preserved by source line;
-   * in View mode the projection re-renders.
+   * in View mode the button is hidden, so this only runs
+   * from Edit — the preview re-renders, unchanged, since
+   * plumbing never shows in it.
    */
   toggleCode(): void {
     if (!this._isOpen) return;
@@ -341,7 +383,7 @@ export class MarkdownMode {
       this._showEditor();
       if (caret !== null) this._restoreCaretSource(caret);
     } else {
-      this._renderView();
+      this._renderPreview();
     }
     this._sync();
   }
@@ -364,20 +406,6 @@ export class MarkdownMode {
 
   private _onSchemeClick = (): void => {
     this.toggleScheme();
-  };
-
-  /**
-   * A fold placeholder in the view reveals the code (Code
-   * On) in the read-only view — the placeholder is the
-   * only control inside the view.
-   */
-  private _onViewClick = (event: Event): void => {
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('.wd-markdown-fold') !== null && !this._codeVisible) {
-      this._codeVisible = true;
-      this._renderView();
-      this._sync();
-    }
   };
 
   /**
@@ -643,30 +671,21 @@ export class MarkdownMode {
   }
 
   /**
-   * Rebuild the read-only view from the buffer: one line
-   * row per visible source line (heading lines in the
-   * title font, fenced-code lines in monospace), one
-   * placeholder row per folded range. textContent only —
-   * the source is untrusted text and never becomes HTML.
+   * Rebuild the preview from the element's resolved deck:
+   * the core's static render (§7.5, `renderStatic`) — the
+   * same linear document the noscript fallback embeds — so
+   * the preview is the presentation's own HTML, not a
+   * second Markdown renderer. The HTML is core-produced
+   * (titles escaped, block HTML from the parser's
+   * allowlisted render), the same trust as the panels the
+   * element already sets through innerHTML. When the
+   * element has no deck to preview, the last good preview
+   * stays instead of blanking.
    */
-  private _renderView(): void {
-    this.viewEl.replaceChildren();
-    for (const entry of viewLines(this._source, this._codeVisible)) {
-      if (entry.kind === 'fold') {
-        const placeholder = document.createElement('button');
-        placeholder.type = 'button';
-        placeholder.className = 'wd-markdown-fold';
-        placeholder.textContent = `Walkdown code hidden · ${entry.count} line${entry.count === 1 ? '' : 's'}`;
-        this.viewEl.appendChild(placeholder);
-        continue;
-      }
-      const row = document.createElement('div');
-      row.className = 'wd-markdown-line';
-      if (entry.heading) row.classList.add('wd-markdown-line--heading');
-      if (entry.inCode) row.classList.add('wd-markdown-line--code');
-      row.textContent = entry.text;
-      this.viewEl.appendChild(row);
-    }
+  private _renderPreview(): void {
+    const html = this.callbacks.getPreviewHtml?.() ?? null;
+    if (html !== null) this._previewHtml = html;
+    this.viewEl.innerHTML = this._previewHtml;
   }
 
   private _sync(): void {
@@ -677,6 +696,10 @@ export class MarkdownMode {
     this.editorEl.hidden = !this._isOpen || this._mode !== 'edit';
     this.modeBtn.textContent = this._mode === 'view' ? 'View' : 'Edit';
     this.modeBtn.setAttribute('aria-pressed', this._mode === 'edit' ? 'true' : 'false');
+    // The Code toggle has nothing to do in View — plumbing
+    // never shows in the preview — so it is hidden there
+    // and only appears in Edit (§6.13 Preview).
+    this.codeBtn.hidden = this._mode === 'view';
     this.codeBtn.textContent = this._codeVisible ? 'Walkdown Code On' : 'Walkdown Code Off';
     this.codeBtn.setAttribute('aria-pressed', this._codeVisible ? 'true' : 'false');
     this.schemeBtn.textContent = this._scheme === 'light' ? 'Light' : 'Dark';
