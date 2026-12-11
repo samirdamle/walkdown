@@ -1830,21 +1830,89 @@ answers `?` with a static list of every shortcut (issue
 
 ### 6.13 Markdown mode
 
-The raw source, editable in place (issue #329): "View
+The raw source, editable in place (issue #329; restyled
+as a reader-first editor in issue #344): "View
 markdown (M)" in the navigation menu (§6.6), or `M` from
 the keyboard, replaces the presentation with the deck's
-Markdown in a plain monospace `<textarea>`; the
-**Walkdown** button switches back. No editor library, no
-new dependencies — native selection, undo, and mobile
-keyboards do the editing.
+Markdown; the **Walkdown** button switches back. No
+editor library, no new dependencies — native selection,
+undo, and mobile keyboards do the editing (in Edit mode,
+the plain `<textarea>`; in View mode, a read-only line
+projection of the same buffer).
 
 - **Entry:** the menu's last item, "View markdown (M)"
   (§6.6), or `M` (§6.1, scoped to non-interactive targets
   like `O`/`P`/`B`/`W`). Entering closes the menu, clears
-  a pending jump number, and moves focus into the editor.
-  With no deck and no Markdown source there is nothing to
-  edit and `M` does nothing; a deck edited down to empty
-  keeps its source, so `M` still re-enters to repair it.
+  a pending jump number, resets to View mode with
+  Walkdown Code Off (see below), and moves focus into the
+  read-only view. With no deck and no Markdown source
+  there is nothing to edit and `M` does nothing; a deck
+  edited down to empty keeps its source, so `M` still
+  re-enters to repair it.
+- **View / Edit:** a **View / Edit** button (first in the
+  mode's top bar, current-state label) toggles the mode;
+  View is the default. View is clean and read-only: the
+  source is shown line by line with Walkdown plumbing
+  folded away (see Folding). Edit shows the full source
+  in the plain `<textarea>`, editable, with Walkdown Code
+  forced On. Switching to Edit moves focus into the
+  textarea; switching back to View moves focus into the
+  view.
+- **Walkdown Code — folding, not filtering:** a
+  **Walkdown Code Off/On** button (current-state label;
+  Off = code hidden), second in the bar, default Off.
+  "Code" is deck plumbing only: HTML comments that occupy
+  whole lines (reveal markers, `class:` comments,
+  multi-line comment blocks), the frontmatter block
+  (§2.1), and the trailing CSS fence (§2.8). A comment
+  that shares its line with content (for example a
+  `class:` comment after a bullet) is content's line and
+  is never folded. Fenced code blocks in the deck are
+  content and stay visible; `{{…}}` placeholders stay
+  too. Folding, not filtering: hidden lines stay in the
+  document buffer, collapsed into one placeholder row per
+  folded range ("Walkdown code hidden · N lines") — never
+  removed and spliced back. Filter-and-write-back is
+  rejected: backspace at a sentence start can merge into
+  a hidden reveal marker, a paste across a hidden
+  boundary can swallow frontmatter, and a deleted line
+  shifts line numbers — all silently. The underlying
+  Markdown never changes except by the user's own edits;
+  toggling Code Off/On is a byte-identical round-trip.
+  Clicking a fold placeholder reveals the code (Code On)
+  in the read-only view.
+- **State model:** View is always read-only (the Code
+  toggle may reveal plumbing in the read-only view).
+  Edit is full source, editable, and Code is forced On —
+  Edit never allows Code Off. Flipping Code Off while in
+  Edit drops back to View. No unsafe combination exists:
+  there is no mode in which the user edits text while
+  lines are hidden. The mode's state is readable via the
+  element's `markdownEditMode` (`'view' | 'edit'`),
+  `markdownCodeVisible`, and `markdownScheme`
+  (`'light' | 'dark'`) getters.
+- **Theme:** the mode is decoupled from the deck theme
+  (no Ocean/Rose/Terracotta in the editor): a neutral
+  light/dark background — light bg `#FAFAF7` / ink
+  `#1B1B18`, dark bg `#18181C` / ink `#F5F5F0` (AAA, the
+  light/dark theme tokens) — with the Walkdown heading
+  font (serif) for heading lines and body font for the
+  editor and view lines; lines inside fenced code blocks
+  keep the monospace stack, so raw Markdown structure
+  (`---`, `<!-- -->`, indentation) stays readable. A
+  **Dark / Light** toggle (current-state label), third in
+  the bar, switches the scheme; the default follows the
+  current Walkdown theme's light/dark scheme
+  (`THEME_SCHEMES`), so entering the mode never flashes a
+  different scheme; an explicit toggle choice persists per
+  host (localStorage `walkdown:markdown-scheme`, guarded
+  — a host that blocks storage simply defaults on every
+  entry).
+- **Layout:** full screen, scrollable, standard padding —
+  `clamp(16px, 3vw, 24px)` (16px on a phone, 24px on a
+  desktop, fluid between), content column capped ~900px
+  and centred. Bar order, left to right: View / Edit ·
+  Walkdown Code · Dark / Light · Walkdown (M).
 - **Source:** the editor shows the current template source
   — deck-variable placeholders (`{{…}}`, §12) intact,
   never resolved values. A deck loaded from a parsed model
@@ -1852,11 +1920,11 @@ keyboards do the editing.
   then authors a new source.
 - **Exit:** the always-visible **Walkdown (M)** button in
   the mode's top bar, `M` pressed outside the editor
-  (including on that button), or Escape. Inside the
-  editor `M` types, like every other character. Exiting
-  flushes any pending edit first, then returns focus to
-  the screen region; the walk resumes at the preserved
-  place (see Edits).
+  (including from the view or any bar button), or Escape.
+  Inside the editor `M` types, like every other
+  character. Exiting flushes any pending edit first, then
+  returns focus to the screen region; the walk resumes at
+  the preserved place (see Edits).
 - **Edits:** edits apply live to the deck in memory,
   debounced, through the same resolved-deck path as a
   variables update (§12.8): presenter place is preserved
@@ -1873,8 +1941,9 @@ keyboards do the editing.
 - **Keys while editing:** typing never triggers deck
   shortcuts — arrows, `/`, digits, Home/End, `M`, Space
   all belong to the editor. Tab moves focus natively
-  (editor ↔ Walkdown button ↔ out of the deck); there is
-  no focus trap and no focus-based close.
+  (view/editor ↔ bar buttons ↔ out of the deck); there is
+  no focus trap and no focus-based close. Typing in the
+  view does nothing — it is read-only.
 - **Overlay precedence:** one surface at a time. Entering
   Markdown mode closes the menu; `M` is swallowed while
   blanked, while the overview grid is open, or while the
@@ -1891,11 +1960,14 @@ keyboards do the editing.
   re-arms with a fresh delay from the current screen.
 - **Accessibility:** the mode is a labelled region
   (`role="region"`, "Markdown mode"), the editor carries
-  its own label ("Deck Markdown"), focus lands in the
-  editor on entry and returns to the screen region on
+  its own label ("Deck Markdown"), the view carries its
+  own label ("Deck Markdown, read-only"), focus lands in
+  the view on entry and returns to the screen region on
   exit, and the Walkdown button's visible label includes
   its shortcut ("Walkdown (M)", muted suffix,
-  `aria-keyshortcuts="m"` — Label in Name, §6.6). It is
+  `aria-keyshortcuts="m"` — Label in Name, §6.6). The
+  three toggle buttons carry `aria-pressed` and their
+  visible label is their current state. It is
   not a modal dialog: Tab is not trapped.
 - **Shortcut help:** `M` is documented here and in §6.1;
   the shortcut table (§6.12) lists it.

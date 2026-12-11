@@ -141,13 +141,15 @@ describe('dark-screen chrome (issue #74)', () => {
     );
     // No second, hand-written copy of either value may hide in the CSS:
     // the token is the one source, here and in themeVars(). The muted
-    // appears four times: this rule, the dark-panel alias
-    // redefinition below (issue #111), and the generated
+    // appears five times: this rule, the dark-panel alias
+    // redefinition below (issue #111), the generated
     // wd-theme--dark rule's variable plus its cue rule (issue
-    // #316) — all interpolate the token. The dark background
-    // appears once, in that generated rule.
-    expect(DEFAULT_CSS.split('#A9A9A0').length - 1).toBe(4);
-    expect(DEFAULT_CSS.split('#18181C').length - 1).toBe(1);
+    // #316), and the Markdown mode's neutral dark rule (issue
+    // #344) — all interpolate the token. The dark background
+    // appears twice: in that generated rule and in the
+    // Markdown mode's neutral dark rule.
+    expect(DEFAULT_CSS.split('#A9A9A0').length - 1).toBe(5);
+    expect(DEFAULT_CSS.split('#18181C').length - 1).toBe(2);
   });
 
   it('the light chrome is untouched: the base cue uses the light muted like the pill', () => {
@@ -247,15 +249,17 @@ describe('dark-screen panels (issue #111)', () => {
     expect(panel![0]).toContain('border: var(--_wd-panel-border-width) solid var(--_wd-color-border);');
     expect(panel![0]).not.toContain('#202024');
     // No second, hand-written copy of any dark value: each
-    // appears twice in the CSS — in the alias block and in
-    // the generated wd-theme--dark rule (issue #316) — except
-    // the muted, which F3 already uses for the label and cue
-    // and the generated cue rule repeats (see counts there).
-    expect(DEFAULT_CSS.split('#202024').length - 1).toBe(2);
-    expect(DEFAULT_CSS.split('#F5F5F0').length - 1).toBe(2);
-    expect(DEFAULT_CSS.split('#2E2E33').length - 1).toBe(2);
-    expect(DEFAULT_CSS.split('#7FC8B8').length - 1).toBe(2);
-    expect(DEFAULT_CSS.split('#A9A9A0').length - 1).toBe(4);
+    // appears three times in the CSS — in the alias block, in
+    // the generated wd-theme--dark rule (issue #316), and in
+    // the Markdown mode's neutral dark rule (issue #344) —
+    // except the muted, which F3 already uses for the label
+    // and cue and the generated cue rule repeats (see counts
+    // there).
+    expect(DEFAULT_CSS.split('#202024').length - 1).toBe(3);
+    expect(DEFAULT_CSS.split('#F5F5F0').length - 1).toBe(3);
+    expect(DEFAULT_CSS.split('#2E2E33').length - 1).toBe(3);
+    expect(DEFAULT_CSS.split('#7FC8B8').length - 1).toBe(3);
+    expect(DEFAULT_CSS.split('#A9A9A0').length - 1).toBe(5);
     // The bottom controls are untouched — except the cue: no
     // dark-screen rule reaches the chevron buttons or the pill
     // (they sit on light circles / a light chip, and are already
@@ -755,9 +759,11 @@ describe('focus ring on panel links and the screen region (issue #270)', () => {
       'outline: 2px solid var(--_wd-color-accent);',
     ).length - 1;
     // Controls, menu items, overview tiles, help, end note,
-    // panel links, screen region, Markdown exit button and
-    // editor (§6.13): one ring rule each.
-    expect(accentRings).toBe(9);
+    // panel links, screen region: one ring rule each. The
+    // Markdown mode's rings (issue #344) are not counted here:
+    // they use the mode's own neutral accent alias, so the
+    // count is seven, not nine.
+    expect(accentRings).toBe(7);
   });
 });
 
@@ -1247,8 +1253,8 @@ describe('built-in per-screen theme classes (issue #316)', () => {
   });
 });
 
-describe('Markdown mode (§6.13, issue #329)', () => {
-  it('is a full-deck surface above the help, with a monospace editor and hidden presentation chrome', () => {
+describe('Markdown mode (§6.13, issues #329, #344)', () => {
+  it('is a full-deck surface above the help, with a body-font editor and hidden presentation chrome', () => {
     const start = DEFAULT_CSS.indexOf('.wd-markdown {');
     expect(start).toBeGreaterThanOrEqual(0);
     const surface = DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
@@ -1258,14 +1264,48 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     expect(DEFAULT_CSS).toContain('.wd-markdown[hidden] { display: none; }');
     const editorStart = DEFAULT_CSS.indexOf('.wd-markdown-editor {');
     const editor = DEFAULT_CSS.slice(editorStart, DEFAULT_CSS.indexOf('}', editorStart));
-    expect(editor).toContain('font-family: var(--_wd-font-family-code);');
-    expect(editor).toContain('resize: none;');
+    expect(editor).toContain('font-family: var(--_wd-font-family-body);');
     expect(editor).toContain('overscroll-behavior: contain;');
+    expect(DEFAULT_CSS).toContain('.wd-markdown-editor { resize: none; }');
     // Chrome hides by visibility, so Tab never lands behind the editor.
     expect(DEFAULT_CSS).toContain('.wd-deck--markdown-open .wd-controls,');
     expect(DEFAULT_CSS).toContain('visibility: hidden;');
     // An edited-to-empty deck must not hide the editor with the chrome.
     expect(DEFAULT_CSS).not.toContain('.wd-deck--empty .wd-markdown');
+  });
+
+  it('is decoupled from the deck theme: neutral light/dark palettes, fluid padding, 900px column', () => {
+    // The light rule interpolates the light tokens, the dark
+    // rule the dark tokens — the values can never drift from
+    // the settled AAA pairs, and no Ocean/Rose/Terracotta
+    // value appears anywhere in the mode's rules.
+    const lightStart = DEFAULT_CSS.indexOf('.wd-markdown {');
+    const light = DEFAULT_CSS.slice(lightStart, DEFAULT_CSS.indexOf('}', lightStart));
+    expect(light).toContain(`--_wd-md-bg: ${COLORS.light.bg};`);
+    expect(light).toContain(`--_wd-md-ink: ${COLORS.light.ink};`);
+    expect(light).toContain('padding: clamp(16px, 3vw, 24px);');
+    const darkStart = DEFAULT_CSS.indexOf('.wd-markdown--dark {');
+    expect(darkStart).toBeGreaterThanOrEqual(0);
+    const dark = DEFAULT_CSS.slice(darkStart, DEFAULT_CSS.indexOf('}', darkStart));
+    expect(dark).toContain(`--_wd-md-bg: ${COLORS.dark.bg};`);
+    expect(dark).toContain(`--_wd-md-ink: ${COLORS.dark.ink};`);
+    expect(dark).toContain('color-scheme: dark;');
+    const innerStart = DEFAULT_CSS.indexOf('.wd-markdown-inner {');
+    const inner = DEFAULT_CSS.slice(innerStart, DEFAULT_CSS.indexOf('}', innerStart));
+    expect(inner).toContain('max-width: 900px;');
+    // The view shares the editor's frame, scrolls itself,
+    // and keeps its lines on the body font — heading lines
+    // take the title font, fenced-code lines monospace.
+    expect(DEFAULT_CSS).toContain('.wd-markdown-view { overflow-y: auto; }');
+    expect(DEFAULT_CSS).toContain('.wd-markdown-line--heading {');
+    expect(DEFAULT_CSS).toContain('font-family: var(--_wd-font-family-title);');
+    expect(DEFAULT_CSS).toContain('.wd-markdown-line--code {');
+    expect(DEFAULT_CSS).toContain('font-family: var(--_wd-font-family-code);');
+    // The mode's focus rings use its own neutral accent, not
+    // the deck accent — two grouped rules, view and editor
+    // plus the four bar buttons.
+    expect(DEFAULT_CSS).toContain('outline: 2px solid var(--_wd-md-accent);');
+    expect(DEFAULT_CSS).toContain('.wd-markdown-fold {');
   });
 });
 
