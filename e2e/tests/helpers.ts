@@ -17,6 +17,10 @@ export const tiles = (page: Page) => deck(page).locator('.wd-overview-tile');
 export const help = (page: Page) => deck(page).locator('.wd-help');
 export const markdown = (page: Page) => deck(page).locator('.wd-markdown');
 export const markdownEditor = (page: Page) => deck(page).locator('.wd-markdown-editor');
+export const markdownView = (page: Page) => deck(page).locator('.wd-markdown-view');
+export const markdownModeBtn = (page: Page) => deck(page).locator('.wd-markdown-mode');
+export const markdownCodeBtn = (page: Page) => deck(page).locator('.wd-markdown-code');
+export const markdownSchemeBtn = (page: Page) => deck(page).locator('.wd-markdown-scheme');
 export const markdownExit = (page: Page) => deck(page).locator('.wd-markdown-exit');
 
 /** Load the demo and wait for the deck to render (pill "1 / 27"). */

@@ -205,6 +205,7 @@ export class WalkdownDeckElement extends HTMLElement {
   private helpEl!: HTMLDivElement;
   /** The Markdown mode surface (`markdown.ts`). */
   private markdownEl!: HTMLDivElement;
+  private markdownViewEl!: HTMLDivElement;
   private markdownEditorEl!: HTMLTextAreaElement;
   private markdownExitBtn!: HTMLButtonElement;
   private scrollCueEl!: HTMLDivElement;
@@ -390,7 +391,7 @@ export class WalkdownDeckElement extends HTMLElement {
         <div class="wd-blank" aria-hidden="true" hidden></div>
         <div class="wd-overview" role="dialog" aria-modal="true" aria-label="Overview" hidden><div class="wd-overview-grid"></div></div>
         <div class="wd-help" role="dialog" aria-modal="true" aria-labelledby="wd-help-title" tabindex="-1" hidden><h2 id="wd-help-title" class="wd-help-title">Keyboard shortcuts</h2><dl class="wd-help-list"></dl></div>
-        <div class="wd-markdown" role="region" aria-label="Markdown mode" hidden><div class="wd-markdown-bar"><button class="wd-markdown-exit" type="button" aria-keyshortcuts="m">Walkdown <span class="wd-nav-menu-item-shortcut">(M)</span></button></div><textarea class="wd-markdown-editor" aria-label="Deck Markdown" spellcheck="false"></textarea></div>
+        <div class="wd-markdown" role="region" aria-label="Markdown mode" hidden><div class="wd-markdown-inner"><div class="wd-markdown-bar"><button class="wd-markdown-mode" type="button" aria-pressed="false">View</button><button class="wd-markdown-code" type="button" aria-pressed="false">Walkdown Code Off</button><button class="wd-markdown-scheme" type="button" aria-pressed="false">Light</button><button class="wd-markdown-exit" type="button" aria-keyshortcuts="m">Walkdown <span class="wd-nav-menu-item-shortcut">(M)</span></button></div><div class="wd-markdown-view" tabindex="0" aria-label="Deck Markdown, read-only" hidden></div><textarea class="wd-markdown-editor" aria-label="Deck Markdown" spellcheck="false" hidden></textarea></div></div>
       </div>`;
     this.deckEl = this.shadow.querySelector('.wd-deck') as HTMLDivElement;
     this.screenEl = this.shadow.querySelector('.wd-screen') as HTMLDivElement;
@@ -416,6 +417,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this.overviewEl = this.shadow.querySelector('.wd-overview') as HTMLDivElement;
     this.helpEl = this.shadow.querySelector('.wd-help') as HTMLDivElement;
     this.markdownEl = this.shadow.querySelector('.wd-markdown') as HTMLDivElement;
+    this.markdownViewEl = this.shadow.querySelector('.wd-markdown-view') as HTMLDivElement;
     this.markdownEditorEl = this.shadow.querySelector('.wd-markdown-editor') as HTMLTextAreaElement;
     this.markdownExitBtn = this.shadow.querySelector('.wd-markdown-exit') as HTMLButtonElement;
     this.themeStyleEl = this.shadow.querySelector('#wd-theme') as HTMLStyleElement;
@@ -461,7 +463,11 @@ export class WalkdownDeckElement extends HTMLElement {
     );
     this._markdownMode = new MarkdownMode(
       this.markdownEl,
+      this.markdownViewEl,
       this.markdownEditorEl,
+      this.shadow.querySelector('.wd-markdown-mode') as HTMLButtonElement,
+      this.shadow.querySelector('.wd-markdown-code') as HTMLButtonElement,
+      this.shadow.querySelector('.wd-markdown-scheme') as HTMLButtonElement,
       this.deckEl,
       this.screenEl,
       {
@@ -729,6 +735,21 @@ export class WalkdownDeckElement extends HTMLElement {
   /** Whether Markdown mode (§6.13, issue #329) is open — the editable raw-source surface. */
   get markdownMode(): boolean {
     return this._markdownMode.isOpen;
+  }
+
+  /** Markdown mode's View / Edit state (§6.13, issue #344) — `'view'` (read-only) or `'edit'`. */
+  get markdownEditMode(): 'view' | 'edit' {
+    return this._markdownMode.mode;
+  }
+
+  /** Whether Walkdown Code (plumbing) is shown in Markdown mode (§6.13, issue #344). */
+  get markdownCodeVisible(): boolean {
+    return this._markdownMode.codeVisible;
+  }
+
+  /** Markdown mode's neutral scheme (§6.13, issue #344) — `'light'` or `'dark'`. */
+  get markdownScheme(): 'light' | 'dark' {
+    return this._markdownMode.scheme;
   }
 
   /** Total steps in the deck (the progress indicator counts these, §1.3). */
@@ -1445,7 +1466,7 @@ export class WalkdownDeckElement extends HTMLElement {
       if (this._navMenu.isOpen) this._navMenu.close();
       this._clearPendingJump();
       this._clearAutoAdvanceTimers();
-      this._markdownMode.open(this._markdownText);
+      this._markdownMode.open(this._markdownText, THEME_SCHEMES[this.theme]);
     } else {
       this._flushMarkdownEdit();
       this._markdownMode.close();
@@ -1874,6 +1895,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this.helpEl.removeEventListener('click', this._onHelpClick);
     this.markdownEditorEl.removeEventListener('input', this._onMarkdownInput);
     this.markdownExitBtn.removeEventListener('click', this._onMarkdownExitClick);
+    this._markdownMode.destroy();
     this._discardPendingMarkdownEdit();
     this.blankEl.removeEventListener('click', this._onBlankClick);
     this.restartBtn.removeEventListener('click', this._onRestartClick);
