@@ -128,6 +128,17 @@ Simple, magical presentation from Markdown
 
 ---
 
+# Shortcuts at a glance
+
+| Key | Action | When |
+| --- | --- | --- |
+| Right arrow | Next step | Always |
+| Left arrow | Previous step | Always |
+| O | All screens | Not blanked |
+| M | Markdown mode | Not blanked |
+
+---
+
 <!-- section: Customize; reveal: step; effect: slide-in; duration: 250ms; class: dark -->
 
 # Defaults, then overrides
@@ -311,7 +322,7 @@ Embed a local video file with:
 
 - `light` and `dark` are settled — the palettes this deck has used since November.
 - `ocean`, `rose` and `terracotta` are settled as of 2026-12-05: a light ocean (from Samir's photo), a light rose, a dark terracotta — and future updates may change them.
-- Preview them live: [ocean](?theme=ocean#/23/1), [rose](?theme=rose#/23/1), [terracotta](?theme=terracotta#/23/1) — one tap each changes the deck's central theme, and each preview lands back here on this section.\
+- Preview them live: [ocean](?theme=ocean#/24/1), [rose](?theme=rose#/24/1), [terracotta](?theme=terracotta#/24/1) — one tap each changes the deck's central theme, and each preview lands back here on this section.\
   The next three screens are pinned to their own palettes with `wd-theme--ocean`, `wd-theme--rose`, and `wd-theme--terracotta` classes, so they keep their themes whatever the central theme is (the cover keeps its own background under light themes; under a dark theme it goes dark with the deck).
 
 ---
@@ -323,7 +334,7 @@ Embed a local video file with:
 - Background `#A9DCD8`, panels `#FBF8F0`, ink `#003B52` — this deck's theme, the palette the demo opens in: pale aqua shallows and white sand, with a deep ocean-navy font — the colours of Samir's photo.
 - Muted `#2F565E`, border `#8CCBC5`, accent `#005A7A` deep ocean blue (the photo's vivid `#027AB3` was too light to read here at 3.1:1, so the accent is that blue darkened).
 - Contrast on the background: ink 8.0:1, accent 5.1:1, muted 5.3:1 — all AA.\
-  [Preview ocean](?theme=ocean#/23/1).
+  [Preview ocean](?theme=ocean#/24/1).
 
 ---
 
@@ -335,7 +346,7 @@ Embed a local video file with:
 - Muted `#8A5A6B`, border `#A8576F` dark rose, accent `#A62B4F` rose.\
   Panel borders are 2px here, not 1px — the only theme with thicker borders; every other hairline in the deck stays 1px.
 - Contrast on the background: ink 9.4:1, accent 6.1:1, muted 5.0:1 — all AA.\
-  [Preview rose](?theme=rose#/23/1).
+  [Preview rose](?theme=rose#/24/1).
 
 ---
 
@@ -347,7 +358,7 @@ Embed a local video file with:
   This theme speaks in monospace — body and title both render in the monospace stack, the only theme that does.
 - Muted `#D8BFA6`, border `#6B4A2E`, accent `#E8A06B` light terracotta.
 - Contrast on the background: ink 13.3:1, accent 6.7:1, muted 8.3:1 — all AAA.\
-  [Preview terracotta](?theme=terracotta#/23/1).
+  [Preview terracotta](?theme=terracotta#/24/1).
 
 ```css
 /* Open Sans is this deck's default font — deck-scoped, not the

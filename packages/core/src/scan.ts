@@ -95,6 +95,90 @@ export function stripIndent(line: string): string {
   return /^(\s*)(.*)$/.exec(line)?.[2] ?? '';
 }
 
+/**
+ * Table grammar (spec §3.2, issue #338): a row line starts with
+ * `|` (a trailing `|` is optional) and cells split on unescaped
+ * pipes. A `|` inside a code span does not split the cell, and
+ * `\|` is a literal pipe — both are GFM rules. `splitTableRow`
+ * returns the cells with `\|` restored to `|`; the split itself
+ * already happened, so the restored pipe can never re-split.
+ */
+export function splitTableRow(line: string): string[] {
+  const trimmed = line.trim();
+  const cells: string[] = [];
+  let current = '';
+  let i = 0;
+  let codeLen = 0;
+  while (i < trimmed.length) {
+    const ch = trimmed[i] ?? '';
+    if (ch === '`') {
+      let j = i;
+      while (j < trimmed.length && trimmed[j] === '`') j++;
+      const run = j - i;
+      if (codeLen === 0) codeLen = run;
+      else if (run === codeLen) codeLen = 0;
+      current += trimmed.slice(i, j);
+      i = j;
+      continue;
+    }
+    if (ch === '\\' && codeLen === 0 && trimmed[i + 1] === '|') {
+      current += '|';
+      i += 2;
+      continue;
+    }
+    if (ch === '|' && codeLen === 0) {
+      cells.push(current);
+      current = '';
+      i++;
+      continue;
+    }
+    current += ch;
+    i++;
+  }
+  cells.push(current);
+  // A leading / trailing pipe contributes an empty edge cell —
+  // drop it, so `| a | b |` is two cells, not four.
+  if (trimmed.startsWith('|')) cells.shift();
+  if (trimmed.endsWith('|')) cells.pop();
+  return cells.map((c) => c.trim());
+}
+
+/**
+ * Parse a table separator line into per-column alignments, or
+ * null when it is not a separator: every cell must be dashes
+ * with optional leading/trailing colons (`:---` left, `:---:`
+ * centre, `---:` right, `---` left). A cell with no dash — or
+ * any other text — is not a separator.
+ */
+export function parseTableSeparator(line: string): ('left' | 'center' | 'right')[] | null {
+  const cells = splitTableRow(line);
+  if (cells.length === 0) return null;
+  const aligns: ('left' | 'center' | 'right')[] = [];
+  for (const cell of cells) {
+    const m = /^(:?)-+(:?)$/.exec(cell);
+    if (m === null) return null;
+    aligns.push(m[1] === ':' && m[2] === ':' ? 'center' : m[2] === ':' ? 'right' : 'left');
+  }
+  return aligns;
+}
+
+/**
+ * Whether `lines[i]` starts a table: a pipe row followed by a
+ * separator whose cell count matches the header's. A header
+ * with no separator after it is an ordinary text line, and a
+ * separator whose count differs is not a table at all — both
+ * stay literal text (§3.3).
+ */
+export function isTableStart(lines: string[], i: number): boolean {
+  const header = lines[i]?.trim() ?? '';
+  if (!header.startsWith('|')) return false;
+  const separator = lines[i + 1];
+  if (separator === undefined) return false;
+  const aligns = parseTableSeparator(separator);
+  if (aligns === null) return false;
+  return splitTableRow(header).length === aligns.length;
+}
+
 export type ScannedBlockType =
   | 'fence'
   | 'blank'
@@ -104,6 +188,7 @@ export type ScannedBlockType =
   | 'image'
   | 'comment'
   | 'thematic-break'
+  | 'table'
   | 'text';
 
 export interface ScannedBlock {
@@ -211,6 +296,22 @@ export function scanBlocks(lines: string[]): ScannedBlock[] {
       i++;
       continue;
     }
+    if (isTableStart(lines, i)) {
+      // A table run: consecutive pipe lines — header, separator,
+      // body rows. A row line without a leading pipe ends the
+      // run (the subset requires the leading pipe, §3.2); a
+      // blank line ends it too.
+      const start = i;
+      const run: string[] = [];
+      while (i < lines.length) {
+        const next = lines[i] ?? '';
+        if (!next.trim().startsWith('|')) break;
+        run.push(next);
+        i++;
+      }
+      blocks.push({ type: 'table', lines: run, start, inLooseFence: inLoose });
+      continue;
+    }
     if (trimmed === '---') {
       blocks.push({ type: 'thematic-break', lines: [line], start: i, inLooseFence: inLoose });
       i++;
@@ -233,6 +334,7 @@ export function scanBlocks(lines: string[]): ScannedBlock[] {
         isImageLine(nt) ||
         COMMENT_LINE.test(next) ||
         nt === '---' ||
+        isTableStart(lines, i) ||
         indentWidth(next) !== indent
       ) {
         break;

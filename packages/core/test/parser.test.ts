@@ -1399,3 +1399,58 @@ describe('screen backgrounds (issue #166, §4.2)', () => {
     expect(flatScreens(deck)[0]?.background).toBeUndefined();
   });
 });
+
+describe('tables (§2.5, §3.2, issue #338)', () => {
+  it('a standalone table is one table panel, captioned with the screen title', () => {
+    const deck = parseDeck(`# Shortcuts\n\n| Key | Action |\n| --- | --- |\n| O | All screens |\n`);
+    const panels = flatScreens(deck)[0]?.panels ?? [];
+    expect(panels).toHaveLength(1);
+    expect(panels[0]?.kind).toBe('table');
+    expect(panels[0]?.blocks).toHaveLength(1);
+    expect(panels[0]?.blocks[0]?.type).toBe('table');
+    expect(panels[0]?.blocks[0]?.html).toContain('<caption>Shortcuts</caption>');
+    expect(panels[0]?.blocks[0]?.html).toContain('<th scope="col">Key</th>');
+    expect(panels[0]?.text).toBe('Key Action O All screens');
+  });
+
+  it('a table screen keeps its own step: bullets and a table are two panels', () => {
+    const deck = parseDeck(`# Mixed\n\n- One bullet.\n\n| A | B |\n| --- | --- |\n| x | y |\n`);
+    const panels = flatScreens(deck)[0]?.panels ?? [];
+    expect(panels.map((p) => p.kind)).toEqual(['text', 'table']);
+  });
+
+  it('a table inside a list item stays in that item’s panel, with no caption', () => {
+    const deck = parseDeck(`# In a bullet\n\n- Lead text\n  | A | B |\n  | --- | --- |\n  | x | y |\n- Next panel.\n`);
+    const panels = flatScreens(deck)[0]?.panels ?? [];
+    expect(panels).toHaveLength(2);
+    expect(panels[0]?.kind).toBe('text');
+    // The bullet marker is stripped before the panel renders, so
+    // the item's text is a paragraph and the table follows it in
+    // the same panel — one panel, two blocks, no caption.
+    expect(panels[0]?.blocks[0]?.html).toContain('<p>Lead text</p>');
+    expect(panels[0]?.blocks[0]?.html).toContain('<div class="wd-table"><table>');
+    expect(panels[0]?.blocks[0]?.html).not.toContain('<caption>');
+    expect(panels[0]?.blocks[0]?.html).toContain('<td>x</td>');
+  });
+
+  it('a malformed table is literal text, not a table panel', () => {
+    const deck = parseDeck(`# Broken\n\n| A | B |\n| --- |\n| x | y |\n`);
+    const panels = flatScreens(deck)[0]?.panels ?? [];
+    expect(panels).toHaveLength(1);
+    expect(panels[0]?.kind).toBe('text');
+    expect(panels[0]?.blocks[0]?.html).not.toContain('<table>');
+    // The literal pipes survive in the HTML; plainText strips
+    // Markdown syntax, so the panel text has the words only.
+    expect(panels[0]?.blocks[0]?.html).toContain('| A | B |');
+    expect(panels[0]?.text).toBe('A B x y');
+  });
+
+  it('a table in a deck variable resolves as text, escaped (issue #338)', () => {
+    // Placeholders in cells are plain template text: the value
+    // lands escaped, like any other paragraph text.
+    const deck = parseDeck(`# Vars\n\n| Key | Value |\n| --- | --- |\n| {{name}} | {{n}} |\n`);
+    const panel = flatScreens(deck)[0]?.panels[0];
+    expect(panel?.kind).toBe('table');
+    expect(panel?.text).toContain('{{name}}');
+  });
+});

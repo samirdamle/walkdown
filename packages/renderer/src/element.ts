@@ -273,6 +273,14 @@ export class WalkdownDeckElement extends HTMLElement {
   private _markdownEditTimer: ReturnType<typeof setTimeout> | null = null;
   /** Swipe/tap state machine (`gestures.ts`). */
   private _tracker = new PointerTracker();
+  /**
+   * Horizontal drag inside a table (issue #338): the wrapper and
+   * the pointer's start, so a drag scrolls the table instead of
+   * advancing the deck. The screen's `pan-y` touch-action leaves
+   * no native horizontal pan, so the move handler moves
+   * `scrollLeft` by hand. Cleared on pointerup / pointercancel.
+   */
+  private _tableDrag: { el: HTMLElement; startX: number; startScrollLeft: number } | null = null;
   private _resizeObserver: ResizeObserver | null = null;
   private _idleTimer: ReturnType<typeof setTimeout> | null = null;
   /**
@@ -3345,15 +3353,29 @@ export class WalkdownDeckElement extends HTMLElement {
     // resumes after the idle interval.
     this._pauseAutoAdvance();
     this._tracker.down(e.clientX, e.clientY, e.target);
+    // A press inside a table starts a table drag (issue #338):
+    // the wrapper scrolls under the pointer instead of the deck
+    // advancing. A vertical drag still scrolls the screen
+    // natively — the browser takes it over and fires
+    // pointercancel, which clears this through _onPointerUp.
+    const table =
+      e.target instanceof Element ? (e.target.closest('.wd-table') as HTMLElement | null) : null;
+    this._tableDrag =
+      table === null ? null : { el: table, startX: e.clientX, startScrollLeft: table.scrollLeft };
   };
 
   private _onPointerMove = (e: PointerEvent): void => {
+    if (this._tableDrag !== null) {
+      this._tableDrag.el.scrollLeft = this._tableDrag.startScrollLeft - (e.clientX - this._tableDrag.startX);
+      return;
+    }
     const outcome = this._tracker.move(e.clientX, e.clientY, this._layout.measureContainer().width);
     if (outcome === 'next') this.next();
     else if (outcome === 'prev') this.prev();
   };
 
   private _onPointerUp = (e: PointerEvent): void => {
+    this._tableDrag = null;
     const tap = this._tracker.up(e.clientX, e.clientY);
     if (!tap.hadStart) return;
     // A tap on the screen while the menu is open only dismisses

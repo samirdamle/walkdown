@@ -494,6 +494,51 @@ export const DEFAULT_CSS = `
   border-radius: calc(var(--wd-radius-panel) / 2);
   margin: 0 auto;
 }
+/* Tables (issue #338): a table renders in a horizontally
+   scrolling wrapper inside its panel, so a wide table scrolls
+   on a narrow screen instead of shrinking to unreadable. The
+   wrapper clips the table's overflow, so the panel's own
+   scrollWidth stays its client width and the font-fit pass
+   does not shrink type for a table that scrolls. Cells wrap;
+   the table keeps its natural width, at least the panel width.
+   No vertical scroll inside the panel: a tall table scrolls
+   the screen (§7.4). Horizontal drags scroll the table
+   (element.ts moves scrollLeft by hand — the screen's pan-y
+   touch-action leaves no native horizontal pan); vertical
+   drags scroll the screen natively. */
+.wd-table {
+  overflow-x: auto;
+  overflow-y: hidden;
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--_wd-color-thumb) transparent;
+  margin: 0 0 0.6em;
+}
+.wd-table table {
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+  font-size: 1em;
+}
+.wd-table caption {
+  text-align: left;
+  font-size: 0.875em;
+  color: var(--_wd-color-muted);
+  padding-bottom: 0.35em;
+}
+.wd-table th,
+.wd-table td {
+  border: 1px solid var(--_wd-color-border);
+  padding: 0.35em 0.6em;
+  text-align: left;
+  overflow-wrap: break-word;
+}
+.wd-table thead th {
+  font-weight: 700;
+  border-bottom-width: 2px;
+}
 /* Video player (issue #163): 16:9 at full panel width, capped
    at the image max-height — the same cap the fit reserves, so
    the player never overflows the screen it was fitted for.

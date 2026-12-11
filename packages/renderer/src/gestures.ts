@@ -36,10 +36,12 @@ const SWIPE_VERTICAL_MIN_PX = 10;
  * reach the player, not walk the deck, and Space on a focused
  * video toggles play. An `<iframe>` needs no entry: taps inside
  * one never reach the deck's handlers at all (separate browsing
- * context), which is why YouTube embeds always worked.
+ * context), which is why YouTube embeds always worked. A table
+ * is interactive too (issue #338): a drag starting inside one
+ * belongs to the table, and a tap there must not walk the deck.
  */
 const INTERACTIVE_SELECTOR =
-  'a, button, input, textarea, select, video, audio, [contenteditable], .wd-controls';
+  'a, button, input, textarea, select, video, audio, [contenteditable], .wd-controls, .wd-table';
 
 /** A tap that starts a scroll/drag, or on an interactive element, is not navigation (§6.3). */
 export function isInteractiveTarget(target: EventTarget | null): boolean {

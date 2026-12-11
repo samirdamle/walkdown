@@ -188,3 +188,56 @@ describe('fence models preserved end to end', () => {
     expect(flatScreens(deck)[0]?.panels[0]?.kind).toBe('code');
   });
 });
+
+describe('scanBlocks — tables (issue #338)', () => {
+  const TABLE = ['| A | B |', '| --- | --- |', '| x | y |', '| p | q |'];
+
+  it('a header + separator + rows scan as one table block', () => {
+    const blocks = scanBlocks(TABLE);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]?.type).toBe('table');
+    expect(blocks[0]?.lines).toEqual(TABLE);
+  });
+
+  it('a table interrupts a paragraph: text run ends, table follows, text resumes', () => {
+    const blocks = scanBlocks(['Intro line.', ...TABLE, '', 'After.']);
+    expect(blocks.map((b) => b.type)).toEqual(['text', 'table', 'blank', 'text']);
+  });
+
+  it('a header with no separator is text, not a table', () => {
+    expect(scanBlocks(['| A | B |', '| x | y |']).map((b) => b.type)).toEqual(['text']);
+  });
+
+  it('a separator whose cell count differs from the header is not a table', () => {
+    expect(scanBlocks(['| A | B |', '| --- |', '| x | y |']).map((b) => b.type)).toEqual(['text']);
+  });
+
+  it('a separator with a non-dash cell is not a table', () => {
+    expect(scanBlocks(['| A | B |', '| --- | word |', '| x | y |']).map((b) => b.type)).toEqual(['text']);
+  });
+
+  it('a table run ends at a non-pipe line; the rest is text', () => {
+    const blocks = scanBlocks([...TABLE, 'Not a row.']);
+    expect(blocks.map((b) => b.type)).toEqual(['table', 'text']);
+    expect(blocks[0]?.lines).toEqual(TABLE);
+  });
+
+  it('a table run ends at a blank line', () => {
+    const blocks = scanBlocks([...TABLE, '', '| C | D |']);
+    expect(blocks.map((b) => b.type)).toEqual(['table', 'blank', 'text']);
+  });
+
+  it('alignment colons parse, and a lone dash cell counts', () => {
+    const blocks = scanBlocks(['| A | B | C |', '| :--- | :---: | ---: |', '| x | y | z |']);
+    expect(blocks[0]?.type).toBe('table');
+  });
+
+  it('splitTableRow: escaped pipes and code-span pipes do not split', async () => {
+    const { splitTableRow, parseTableSeparator } = await import('../src/scan.js');
+    expect(splitTableRow('| a \\| b | `x | y` | c |')).toEqual(['a | b', '`x | y`', 'c']);
+    expect(splitTableRow('| a | b')).toEqual(['a', 'b']);
+    expect(parseTableSeparator('| :--- | :---: | ---: | --- |')).toEqual(['left', 'center', 'right', 'left']);
+    expect(parseTableSeparator('| --- | word |')).toBeNull();
+    expect(parseTableSeparator('|  |')).toBeNull();
+  });
+});
