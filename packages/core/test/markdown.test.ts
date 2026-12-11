@@ -580,3 +580,125 @@ describe('renderInline — an image inside a link (issue #155)', () => {
     );
   });
 });
+
+/**
+ * Hard breaks (spec §3.2, issue #336): a line ending in two or
+ * more spaces, or in a single trailing backslash, renders as
+ * `<br>`. A plain single newline still collapses to a space, as
+ * before. Raw `<br>` text stays escaped — it never becomes an
+ * element. The rule applies in list items and paragraphs
+ * (including inside blockquotes, which render through the same
+ * `renderBlocks` recursion); fenced code blocks are unaffected.
+ * The last line of a block never breaks: trailing spaces there
+ * are trimmed and a trailing backslash stays literal.
+ */
+describe('renderBlocks — hard breaks (issue #336)', () => {
+  it('two trailing spaces in a list item emit a real <br>', () => {
+    expect(renderBlocks('- First sentence here.  \n  Second sentence here.')).toBe(
+      '<ul><li>First sentence here.<br>Second sentence here.</li></ul>',
+    );
+  });
+
+  it('three trailing spaces break too — the rule is two or more', () => {
+    expect(renderBlocks('- First.   \n  Second.')).toBe('<ul><li>First.<br>Second.</li></ul>');
+  });
+
+  it('a trailing backslash in a list item emits a real <br>', () => {
+    expect(renderBlocks('- First sentence here.\\\n  Second sentence here.')).toBe(
+      '<ul><li>First sentence here.<br>Second sentence here.</li></ul>',
+    );
+  });
+
+  it('both spellings compose in one item — three sentences, two breaks', () => {
+    expect(renderBlocks('- One.  \n  Two.\\\n  Three.')).toBe(
+      '<ul><li>One.<br>Two.<br>Three.</li></ul>',
+    );
+  });
+
+  it('a plain newline still collapses to a space — no break', () => {
+    expect(renderBlocks('- First.\n  Second.')).toBe('<ul><li>First. Second.</li></ul>');
+  });
+
+  it('one trailing space is not a break either', () => {
+    expect(renderBlocks('- First. \n  Second.')).toBe('<ul><li>First. Second.</li></ul>');
+  });
+
+  it('raw <br> text stays escaped literal text, never an element', () => {
+    expect(renderBlocks('- First <br> Second.')).toBe(
+      '<ul><li>First &lt;br&gt; Second.</li></ul>',
+    );
+    expect(renderBlocks('First <br> Second.')).toBe('<p>First &lt;br&gt; Second.</p>');
+  });
+
+  it('a mid-line backslash stays literal — only a trailing one breaks', () => {
+    expect(renderBlocks('- a\\b\n  c')).toBe('<ul><li>a\\b c</li></ul>');
+  });
+
+  it('an even number of trailing backslashes is literal, not a break', () => {
+    // Two backslashes: the first escapes the second, so the line
+    // ends in a literal backslash and joins with a space.
+    expect(renderBlocks('- First.\\\\\n  Second.')).toBe(
+      '<ul><li>First.\\\\ Second.</li></ul>',
+    );
+  });
+
+  it('three trailing backslashes break — the odd one out is the marker', () => {
+    expect(renderBlocks('- First.\\\\\\\n  Second.')).toBe(
+      '<ul><li>First.\\\\<br>Second.</li></ul>',
+    );
+  });
+
+  it('a trailing backslash on the last line of an item stays literal', () => {
+    expect(renderBlocks('- First. Second.\\')).toBe('<ul><li>First. Second.\\</li></ul>');
+  });
+
+  it('trailing spaces on the last line of an item are trimmed, no break', () => {
+    expect(renderBlocks('- First. Second.  ')).toBe('<ul><li>First. Second.</li></ul>');
+  });
+
+  it('a hard break composes with emphasis and links — the break is inside the formatting', () => {
+    expect(renderBlocks('- *First.*  \n  Second.')).toBe(
+      '<ul><li><em>First.</em><br>Second.</li></ul>',
+    );
+    expect(renderBlocks('- See [the docs](https://example.com)  \n  for more.')).toBe(
+      '<ul><li>See <a href="https://example.com">the docs</a><br>for more.</li></ul>',
+    );
+  });
+
+  it('a hard break before a nested list does not swallow the nested list', () => {
+    // The panel markdown the real flow feeds renderBlocks (see
+    // parsePanels' dedent): the item text as a paragraph, then
+    // the nested list at indent 0.
+    expect(renderBlocks('First.  \\\nSecond.\n- Nested one.\n- Nested two.')).toBe(
+      '<p>First.<br>Second.</p>\n<ul><li>Nested one.</li><li>Nested two.</li></ul>',
+    );
+  });
+
+  it('paragraphs break the same way as list items', () => {
+    expect(renderBlocks('First sentence here.  \nSecond sentence here.')).toBe(
+      '<p>First sentence here.<br>Second sentence here.</p>',
+    );
+    expect(renderBlocks('First sentence here.\\\nSecond sentence here.')).toBe(
+      '<p>First sentence here.<br>Second sentence here.</p>',
+    );
+    expect(renderBlocks('First.\nSecond.')).toBe('<p>First. Second.</p>');
+  });
+
+  it('hard breaks work inside blockquotes too', () => {
+    expect(renderBlocks('> First.  \n> Second.')).toBe(
+      '<blockquote><p>First.<br>Second.</p></blockquote>',
+    );
+  });
+
+  it('fenced code blocks are unaffected — breaks stay literal text', () => {
+    expect(renderBlocks('```\nFirst.  \nSecond.\\\n```')).toBe(
+      '<pre><code>First.  \nSecond.\\</code></pre>',
+    );
+  });
+
+  it('plainText drops a hard-break backslash — no phantom character in the layout estimate', () => {
+    expect(plainText('First.\\\nSecond.')).toBe('First. Second.');
+    expect(plainText('First.  \nSecond.')).toBe('First. Second.');
+    expect(plainText('a\\\\\nb')).toBe('a\\ b');
+  });
+});

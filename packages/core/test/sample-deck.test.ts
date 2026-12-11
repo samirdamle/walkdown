@@ -25,6 +25,40 @@ describe('examples/walkdown-itself.md', () => {
     expect(totalSteps(deck)).toBe(85);
   });
 
+  it('every multi-sentence panel renders one sentence per line (issue #336)', () => {
+    // The deck uses the backslash hard break (§3.2): each
+    // sentence after the first starts on a new line in the same
+    // panel — 46 breaks in all, and the totals above are
+    // unchanged, so no sentence became a panel of its own.
+    const breaks = screens.map((s) =>
+      s.panels.reduce(
+        (sum, p) => sum + p.blocks.reduce((n, b) => n + (b.html.match(/<br>/g) ?? []).length, 0),
+        0,
+      ),
+    );
+    expect(breaks).toEqual([0, 1, 3, 2, 0, 0, 7, 3, 3, 3, 2, 3, 2, 2, 4, 0, 0, 0, 2, 0, 3, 0, 1, 1, 2, 2]);
+    expect(breaks.reduce((a, b) => a + b, 0)).toBe(46);
+    // Spot checks: a two-sentence panel, a three-sentence one
+    // on the long screen, and a break inside a link-heavy panel.
+    expect(screens[1]?.panels[2]?.blocks[0]?.html).toBe(
+      '<p>A deck is a plain Markdown file.<br>Read it as a document, or walk it as a presentation.</p>',
+    );
+    expect(screens[6]?.panels[0]?.blocks[0]?.html).toBe(
+      '<p>A screen has a height, and sometimes the content is taller than it.<br>Walkdown does not shrink the words until they are unreadable, and it does not cut anything off.</p>',
+    );
+    expect(screens[22]?.panels[2]?.blocks[0]?.html).toContain(
+      'lands back here on this section.<br>The next three screens are pinned',
+    );
+    // The fenced example deck is literal code, not sentences:
+    // no break leaked into it.
+    expect(screens[13]?.panels[1]?.blocks[0]?.html).not.toContain('<br>');
+    // And the plain-text estimate carries no phantom backslash
+    // per break: the fit text joins the sentences with a space.
+    expect(screens[1]?.panels[2]?.text).toBe(
+      'A deck is a plain Markdown file. Read it as a document, or walk it as a presentation.',
+    );
+  });
+
   it('the hero screen carries speaker notes; no other screen does (issue #162)', () => {
     expect(screens[0]?.notes).toBe(
       'Welcome the room: this deck explains Walkdown itself. The whole deck is one Markdown file — this screen is its first line.',
