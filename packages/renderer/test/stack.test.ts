@@ -332,20 +332,25 @@ describe('stack pile fit through the element (issue #146)', () => {
   }
 
   it('the demo stack screen fits at the pile size, not the grid size', () => {
-    // 390x844 (Samir's iPhone): the pile fit is 49px — the
+    // 390x844 (Samir's iPhone): the pile fit is 45.8px — the
     // grid fit for the same three panels is 27.3px. At
-    // 1440x900 the pile reaches the 80px ceiling; the grid fit
-    // is 50.3px. The fitted size is the proof the renderer
-    // routes a stack screen through the pile fit (isStack).
+    // 1440x900 the pile fit is 75.3px — it used to reach the
+    // 80px ceiling, but the blank lines pull it just below
+    // it now; the grid fit is 50.3px. The fitted size is the
+    // proof the renderer routes a stack screen through the
+    // pile fit (isStack).
     // (Recomputed against the #148 estimator: 51.5 / 29.2 /
-    // 55.9 were the pre-#143 chars-per-line values.)
+    // 55.9 were the pre-#143 chars-per-line values; 49 was
+    // the pre-#341 value — this screen's three panels each
+    // carry one hard break, and the pile fit now counts one
+    // blank line for the most breaks on any panel, §7.2.)
     const el = createDeck(SAMPLE_DECK);
     el.jumpTo(2);
     el.setContainerSize(390, 844);
-    expect(varOf(el, '--wd-font-body')).toBe('49px');
+    expect(varOf(el, '--wd-font-body')).toBe('45.8px');
     expect(varOf(el, '--wd-cols')).toBe('1');
     el.setContainerSize(1440, 900);
-    expect(varOf(el, '--wd-font-body')).toBe('80px');
+    expect(varOf(el, '--wd-font-body')).toBe('75.3px');
     expect(varOf(el, '--wd-cols')).toBe('1');
   });
 
@@ -360,18 +365,18 @@ describe('stack pile fit through the element (issue #146)', () => {
     el.jumpTo(2);
     const pileBody = parseFloat(varOf(el, '--wd-font-body'));
     expect(pileBody).toBeGreaterThan(gridBody);
-    expect(pileBody).toBeCloseTo(49, 1);
+    expect(pileBody).toBeCloseTo(45.8, 1);
   });
 
   it('the fitted size is fixed across steps: dismissing a card never changes the type', () => {
     const el = createDeck(SAMPLE_DECK);
     el.jumpTo(2);
     el.setContainerSize(390, 844);
-    expect(varOf(el, '--wd-font-body')).toBe('49px');
+    expect(varOf(el, '--wd-font-body')).toBe('45.8px');
     el.next();
-    expect(varOf(el, '--wd-font-body')).toBe('49px');
+    expect(varOf(el, '--wd-font-body')).toBe('45.8px');
     el.next();
-    expect(varOf(el, '--wd-font-body')).toBe('49px');
+    expect(varOf(el, '--wd-font-body')).toBe('45.8px');
   });
 });
 

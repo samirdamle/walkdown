@@ -40,6 +40,42 @@ export async function shadowActiveClass(page: Page): Promise<string> {
 }
 
 /**
+ * The rendered gap between the two sentences of the current
+ * panel's hard break (issue #341), in real Chromium layout:
+ * the vertical distance between the bottom of the first
+ * sentence's last line box and the top of the second
+ * sentence's first line box, plus the panel's computed
+ * line-height for scale. One `<br>` would leave no gap; the
+ * `<br><br>` blank line leaves exactly one line-height. The
+ * last/first rects are used so a sentence that wraps to
+ * several lines still measures the gap between the lines
+ * either side of the break.
+ */
+export async function hardBreakGap(page: Page): Promise<{ gap: number; lineHeight: number }> {
+  return page.evaluate(() => {
+    const el = document.querySelector('walkdown-deck');
+    const panel = el?.shadowRoot?.querySelector('.wd-panel--current') as HTMLElement | null;
+    if (!panel) throw new Error('no current panel');
+    const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+      if (node.textContent?.trim()) texts.push(node as Text);
+    }
+    if (texts.length < 2) throw new Error(`expected two sentences, got ${texts.length}`);
+    const range = document.createRange();
+    const rects = (text: Text): DOMRect[] => {
+      range.selectNodeContents(text);
+      return [...range.getClientRects()];
+    };
+    const first = rects(texts[0]!);
+    const second = rects(texts[1]!);
+    const lineHeight = parseFloat(getComputedStyle(panel).lineHeight);
+    return { gap: second[0]!.top - first[first.length - 1]!.bottom, lineHeight };
+  });
+}
+
+/**
  * Click the left half of the screen region: a tap there is
  * "previous", which clamps at the first step, so it focuses the
  * deck for keyboard input without navigating anywhere. (The

@@ -30,9 +30,12 @@ describe('examples/walkdown-itself.md', () => {
     // sentence after the first starts on a new line in the same
     // panel — 46 breaks in all, and the totals above are
     // unchanged, so no sentence became a panel of its own.
+    // Each break renders as `<br><br>` (issue #341): a line
+    // break plus one blank line — so the count below counts
+    // break pairs, not single `<br>`s.
     const breaks = screens.map((s) =>
       s.panels.reduce(
-        (sum, p) => sum + p.blocks.reduce((n, b) => n + (b.html.match(/<br>/g) ?? []).length, 0),
+        (sum, p) => sum + p.blocks.reduce((n, b) => n + (b.html.match(/<br><br>/g) ?? []).length, 0),
         0,
       ),
     );
@@ -41,13 +44,13 @@ describe('examples/walkdown-itself.md', () => {
     // Spot checks: a two-sentence panel, a three-sentence one
     // on the long screen, and a break inside a link-heavy panel.
     expect(screens[1]?.panels[2]?.blocks[0]?.html).toBe(
-      '<p>A deck is a plain Markdown file.<br>Read it as a document, or walk it as a presentation.</p>',
+      '<p>A deck is a plain Markdown file.<br><br>Read it as a document, or walk it as a presentation.</p>',
     );
     expect(screens[6]?.panels[0]?.blocks[0]?.html).toBe(
-      '<p>A screen has a height, and sometimes the content is taller than it.<br>Walkdown does not shrink the words until they are unreadable, and it does not cut anything off.</p>',
+      '<p>A screen has a height, and sometimes the content is taller than it.<br><br>Walkdown does not shrink the words until they are unreadable, and it does not cut anything off.</p>',
     );
     expect(screens[23]?.panels[2]?.blocks[0]?.html).toContain(
-      'lands back here on this section.<br>The next three screens are pinned',
+      'lands back here on this section.<br><br>The next three screens are pinned',
     );
     // The fenced example deck is literal code, not sentences:
     // no break leaked into it.

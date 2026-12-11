@@ -499,18 +499,27 @@ source intact (issue #128).
 
 Hard breaks (issue #336): a line ending in two or more spaces, or
 in a single trailing backslash, is a hard break — it renders as
-`<br>`. A plain single newline still collapses to a space, as
-before. A raw `<br>` in deck text stays escaped literal text,
-never an element. A trailing backslash at the end of a block — no
-following line — stays literal, as does an even number of trailing
-backslashes (the first escapes the second, so `foo\\` at a line
-end is a literal backslash, not a break). Hard breaks apply in
-list items and paragraphs, including inside blockquotes, which
-render through the same path; fenced code blocks and inline code
-spans are unaffected. Trailing spaces are invisible in most
+`<br><br>`: a line break plus one blank line (issue #341). The
+blank line is markup, not CSS: no CSS on a `<br>` can create it —
+`display`, `margin`, `height`, `content`, and `::after` on a
+`<br>` are all ignored by Chromium (probed 2026-12-11: every
+spelling leaves the sentence gap at exactly one line-height),
+so a second `<br>` is the only mechanism that renders the gap
+in every browser. A plain single newline still collapses to a
+space, as before. A raw `<br>` in deck text stays escaped literal
+text, never an element. A trailing backslash at the end of a
+block — no following line — stays literal, as does an even number
+of trailing backslashes (the first escapes the second, so `foo\\`
+at a line end is a literal backslash, not a break). Hard breaks
+apply in list items and paragraphs, including inside blockquotes,
+which render through the same path; fenced code blocks and inline
+code spans are unaffected. Trailing spaces are invisible in most
 editors and some tools strip them on save — the backslash
 spelling is the visible alternative, and authors who edit in such
-a tool should use it.
+a tool should use it. The font-fit counts one extra line-height
+of height per hard break (§7.2, issue #341): a break is a blank
+line in the rendered panel, so the estimate must count it or the
+fit picks a size that overflows.
 
 Tables (issue #338): GFM pipe tables. A table is a header row, a
 separator row, and zero or more body rows, one row per line; every
@@ -1969,7 +1978,11 @@ lengths, container size) → CSS variables + column count. It MUST:
    panel is estimated at its rendered 1.15× size against the
    720px hero box; and the longest unbreakable word on the
    screen caps the fit, so a single long word cannot clip —
-   the cap never takes the fit below the floor. The longest
+   the cap never takes the fit below the floor. Each hard break
+   adds one blank line — one extra line-height — to its panel's
+   estimated height (issue #341): a break renders as
+   `<br><br>`, so the panel is one line taller per break than
+   its plain-text length alone says. The longest
    HEADING word caps it too, at the bold advance (issue
    #178): headings in panels have explicit sizes (h2 1.25em,
    §2.1) and render bold, so a heading word is wider per

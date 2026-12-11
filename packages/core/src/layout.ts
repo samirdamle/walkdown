@@ -256,6 +256,16 @@ export interface ScreenHeightEstimate {
   /** Fixed player height (CSS px) for a video panel — see `videoHeightPx`. */
   videoHeightPx?: number;
   /**
+   * Hard breaks per panel (issue #341), parallel to
+   * `contentLengths`: each hard break renders as a blank line
+   * (§3.2, `<br><br>`), so it adds one line-height of panel
+   * height on top of the lines the plain-text length counts.
+   * Without it the fit would pick a size that overflows by one
+   * line per break. Default: no breaks — omitting it changes
+   * nothing for existing callers.
+   */
+  hardBreaks?: number[];
+  /**
    * Average glyph width, in em, for the text being fitted
    * (issue #226): 0.5em for proportional body text, 0.6em for
    * a monospace-body theme (`themeAvgCharWidthEm`). Default
@@ -338,12 +348,18 @@ export function estimateScreenHeight(e: ScreenHeightEstimate): number {
     // (0.85× body); the estimator counts a code panel as one
     // body line already, and the measurement pass (§7.4) is
     // the authority for the last line either way.
+    // A hard break is a blank line (§3.2, issue #341): one
+    // extra line-height per break, on top of the lines the
+    // plain-text length counts — the break itself is not in
+    // the length (`plainText` drops it), so without this the
+    // estimate would be short by one line per break.
+    const breaks = Math.max(0, e.hardBreaks?.[i] ?? 0);
     if (e.videoPanels?.[i] === true && (e.videoHeightPx ?? 0) > 0) {
       const lines = Math.ceil(len / cpl);
-      return (e.videoHeightPx ?? 0) + lines * e.fontBodyPx * LINE_HEIGHT_BODY + 2 * e.padPanelPx;
+      return (e.videoHeightPx ?? 0) + (lines + breaks) * e.fontBodyPx * LINE_HEIGHT_BODY + 2 * e.padPanelPx;
     }
     const lines = Math.max(1, Math.ceil(len / cpl));
-    return lines * e.fontBodyPx * LINE_HEIGHT_BODY + 2 * e.padPanelPx;
+    return (lines + breaks) * e.fontBodyPx * LINE_HEIGHT_BODY + 2 * e.padPanelPx;
   });
   const rows = Math.ceil(panelHeights.length / e.columns);
   let height = 2 * e.screenPadYPx + e.titlePx * 1.1 + e.gapTitlePx;
@@ -366,6 +382,11 @@ export interface FitFontSizeInput {
   videoPanels?: boolean[];
   /** Fixed player height (CSS px) for a video panel — see `videoHeightPx`. */
   videoHeightPx?: number;
+  /**
+   * Hard breaks per panel (issue #341), parallel to
+   * `contentLengths` — see `ScreenHeightEstimate`.
+   */
+  hardBreaks?: number[];
   /**
    * Height (CSS px) reserved at the bottom of the screen for the
    * navigation controls plus a small clearance (§7.2). Subtracted
@@ -722,6 +743,19 @@ export function computeLayout(input: LayoutInput): LayoutResult {
     isStack && input.contentLengths.length > 0
       ? [Math.max(...input.contentLengths)]
       : input.contentLengths;
+  // Hard breaks (issue #341): the fit sizes type from the
+  // LONGEST panel alone on a stack screen, so its breaks are
+  // the most breaks on any panel — conservative, like the
+  // length: a short panel with many breaks never makes the
+  // fit smaller than the tallest card needs, it only ever
+  // makes it smaller than the longest panel alone needs.
+  // (The estimator is conservative by design: overestimating
+  // only scrolls sooner.) On a grid screen every panel's own
+  // breaks ride with its own length.
+  const fitBreaks =
+    isStack && (input.hardBreaks?.length ?? 0) > 0
+      ? [Math.max(...(input.hardBreaks ?? [0]))]
+      : (input.hardBreaks ?? []);
   // Video panels (issue #163): the fit reserves each video
   // panel's fixed player height — 16:9 at the fitted column
   // width (hero-capped, like the panel box itself), capped at
@@ -735,6 +769,7 @@ export function computeLayout(input: LayoutInput): LayoutResult {
     containerHeight: height,
     reservedBottomPx: reserved,
     contentLengths: fitLengths,
+    hardBreaks: fitBreaks,
     videoPanels: isStack ? undefined : input.videoPanels,
     videoHeightPx: isStack ? undefined : fitVideoHeightPx,
     columns,
@@ -802,6 +837,7 @@ export function computeLayout(input: LayoutInput): LayoutResult {
     fitEstimate: {
       fontBodyPx: fitBodyPx,
       contentLengths: fitLengths,
+      hardBreaks: fitBreaks,
       videoPanels: isStack ? undefined : input.videoPanels,
       videoHeightPx: isStack ? undefined : fitVideoHeightPx,
       avgCharWidthEm: input.avgCharWidthEm,

@@ -786,15 +786,21 @@ describe('zoom and layout', () => {
     Object.defineProperty(screen, 'scrollHeight', { value: 900, configurable: true });
     Object.defineProperty(screen, 'clientHeight', { value: 900, configurable: true });
     // A panel whose word spills past its card while the body
-    // is above 19.9px: the word cannot scroll away, so the
+    // is above 18.9px: the word cannot scroll away, so the
     // pass still shrinks for it even though the vertical
     // overflow is zoom-caused — but only to the word-fit
-    // size, never to the floor.
+    // size, never to the floor. (The 18.9 threshold follows
+    // the fitted size: it was 19.9 when this screen fitted
+    // at 18.3px and zoomed to 20.1px; the screen's 7 hard
+    // breaks now count in the fit (§7.2, issue #341), so it
+    // fits at 17.4px and zooms to 19.1px — the threshold
+    // moves down with it so the pass still shrinks exactly
+    // once.)
     const panel = panels(el)[0] as HTMLElement;
     Object.defineProperty(panel, 'clientWidth', { value: 400, configurable: true });
     Object.defineProperty(panel, 'scrollWidth', {
       get() {
-        return parseFloat(varOf(el, '--wd-font-body')) > 19.9 ? 500 : 0;
+        return parseFloat(varOf(el, '--wd-font-body')) > 18.9 ? 500 : 0;
       },
       configurable: true,
     });
@@ -6098,5 +6104,32 @@ describe('tables (issue #338)', () => {
     expect(el.state.screenIndex).toBe(1);
     key(el, 'ArrowLeft');
     expect(el.state.screenIndex).toBe(0);
+  });
+});
+
+describe('hard-break blank line fit (§7.2, issue #341)', () => {
+  it('the fit counts one blank line per hard break', () => {
+    // Same plain text, with and without breaks: the text length
+    // is identical (`plainText` drops the break marker), so any
+    // size difference is the blank lines alone — five breaks
+    // are five extra line-heights the fit must leave room for.
+    // (Built with '\n' escapes, not a template literal: a
+    // backslash at a real line end would be a JS line
+    // continuation and eat the break. Continuation lines are
+    // indented two spaces, as in the demo deck: an unindented
+    // line after a bullet is a new panel, not part of the
+    // bullet — pre-existing #336 behaviour, not this issue.)
+    const sentence = 'The quick brown fox jumps over the lazy dog. ';
+    const plain = createDeck('# Sentences\n\n- ' + sentence.repeat(6).trim() + '\n');
+    const plainBody = parseFloat(varOf(plain, '--wd-font-body'));
+    const broken = createDeck(
+      '# Sentences\n\n- ' + Array(6).fill(sentence.trim()).join('\\\n  ') + '\n',
+    );
+    const brokenBody = parseFloat(varOf(broken, '--wd-font-body'));
+    expect(brokenBody).toBeLessThan(plainBody);
+    expect(brokenBody).toBeGreaterThanOrEqual(14);
+    // The break survives to the rendered panel as `<br><br>`.
+    expect(panels(broken)[0]?.innerHTML).toContain('<br><br>');
+    expect(panels(plain)[0]?.innerHTML).not.toContain('<br>');
   });
 });
