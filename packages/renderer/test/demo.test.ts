@@ -100,7 +100,7 @@ describe('no-JS fallback (spec §7.5 rung 5, issue #246)', () => {
     expect(committed).toBe(`\n${renderStatic(deck)}\n`);
   });
 
-  it('renders the full deck linearly: 26 screens, 85 panels, no nav chrome', () => {
+  it('renders the full deck linearly: 27 screens, 86 panels, no nav chrome', () => {
     // Exactly one <noscript> block, holding the whole deck as
     // a linear document — screens as sections, panels as
     // cards. The walking deck's nav chrome (buttons, progress
@@ -108,8 +108,8 @@ describe('no-JS fallback (spec §7.5 rung 5, issue #246)', () => {
     const html = demoPage();
     expect(html.split('<noscript>').length - 1).toBe(1);
     const payload = html.slice(html.indexOf('<noscript>'), html.indexOf('</noscript>'));
-    expect(payload.split('class="wd-static-screen"').length - 1).toBe(26);
-    expect(payload.split('<article class="wd-static-panel').length - 1).toBe(85);
+    expect(payload.split('class="wd-static-screen"').length - 1).toBe(27);
+    expect(payload.split('<article class="wd-static-panel').length - 1).toBe(86);
     expect(payload).not.toContain('wd-progress');
     expect(payload).not.toContain('wd-nav');
     expect(payload).not.toContain('hidden');

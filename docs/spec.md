@@ -329,10 +329,14 @@ Panels are the top-level blocks of a screen, in document order.
 - The top-level list items (`-`, `*`, `+`, or `1.` / `1)` …) of a
   screen become its panels, in order. Three bullets → three panels.
   Six bullets → six panels.
-- A paragraph, image, blockquote, or code block at screen level
+- A paragraph, image, blockquote, code block, or table at screen level
   (not inside a list) is a panel too, in document order. Mixed
   lists and prose in one screen are allowed; order is document
   order.
+- A table at screen level is one panel (issue #338): its own step,
+  with a `<caption>` carrying the screen's title. A table inside
+  a list item stays in that item's panel — no caption there, and
+  the parser MUST NOT split it into an extra panel.
 - A heading immediately followed by a paragraph — blank lines
   allowed, no other block between — is one panel, not two: the
   heading is the panel's lead-in and the paragraph its body.
@@ -387,9 +391,11 @@ as a sub-list, with the renderer's standard nested-list styling.
   (§3.2), not via raw HTML. Custom CSS classes ARE supported — via `class:` /
   `panel-class:` (§2.4, §4.2) and the inline CSS block (§2.8).
   Per-panel classes on a single card use the `class:` comment (§4.2).
-- Tables, footnotes, and math: if the Markdown parser supports
-  them, they render as content *inside* a panel. Layout does not
-  special-case them in v0.1.
+- Tables are supported (§3.2): a GFM pipe table renders as content
+  *inside* a panel, in a horizontally scrolling wrapper (§7.4).
+  Footnotes and math: if the Markdown parser supports them, they
+  render as content *inside* a panel. Layout does not special-case
+  them in v0.1.
 
 ### 2.8 Inline CSS block
 
@@ -505,6 +511,25 @@ spans are unaffected. Trailing spaces are invisible in most
 editors and some tools strip them on save — the backslash
 spelling is the visible alternative, and authors who edit in such
 a tool should use it.
+
+Tables (issue #338): GFM pipe tables. A table is a header row, a
+separator row, and zero or more body rows, one row per line; every
+row line MUST start with a `|` (a trailing `|` is optional). The
+separator row's cells are dashes with optional colons — `:---`
+left, `:---:` centre, `---:` right, `---` left (the default) —
+and its cell count MUST match the header's, or the lines are not
+a table at all and stay literal text (§3.3). A cell's text is
+inline Markdown (bold, italic, code, links, images); a `\|`
+inside a cell is a literal pipe, and a `|` inside a code span
+does not split the cell. There are no rowspans, colspans, or
+nested tables: a row with fewer cells than the header is padded
+with empty cells, extra cells are dropped. A table interrupts a
+paragraph — no blank line is needed before it — and a blank line
+ends it. Tables render inside a panel (§2.5): a standalone table
+is one panel with a `<caption>` carrying the screen's title; a
+table inside a list item stays in that item's panel, with no
+caption. Raw HTML table tags in deck text stay escaped literal
+text, never elements.
 
 A video marker is a `<!-- video: <url> -->` comment line on its
 own (§2.5, issue #163): the URL becomes a player. The paragraph
@@ -2183,6 +2208,21 @@ lengths, container size) → CSS variables + column count. It MUST:
 - Images in panels: `object-fit: cover` within the panel,
   aspect preserved, never stretched. Code in panels: monospace,
   own scroll if long, never breaking the panel.
+- Tables in panels (issue #338): a table renders in a
+  `.wd-table` wrapper with `overflow-x: auto`, so on a narrow
+  screen a wide table scrolls horizontally inside its panel
+  instead of shrinking to unreadable — the panel never forces
+  the screen wide, and the font-fit pass MUST NOT shrink type
+  for a table that scrolls. Cells wrap; the table keeps its
+  natural content width (`width: max-content`, at least the
+  panel width). The panel's height is the table's height: there
+  is no vertical scroll inside the panel, and a table taller
+  than the screen scrolls the screen vertically, like any other
+  tall content. A horizontal drag that starts inside a table
+  scrolls the table — it MUST NOT advance or retreat the deck,
+  and a tap inside a table MUST NOT navigate either. A vertical
+  drag inside a table scrolls the screen, as usual. Table text
+  is body type (the 14px floor applies); the header row is bold.
 - Empty / single-panel screens: a single panel becomes a hero —
   larger type, centred, more breathing room.
 

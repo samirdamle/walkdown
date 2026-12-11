@@ -1268,3 +1268,60 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     expect(DEFAULT_CSS).not.toContain('.wd-deck--empty .wd-markdown');
   });
 });
+
+describe('table styles (issue #338)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the wrapper scrolls horizontally on narrow screens and never vertically', () => {
+    const box = ruleBlock('.wd-table {');
+    expect(box).toContain('overflow-x: auto;');
+    expect(box).toContain('overflow-y: hidden;');
+    // Both pan directions: the screen's pan-y touch-action leaves
+    // no native horizontal pan, so the element drags the table
+    // by hand (element.ts) — the wrapper must still accept the
+    // vertical pan the screen scrolls with.
+    expect(box).toContain('touch-action: pan-x pan-y;');
+    expect(box).toContain('overscroll-behavior-x: contain;');
+    expect(box).toContain('-webkit-overflow-scrolling: touch;');
+    expect(box).toContain('scrollbar-width: thin;');
+    expect(box).toContain('scrollbar-color: var(--_wd-color-thumb) transparent;');
+  });
+
+  it('the table keeps its natural width so wide tables scroll instead of squashing', () => {
+    const box = ruleBlock('.wd-table table {');
+    expect(box).toContain('border-collapse: collapse;');
+    // max-content + min-width 100%: a narrow table fills the
+    // panel, a wide one keeps its content width and the wrapper
+    // scrolls — never a squeezed column set.
+    expect(box).toContain('width: max-content;');
+    expect(box).toContain('min-width: 100%;');
+    // Body font size: the table reads at the screen's fitted
+    // size, never shrunk to fit.
+    expect(box).toContain('font-size: 1em;');
+  });
+
+  it('the caption is the screen title, muted and left-aligned', () => {
+    const box = ruleBlock('.wd-table caption {');
+    expect(box).toContain('text-align: left;');
+    expect(box).toContain('font-size: 0.875em;');
+    expect(box).toContain('color: var(--_wd-color-muted);');
+  });
+
+  it('cells wrap, never nowrap, and read their colours from the theme', () => {
+    const box = ruleBlock('.wd-table th,');
+    expect(box).toContain('border: 1px solid var(--_wd-color-border);');
+    expect(box).toContain('padding: 0.35em 0.6em;');
+    expect(box).toContain('overflow-wrap: break-word;');
+    // No nowrap in the table rules: a long cell wraps instead of
+    // forcing the whole table wider than the panel.
+    expect(box).not.toContain('white-space: nowrap');
+    expect(ruleBlock('.wd-table table {')).not.toContain('white-space: nowrap');
+    const head = ruleBlock('.wd-table thead th {');
+    expect(head).toContain('font-weight: 700;');
+    expect(head).toContain('border-bottom-width: 2px;');
+  });
+});

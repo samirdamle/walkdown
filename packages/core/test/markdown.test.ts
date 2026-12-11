@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSafeLinkUrl, plainText, renderBlocks, renderInline } from '../src/markdown.js';
+import { isSafeLinkUrl, plainText, renderBlocks, renderInline, renderTable } from '../src/markdown.js';
 
 /**
  * Link URL allowlisting lives here (issue #83): `renderInline` turns
@@ -700,5 +700,127 @@ describe('renderBlocks — hard breaks (issue #336)', () => {
     expect(plainText('First.\\\nSecond.')).toBe('First. Second.');
     expect(plainText('First.  \nSecond.')).toBe('First. Second.');
     expect(plainText('a\\\\\nb')).toBe('a\\ b');
+  });
+});
+
+describe('renderBlocks — GFM pipe tables (issue #338)', () => {
+  const SIMPLE = '| Key | Action |\n| --- | --- |\n| O | All screens |\n| M | Markdown mode |';
+
+  it('a standalone table renders thead/tbody with th scope=col in a .wd-table wrapper', () => {
+    expect(renderBlocks(SIMPLE)).toBe(
+      '<div class="wd-table"><table><thead><tr><th scope="col">Key</th><th scope="col">Action</th></tr></thead>' +
+        '<tbody><tr><td>O</td><td>All screens</td></tr><tr><td>M</td><td>Markdown mode</td></tr></tbody></table></div>',
+    );
+  });
+
+  it('a caption renders when supplied, and only then', () => {
+    expect(renderBlocks(SIMPLE, 'Shortcuts')).toContain('<caption>Shortcuts</caption>');
+    expect(renderBlocks(SIMPLE)).not.toContain('<caption>');
+    expect(renderBlocks(SIMPLE, 'A <b>caption</b>')).toContain('<caption>A &lt;b&gt;caption&lt;/b&gt;</caption>');
+  });
+
+  it('alignment comes from the separator colons', () => {
+    const html = renderBlocks('| L | C | R | D |\n| :--- | :---: | ---: | --- |\n| a | b | c | d |');
+    expect(html).toContain('<th scope="col">L</th>');
+    expect(html).toContain('<th scope="col" style="text-align: center">C</th>');
+    expect(html).toContain('<th scope="col" style="text-align: right">R</th>');
+    expect(html).toContain('<th scope="col">D</th>');
+    expect(html).toContain('<td style="text-align: center">b</td>');
+    expect(html).toContain('<td style="text-align: right">c</td>');
+  });
+
+  it('an escaped pipe is a literal pipe, and a pipe in a code span does not split the cell', () => {
+    const html = renderBlocks('| A | B |\n| --- | --- |\n| a \\| b | `x | y` |');
+    expect(html).toContain('<td>a | b</td>');
+    expect(html).toContain('<td><code>x | y</code></td>');
+    // Inside a code span the backslash is literal, not an escape —
+    // CommonMark: `x \\| y` in code renders with the backslash kept.
+    const lit = renderBlocks('| A |\n| --- |\n| `x \\| y` |');
+    expect(lit).toContain('<td><code>x \\| y</code></td>');
+  });
+
+  it('cells carry inline Markdown: emphasis, code, links', () => {
+    const html = renderBlocks('| A | B |\n| --- | --- |\n| **bold** | [walk](https://example.com) |');
+    expect(html).toContain('<td><strong>bold</strong></td>');
+    expect(html).toContain('<td><a href="https://example.com">walk</a></td>');
+  });
+
+  it('a dangerous link in a cell is plain text, never a live link', () => {
+    const html = renderBlocks('| A |\n| --- |\n| [x](javascript:alert) |');
+    expect(html).toContain('<td>x</td>');
+    expect(html).not.toContain('<a');
+  });
+
+  it('raw HTML in a cell stays escaped literal text', () => {
+    const html = renderBlocks('| A |\n| --- |\n| <br> |');
+    expect(html).toContain('<td>&lt;br&gt;</td>');
+    expect(html).not.toContain('<td><br></td>');
+  });
+
+  it('short rows pad with empty cells, long rows drop the extras', () => {
+    const html = renderBlocks('| A | B | C |\n| --- | --- | --- |\n| only |\n| one | two | three | four |');
+    expect(html).toContain('<tr><td>only</td><td></td><td></td></tr>');
+    expect(html).toContain('<tr><td>one</td><td>two</td><td>three</td></tr>');
+    expect(html).not.toContain('four');
+  });
+
+  it('empty cells render empty, and a header-only table has an empty tbody', () => {
+    const html = renderBlocks('| A | B |\n| --- | --- |\n|  | x |');
+    expect(html).toContain('<tr><td></td><td>x</td></tr>');
+    expect(renderBlocks('| A | B |\n| --- | --- |')).toContain('<tbody></tbody>');
+  });
+
+  it('a separator whose cell count differs from the header is not a table — literal text', () => {
+    const html = renderBlocks('| A | B |\n| --- |\n| x | y |');
+    expect(html).not.toContain('<table>');
+    expect(html).toContain('| A | B |');
+  });
+
+  it('a header with no separator after it is not a table — literal text', () => {
+    const html = renderBlocks('| A | B |\n| x | y |');
+    expect(html).not.toContain('<table>');
+    expect(html).toContain('| A | B |');
+  });
+
+  it('a separator with a non-dash cell is not a table — literal text', () => {
+    const html = renderBlocks('| A | B |\n| --- | word |\n| x | y |');
+    expect(html).not.toContain('<table>');
+  });
+
+  it('a table interrupts a paragraph with no blank line before it', () => {
+    const html = renderBlocks('Intro line.\n| A | B |\n| --- | --- |\n| x | y |');
+    expect(html).toBe(
+      '<p>Intro line.</p>\n<div class="wd-table"><table><thead><tr><th scope="col">A</th><th scope="col">B</th></tr></thead><tbody><tr><td>x</td><td>y</td></tr></tbody></table></div>',
+    );
+  });
+
+  it('a table inside a fenced code block stays literal code, never a table', () => {
+    const html = renderBlocks('```\n| A | B |\n| --- | --- |\n| x | y |\n```');
+    expect(html).not.toContain('<table>');
+    expect(html).toContain('| A | B |');
+  });
+
+  it('a table inside a blockquote renders through the quote', () => {
+    const html = renderBlocks('> | A | B |\n> | --- | --- |\n> | x | y |');
+    expect(html).toContain('<blockquote><div class="wd-table"><table>');
+    expect(html).not.toContain('<caption>');
+  });
+
+  it('a table inside a list item renders in the same panel, with no caption', () => {
+    const html = renderBlocks('- Lead text\n  | A | B |\n  | --- | --- |\n  | x | y |\n- Next panel.');
+    expect(html).toBe(
+      '<ul><li>Lead text<div class="wd-table"><table><thead><tr><th scope="col">A</th><th scope="col">B</th></tr></thead><tbody><tr><td>x</td><td>y</td></tr></tbody></table></div></li><li>Next panel.</li></ul>',
+    );
+  });
+
+  it('renderTable with no body rows still renders thead', () => {
+    expect(renderTable(['| A |', '| --- |'])).toBe(
+      '<div class="wd-table"><table><thead><tr><th scope="col">A</th></tr></thead><tbody></tbody></table></div>',
+    );
+  });
+
+  it('plainText counts cell text and drops the separator — no phantom colons', () => {
+    expect(plainText('| Key | Action |\n| --- | --- |\n| O | All screens |')).toBe('Key Action O All screens');
+    expect(plainText('| L | C |\n| :---: | ---: |\n| a | b |')).toBe('L C a b');
   });
 });
