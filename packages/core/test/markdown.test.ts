@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSafeLinkUrl, plainText, renderBlocks, renderInline, renderTable } from '../src/markdown.js';
+import { countHardBreaks, HARD_BREAK_HTML, isSafeLinkUrl, plainText, renderBlocks, renderInline, renderTable } from '../src/markdown.js';
 
 /**
  * Link URL allowlisting lives here (issue #83): `renderInline` turns
@@ -584,7 +584,8 @@ describe('renderInline — an image inside a link (issue #155)', () => {
 /**
  * Hard breaks (spec §3.2, issue #336): a line ending in two or
  * more spaces, or in a single trailing backslash, renders as
- * `<br>`. A plain single newline still collapses to a space, as
+ * `<br><br>` — a line break plus one blank line (issue #341).
+ * A plain single newline still collapses to a space, as
  * before. Raw `<br>` text stays escaped — it never becomes an
  * element. The rule applies in list items and paragraphs
  * (including inside blockquotes, which render through the same
@@ -593,25 +594,25 @@ describe('renderInline — an image inside a link (issue #155)', () => {
  * are trimmed and a trailing backslash stays literal.
  */
 describe('renderBlocks — hard breaks (issue #336)', () => {
-  it('two trailing spaces in a list item emit a real <br>', () => {
+  it('two trailing spaces in a list item emit a real <br><br>', () => {
     expect(renderBlocks('- First sentence here.  \n  Second sentence here.')).toBe(
-      '<ul><li>First sentence here.<br>Second sentence here.</li></ul>',
+      '<ul><li>First sentence here.<br><br>Second sentence here.</li></ul>',
     );
   });
 
   it('three trailing spaces break too — the rule is two or more', () => {
-    expect(renderBlocks('- First.   \n  Second.')).toBe('<ul><li>First.<br>Second.</li></ul>');
+    expect(renderBlocks('- First.   \n  Second.')).toBe('<ul><li>First.<br><br>Second.</li></ul>');
   });
 
-  it('a trailing backslash in a list item emits a real <br>', () => {
+  it('a trailing backslash in a list item emits a real <br><br>', () => {
     expect(renderBlocks('- First sentence here.\\\n  Second sentence here.')).toBe(
-      '<ul><li>First sentence here.<br>Second sentence here.</li></ul>',
+      '<ul><li>First sentence here.<br><br>Second sentence here.</li></ul>',
     );
   });
 
   it('both spellings compose in one item — three sentences, two breaks', () => {
     expect(renderBlocks('- One.  \n  Two.\\\n  Three.')).toBe(
-      '<ul><li>One.<br>Two.<br>Three.</li></ul>',
+      '<ul><li>One.<br><br>Two.<br><br>Three.</li></ul>',
     );
   });
 
@@ -644,7 +645,7 @@ describe('renderBlocks — hard breaks (issue #336)', () => {
 
   it('three trailing backslashes break — the odd one out is the marker', () => {
     expect(renderBlocks('- First.\\\\\\\n  Second.')).toBe(
-      '<ul><li>First.\\\\<br>Second.</li></ul>',
+      '<ul><li>First.\\\\<br><br>Second.</li></ul>',
     );
   });
 
@@ -658,10 +659,10 @@ describe('renderBlocks — hard breaks (issue #336)', () => {
 
   it('a hard break composes with emphasis and links — the break is inside the formatting', () => {
     expect(renderBlocks('- *First.*  \n  Second.')).toBe(
-      '<ul><li><em>First.</em><br>Second.</li></ul>',
+      '<ul><li><em>First.</em><br><br>Second.</li></ul>',
     );
     expect(renderBlocks('- See [the docs](https://example.com)  \n  for more.')).toBe(
-      '<ul><li>See <a href="https://example.com">the docs</a><br>for more.</li></ul>',
+      '<ul><li>See <a href="https://example.com">the docs</a><br><br>for more.</li></ul>',
     );
   });
 
@@ -670,23 +671,23 @@ describe('renderBlocks — hard breaks (issue #336)', () => {
     // parsePanels' dedent): the item text as a paragraph, then
     // the nested list at indent 0.
     expect(renderBlocks('First.  \\\nSecond.\n- Nested one.\n- Nested two.')).toBe(
-      '<p>First.<br>Second.</p>\n<ul><li>Nested one.</li><li>Nested two.</li></ul>',
+      '<p>First.<br><br>Second.</p>\n<ul><li>Nested one.</li><li>Nested two.</li></ul>',
     );
   });
 
   it('paragraphs break the same way as list items', () => {
     expect(renderBlocks('First sentence here.  \nSecond sentence here.')).toBe(
-      '<p>First sentence here.<br>Second sentence here.</p>',
+      '<p>First sentence here.<br><br>Second sentence here.</p>',
     );
     expect(renderBlocks('First sentence here.\\\nSecond sentence here.')).toBe(
-      '<p>First sentence here.<br>Second sentence here.</p>',
+      '<p>First sentence here.<br><br>Second sentence here.</p>',
     );
     expect(renderBlocks('First.\nSecond.')).toBe('<p>First. Second.</p>');
   });
 
   it('hard breaks work inside blockquotes too', () => {
     expect(renderBlocks('> First.  \n> Second.')).toBe(
-      '<blockquote><p>First.<br>Second.</p></blockquote>',
+      '<blockquote><p>First.<br><br>Second.</p></blockquote>',
     );
   });
 
@@ -700,6 +701,40 @@ describe('renderBlocks — hard breaks (issue #336)', () => {
     expect(plainText('First.\\\nSecond.')).toBe('First. Second.');
     expect(plainText('First.  \nSecond.')).toBe('First. Second.');
     expect(plainText('a\\\\\nb')).toBe('a\\ b');
+  });
+});
+
+/**
+ * Blank line between sentences (spec §3.2, issue #341): a hard
+ * break renders as `<br><br>` — a line break plus one blank
+ * line. The gap is markup, not CSS: no CSS on a `<br>` can
+ * create it (display, margin, height, content, and ::after on
+ * a `<br>` are all ignored by Chromium, probed 2026-12-11).
+ */
+describe('renderBlocks — hard-break blank line (issue #341)', () => {
+  it('a hard break is a line break plus a blank line', () => {
+    expect(HARD_BREAK_HTML).toBe('<br><br>');
+    const html = renderBlocks('- One.\\\n  Two.');
+    expect(html).toBe('<ul><li>One.<br><br>Two.</li></ul>');
+    // Exactly two `<br>`s — one break, one blank line — and
+    // they form one hard break, not two lone ones.
+    expect(html.match(/<br>/g)).toHaveLength(2);
+    expect(countHardBreaks(html)).toBe(1);
+  });
+
+  it('no trailing blank line: the last sentence has no break after it', () => {
+    const html = renderBlocks('- One.\\\n  Two.');
+    expect(html.endsWith('Two.</li></ul>')).toBe(true);
+    expect(html).not.toContain('<br><br></li>');
+  });
+
+  it('countHardBreaks counts break pairs in rendered HTML', () => {
+    expect(countHardBreaks('<p>A.<br><br>B.<br><br>C.</p>')).toBe(2);
+    expect(countHardBreaks('<p>No breaks here.</p>')).toBe(0);
+    // A lone `<br>` — escaped raw text never produces one, but
+    // a foreign single break is not a hard break either.
+    expect(countHardBreaks('<p>A.<br>B.</p>')).toBe(0);
+    expect(countHardBreaks('')).toBe(0);
   });
 });
 

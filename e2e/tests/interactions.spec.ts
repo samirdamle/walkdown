@@ -16,6 +16,7 @@ import {
   focusDeck,
   gotoDeck,
   grid,
+  hardBreakGap,
   help,
   markdown,
   markdownEditor,
@@ -957,5 +958,23 @@ stylesheets: "{{brand.sheets}}"
     await expect(title(page)).toHaveText('One');
     await page.keyboard.press('ArrowRight');
     await expect(title(page)).toHaveText('Three');
+  });
+});
+
+test.describe('hard-break blank line (issue #341)', () => {
+  test('a hard break leaves one blank line between sentences in real layout', async ({ page }) => {
+    // Screen 2 ("What it is"), third panel: "A deck is a plain
+    // Markdown file." + break + "Read it as a document…".
+    await page.goto('./#/2/3');
+    await expect(pill(page)).toHaveText('2 / 27');
+    await expect(deck(page).locator('.wd-panel--current')).toContainText(
+      'A deck is a plain Markdown file.',
+    );
+    const { gap, lineHeight } = await hardBreakGap(page);
+    // One blank line: the gap is one line-height — not zero
+    // (a lone <br>) and not two. The fit counts the same
+    // blank line, so the panel never overflows its estimate.
+    expect(gap).toBeGreaterThan(lineHeight * 0.8);
+    expect(gap).toBeLessThan(lineHeight * 1.3);
   });
 });
