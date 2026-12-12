@@ -54,6 +54,30 @@ test.describe('pill menu (desktop, mouse)', () => {
     }
   });
 
+  test('menu order: View markdown (M) first, All screens (O) second, Last screen (End) last (issue #359)', async ({ page }) => {
+    await gotoDeck(page);
+    await pill(page).click();
+    await expect(menu(page)).toBeVisible();
+    const labels = await menuItems(page).allTextContents();
+    expect(labels[0]).toBe('View markdown (M)');
+    expect(labels[1]).toBe('All screens (O)');
+    expect(labels[2]).toBe('First screen (Home)');
+    expect(labels.at(-1)).toBe('Last screen (End)');
+    // Visual order follows DOM order: the first item sits
+    // above the second on screen.
+    const firstBox = await menuItems(page).nth(0).boundingBox();
+    const secondBox = await menuItems(page).nth(1).boundingBox();
+    expect(firstBox).not.toBeNull();
+    expect(secondBox).not.toBeNull();
+    expect(firstBox!.y).toBeLessThan(secondBox!.y);
+    // Clicking the first item enters Markdown mode.
+    await menuItems(page).nth(0).click();
+    await expect(menu(page)).toBeHidden();
+    await expect(markdown(page)).toBeVisible();
+    await markdownExit(page).click();
+    await expect(markdown(page)).toBeHidden();
+  });
+
   test('clicking a Section item navigates and closes the menu', async ({ page }) => {
     await gotoDeck(page);
     await pill(page).click();
@@ -106,16 +130,19 @@ test.describe('pill menu (desktop, mouse)', () => {
 });
 
 test.describe('overview grid from the pill menu (desktop, keyboard, issue #328)', () => {
-  test('Home lands on All screens (O); Enter opens the grid; Escape closes it', async ({ page }) => {
+  test('Home lands on View markdown (M); ArrowDown to All screens (O); Enter opens the grid; Escape closes it (issue #359)', async ({ page }) => {
     await gotoDeck(page);
     await pill(page).click();
     await expect(menu(page)).toBeVisible();
     await page.keyboard.press('Home');
-    const focusedText = await page.evaluate(() => {
-      const el = document.querySelector('walkdown-deck');
-      return el?.shadowRoot?.activeElement?.textContent ?? '';
-    });
-    expect(focusedText).toBe('All screens (O)');
+    const focusedText = () =>
+      page.evaluate(() => {
+        const el = document.querySelector('walkdown-deck');
+        return el?.shadowRoot?.activeElement?.textContent ?? '';
+      });
+    expect(await focusedText()).toBe('View markdown (M)');
+    await page.keyboard.press('ArrowDown');
+    expect(await focusedText()).toBe('All screens (O)');
 
     await page.keyboard.press('Enter');
     await expect(menu(page)).toBeHidden();
@@ -481,6 +508,11 @@ test.describe('nav menu anchors (issue #287)', () => {
     await expect(menu(page)).toBeVisible();
 
     const item = menuItems(page).filter({ hasText: 'Themes' });
+    // Since issue #359 the item sits one row lower, past the
+    // menu's capped height: scroll it into the menu's visible
+    // box first, or the mouse point lands on the screen behind
+    // the menu and the tap closes it before pointerup.
+    await item.scrollIntoViewIfNeeded();
     const box = await item.boundingBox();
     expect(box).not.toBeNull();
     // iOS WebKit dispatches the compatibility mousedown — and

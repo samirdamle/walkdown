@@ -45,6 +45,26 @@ test.describe('pill menu (mobile, touch, 390px)', () => {
     await expect(title(page)).toHaveText('Walkdown');
   });
 
+  test('menu order at 390px: View markdown (M) first, All screens (O) second; tapping the first enters Markdown mode (issue #359)', async ({ page }) => {
+    await gotoDeck(page);
+    await pill(page).tap();
+    await expect(menu(page)).toBeVisible();
+    const labels = await menuItems(page).allTextContents();
+    expect(labels[0]).toBe('View markdown (M)');
+    expect(labels[1]).toBe('All screens (O)');
+    expect(labels.at(-1)).toBe('Last screen (End)');
+    const firstBox = await menuItems(page).nth(0).boundingBox();
+    const secondBox = await menuItems(page).nth(1).boundingBox();
+    expect(firstBox).not.toBeNull();
+    expect(secondBox).not.toBeNull();
+    expect(firstBox!.y).toBeLessThan(secondBox!.y);
+    await menuItems(page).nth(0).tap();
+    await expect(menu(page)).toBeHidden();
+    await expect(markdown(page)).toBeVisible();
+    await markdownExit(page).tap();
+    await expect(markdown(page)).toBeHidden();
+  });
+
   test('tapping All screens (O) opens the overview grid; tapping a tile navigates (issue #328)', async ({ page }) => {
     await gotoDeck(page);
     await pill(page).tap();

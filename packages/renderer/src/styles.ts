@@ -1057,8 +1057,8 @@ export const DEFAULT_CSS = `
 .wd-deck--nav-open .wd-controls button.wd-next,
 .wd-deck--nav-open .wd-controls button.wd-auto-advance { opacity: 1; visibility: visible; }
 
-/* --- Navigation menu (§6.6): All screens (O), First screen
-   (Home), Sections, Last screen (End), View markdown (M).
+/* --- Navigation menu (§6.6): View markdown (M), All screens
+   (O), First screen (Home), Sections, Last screen (End).
    Bottom-anchored above the controls band: the bottom edge sits
    one space unit above the top edge of the controls bar. The
    reserve is the controls' height plus half-space clearance

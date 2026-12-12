@@ -1894,12 +1894,13 @@ describe('navigation menu (§6.6)', () => {
     expect(menu(el).getAttribute('role')).toBe('menu');
   });
 
-  it('clicking the indicator opens the menu with All screens, First, every Section by name, Last — and focuses the current Section', () => {
+  it('clicking the indicator opens the menu with View markdown, All screens, First, every Section by name, Last — and focuses the current Section (issue #359)', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
     expect(menu(el).hidden).toBe(false);
     expect(indicator(el).getAttribute('aria-expanded')).toBe('true');
     expect(menuLabels(el)).toEqual([
+      'View markdown (M)',
       'All screens (O)',
       'First screen (Home)',
       'Intro',
@@ -1909,14 +1910,14 @@ describe('navigation menu (§6.6)', () => {
       'Examples',
       'Themes',
       'Last screen (End)',
-      'View markdown (M)',
     ]);
-    // "All screens (O)" and "View markdown (M)" are real
-    // buttons (they open the grid / Markdown mode, issues
-    // #328/#329); every jump item between them is a real anchor.
+    // "View markdown (M)" (first, issue #359) and "All
+    // screens (O)" (second) are real buttons (they enter
+    // Markdown mode / open the grid, issues #329/#328);
+    // every jump item after them is a real anchor.
     expect(menuItems(el)[0]?.tagName).toBe('BUTTON');
-    expect(menuItems(el).at(-1)?.tagName).toBe('BUTTON');
-    for (const item of menuItems(el).slice(1, -1)) {
+    expect(menuItems(el)[1]?.tagName).toBe('BUTTON');
+    for (const item of menuItems(el).slice(2)) {
       expect(item.tagName).toBe('A');
     }
     for (const item of menuItems(el)) {
@@ -1926,7 +1927,7 @@ describe('navigation menu (§6.6)', () => {
     // first step of each screen, the last screen's last step
     // for "Last screen" (the same as End, §6.2) — no handler
     // of any kind on an item (issue #287).
-    expect(menuItems(el).slice(1, -1).map((a) => a.getAttribute('href'))).toEqual([
+    expect(menuItems(el).slice(2).map((a) => a.getAttribute('href'))).toEqual([
       '#/1/1',
       '#/1/1',
       '#/4/1',
@@ -2027,7 +2028,7 @@ describe('navigation menu (§6.6)', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
     const items = menuItems(el);
-    const all = items[0] as unknown as HTMLButtonElement;
+    const all = items[1] as unknown as HTMLButtonElement;
     expect(all.tagName).toBe('BUTTON');
     expect(all.type).toBe('button');
     expect(all.getAttribute('role')).toBe('menuitem');
@@ -2063,7 +2064,7 @@ describe('navigation menu (§6.6)', () => {
     // Click the muted suffix span, not the button itself: the
     // menu-level listener must route by closest(), as a real
     // tap on the "(O)" text would land there.
-    const suffix = menuItems(el)[0]?.querySelector('.wd-nav-menu-item-shortcut') as HTMLElement;
+    const suffix = menuItems(el).find((b) => b.textContent === 'All screens (O)')?.querySelector('.wd-nav-menu-item-shortcut') as HTMLElement;
     suffix.click();
     expect(menu(el).hidden).toBe(true);
     expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
@@ -2082,12 +2083,14 @@ describe('navigation menu (§6.6)', () => {
     expect(el.state).toEqual({ screenIndex: 23, stepIndex: 0, zoom: 0 });
   });
 
-  it('keyboard: Home lands on "All screens (O)", arrows walk through it (issue #328)', () => {
+  it('keyboard: Home lands on "View markdown (M)", arrows walk through it and "All screens (O)" (issues #328, #359)', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
     // Focus starts on the current Section, "Intro".
     expect(shadowActive(el)?.textContent).toBe('Intro');
     menuKey(el, 'Home');
+    expect(shadowActive(el)?.textContent).toBe('View markdown (M)');
+    menuKey(el, 'ArrowDown');
     expect(shadowActive(el)?.textContent).toBe('All screens (O)');
     menuKey(el, 'ArrowDown');
     expect(shadowActive(el)?.textContent).toBe('First screen (Home)');
@@ -2095,6 +2098,8 @@ describe('navigation menu (§6.6)', () => {
     expect(shadowActive(el)?.textContent).toBe('All screens (O)');
     menuKey(el, 'ArrowUp');
     expect(shadowActive(el)?.textContent).toBe('View markdown (M)');
+    menuKey(el, 'ArrowUp');
+    expect(shadowActive(el)?.textContent).toBe('Last screen (End)');
     expect(menu(el).hidden).toBe(false);
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
@@ -2135,11 +2140,11 @@ describe('navigation menu (§6.6)', () => {
     const el = createDeck(SAMPLE_DECK);
     indicator(el).click();
     menuKey(el, 'End');
-    expect(shadowActive(el)?.textContent).toBe('View markdown (M)');
+    expect(shadowActive(el)?.textContent).toBe('Last screen (End)');
     menuKey(el, 'ArrowDown');
-    expect(shadowActive(el)?.textContent).toBe('All screens (O)');
-    menuKey(el, 'ArrowUp');
     expect(shadowActive(el)?.textContent).toBe('View markdown (M)');
+    menuKey(el, 'ArrowUp');
+    expect(shadowActive(el)?.textContent).toBe('Last screen (End)');
   });
 
   it('Home jumps to the first item, End to the last', () => {
@@ -2149,9 +2154,9 @@ describe('navigation menu (§6.6)', () => {
     menuKey(el, 'ArrowDown');
     expect(shadowActive(el)?.textContent).toBe('Walking');
     menuKey(el, 'Home');
-    expect(shadowActive(el)?.textContent).toBe('All screens (O)');
-    menuKey(el, 'End');
     expect(shadowActive(el)?.textContent).toBe('View markdown (M)');
+    menuKey(el, 'End');
+    expect(shadowActive(el)?.textContent).toBe('Last screen (End)');
     expect(menu(el).hidden).toBe(false);
   });
 
@@ -2187,12 +2192,12 @@ describe('navigation menu (§6.6)', () => {
       seen.push(shadowActive(el)?.textContent ?? '');
       menuKey(el, 'ArrowDown');
     }
-    expect(seen).toEqual(['All screens (O)', 'First screen (Home)', 'Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes', 'Last screen (End)', 'View markdown (M)']);
+    expect(seen).toEqual(['View markdown (M)', 'All screens (O)', 'First screen (Home)', 'Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes', 'Last screen (End)']);
     // After the tenth ArrowDown focus wrapped to the first item;
     // ArrowUp from there lands back on the last.
-    expect(shadowActive(el)?.textContent).toBe('All screens (O)');
-    menuKey(el, 'ArrowUp');
     expect(shadowActive(el)?.textContent).toBe('View markdown (M)');
+    menuKey(el, 'ArrowUp');
+    expect(shadowActive(el)?.textContent).toBe('Last screen (End)');
     // Focusing an item scrolls it into view in a real browser, so the
     // menu's own scroll (overflow-y: auto) is reachable by keyboard;
     // jsdom does no layout, so the focus walk above is the provable form.
@@ -2342,7 +2347,7 @@ describe('navigation menu (§6.6)', () => {
     // open with the new items (the grid's rule, §6.10).
     el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
     expect(menu(el).hidden).toBe(false);
-    expect(menuLabels(el)).toEqual(['All screens (O)', 'First screen (Home)', 'Section 1', 'Last screen (End)', 'View markdown (M)']);
+    expect(menuLabels(el)).toEqual(['View markdown (M)', 'All screens (O)', 'First screen (Home)', 'Section 1', 'Last screen (End)']);
     // And a genuine Tab after the load still closes it.
     menuKey(el, 'Tab');
     expect(menu(el).hidden).toBe(true);
@@ -2397,7 +2402,7 @@ describe('navigation menu (§6.6)', () => {
   it('a Section with no title is labelled Section N', () => {
     const el = createDeck(`# One\n\n- A\n\n---\n\n# Two\n\n- B\n`);
     indicator(el).click();
-    expect(menuLabels(el)).toEqual(['All screens (O)', 'First screen (Home)', 'Section 1', 'Last screen (End)', 'View markdown (M)']);
+    expect(menuLabels(el)).toEqual(['View markdown (M)', 'All screens (O)', 'First screen (Home)', 'Section 1', 'Last screen (End)']);
   });
 
   it('the menu is capped in height and scrolls within itself, anchored one space above the controls', () => {
@@ -5828,13 +5833,13 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     editor(el).dispatchEvent(new window.Event('input', { bubbles: true, composed: true }));
   }
 
-  it('"View markdown (M)" is the last menu item, a button with muted suffix; activating it opens the editor on the source', () => {
+  it('"View markdown (M)" is the first menu item, a button with muted suffix; activating it opens the editor on the source (issue #359)', () => {
     const el = createDeck(SAMPLE_DECK);
     el.jumpTo(7);
     const before = el.state;
     indicator(el).click();
     const items = menuItems(el);
-    const view = items.at(-1) as HTMLButtonElement;
+    const view = items[0] as HTMLButtonElement;
     expect(view.textContent).toBe('View markdown (M)');
     expect(view.tagName).toBe('BUTTON');
     expect(view.type).toBe('button');
