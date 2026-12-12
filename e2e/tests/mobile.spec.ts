@@ -356,3 +356,32 @@ test.describe('hard-break blank line (issue #341)', () => {
     expect(gap).toBeLessThan(lineHeight * 1.3);
   });
 });
+
+test.describe('direct image (issue #361)', () => {
+  test('screen-level image is full width, uncropped, no padding at 390px', async ({ page }) => {
+    const IMG =
+      'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22800%22%20height=%22400%22%3E%3Crect%20width=%22800%22%20height=%22400%22%20fill=%22%23336699%22/%3E%3C/svg%3E';
+    await gotoDeck(page);
+    await page.evaluate((md) => {
+      (document.querySelector('walkdown-deck') as { markdown: string }).markdown = md;
+    }, `# T\n\n![Alt](${IMG} "Cap")\n`);
+    await expect(pill(page)).toHaveText('1 / 1');
+    const m = await deck(page).evaluate((el) => {
+      const root = el.shadowRoot!;
+      const direct = root.querySelector('.wd-panel--direct') as HTMLElement;
+      const panels = root.querySelector('.wd-panels') as HTMLElement;
+      const img = direct.querySelector('img') as HTMLImageElement;
+      return {
+        directWidth: direct.getBoundingClientRect().width,
+        panelsWidth: panels.getBoundingClientRect().width,
+        padding: getComputedStyle(direct).padding,
+        objectFit: getComputedStyle(img).objectFit,
+        imgRatio: img.getBoundingClientRect().width / img.getBoundingClientRect().height,
+      };
+    });
+    expect(Math.abs(m.directWidth - m.panelsWidth)).toBeLessThan(2);
+    expect(m.padding).toBe('0px');
+    expect(m.objectFit).toBe('contain');
+    expect(m.imgRatio).toBeCloseTo(2, 1);
+  });
+});

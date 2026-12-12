@@ -494,6 +494,35 @@ export const DEFAULT_CSS = `
   border-radius: calc(var(--wd-radius-panel) / 2);
   margin: 0 auto;
 }
+/* A screen-level image renders directly on the screen (issue
+   #361): no card chrome, the whole image visible and uncropped,
+   spanning the full content width in document order. The author
+   chose a card by putting an image in a bullet; at screen level
+   the image is the statement. The height cap is taller than a
+   panel image cap because the direct image is the content, not
+   an illustration inside a card. */
+.wd-panel--direct {
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  grid-column: 1 / -1;
+}
+.wd-direct-image { margin: 0; }
+.wd-panel--direct img {
+  width: 100%;
+  max-height: min(75vh, 1000px);
+  object-fit: contain;
+  border-radius: 0;
+}
+.wd-direct-image figcaption {
+  margin-top: 0.5em;
+  font-size: 0.875em;
+  line-height: 1.4;
+  color: var(--_wd-color-muted);
+  text-align: center;
+}
 /* Tables (issues #338, #355): a table renders in a
    horizontally scrolling wrapper inside its panel. The table
    is the panel width: columns share the available width and
@@ -656,6 +685,14 @@ export const DEFAULT_CSS = `
 .wd-screen--hero .wd-panel:has(.wd-table) {
   max-width: none;
   width: 100%;
+}
+/* A hero direct image fills the content area under the title
+   (issue #361): no 720px cap, no hero min-height pushing the
+   caption away from the image. */
+.wd-screen--hero .wd-panel--direct {
+  max-width: none;
+  width: 100%;
+  min-height: 0;
 }
 
 /* --- Enter animations (§8): transform + opacity only.

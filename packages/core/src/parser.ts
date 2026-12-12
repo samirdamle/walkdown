@@ -17,7 +17,7 @@
  *   → Deck model (§1.1)
  */
 import { parseBackground } from './background.js';
-import { escapeHtml, isSafeLinkUrl, plainText, renderBlocks } from './markdown.js';
+import { escapeHtml, isSafeLinkUrl, plainText, renderBlocks, renderDirectImage } from './markdown.js';
 import { parseMarkerParams, parseMarkerSegment, splitMarkerSegments } from './marker.js';
 import { scanBlocks, type ScannedBlock } from './scan.js';
 import { THEMES } from './tokens.js';
@@ -508,7 +508,11 @@ function indentOf(line: string): number {
 }
 
 function makeBlock(type: Block['type'], markdown: string, tableCaption?: string): Block {
-  return { type, markdown, html: renderBlocks(markdown, tableCaption), text: plainText(markdown) };
+  // An 'image' block is only made for a screen-level image
+  // (issue #361) — a bullet image rides inside its list block —
+  // so it renders as the direct figure, caption and all.
+  const html = type === 'image' ? renderDirectImage(markdown) : renderBlocks(markdown, tableCaption);
+  return { type, markdown, html, text: plainText(markdown) };
 }
 
 function panelKindFor(lines: string[], blockType: Block['type']): PanelKind {
@@ -605,7 +609,7 @@ function parsePanels(
    */
   let pendingClassNames: string[] = [];
   let pendingId: string | undefined;
-  const push = (blocks: Block[], kindLines: string[], startBlock: number) => {
+  const push = (blocks: Block[], kindLines: string[], startBlock: number, directImage = false) => {
     // A block with no text (a video block, a code block whose
     // fences plainText strips) contributes nothing to the
     // panel's text: filtering it keeps a multi-block panel's
@@ -621,6 +625,7 @@ function parsePanels(
       classNames: [...new Set(pendingClassNames)],
       ...(pendingEffect !== undefined ? { effect: pendingEffect } : {}),
       ...(pendingDurationMs !== undefined ? { durationMs: pendingDurationMs } : {}),
+      ...(directImage ? { directImage: true } : {}),
       text,
     });
     identities.push(
@@ -838,7 +843,10 @@ function parsePanels(
       continue;
     }
     if (block.type === 'image') {
-      push([makeBlock('image', (block.lines[0] ?? '').trim())], block.lines, b);
+      // Screen-level image (issue #361): direct on the screen,
+      // its own step in document order. A bullet image never
+      // reaches this branch — the list branch consumes it.
+      push([makeBlock('image', (block.lines[0] ?? '').trim())], block.lines, b, true);
       b++;
       continue;
     }

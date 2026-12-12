@@ -391,6 +391,26 @@ export function countHardBreaks(html: string): number {
   return html.split(HARD_BREAK_HTML).length - 1;
 }
 
+/**
+ * A screen-level image (issue #361): a figure whose caption is
+ * the image title — the title moves out of the attribute, where
+ * nobody sees it on a presentation screen, into a visible
+ * caption under the image. No title, no caption. An unsafe
+ * source renders as alt text only, exactly as inline (§3.2).
+ * The input is the image's own line; anything that is not a
+ * well-formed image falls back to the inline rendering.
+ */
+export function renderDirectImage(markdown: string): string {
+  let matched = false;
+  const html = mapImages(escapeHtml(markdown.trim()), false, (alt, src, title) => {
+    matched = true;
+    if (!isSafeImageUrl(src)) return alt;
+    const caption = title === null || title === '' ? '' : `<figcaption>${title}</figcaption>`;
+    return `<figure class="wd-direct-image"><img alt="${alt}" src="${src}">${caption}</figure>`;
+  });
+  return matched ? html : renderInline(markdown.trim());
+}
+
 /** Strip Markdown syntax down to plain text (layout estimation). */
 export function plainText(markdown: string): string {
   let out = markdown
