@@ -1192,21 +1192,22 @@ through it — the way Start and End are reached on screen.
   the label; it is an accessible description, via
   `aria-describedby` pointing at a visually-hidden element,
   announced after the name.
-- **Contents, in deck order:** "All screens (O)", "First
-  screen (Home)", one item per Section, "Last screen
-  (End)", "View markdown (M)" (issues #328, #329). The
+- **Contents, in order:** "View markdown (M)", "All
+  screens (O)", "First screen (Home)", one item per
+  Section, "Last screen (End)" (issues #328, #329, #359). The
   parenthesised shortcut is part of the visible label,
   rendered muted, and each of those four items carries
-  `aria-keyshortcuts` naming its key (`o`, `Home`, `End`,
-  `m` — §6.1, §6.10, §6.13). A Section's item carries the
+  `aria-keyshortcuts` naming its key (`m`, `o`, `Home`,
+  `End` — §6.1, §6.10, §6.13). A Section's item carries the
   Section's name as its text. A Section with no title
   (§2.4) is labelled `Section N`, counting Sections from
-  1. "All screens (O)" and "View markdown (M)" are real
-  `<button>`s: activating the first closes the menu and
-  opens the overview grid (§6.10), exactly as `O` does;
-  activating the last closes the menu and enters Markdown
-  mode (§6.13), exactly as `M` does — they are the touch
-  triggers, since touch has no `O` or `M` key. Every
+  1. "View markdown (M)" and "All screens (O)" are real
+  `<button>`s: activating "View markdown (M)" closes the
+  menu and enters Markdown mode (§6.13), exactly as `M`
+  does; activating "All screens (O)" closes the menu and
+  opens the overview grid (§6.10), exactly as `O` does —
+  they are the touch triggers, since touch has no `O` or
+  `M` key. Every
   other item is a real anchor to the deck's deep link
   (§1.4) — `#/N/1` for the first step of a screen — and
   carries NO handler of any kind: no click, no focus, no
@@ -1845,7 +1846,7 @@ with Walkdown Code On or Off: with Code Off the textarea
 shows the folded projection, and edits reconcile
 line-by-line into the buffer (see Editing while folded).
 
-- **Entry:** the menu's last item, "View markdown (M)"
+- **Entry:** the menu's first item, "View markdown (M)"
   (§6.6), or `M` (§6.1, scoped to non-interactive targets
   like `O`/`P`/`B`/`W`). Entering closes the menu, clears
   a pending jump number, resets to View mode with
