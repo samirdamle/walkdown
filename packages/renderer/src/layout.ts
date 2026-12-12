@@ -319,8 +319,13 @@ export class LayoutController {
         // that would still scroll at the floor — keeps the
         // fitted size and scrolls, as issue #338 settled.
         for (const wrap of Array.from(el.querySelectorAll('.wd-table'))) {
+          // No +4 tolerance here, unlike the screen/panel
+          // checks above: a 2px table overflow is a clipped
+          // column edge, and CI's wider fonts landed exactly
+          // there (scrollWidth 319, clientWidth 317) while the
+          // local fonts fit exactly.
           if (
-            wrap.scrollWidth > wrap.clientWidth + 4 &&
+            wrap.scrollWidth > wrap.clientWidth &&
             (size * wrap.clientWidth) / wrap.scrollWidth >= floorPx
           ) {
             return true;
