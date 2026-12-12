@@ -1351,17 +1351,29 @@ describe('table styles (issue #338)', () => {
     expect(box).toContain('scrollbar-color: var(--_wd-color-thumb) transparent;');
   });
 
-  it('the table keeps its natural width so wide tables scroll instead of squashing', () => {
+  it('the table is the panel width so columns share it and cells wrap (issue #355)', () => {
     const box = ruleBlock('.wd-table table {');
     expect(box).toContain('border-collapse: collapse;');
-    // max-content + min-width 100%: a narrow table fills the
-    // panel, a wide one keeps its content width and the wrapper
-    // scrolls — never a squeezed column set.
-    expect(box).toContain('width: max-content;');
-    expect(box).toContain('min-width: 100%;');
+    // width 100%: columns share the panel width and cell text
+    // wraps, so a table that can fit never clips a column.
+    // The old max-content natural width outgrew the hero-capped
+    // panel on desktop and cut the last column off. Horizontal
+    // scroll remains only when the table's minimum content
+    // cannot fit — the wrapper's overflow-x: auto above.
+    expect(box).toContain('width: 100%;');
+    expect(box).not.toContain('max-content');
     // Body font size: the table reads at the screen's fitted
     // size, never shrunk to fit.
     expect(box).toContain('font-size: 1em;');
+  });
+
+  it('a hero panel holding a table spans the content width, uncapped (issue #355)', () => {
+    const box = ruleBlock('.wd-screen--hero .wd-panel:has(.wd-table) {');
+    // No 720px hero cap and no fit-content sizing from the auto
+    // margins: the panel is the whole content width, so the
+    // table gets every pixel the screen has.
+    expect(box).toContain('max-width: none;');
+    expect(box).toContain('width: 100%;');
   });
 
   it('the caption is the screen title, muted and left-aligned', () => {

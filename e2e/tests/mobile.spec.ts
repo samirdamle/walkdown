@@ -193,6 +193,18 @@ test.describe('tables (mobile, touch, 390px, issue #338)', () => {
     expect(overflow).toBe('auto');
     const widths = await table(page).evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }));
     expect(widths.scroll).toBe(widths.client);
+    // Issue #355: the hero table panel spans the content width
+    // exactly — before the fix the auto margins sized it to the
+    // table's fit-content (405px in a 351px column at 390px),
+    // overflowing the screen edge.
+    const panelWidths = await deck(page).evaluate((el) => {
+      const root = el.shadowRoot!;
+      return {
+        panels: (root.querySelector('.wd-panels') as HTMLElement).getBoundingClientRect().width,
+        panel: (root.querySelector('.wd-panel') as HTMLElement).getBoundingClientRect().width,
+      };
+    });
+    expect(Math.abs(panelWidths.panel - panelWidths.panels)).toBeLessThan(2);
   });
 
   test('a tap on the table does not navigate; a tap beside it does', async ({ page }) => {
@@ -212,16 +224,18 @@ test.describe('tables (mobile, touch, 390px, issue #338)', () => {
 
   test('a wide table scrolls horizontally under a drag and does not advance', async ({ page }) => {
     await gotoDeck(page);
+    // Genuinely un-fittable (issue #355): six columns of long
+    // unbreakable words — the minimum content cannot fit a
+    // 390px panel even at the type floor, so the table keeps
+    // the fitted size and scrolls. (The old three-column
+    // fixture now fits by wrapping plus shrink-to-fit, which
+    // is the new rule working, not a scroll case.)
     const wide =
       '# Wide\n\n| ' +
-      'Long column header '.repeat(4) +
-      '| ' +
-      'Another long header '.repeat(3) +
-      '| Third |\n| --- | --- | --- |\n| ' +
-      'Supercalifragilistic '.repeat(3) +
-      '| ' +
-      'Some very long cell content here '.repeat(2) +
-      '| x |\n| a | b | c |\n';
+      'Supercalifragilistic | '.repeat(6) +
+      '\n| --- | --- | --- | --- | --- | --- |\n| ' +
+      'Supercalifragilistic | '.repeat(6) +
+      '\n';
     await page.evaluate((md) => {
       (document.querySelector('walkdown-deck') as { markdown: string }).markdown = md;
     }, wide);
