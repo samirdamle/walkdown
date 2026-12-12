@@ -202,7 +202,12 @@ const HEADING = /^#{1,6}(?:\s|$)/;
  * line plus one placeholder per folded range. With
  * `codeVisible` every line is shown (Edit mode, and View
  * mode with Walkdown Code On). Expanding the folds
- * reproduces the source lines exactly.
+ * reproduces the source lines exactly, except blank lines
+ * between two consecutive folds, which the folded
+ * projection omits (rhythm, §6.13 issue #348): they stay
+ * in the buffer and Code On shows them, but a folded
+ * view renders no empty row between two placeholders,
+ * so the placeholders stack one after another.
  */
 export function viewLines(source: string, codeVisible: boolean): ViewLine[] {
   const lines = splitLines(source);
@@ -234,5 +239,21 @@ export function viewLines(source: string, codeVisible: boolean): ViewLine[] {
     });
     i++;
   }
-  return out;
+  // A blank line between two folds is not a row: the
+  // placeholders either side of it are consecutive rows.
+  // A run of blank lines between two folds is omitted
+  // whole — the check looks past blank lines either way,
+  // so two blank lines cannot hide each other from it.
+  // Blank lines next to content still render as empty
+  // rows, as the source reads them.
+  const isBlank = (entry: ViewLine): boolean =>
+    entry.kind === 'line' && entry.text.trim() === '';
+  return out.filter((entry, index) => {
+    if (!isBlank(entry)) return true;
+    let prev = index - 1;
+    while (prev >= 0 && isBlank(out[prev] as ViewLine)) prev--;
+    let next = index + 1;
+    while (next < out.length && isBlank(out[next] as ViewLine)) next++;
+    return !(out[prev]?.kind === 'fold' && out[next]?.kind === 'fold');
+  });
 }
