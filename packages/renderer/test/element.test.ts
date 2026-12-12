@@ -5789,7 +5789,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   function barLabels(el: WalkdownDeckElement): string[] {
     return [
       ...(el.shadowRoot?.querySelectorAll('.wd-markdown-bar > button') as NodeListOf<HTMLButtonElement>),
-    ].map((b) => b.textContent ?? '');
+    ].map((b) => b.getAttribute('aria-label') ?? b.textContent ?? '');
   }
   // The rendered preview's deck title (the only h1) and
   // screen titles (h2s), in document order. The deck title
@@ -5884,6 +5884,26 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     expect(DEFAULT_CSS).toContain('.wd-markdown-editor {');
     expect(DEFAULT_CSS).toContain('font-family: var(--_wd-font-family-body);');
     expect(DEFAULT_CSS).toContain('.wd-deck--markdown-open .wd-screen,');
+  });
+
+  it('the Code button shows one label at a time; the accessible name is always the full label (issue #347)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    key(el, 'm');
+    expect(el.markdownMode).toBe(true);
+    const code = codeBtn(el);
+    expect(code.textContent).toBe('Walkdown Code Off');
+    expect(code.getAttribute('aria-label')).toBe('Walkdown Code Off');
+    // The bar reads by accessible name, which is the full
+    // label even where the short label shows.
+    expect(barLabels(el)).toEqual(['View', 'Walkdown Code Off', 'Light', 'Walkdown (M)']);
+    code.click();
+    expect(el.markdownCodeVisible).toBe(true);
+    expect(code.textContent).toBe('Walkdown Code On');
+    expect(code.getAttribute('aria-label')).toBe('Walkdown Code On');
+    expect(barLabels(el)).toEqual(['View', 'Walkdown Code On', 'Light', 'Walkdown (M)']);
+    // jsdom's matchMedia never matches, so the narrow swap
+    // itself is pinned in real Chromium (e2e, issue #347),
+    // not here.
   });
 
   it('M enters from the deck, types in the editor, and exits from the Walkdown button', () => {

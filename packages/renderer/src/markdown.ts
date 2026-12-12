@@ -210,6 +210,20 @@ export class MarkdownMode {
   private _scheme: MarkdownScheme = 'light';
 
   /**
+   * Whether the viewport is below the 480px compact-bar
+   * breakpoint (§6.13, issue #347): the Code button shows
+   * its short label. Tracked by a matchMedia listener, so
+   * the label follows a live resize; false where
+   * matchMedia is unavailable (the long label then shows).
+   */
+  private _codeNarrow = false;
+  private _codeNarrowQuery: MediaQueryList | null = null;
+  private _onCodeNarrowChange = (): void => {
+    this._codeNarrow = this._codeNarrowQuery?.matches ?? false;
+    this._sync();
+  };
+
+  /**
    * The buffer: the whole source, folds included. The
    * textarea is a surface onto it, never the source of
    * truth — in folded Edit it holds only the projection.
@@ -255,6 +269,11 @@ export class MarkdownMode {
     this.modeBtn.addEventListener('click', this._onModeClick);
     this.codeBtn.addEventListener('click', this._onCodeClick);
     this.schemeBtn.addEventListener('click', this._onSchemeClick);
+    if (typeof window.matchMedia === 'function') {
+      this._codeNarrowQuery = window.matchMedia('(max-width: 480px)');
+      this._codeNarrow = this._codeNarrowQuery.matches;
+      this._codeNarrowQuery.addEventListener('change', this._onCodeNarrowChange);
+    }
     // Registered in the constructor, before the element's
     // own `input` listener (connectedCallback), so the
     // buffer is reconciled before the element reads `text`
@@ -268,6 +287,7 @@ export class MarkdownMode {
     this.modeBtn.removeEventListener('click', this._onModeClick);
     this.codeBtn.removeEventListener('click', this._onCodeClick);
     this.schemeBtn.removeEventListener('click', this._onSchemeClick);
+    this._codeNarrowQuery?.removeEventListener('change', this._onCodeNarrowChange);
     this.editorEl.removeEventListener('input', this._onEditorInput);
     this.editorEl.removeEventListener('keydown', this._onEditorKeyDown);
   }
@@ -700,7 +720,18 @@ export class MarkdownMode {
     // never shows in the preview — so it is hidden there
     // and only appears in Edit (§6.13 Preview).
     this.codeBtn.hidden = this._mode === 'view';
-    this.codeBtn.textContent = this._codeVisible ? 'Walkdown Code On' : 'Walkdown Code Off';
+    // The Code button shows one label at a time (§6.13,
+    // issue #347): the short label below 480px, swapped in
+    // by the media-query listener, so the button's text is
+    // always exactly one label — never both concatenated.
+    // The accessible name is always the full label.
+    const codeLabel = this._codeVisible ? 'Walkdown Code On' : 'Walkdown Code Off';
+    this.codeBtn.textContent = this._codeNarrow
+      ? this._codeVisible
+        ? 'Code On'
+        : 'Code Off'
+      : codeLabel;
+    this.codeBtn.setAttribute('aria-label', codeLabel);
     this.codeBtn.setAttribute('aria-pressed', this._codeVisible ? 'true' : 'false');
     this.schemeBtn.textContent = this._scheme === 'light' ? 'Light' : 'Dark';
     this.schemeBtn.setAttribute('aria-pressed', this._scheme === 'dark' ? 'true' : 'false');

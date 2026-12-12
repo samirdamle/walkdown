@@ -6,7 +6,10 @@ function ranges(source: string): FoldRange[] {
   return computeFoldRanges(source);
 }
 
-/** Expanding the folds of a view reproduces the source lines exactly. */
+/** Expanding the folds of a view reproduces the source lines exactly,
+ * except blank lines between two consecutive folds, which the
+ * folded projection omits (§6.13, issue #348) — they stay in the
+ * buffer and Code On shows them. */
 function expand(source: string, codeVisible: boolean): string[] {
   const lines = source.split('\n');
   return viewLines(source, codeVisible).flatMap((entry) =>
@@ -132,5 +135,48 @@ describe('viewLines (§6.13, issue #344)', () => {
     expect(expand(source, false)).toEqual(source.split('\n'));
     expect(expand(source, true)).toEqual(source.split('\n'));
     expect(expand(source, false).join('\n')).toBe(source);
+  });
+
+  it('omits blank lines between two consecutive folds, so the placeholders stack (issue #348)', () => {
+    // The demo deck's head: frontmatter, then three whole-line
+    // comments, each separated by one blank line.
+    const source = '---\ntitle: X\n---\n\n<!-- section: Intro -->\n\n<!-- reveal: step -->\n\n# Walkdown\n';
+    const lines = viewLines(source, false);
+    expect(lines).toEqual([
+      { kind: 'fold', start: 0, end: 2, foldKind: 'frontmatter', count: 3 },
+      { kind: 'fold', start: 4, end: 4, foldKind: 'comment', count: 1 },
+      { kind: 'fold', start: 6, end: 6, foldKind: 'comment', count: 1 },
+      { kind: 'line', text: '', sourceLine: 7, inCode: false, heading: false },
+      { kind: 'line', text: '# Walkdown', sourceLine: 8, inCode: false, heading: true },
+      { kind: 'line', text: '', sourceLine: 9, inCode: false, heading: false },
+    ]);
+    // The omitted blank lines are the only exception to the
+    // expand invariant: they stay in the buffer (Code On
+    // shows them), they are just not rows in the folded view.
+    expect(expand(source, false)).toEqual([
+      '---',
+      'title: X',
+      '---',
+      '<!-- section: Intro -->',
+      '<!-- reveal: step -->',
+      '',
+      '# Walkdown',
+      '',
+    ]);
+    expect(expand(source, true)).toEqual(source.split('\n'));
+  });
+
+  it('omits a run of blank lines between two folds, and keeps blank lines next to content', () => {
+    const source = '# One\n\n<!-- a -->\n\n\n<!-- b -->\n\n# Two\n';
+    const lines = viewLines(source, false);
+    expect(lines).toEqual([
+      { kind: 'line', text: '# One', sourceLine: 0, inCode: false, heading: true },
+      { kind: 'line', text: '', sourceLine: 1, inCode: false, heading: false },
+      { kind: 'fold', start: 2, end: 2, foldKind: 'comment', count: 1 },
+      { kind: 'fold', start: 5, end: 5, foldKind: 'comment', count: 1 },
+      { kind: 'line', text: '', sourceLine: 6, inCode: false, heading: false },
+      { kind: 'line', text: '# Two', sourceLine: 7, inCode: false, heading: true },
+      { kind: 'line', text: '', sourceLine: 8, inCode: false, heading: false },
+    ]);
   });
 });
