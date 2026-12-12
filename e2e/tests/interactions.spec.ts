@@ -191,6 +191,57 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
     await expect(title(page)).toHaveText('Walkdown');
   });
 
+  test('the bar fits one row at desktop and the Code button keeps its full label and accessible name (issue #347)', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('m');
+    await expect(markdown(page)).toBeVisible();
+    // The Code button is hidden in View, so check the bar
+    // in Edit, where all four buttons show.
+    await markdownModeBtn(page).click();
+    await expect(markdownModeBtn(page)).toHaveText('Edit');
+    // At desktop width the long label shows, and the
+    // accessible name is the same full label.
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code Off');
+    await expect(markdownCodeBtn(page)).toHaveAttribute('aria-label', 'Walkdown Code Off');
+    const bar = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck');
+      const bar = el?.shadowRoot?.querySelector('.wd-markdown-bar') as HTMLElement;
+      return { scrollWidth: bar.scrollWidth, clientWidth: bar.clientWidth };
+    });
+    expect(bar.scrollWidth).toBe(bar.clientWidth);
+    await markdownExit(page).click();
+    await expect(markdown(page)).toBeHidden();
+  });
+
+  test('folded Edit has one leading blank line, not four: blank lines between folds are not rows (issue #348)', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('m');
+    await expect(markdown(page)).toBeVisible();
+    // Switch to Edit: the textarea holds the folded
+    // projection with Code Off. The demo deck's head is
+    // four folds in a row (frontmatter, then three
+    // whole-line comments, blank lines between). The
+    // blank lines between two folds are not rows in the
+    // projection, so only the one blank line next to
+    // content survives: the textarea starts with exactly
+    // one blank line, then the first content line — the
+    // lines either side of the folded head are
+    // consecutive lines, one line-height apart.
+    await markdownModeBtn(page).click();
+    await expect(markdownEditor(page)).toBeVisible();
+    const folded = await markdownEditor(page).inputValue();
+    const lines = folded.split('\n');
+    expect(lines[0]).toBe('');
+    expect(lines[1]).toBe('# Walkdown');
+    expect(folded).not.toContain('title: Walkdown');
+  });
+
   test('Walkdown Code is hidden in View and toggles the folds in Edit; the source round-trips byte-identical', async ({
     page,
   }) => {
