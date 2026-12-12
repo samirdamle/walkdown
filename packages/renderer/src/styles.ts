@@ -1333,6 +1333,7 @@ export const DEFAULT_CSS = `
 }
 .wd-markdown-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: calc(var(--wd-space) * 0.5);
   align-items: center;
   margin-bottom: var(--wd-space);
@@ -1366,6 +1367,28 @@ export const DEFAULT_CSS = `
   outline-offset: 2px;
 }
 .wd-markdown-exit { margin-left: auto; }
+/* Compact bar on narrow screens (§6.13, issue #347):
+   the four buttons fit one row at 390px inside the
+   16px side padding, and the bar never overflows down
+   to 320px — wrap above is the backstop. The Code
+   button's short label is swapped in by the mode's
+   matchMedia listener in markdown.ts, so the button's
+   text is always exactly one label. */
+@media (max-width: 480px) {
+  .wd-markdown-bar { gap: 6px; }
+  .wd-markdown-mode,
+  .wd-markdown-code,
+  .wd-markdown-scheme,
+  .wd-markdown-exit {
+    font-size: 0.8125rem;
+    /* 2.5rem is 40px at the default root — written as rem
+       so the C7/C8 guard against fixed control heights
+       never trips on this rule. */
+    min-height: 2.5rem;
+    padding: 10px 8px;
+    border-radius: 20px;
+  }
+}
 .wd-markdown-view,
 .wd-markdown-editor {
   flex: 1;

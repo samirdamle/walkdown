@@ -10,7 +10,7 @@
 // focusout close left to swallow a tap — the iOS-ordering
 // scenario is pinned in interactions.spec.ts instead.
 import { expect, test, type Page } from '@playwright/test';
-import { deck, gotoDeck, grid, hardBreakGap, markdown, markdownEditor, markdownExit, markdownModeBtn, markdownView, menu, menuItems, pill, screen, tiles, title } from './helpers';
+import { deck, gotoDeck, grid, hardBreakGap, markdown, markdownCodeBtn, markdownEditor, markdownExit, markdownModeBtn, markdownSchemeBtn, markdownView, menu, menuItems, pill, screen, tiles, title } from './helpers';
 
 test.describe('pill menu (mobile, touch, 390px)', () => {
   test('tapping a Section item navigates and closes the menu', async ({ page }) => {
@@ -106,6 +106,46 @@ test.describe('Markdown mode (mobile, touch, issue #329)', () => {
     await expect(pill(page)).toHaveText('24 / 27');
     await expect(title(page)).toHaveText('Three palettes, edited');
     await expect(page).toHaveURL(/#\/24\/1$/);
+  });
+
+  test('the bar fits one row at 320/360/390px; the Code button shows its short label with the full accessible name (issue #347)', async ({
+    page,
+  }) => {
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await gotoDeck(page);
+      await pill(page).tap();
+      await expect(menu(page)).toBeVisible();
+      await menuItems(page).filter({ hasText: 'View markdown (M)' }).tap();
+
+      await expect(markdown(page)).toBeVisible();
+      // The Code button is hidden in View, so check the bar
+      // in Edit, where all four buttons show.
+      await markdownModeBtn(page).tap();
+      await expect(markdownModeBtn(page)).toHaveText('Edit');
+      // Below 480px the Code button shows "Code Off"; the
+      // accessible name keeps the full label.
+      await expect(markdownCodeBtn(page)).toHaveText('Code Off');
+      await expect(markdownCodeBtn(page)).toHaveAttribute('aria-label', 'Walkdown Code Off');
+      const bar = await page.evaluate(() => {
+        const el = document.querySelector('walkdown-deck');
+        const bar = el?.shadowRoot?.querySelector('.wd-markdown-bar') as HTMLElement;
+        return { scrollWidth: bar.scrollWidth, clientWidth: bar.clientWidth };
+      });
+      expect(bar.scrollWidth).toBe(bar.clientWidth);
+      // Every button is fully on screen and a 40px tap target.
+      for (const btn of [markdownModeBtn(page), markdownCodeBtn(page), markdownSchemeBtn(page), markdownExit(page)]) {
+        await expect(btn).toBeVisible();
+        const box = await btn.boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.height).toBeGreaterThanOrEqual(40);
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+      }
+      await expect(markdownExit(page)).toHaveText('Walkdown (M)');
+      await markdownExit(page).tap();
+      await expect(markdown(page)).toBeHidden();
+    }
   });
 });
 

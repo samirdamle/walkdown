@@ -1980,6 +1980,19 @@ line-by-line into the buffer (see Editing while folded).
   desktop, fluid between), content column capped ~900px
   and centred. Bar order, left to right: View / Edit ·
   Walkdown Code · Dark / Light · Walkdown (M).
+- **Compact bar (issue #347):** the four bar buttons fit
+  one row at 390px inside the mode's 16px side padding,
+  and the bar never overflows horizontally (`scrollWidth`
+  equals `clientWidth`) down to 320px, wrapping as a
+  backstop. Below 480px the buttons are compact — 13px,
+  40px min-height, 10px/8px padding, 20px radius, 6px
+  gaps. Below 480px the Code button shows the short label
+  "Code Off/On", swapped in by a `matchMedia` listener in
+  the mode so the button's text is always exactly one
+  label; its accessible name keeps the full
+  "Walkdown Code Off/On", so screen readers and the state
+  model are unchanged, and the visible short label is
+  contained in the name (Label in Name, §6.6).
 - **Source:** the editor shows the current template source
   — deck-variable placeholders (`{{…}}`, §12) intact,
   never resolved values. A deck loaded from a parsed model
