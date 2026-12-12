@@ -494,18 +494,24 @@ export const DEFAULT_CSS = `
   border-radius: calc(var(--wd-radius-panel) / 2);
   margin: 0 auto;
 }
-/* Tables (issue #338): a table renders in a horizontally
-   scrolling wrapper inside its panel, so a wide table scrolls
-   on a narrow screen instead of shrinking to unreadable. The
-   wrapper clips the table's overflow, so the panel's own
-   scrollWidth stays its client width and the font-fit pass
-   does not shrink type for a table that scrolls. Cells wrap;
-   the table keeps its natural width, at least the panel width.
-   No vertical scroll inside the panel: a tall table scrolls
-   the screen (§7.4). Horizontal drags scroll the table
-   (element.ts moves scrollLeft by hand — the screen's pan-y
-   touch-action leaves no native horizontal pan); vertical
-   drags scroll the screen natively. */
+/* Tables (issues #338, #355): a table renders in a
+   horizontally scrolling wrapper inside its panel. The table
+   is the panel width: columns share the available width and
+   cells wrap, so a table that can fit never clips a column
+   (the old natural max-content width outgrew the hero-capped
+   panel on desktop and cut the last column off). Horizontal
+   scroll is only the fallback when the table's minimum
+   content genuinely cannot fit the panel — then the wrapper
+   scrolls and the panel's own scrollWidth stays its client
+   width. The measurement pass shrinks type for an overflowing
+   table only when shrinking makes it fit above the floor; a
+   table that would still scroll at the floor keeps the
+   fitted size. No vertical scroll inside the panel: a
+   tall table scrolls the screen (§7.4). Horizontal drags
+   scroll the table (element.ts moves scrollLeft by hand —
+   the screen's pan-y touch-action leaves no native
+   horizontal pan); vertical drags scroll the screen
+   natively. */
 .wd-table {
   overflow-x: auto;
   overflow-y: hidden;
@@ -518,8 +524,7 @@ export const DEFAULT_CSS = `
 }
 .wd-table table {
   border-collapse: collapse;
-  width: max-content;
-  min-width: 100%;
+  width: 100%;
   font-size: 1em;
 }
 .wd-table caption {
@@ -638,6 +643,19 @@ export const DEFAULT_CSS = `
   flex-direction: column;
   justify-content: center;
   font-size: calc(var(--wd-font-body) * 1.15);
+}
+/* A hero panel holding a table spans the whole content width
+   (issue #355): the 720px hero cap is a line-length ideal for
+   prose, but a table's columns need the width the screen
+   actually has — capped, the demo shortcuts table sat at
+   roughly 40% of a desktop screen with its last column
+   clipped. Width 100% also stops the auto margins sizing the
+   panel to the table's fit-content, which overflowed the
+   content width on a phone. The hero's centred title, larger
+   type, and min-height stay. */
+.wd-screen--hero .wd-panel:has(.wd-table) {
+  max-width: none;
+  width: 100%;
 }
 
 /* --- Enter animations (§8): transform + opacity only.

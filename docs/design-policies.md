@@ -638,13 +638,16 @@ a separate layout mode. The kind changes content treatment:
 - **Quote:** text treatment, with a left border (4px, accent)
   and slightly larger type (body × 1.1) **[Proposal]** — a quote
   should read as a voice, not as another paragraph.
-- **Table:** the table sits in a `.wd-table` wrapper that scrolls
-  horizontally when the table is wider than the panel (spec §7.4,
-  issue #338). Cells wrap — never nowrap — at body type, header
-  row bold with a 2px bottom border, caption carrying the screen
-  title. The panel's height is the table's content height: no
-  internal vertical scroll; a table taller than the screen makes
-  the screen scroll vertically, as for any other content.
+- **Table:** the table is the panel width — columns share the
+  available width and cells wrap, never nowrap, at body type
+  (spec §7.4, issues #338, #355). The `.wd-table` wrapper scrolls
+  horizontally only when the table's minimum content genuinely
+  cannot fit the panel. A hero panel holding a table spans the
+  whole content width, not the 720px hero cap. Header row bold
+  with a 2px bottom border, caption carrying the screen title.
+  The panel's height is the table's content height: no internal
+  vertical scroll; a table taller than the screen makes the
+  screen scroll vertically, as for any other content.
 
 ### 4.5 Overflow — what happens when content does not fit
 
