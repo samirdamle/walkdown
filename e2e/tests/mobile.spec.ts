@@ -83,7 +83,7 @@ test.describe('Markdown mode (mobile, touch, issue #329)', () => {
     await expect(markdown(page)).toBeVisible();
     await expect(markdownExit(page)).toBeVisible();
     await expect(markdownExit(page)).toHaveText('Walkdown (M)');
-    // The mode opens in View (read-only, plumbing folded);
+    // The mode opens in View (a read-only rendered preview);
     // editing needs the Edit toggle first (issue #344).
     await expect(markdownView(page)).toBeVisible();
     await expect(markdownView(page)).toContainText('Three palettes, settled');

@@ -1830,16 +1830,18 @@ answers `?` with a static list of every shortcut (issue
 
 ### 6.13 Markdown mode
 
-The raw source, editable in place (issue #329; restyled
-as a reader-first editor in issue #344): "View
-markdown (M)" in the navigation menu (§6.6), or `M` from
-the keyboard, replaces the presentation with the deck's
-Markdown; the **Walkdown** button switches back. No
-editor library, no new dependencies — native selection,
-undo, and mobile keyboards do the editing (in Edit mode,
-the plain `<textarea>`; in View mode, a read-only line
-projection of the same buffer). Edit works with
-Walkdown Code On or Off: with Code Off the textarea
+The deck's Markdown, read as a preview and edited in
+place (issue #329; restyled as a reader-first editor in
+issue #344; View became a rendered preview in issue
+#349): "View markdown (M)" in the navigation menu
+(§6.6), or `M` from the keyboard, replaces the
+presentation with the deck's Markdown; the **Walkdown**
+button switches back. No editor library, no new
+dependencies — native selection, undo, and mobile
+keyboards do the editing (in Edit mode, the plain
+`<textarea>`; in View mode, a rendered preview of the
+resolved deck, not raw text — see Preview). Edit works
+with Walkdown Code On or Off: with Code Off the textarea
 shows the folded projection, and edits reconcile
 line-by-line into the buffer (see Editing while folded).
 
@@ -1855,14 +1857,40 @@ line-by-line into the buffer (see Editing while folded).
 - **View / Edit:** a **View / Edit** button (first in the
   mode's top bar, current-state label) toggles the mode;
   View is the default. View is clean and read-only: the
-  source is shown line by line with Walkdown plumbing
-  folded away (see Folding). Edit shows the source in the
-  plain `<textarea>`, editable, with Walkdown Code On or
-  Off — flipping Code Off while in Edit stays in Edit,
-  showing the folded projection as the edit surface (see
-  Editing while folded). Switching to Edit moves focus
-  into the textarea; switching back to View moves focus
-  into the view.
+  rendered preview (see Preview), not the raw source.
+  Edit shows the source in the plain `<textarea>`,
+  editable, with Walkdown Code On or Off — flipping Code
+  Off while in Edit stays in Edit, showing the folded
+  projection as the edit surface (see Editing while
+  folded). Switching to Edit moves focus into the
+  textarea; switching back to View moves focus into the
+  view.
+- **Preview:** View renders the resolved deck as one
+  continuous document — the core's static render (§7.5,
+  `renderStatic`), the same linear document the noscript
+  fallback embeds, so the preview can never drift from
+  the presentation: the deck title as the only `<h1>`,
+  each screen title as an `<h2>`, each panel's blocks in
+  flow, all panels visible. The section/screen/panel
+  wrappers flatten away (`display: contents`) — no cards,
+  no screen breaks, no reveal sequencing, no pill, no
+  step navigation; `---` separators do not render as
+  breaks. Headings, lists, code, tables, hard breaks,
+  images, and video render with the Walkdown rules and
+  the mode's neutral palette; `{{…}}` placeholders render
+  resolved, as in the deck. Reveal markers, `class:`
+  comments, frontmatter, and the trailing CSS fence do
+  not render at all — plumbing stays hidden naturally,
+  which is why the Walkdown Code toggle has nothing to do
+  in View and is hidden there. Links are live, as in the
+  deck. The preview follows the applied deck: entering
+  View flushes any pending edit first, and a resolved-deck
+  apply while in View re-renders it, so an edit in Edit
+  mode shows in the preview when switching back. A deck
+  with no screens (an edit down to empty) keeps the last
+  good preview instead of blanking — malformed Markdown
+  parses tolerantly (§3.3), so it renders as literal text
+  rather than failing.
 - **Walkdown Code — folding, not filtering:** a
   **Walkdown Code Off/On** button (current-state label;
   Off = code hidden), second in the bar, default Off.
@@ -1884,8 +1912,8 @@ line-by-line into the buffer (see Editing while folded).
   shifts line numbers — all silently. The underlying
   Markdown never changes except by the user's own edits;
   toggling Code Off/On is a byte-identical round-trip.
-  Clicking a fold placeholder reveals the code (Code On)
-  in the read-only view.
+  In View the button is hidden: the preview never shows
+  plumbing, so there is nothing to toggle (see Preview).
 - **Editing while folded:** the mode owns one buffer —
   the whole source — and the textarea is a surface onto
   it. With Code Off, the textarea holds the folded
@@ -1920,9 +1948,9 @@ line-by-line into the buffer (see Editing while folded).
   untouched. The edited source — folds included — is
   what the element's `markdown` property reads and what
   `markdown-change` carries.
-- **State model:** View is always read-only (the Code
-  toggle may reveal plumbing in the read-only view).
-  Edit is editable with Code On or Off. Flipping Code
+- **State model:** View is always read-only and shows the
+  rendered preview; the Walkdown Code button is hidden in
+  View. Edit is editable with Code On or Off. Flipping Code
   Off while in Edit stays in Edit. The only refused
   edit is a merge across a folded range (see Editing
   while folded); it is refused with the text restored,
@@ -2000,7 +2028,7 @@ line-by-line into the buffer (see Editing while folded).
 - **Accessibility:** the mode is a labelled region
   (`role="region"`, "Markdown mode"), the editor carries
   its own label ("Deck Markdown"), the view carries its
-  own label ("Deck Markdown, read-only"), focus lands in
+  own label ("Deck preview, read-only"), focus lands in
   the view on entry and returns to the screen region on
   exit, and the Walkdown button's visible label includes
   its shortcut ("Walkdown (M)", muted suffix,
