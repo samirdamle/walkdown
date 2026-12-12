@@ -147,6 +147,28 @@ test.describe('Markdown mode (mobile, touch, issue #329)', () => {
       await expect(markdown(page)).toBeHidden();
     }
   });
+
+  test('folded Edit has one leading blank line, not four, at 390px (issue #348)', async ({ page }) => {
+    await gotoDeck(page);
+    await pill(page).tap();
+    await expect(menu(page)).toBeVisible();
+    await menuItems(page).filter({ hasText: 'View markdown (M)' }).tap();
+    await expect(markdown(page)).toBeVisible();
+    await expect(markdownView(page)).toBeVisible();
+    // Switch to Edit: the textarea holds the folded
+    // projection with Code Off. Same rule as desktop:
+    // the blank lines between two folds are not rows,
+    // so only the one blank line next to content
+    // survives at the head of the textarea.
+    await markdownModeBtn(page).tap();
+    await expect(markdownModeBtn(page)).toHaveText('Edit');
+    await expect(markdownEditor(page)).toBeVisible();
+    const folded = await markdownEditor(page).inputValue();
+    const lines = folded.split('\n');
+    expect(lines[0]).toBe('');
+    expect(lines[1]).toBe('# Walkdown');
+    expect(folded).not.toContain('title: Walkdown');
+  });
 });
 
 test.describe('tables (mobile, touch, 390px, issue #338)', () => {
