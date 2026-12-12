@@ -1313,6 +1313,20 @@ describe('Markdown mode (§6.13, issues #329, #344)', () => {
     // plus the four bar buttons.
     expect(DEFAULT_CSS).toContain('outline: 2px solid var(--_wd-md-accent);');
   });
+
+  it('the bar is compact below 480px: short Code label, no overflow, 40px tap targets (issue #347)', () => {
+    const barStart = DEFAULT_CSS.indexOf('.wd-markdown-bar {');
+    const bar = DEFAULT_CSS.slice(barStart, DEFAULT_CSS.indexOf('}', barStart));
+    expect(bar).toContain('flex-wrap: wrap;');
+    const mqStart = DEFAULT_CSS.indexOf('@media (max-width: 480px)');
+    expect(mqStart).toBeGreaterThanOrEqual(0);
+    const mq = DEFAULT_CSS.slice(mqStart, mqStart + 600);
+    expect(mq).toContain('.wd-markdown-bar { gap: 6px; }');
+    expect(mq).toContain('font-size: 0.8125rem;');
+    expect(mq).toContain('min-height: 2.5rem;');
+    expect(mq).toContain('padding: 10px 8px;');
+    expect(mq).toContain('border-radius: 20px;');
+  });
 });
 
 describe('table styles (issue #338)', () => {

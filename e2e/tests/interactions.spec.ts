@@ -191,6 +191,31 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
     await expect(title(page)).toHaveText('Walkdown');
   });
 
+  test('the bar fits one row at desktop and the Code button keeps its full label and accessible name (issue #347)', async ({
+    page,
+  }) => {
+    await gotoDeck(page);
+    await focusDeck(page);
+    await page.keyboard.press('m');
+    await expect(markdown(page)).toBeVisible();
+    // The Code button is hidden in View, so check the bar
+    // in Edit, where all four buttons show.
+    await markdownModeBtn(page).click();
+    await expect(markdownModeBtn(page)).toHaveText('Edit');
+    // At desktop width the long label shows, and the
+    // accessible name is the same full label.
+    await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code Off');
+    await expect(markdownCodeBtn(page)).toHaveAttribute('aria-label', 'Walkdown Code Off');
+    const bar = await page.evaluate(() => {
+      const el = document.querySelector('walkdown-deck');
+      const bar = el?.shadowRoot?.querySelector('.wd-markdown-bar') as HTMLElement;
+      return { scrollWidth: bar.scrollWidth, clientWidth: bar.clientWidth };
+    });
+    expect(bar.scrollWidth).toBe(bar.clientWidth);
+    await markdownExit(page).click();
+    await expect(markdown(page)).toBeHidden();
+  });
+
   test('Walkdown Code is hidden in View and toggles the folds in Edit; the source round-trips byte-identical', async ({
     page,
   }) => {
