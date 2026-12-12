@@ -87,7 +87,7 @@ test.describe('pill menu (desktop, mouse)', () => {
     await expect(menu(page)).toBeHidden();
     await expect(title(page)).toHaveText('Next and Previous');
     // "Walking" starts at screen 8, whose first step is step 27
-    // of 86 (the earlier screens hold 26 steps between them; the pill shows the screen count, so this reads 8 / 27).
+    // of 87 (the earlier screens hold 26 steps between them; the pill shows the screen count, so this reads 8 / 27).
     await expect(pill(page)).toHaveText('8 / 27');
   });
 
@@ -1235,7 +1235,7 @@ test.describe('table panel width (desktop, issue #355)', () => {
       const panels = q('.wd-panels').getBoundingClientRect();
       const panel = q('.wd-panel').getBoundingClientRect();
       const wrap = q('.wd-table');
-      const ths = [...root.querySelectorAll('.wd-table thead th')];
+      const ths = [...wrap.querySelectorAll('thead th')];
       const last = ths[ths.length - 1].getBoundingClientRect();
       return {
         panelsW: panels.width,
@@ -1265,6 +1265,37 @@ test.describe('table panel width (desktop, issue #355)', () => {
       expect(g.lastColRight).toBeLessThanOrEqual(g.panelRight + 1);
     });
   }
+
+  test('the wide table sample fits the full width at 1440px, no scroll (issue #358)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('./#/10/2');
+    await expect(pill(page)).toHaveText('10 / 27');
+    const g = await page.evaluate(() => {
+      const root = document.querySelector('walkdown-deck')!.shadowRoot!;
+      const panelsW = (root.querySelector('.wd-panels') as HTMLElement).getBoundingClientRect().width;
+      const panels = [...root.querySelectorAll('.wd-panel')] as HTMLElement[];
+      const wraps = [...root.querySelectorAll('.wd-table')] as HTMLElement[];
+      const wide = wraps[1];
+      const ths = [...wide.querySelectorAll('thead th')];
+      return {
+        panelsW,
+        panelWidths: panels.map((p) => p.getBoundingClientRect().width),
+        wrapClient: wide.clientWidth,
+        wrapScroll: wide.scrollWidth,
+        cols: ths.length,
+        lastColText: ths[ths.length - 1].textContent,
+        lastColRight: ths[ths.length - 1].getBoundingClientRect().right,
+        panelRight: panels[1].getBoundingClientRect().right,
+      };
+    });
+    // One column: both panels span the content width, and the
+    // seven-column table fits it with every column visible.
+    for (const w of g.panelWidths) expect(Math.abs(w - g.panelsW)).toBeLessThan(2);
+    expect(g.cols).toBe(7);
+    expect(g.wrapScroll).toBe(g.wrapClient);
+    expect(g.lastColText).toBe('Remember');
+    expect(g.lastColRight).toBeLessThanOrEqual(g.panelRight + 1);
+  });
 
   test('a table inside a bullet panel takes its column width and fits', async ({ page }) => {
     await gotoDeck(page);

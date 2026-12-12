@@ -113,10 +113,10 @@ afterEach(() => {
 });
 
 describe('<walkdown-deck> with the sample deck', () => {
-  it('renders 27 screens / 86 steps, starting at the hero', () => {
+  it('renders 27 screens / 87 steps, starting at the hero', () => {
     const el = createDeck(SAMPLE_DECK);
     expect(el.screens).toHaveLength(27);
-    expect(el.stepsTotal).toBe(86);
+    expect(el.stepsTotal).toBe(87);
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('Walkdown');
     expect(screenEl(el).classList.contains('wd-screen--hero')).toBe(true);
@@ -2499,7 +2499,7 @@ describe('screen-count indicator name (§6.6, issue #82)', () => {
     const el = createDeck(SAMPLE_DECK);
     // Screen 1 of 27 on the cover.
     expect(progressText(el)).toBe('1 / 27');
-    // Themes is screen 24: its first step is step 75 of 86, but
+    // Themes is screen 24: its first step is step 76 of 87, but
     // the pill reads the screen number, and so does its description.
     const themes = el.screens.findIndex((s) => s.title === 'Three palettes, settled');
     expect(themes).toBe(23);
@@ -6593,13 +6593,13 @@ describe('tables (issue #338)', () => {
     table.dispatchEvent(new window.MouseEvent(type, { bubbles: true, clientX: x, clientY: y }));
   }
 
-  it('the demo shortcuts screen is one table panel, captioned with its title', () => {
+  it('the demo shortcuts screen opens with a table panel, captioned with its title', () => {
     const el = createDeck(SAMPLE_DECK);
     const idx = el.screens.findIndex((s) => s.title === 'Shortcuts at a glance');
     expect(idx).toBe(9);
     el.jumpTo(idx);
     expect(progressText(el)).toBe('10 / 27');
-    expect(el.screens[idx]?.panels).toHaveLength(1);
+    expect(el.screens[idx]?.panels).toHaveLength(2);
     expect(el.screens[idx]?.panels[0]?.kind).toBe('table');
     const card = panels(el)[0];
     expect(card?.classList.contains('wd-panel--table')).toBe(true);
