@@ -385,3 +385,50 @@ test.describe('direct image (issue #361)', () => {
     expect(m.imgRatio).toBeCloseTo(2, 1);
   });
 });
+
+test.describe('image zoom (issue #360)', () => {
+  const IMG =
+    'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22800%22%20height=%22400%22%3E%3Crect%20width=%22800%22%20height=%22400%22%20fill=%22%23336699%22/%3E%3C/svg%3E';
+
+  test('double-tap opens, pinch zooms, double-tap returns to fit at 390px', async ({ page }) => {
+    await gotoDeck(page);
+    await page.evaluate((md) => {
+      (document.querySelector('walkdown-deck') as { markdown: string }).markdown = md;
+    }, `# T\n\n![Alt](${IMG})\n\n---\n\n# Two\n\n- Next\n`);
+    await expect(pill(page)).toHaveText('1 / 2');
+    const img = deck(page).locator('.wd-panel img');
+    await img.tap();
+    await img.tap();
+    const zoom = deck(page).locator('.wd-zoom');
+    await expect(zoom).toBeVisible();
+    await expect(pill(page)).toHaveText('1 / 2');
+    const scaleOf = () =>
+      deck(page).locator('.wd-zoom-img').evaluate((el) => {
+        const m = /scale\(([\d.]+)\)/.exec((el as HTMLElement).style.transform);
+        return m ? Number(m[1]) : 0;
+      });
+    expect(await scaleOf()).toBeCloseTo(1, 2);
+    // Pinch: two synthetic pointers moving apart around the centre.
+    await zoom.evaluate((el) => {
+      const fire = (type: string, id: number, x: number, y: number) =>
+        el.dispatchEvent(
+          new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, composed: true, pointerType: 'touch' }),
+        );
+      fire('pointerdown', 1, 145, 330);
+      fire('pointerdown', 2, 245, 330);
+      fire('pointermove', 1, 95, 330);
+      fire('pointermove', 2, 295, 330);
+      fire('pointerup', 1, 95, 330);
+      fire('pointerup', 2, 295, 330);
+    });
+    await expect.poll(scaleOf).toBeGreaterThan(1.5);
+    await expect(pill(page)).toHaveText('1 / 2');
+    // Double-tap on the zoomed image returns to fit.
+    const zoomImg = deck(page).locator('.wd-zoom-img');
+    await zoomImg.tap({ position: { x: 195, y: 200 } });
+    await zoomImg.tap({ position: { x: 195, y: 200 } });
+    await expect.poll(scaleOf).toBeCloseTo(1, 1);
+    await deck(page).locator('[data-zoom-action="close"]').tap();
+    await expect(zoom).toBeHidden();
+  });
+});

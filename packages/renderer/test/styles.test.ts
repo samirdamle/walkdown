@@ -759,11 +759,12 @@ describe('focus ring on panel links and the screen region (issue #270)', () => {
       'outline: 2px solid var(--_wd-color-accent);',
     ).length - 1;
     // Controls, menu items, overview tiles, help, end note,
-    // panel links, screen region: one ring rule each. The
-    // Markdown mode's rings (issue #344) are not counted here:
-    // they use the mode's own neutral accent alias, so the
-    // count is seven, not nine.
-    expect(accentRings).toBe(7);
+    // panel links, screen region, zoomable panel images
+    // (issue #360): one ring rule each. The Markdown mode's
+    // rings (issue #344) are not counted here: they use the
+    // mode's own neutral accent alias, so the count is
+    // eight, not ten.
+    expect(accentRings).toBe(8);
   });
 });
 
@@ -787,10 +788,12 @@ describe('double-tap zoom on the chrome buttons (issue #144)', () => {
       const block = DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
       expect(block).toContain('touch-action: manipulation;');
     }
-    // Exactly five declarations — one per button rule, the
-    // Markdown exit button (§6.13) included — and the
-    // screen's pan-y is still the only other touch-action.
-    expect(DEFAULT_CSS.split('touch-action: manipulation;').length - 1).toBe(5);
+    // Exactly seven declarations — one per button rule, the
+    // Markdown exit button (§6.13) included, plus panel
+    // images and the zoom controls (issue #360) — and the
+    // screen's pan-y is still the only other touch-action
+    // besides the lightbox's none.
+    expect(DEFAULT_CSS.split('touch-action: manipulation;').length - 1).toBe(7);
     expect(DEFAULT_CSS.split('touch-action: pan-y;').length - 1).toBe(1);
   });
 });
@@ -1208,7 +1211,7 @@ describe('jump by number (§6.11, issue #172)', () => {
     // on .wd-jump would otherwise outrank the UA [hidden] rule.
     expect(DEFAULT_CSS).toContain('.wd-jump[hidden] { display: none; }');
     // An empty deck hides it with the rest of the chrome.
-    expect(DEFAULT_CSS).toContain('.wd-deck--empty .wd-jump {');
+    expect(DEFAULT_CSS).toContain('.wd-deck--empty .wd-jump,');
   });
 });
 
@@ -1437,5 +1440,46 @@ describe('direct image styles (issue #361)', () => {
     expect(box).toContain('max-width: none;');
     expect(box).toContain('width: 100%;');
     expect(box).toContain('min-height: 0;');
+  });
+});
+
+describe('image zoom styles (issue #360)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the lightbox covers the deck above markdown mode and owns touch', () => {
+    const box = ruleBlock('.wd-zoom {');
+    expect(box).toContain('position: absolute;');
+    expect(box).toContain('inset: 0;');
+    expect(box).toContain('z-index: 9;');
+    expect(box).toContain('touch-action: none;');
+    expect(box).toContain('overflow: hidden;');
+  });
+
+  it('cursors: zoom-in on panel images, grab/grabbing in the lightbox', () => {
+    expect(ruleBlock('.wd-panel img {')).toContain('cursor: zoom-in;');
+    expect(ruleBlock('.wd-panel img {')).toContain('touch-action: manipulation;');
+    expect(ruleBlock('.wd-zoom--zoomed {')).toContain('cursor: grab;');
+    expect(ruleBlock('.wd-zoom--grabbing {')).toContain('cursor: grabbing;');
+  });
+
+  it('controls are 44px targets in the top right', () => {
+    const btn = ruleBlock('.wd-zoom-btn {');
+    expect(btn).toContain('width: 44px;');
+    expect(btn).toContain('height: 44px;');
+    const cluster = ruleBlock('.wd-zoom-controls {');
+    expect(cluster).toContain('position: absolute;');
+    expect(cluster).toContain('right: var(--wd-space-screen-x);');
+  });
+
+  it('the zoom transform animates only under no-preference', () => {
+    expect(DEFAULT_CSS).toContain(
+      '@media (prefers-reduced-motion: no-preference) {\n  .wd-zoom-img--animate { transition: transform 250ms ease-out; }',
+    );
+    expect(ruleBlock('.wd-zoom-img {')).toContain('transform-origin: 0 0;');
+    expect(ruleBlock('.wd-zoom-img {')).toContain('touch-action: none;');
   });
 });

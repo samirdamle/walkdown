@@ -4007,14 +4007,14 @@ describe('blank screen (§6.9, issue #170)', () => {
     // After the controls and the menu — so it paints over
     // them (z-index 5 over 4 over 3), and the screen-enter
     // animation (on the screen element) never moves it. The
-    // Markdown mode surface (§6.13, issue #329) is the deck's
-    // last child now, above the shortcut help at z-index 8
-    // (the help, z-index 7, sits above the overview, z-index
-    // 6, above the blank, z-index 5).
+    // image zoom lightbox (issue #360) is the deck's last
+    // child now, above Markdown mode at z-index 9 (Markdown
+    // mode, z-index 8, sits above the help, z-index 7, above
+    // the overview, z-index 6, above the blank, z-index 5).
     const children = [...deckEl(el).children];
     expect(children.indexOf(blankEl(el))).toBeGreaterThan(children.indexOf(navMenu(el)));
     expect(children.indexOf(overviewEl(el))).toBeGreaterThan(children.indexOf(blankEl(el)));
-    expect(deckEl(el).lastElementChild?.classList.contains('wd-markdown')).toBe(true);
+    expect(deckEl(el).lastElementChild?.classList.contains('wd-zoom')).toBe(true);
     expect(blankEl(el).getAttribute('aria-hidden')).toBe('true');
   });
 });
@@ -4550,11 +4550,11 @@ describe('shortcut help (§6.12, issue #173)', () => {
     expect(helpRow(el, 10)).toEqual({ key: 'B', action: 'Blank the screen to black' });
     expect(helpRow(el, 11)).toEqual({ key: 'W', action: 'Blank the screen to white' });
     expect(helpRow(el, 12)).toEqual({ key: 'P', action: 'Pause / resume auto-advance' });
-    expect(helpRow(el, 13)).toEqual({ key: '+ / =', action: 'Zoom in' });
-    expect(helpRow(el, 14)).toEqual({ key: '- / _', action: 'Zoom out' });
+    expect(helpRow(el, 13)).toEqual({ key: '+ / =', action: 'Zoom in (text, or the image in image zoom)' });
+    expect(helpRow(el, 14)).toEqual({ key: '- / _', action: 'Zoom out (text, or the image in image zoom)' });
     expect(helpRow(el, 15)).toEqual({
       key: 'Esc',
-      action: 'Close the menu, overview or help; exit Markdown mode; un-blank the screen; cancel a pending number',
+      action: 'Close the menu, overview, help or image zoom; exit Markdown mode; un-blank the screen; cancel a pending number',
     });
     // Opening the help does not change the deck state.
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
@@ -6720,5 +6720,114 @@ describe('hard-break blank line fit (§7.2, issue #341)', () => {
     // The break survives to the rendered panel as `<br><br>`.
     expect(panels(broken)[0]?.innerHTML).toContain('<br><br>');
     expect(panels(plain)[0]?.innerHTML).not.toContain('<br>');
+  });
+});
+
+describe('image zoom lightbox (issue #360)', () => {
+  const IMG_DECK = '# T\n\n![Alt](pic.png "Cap")\n\n---\n\n# Two\n\n- ![B](b.png)\n';
+  function zoomEl(el: WalkdownDeckElement): HTMLElement {
+    return el.shadowRoot?.querySelector('.wd-zoom') as HTMLElement;
+  }
+  function zoomImg(el: WalkdownDeckElement): HTMLImageElement {
+    return el.shadowRoot?.querySelector('.wd-zoom-img') as HTMLImageElement;
+  }
+  function zoomBtn(el: WalkdownDeckElement, action: string): HTMLButtonElement {
+    return el.shadowRoot?.querySelector(`[data-zoom-action="${action}"]`) as HTMLButtonElement;
+  }
+  function panelImg(el: WalkdownDeckElement): HTMLImageElement {
+    return el.shadowRoot?.querySelector('.wd-panel img') as HTMLImageElement;
+  }
+
+  it('panel images are focusable and double-click opens the lightbox at fit', () => {
+    const el = createDeck(IMG_DECK);
+    const img = panelImg(el);
+    expect(img.tabIndex).toBe(0);
+    expect(img.classList.contains('wd-zoomable')).toBe(true);
+    expect(zoomEl(el).hidden).toBe(true);
+    img.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
+    expect(zoomEl(el).hidden).toBe(false);
+    expect(zoomEl(el).getAttribute('role')).toBe('dialog');
+    expect(zoomEl(el).getAttribute('aria-label')).toContain('Alt');
+    expect(zoomImg(el).alt).toBe('Alt');
+    expect(zoomImg(el).style.transform).toContain('scale(1)');
+    // At fit, out/reset disable; in stays live.
+    expect(zoomBtn(el, 'out').disabled).toBe(true);
+    expect(zoomBtn(el, 'reset').disabled).toBe(true);
+    expect(zoomBtn(el, 'in').disabled).toBe(false);
+    expect(zoomBtn(el, 'close').getAttribute('aria-label')).toBe('Close image zoom');
+  });
+
+  it('Zoom in/out/reset buttons step by 1.5x around the centre', () => {
+    const el = createDeck(IMG_DECK);
+    panelImg(el).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
+    zoomBtn(el, 'in').click();
+    expect(zoomImg(el).style.transform).toContain('scale(1.5)');
+    expect(zoomBtn(el, 'out').disabled).toBe(false);
+    zoomBtn(el, 'in').click();
+    expect(zoomImg(el).style.transform).toContain('scale(2.25)');
+    zoomBtn(el, 'out').click();
+    expect(zoomImg(el).style.transform).toContain('scale(1.5)');
+    zoomBtn(el, 'reset').click();
+    expect(zoomImg(el).style.transform).toContain('scale(1)');
+    expect(zoomEl(el).hidden).toBe(false);
+  });
+
+  it('Escape closes and focus returns to the image; reopening resets zoom', () => {
+    const el = createDeck(IMG_DECK);
+    const img = panelImg(el);
+    img.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
+    zoomBtn(el, 'in').click();
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+    expect(zoomEl(el).hidden).toBe(true);
+    expect(el.shadowRoot?.activeElement).toBe(img);
+    img.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
+    expect(zoomImg(el).style.transform).toContain('scale(1)');
+  });
+
+  it('keys while open never walk the deck; arrows close at fit, pan when zoomed', () => {
+    const el = createDeck(IMG_DECK);
+    // jsdom has no layout: give the lightbox a real box and the
+    // image a natural size so pan geometry has room to move.
+    zoomEl(el).getBoundingClientRect = () =>
+      ({ width: 800, height: 600, left: 0, top: 0, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    Object.defineProperty(panelImg(el), 'naturalWidth', { value: 800 });
+    Object.defineProperty(panelImg(el), 'naturalHeight', { value: 400 });
+    panelImg(el).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }));
+    // Arrow at fit closed the lightbox instead of navigating.
+    expect(zoomEl(el).hidden).toBe(true);
+    expect(el.state.screenIndex).toBe(0);
+    panelImg(el).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true, composed: true }));
+    expect(zoomImg(el).style.transform).toContain('scale(1.5)');
+    const before = zoomImg(el).style.transform;
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }));
+    expect(zoomEl(el).hidden).toBe(false);
+    expect(el.state.screenIndex).toBe(0);
+    expect(zoomImg(el).style.transform).not.toBe(before);
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'o', bubbles: true, composed: true }));
+    expect(el.shadowRoot?.querySelector('.wd-overview')?.hasAttribute('hidden')).toBe(true);
+  });
+
+  it('Enter on a focused image opens; Space too', () => {
+    const el = createDeck(IMG_DECK);
+    const img = panelImg(el);
+    img.focus();
+    img.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true }));
+    expect(zoomEl(el).hidden).toBe(false);
+    zoomBtn(el, 'close').click();
+    expect(zoomEl(el).hidden).toBe(true);
+    img.focus();
+    img.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, composed: true }));
+    expect(zoomEl(el).hidden).toBe(false);
+    expect(el.state.screenIndex).toBe(0);
+  });
+
+  it('a linked image keeps its link and does not zoom', () => {
+    const el = createDeck('# T\n\n- [![Alt](pic.png)](https://example.com)\n');
+    const img = panelImg(el);
+    expect(img.tabIndex).toBe(-1);
+    img.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));
+    expect(zoomEl(el).hidden).toBe(true);
   });
 });
