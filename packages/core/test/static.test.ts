@@ -15,10 +15,10 @@ function count(html: string, needle: string): number {
 }
 
 describe('renderStatic', () => {
-  it('renders the demo deck as 27 sections and 86 panels, all visible', () => {
+  it('renders the demo deck as 27 sections and 87 panels, all visible', () => {
     const html = renderStatic(parseDeck(SAMPLE_DECK));
     expect(count(html, 'class="wd-static-screen"')).toBe(27);
-    expect(count(html, '<article class="wd-static-panel')).toBe(86);
+    expect(count(html, '<article class="wd-static-panel')).toBe(87);
     // No stepping without JS: nothing is hidden, nothing is
     // aria-hidden — every panel renders, on every screen.
     expect(html).not.toContain('hidden');
