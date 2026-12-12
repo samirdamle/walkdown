@@ -86,35 +86,34 @@ describe('DeckFacts (facts.ts)', () => {
 
   it('derives the flat screens and the total step count once', () => {
     expect(facts.screens).toHaveLength(27);
-    expect(facts.totalSteps).toBe(86);
+    expect(facts.totalSteps).toBe(87);
   });
 
   it('counts the steps before each screen', () => {
     expect(facts.stepsBefore(0)).toBe(0);
     expect(facts.stepsBefore(1)).toBe(1);
     expect(facts.stepsBefore(3)).toBe(7);
-    expect(facts.stepsBefore(13)).toBe(45);
+    expect(facts.stepsBefore(13)).toBe(46);
     // The Examples section sits near the end: screen 20
-    // ('Back to default') has 66 steps before it, screen 21 —
-    // the built-in-themes screen (issue #164) — 68, and screen
-    // 22 ('One panel, standing out') 71. The Themes section
-    // (issue #215) is appended after it: screen 23 has 74 steps
-    // before it, and the last screen (26, 'Terracotta') 83.
-    // (Each is 1 more than before #338, except screen 13: the
-    // table screen sits at index 9, so the screens after it
-    // keep their old counts shifted by one index.)
-    expect(facts.stepsBefore(20)).toBe(66);
-    expect(facts.stepsBefore(21)).toBe(68);
-    expect(facts.stepsBefore(22)).toBe(71);
-    expect(facts.stepsBefore(23)).toBe(74);
-    expect(facts.stepsBefore(26)).toBe(83);
+    // ('Back to default') has 67 steps before it, screen 21 —
+    // the built-in-themes screen (issue #164) — 69, and screen
+    // 22 ('One panel, standing out') 72. The Themes section
+    // (issue #215) is appended after it: screen 23 has 75 steps
+    // before it, and the last screen (26, 'Terracotta') 84.
+    // (Each is 1 more than before the wide table sample of
+    // issue #358 added a second step to screen 10, index 9.)
+    expect(facts.stepsBefore(20)).toBe(67);
+    expect(facts.stepsBefore(21)).toBe(69);
+    expect(facts.stepsBefore(22)).toBe(72);
+    expect(facts.stepsBefore(23)).toBe(75);
+    expect(facts.stepsBefore(26)).toBe(84);
   });
 
   it('reports progress in steps', () => {
-    expect(facts.progress({ screenIndex: 0, stepIndex: 0, zoom: 0 })).toEqual({ current: 1, total: 86 });
-    expect(facts.progress({ screenIndex: 15, stepIndex: 2, zoom: 0 })).toEqual({ current: 55, total: 86 });
-    expect(facts.progress({ screenIndex: 20, stepIndex: 1, zoom: 0 })).toEqual({ current: 68, total: 86 });
-    expect(facts.progress({ screenIndex: 21, stepIndex: 2, zoom: 0 })).toEqual({ current: 71, total: 86 });
+    expect(facts.progress({ screenIndex: 0, stepIndex: 0, zoom: 0 })).toEqual({ current: 1, total: 87 });
+    expect(facts.progress({ screenIndex: 15, stepIndex: 2, zoom: 0 })).toEqual({ current: 56, total: 87 });
+    expect(facts.progress({ screenIndex: 20, stepIndex: 1, zoom: 0 })).toEqual({ current: 69, total: 87 });
+    expect(facts.progress({ screenIndex: 21, stepIndex: 2, zoom: 0 })).toEqual({ current: 72, total: 87 });
   });
 
   it('knows the first and last steps', () => {
@@ -397,14 +396,14 @@ describe('animatePanelIn (effects.ts)', () => {
 });
 
 describe('end-to-end walk-through through the split modules', () => {
-  it('walks all 86 steps, zooms, jumps from the menu, and restores a deep link', () => {
+  it('walks all 87 steps, zooms, jumps from the menu, and restores a deep link', () => {
     const el = createDeck(SAMPLE_DECK);
     expect(el.screens).toHaveLength(27);
-    expect(el.stepsTotal).toBe(86);
+    expect(el.stepsTotal).toBe(87);
     expect(progressText(el)).toBe('1 / 27');
 
     // Walk the whole deck via Next; every step lands on its screen's count.
-    for (let step = 2; step <= 86; step++) {
+    for (let step = 2; step <= 87; step++) {
       el.next();
       expect(progressText(el)).toBe(`${el.state.screenIndex + 1} / 27`);
     }

@@ -19,10 +19,27 @@ describe('examples/walkdown-itself.md', () => {
     expect(deck.sections.map((s) => s.screens.length)).toEqual([3, 4, 3, 6, 7, 4]);
   });
 
-  it('parses to 86 panels and 86 steps', () => {
+  it('parses to 87 panels and 87 steps', () => {
     const panelCount = screens.reduce((sum, s) => sum + s.panels.length, 0);
-    expect(panelCount).toBe(86);
-    expect(totalSteps(deck)).toBe(86);
+    expect(panelCount).toBe(87);
+    expect(totalSteps(deck)).toBe(87);
+  });
+
+  it('the shortcuts screen carries a second, wide table sample (issue #358)', () => {
+    const screen = screens[9];
+    expect(screen?.title).toBe('Shortcuts at a glance');
+    // One column, so both table panels span the content width
+    // on desktop; the wide one scrolls sideways on a phone.
+    expect(screen?.maxColumns).toBe(1);
+    expect(screen?.panels).toHaveLength(2);
+    const [first, wide] = screen?.panels ?? [];
+    // The original three-column table is unchanged.
+    expect(first?.blocks[0]?.html).toContain('<th scope="col">When</th>');
+    expect(wide?.text).toContain('drag this wider table sideways');
+    const wideHtml = wide?.blocks.map((b) => b.html).join('') ?? '';
+    expect(wideHtml.match(/<th scope="col">/g)).toHaveLength(7);
+    expect(wideHtml).toContain('<th scope="col">Presentation</th>');
+    expect(wideHtml).toContain('<th scope="col">Remember</th>');
   });
 
   it('every multi-sentence panel renders one sentence per line (issue #336)', () => {
@@ -75,7 +92,7 @@ describe('examples/walkdown-itself.md', () => {
   });
 
   it('has the right panel counts per screen', () => {
-    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 1, 3, 3, 4, 4, 3, 3, 3, 3, 2, 3, 2, 3, 3, 3, 3, 3, 3]);
+    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 2, 3, 3, 4, 4, 3, 3, 3, 3, 2, 3, 2, 3, 3, 3, 3, 3, 3]);
   });
 
   it('has the right screen titles', () => {
@@ -110,10 +127,10 @@ describe('examples/walkdown-itself.md', () => {
     ]);
   });
 
-  it('the shortcuts screen is one table panel with a caption (issue #338)', () => {
+  it('the shortcuts screen opens with one table panel with a caption (issue #338)', () => {
     const screen = screens[9];
     expect(screen?.title).toBe('Shortcuts at a glance');
-    expect(screen?.panels).toHaveLength(1);
+    expect(screen?.panels).toHaveLength(2);
     const panel = screen?.panels[0];
     expect(panel?.kind).toBe('table');
     expect(panel?.blocks).toHaveLength(1);

@@ -54,6 +54,30 @@ test.describe('pill menu (desktop, mouse)', () => {
     }
   });
 
+  test('menu order: View markdown (M) first, All screens (O) second, Last screen (End) last (issue #359)', async ({ page }) => {
+    await gotoDeck(page);
+    await pill(page).click();
+    await expect(menu(page)).toBeVisible();
+    const labels = await menuItems(page).allTextContents();
+    expect(labels[0]).toBe('View markdown (M)');
+    expect(labels[1]).toBe('All screens (O)');
+    expect(labels[2]).toBe('First screen (Home)');
+    expect(labels.at(-1)).toBe('Last screen (End)');
+    // Visual order follows DOM order: the first item sits
+    // above the second on screen.
+    const firstBox = await menuItems(page).nth(0).boundingBox();
+    const secondBox = await menuItems(page).nth(1).boundingBox();
+    expect(firstBox).not.toBeNull();
+    expect(secondBox).not.toBeNull();
+    expect(firstBox!.y).toBeLessThan(secondBox!.y);
+    // Clicking the first item enters Markdown mode.
+    await menuItems(page).nth(0).click();
+    await expect(menu(page)).toBeHidden();
+    await expect(markdown(page)).toBeVisible();
+    await markdownExit(page).click();
+    await expect(markdown(page)).toBeHidden();
+  });
+
   test('clicking a Section item navigates and closes the menu', async ({ page }) => {
     await gotoDeck(page);
     await pill(page).click();
@@ -87,7 +111,7 @@ test.describe('pill menu (desktop, mouse)', () => {
     await expect(menu(page)).toBeHidden();
     await expect(title(page)).toHaveText('Next and Previous');
     // "Walking" starts at screen 8, whose first step is step 27
-    // of 86 (the earlier screens hold 26 steps between them; the pill shows the screen count, so this reads 8 / 27).
+    // of 87 (the earlier screens hold 26 steps between them; the pill shows the screen count, so this reads 8 / 27).
     await expect(pill(page)).toHaveText('8 / 27');
   });
 
@@ -106,16 +130,19 @@ test.describe('pill menu (desktop, mouse)', () => {
 });
 
 test.describe('overview grid from the pill menu (desktop, keyboard, issue #328)', () => {
-  test('Home lands on All screens (O); Enter opens the grid; Escape closes it', async ({ page }) => {
+  test('Home lands on View markdown (M); ArrowDown to All screens (O); Enter opens the grid; Escape closes it (issue #359)', async ({ page }) => {
     await gotoDeck(page);
     await pill(page).click();
     await expect(menu(page)).toBeVisible();
     await page.keyboard.press('Home');
-    const focusedText = await page.evaluate(() => {
-      const el = document.querySelector('walkdown-deck');
-      return el?.shadowRoot?.activeElement?.textContent ?? '';
-    });
-    expect(focusedText).toBe('All screens (O)');
+    const focusedText = () =>
+      page.evaluate(() => {
+        const el = document.querySelector('walkdown-deck');
+        return el?.shadowRoot?.activeElement?.textContent ?? '';
+      });
+    expect(await focusedText()).toBe('View markdown (M)');
+    await page.keyboard.press('ArrowDown');
+    expect(await focusedText()).toBe('All screens (O)');
 
     await page.keyboard.press('Enter');
     await expect(menu(page)).toBeHidden();
@@ -481,6 +508,11 @@ test.describe('nav menu anchors (issue #287)', () => {
     await expect(menu(page)).toBeVisible();
 
     const item = menuItems(page).filter({ hasText: 'Themes' });
+    // Since issue #359 the item sits one row lower, past the
+    // menu's capped height: scroll it into the menu's visible
+    // box first, or the mouse point lands on the screen behind
+    // the menu and the tap closes it before pointerup.
+    await item.scrollIntoViewIfNeeded();
     const box = await item.boundingBox();
     expect(box).not.toBeNull();
     // iOS WebKit dispatches the compatibility mousedown — and
@@ -1235,7 +1267,7 @@ test.describe('table panel width (desktop, issue #355)', () => {
       const panels = q('.wd-panels').getBoundingClientRect();
       const panel = q('.wd-panel').getBoundingClientRect();
       const wrap = q('.wd-table');
-      const ths = [...root.querySelectorAll('.wd-table thead th')];
+      const ths = [...wrap.querySelectorAll('thead th')];
       const last = ths[ths.length - 1].getBoundingClientRect();
       return {
         panelsW: panels.width,
@@ -1265,6 +1297,37 @@ test.describe('table panel width (desktop, issue #355)', () => {
       expect(g.lastColRight).toBeLessThanOrEqual(g.panelRight + 1);
     });
   }
+
+  test('the wide table sample fits the full width at 1440px, no scroll (issue #358)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('./#/10/2');
+    await expect(pill(page)).toHaveText('10 / 27');
+    const g = await page.evaluate(() => {
+      const root = document.querySelector('walkdown-deck')!.shadowRoot!;
+      const panelsW = (root.querySelector('.wd-panels') as HTMLElement).getBoundingClientRect().width;
+      const panels = [...root.querySelectorAll('.wd-panel')] as HTMLElement[];
+      const wraps = [...root.querySelectorAll('.wd-table')] as HTMLElement[];
+      const wide = wraps[1];
+      const ths = [...wide.querySelectorAll('thead th')];
+      return {
+        panelsW,
+        panelWidths: panels.map((p) => p.getBoundingClientRect().width),
+        wrapClient: wide.clientWidth,
+        wrapScroll: wide.scrollWidth,
+        cols: ths.length,
+        lastColText: ths[ths.length - 1].textContent,
+        lastColRight: ths[ths.length - 1].getBoundingClientRect().right,
+        panelRight: panels[1].getBoundingClientRect().right,
+      };
+    });
+    // One column: both panels span the content width, and the
+    // seven-column table fits it with every column visible.
+    for (const w of g.panelWidths) expect(Math.abs(w - g.panelsW)).toBeLessThan(2);
+    expect(g.cols).toBe(7);
+    expect(g.wrapScroll).toBe(g.wrapClient);
+    expect(g.lastColText).toBe('Remember');
+    expect(g.lastColRight).toBeLessThanOrEqual(g.panelRight + 1);
+  });
 
   test('a table inside a bullet panel takes its column width and fits', async ({ page }) => {
     await gotoDeck(page);

@@ -128,6 +128,8 @@ Simple, magical presentation from Markdown
 
 ---
 
+<!-- reveal: step; columns: 1 -->
+
 # Shortcuts at a glance
 
 | Key | Action | When |
@@ -136,6 +138,13 @@ Simple, magical presentation from Markdown
 | Left arrow | Previous step | Always |
 | O | All screens | Not blanked |
 | M | Markdown mode | Not blanked |
+
+- On a phone, drag this wider table sideways.
+
+  | Shortcut | Presentation | Overview | Markdown | Navigation | Blanked | Remember |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | Right | Advance | Next tile | Preview | Forward | Still works | One job |
+  | O / M | Overview / Markdown | All screens | Source | Jump anywhere | Ignored | Menu too |
 
 ---
 

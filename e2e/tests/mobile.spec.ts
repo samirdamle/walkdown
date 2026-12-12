@@ -45,6 +45,26 @@ test.describe('pill menu (mobile, touch, 390px)', () => {
     await expect(title(page)).toHaveText('Walkdown');
   });
 
+  test('menu order at 390px: View markdown (M) first, All screens (O) second; tapping the first enters Markdown mode (issue #359)', async ({ page }) => {
+    await gotoDeck(page);
+    await pill(page).tap();
+    await expect(menu(page)).toBeVisible();
+    const labels = await menuItems(page).allTextContents();
+    expect(labels[0]).toBe('View markdown (M)');
+    expect(labels[1]).toBe('All screens (O)');
+    expect(labels.at(-1)).toBe('Last screen (End)');
+    const firstBox = await menuItems(page).nth(0).boundingBox();
+    const secondBox = await menuItems(page).nth(1).boundingBox();
+    expect(firstBox).not.toBeNull();
+    expect(secondBox).not.toBeNull();
+    expect(firstBox!.y).toBeLessThan(secondBox!.y);
+    await menuItems(page).nth(0).tap();
+    await expect(menu(page)).toBeHidden();
+    await expect(markdown(page)).toBeVisible();
+    await markdownExit(page).tap();
+    await expect(markdown(page)).toBeHidden();
+  });
+
   test('tapping All screens (O) opens the overview grid; tapping a tile navigates (issue #328)', async ({ page }) => {
     await gotoDeck(page);
     await pill(page).tap();
@@ -179,19 +199,21 @@ test.describe('tables (mobile, touch, 390px, issue #338)', () => {
     await page.goto('./#/10/1');
     await expect(pill(page)).toHaveText('10 / 27');
     await expect(title(page)).toHaveText('Shortcuts at a glance');
-    await expect(table(page)).toHaveCount(1);
-    await expect(tableEl(page).locator('caption')).toHaveText('Shortcuts at a glance');
-    await expect(tableEl(page).locator('thead th')).toHaveCount(3);
-    for (const th of await tableEl(page).locator('thead th').all()) {
+    // Two tables since issue #358: the original shortcuts
+    // table, then the wide sample revealed at step 2.
+    await expect(table(page)).toHaveCount(2);
+    await expect(tableEl(page).first().locator('caption')).toHaveText('Shortcuts at a glance');
+    await expect(tableEl(page).first().locator('thead th')).toHaveCount(3);
+    for (const th of await tableEl(page).first().locator('thead th').all()) {
       await expect(th).toHaveAttribute('scope', 'col');
     }
-    await expect(tableEl(page).locator('tbody tr')).toHaveCount(4);
+    await expect(tableEl(page).first().locator('tbody tr')).toHaveCount(4);
     // The demo table fits a 390px panel: no horizontal scroll
     // is needed, and the wrapper still declares the scroll
     // behaviour a wider table would use.
-    const overflow = await table(page).evaluate((el) => getComputedStyle(el).overflowX);
+    const overflow = await table(page).first().evaluate((el) => getComputedStyle(el).overflowX);
     expect(overflow).toBe('auto');
-    const widths = await table(page).evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }));
+    const widths = await table(page).first().evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }));
     expect(widths.scroll).toBe(widths.client);
     // Issue #355: the hero table panel spans the content width
     // exactly — before the fix the auto margins sized it to the
@@ -210,16 +232,50 @@ test.describe('tables (mobile, touch, 390px, issue #338)', () => {
   test('a tap on the table does not navigate; a tap beside it does', async ({ page }) => {
     await page.goto('./#/10/1');
     await expect(pill(page)).toHaveText('10 / 27');
-    const box = await table(page).boundingBox();
+    const box = await table(page).first().boundingBox();
     expect(box).not.toBeNull();
     await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await expect(pill(page)).toHaveText('10 / 27');
+    await expect(page).toHaveURL(/#\/10\/1$/);
     // Tap the screen above the table (the title area): that is
-    // a plain tap, and it advances to the next screen.
+    // a plain tap, and it advances one step — to the wide
+    // table sample (issue #358), still screen 10.
     const screenBox = await screen(page).boundingBox();
     expect(screenBox).not.toBeNull();
     await page.touchscreen.tap(screenBox!.x + screenBox!.width * 0.8, screenBox!.y + 30);
-    await expect(pill(page)).toHaveText('11 / 27');
+    await expect(page).toHaveURL(/#\/10\/2$/);
+    await expect(pill(page)).toHaveText('10 / 27');
+  });
+
+  test('the wide table sample is ~2x the panel and drag-scrolls sideways (issue #358)', async ({ page }) => {
+    await page.goto('./#/10/2');
+    await expect(pill(page)).toHaveText('10 / 27');
+    const wide = table(page).nth(1);
+    await expect(wide).toBeVisible();
+    await expect(tableEl(page).nth(1).locator('thead th')).toHaveCount(7);
+    // Roughly twice as wide as its panel at 390px: it genuinely
+    // cannot fit, so it scrolls — while the first table fits.
+    const widths = await wide.evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }));
+    expect(widths.scroll).toBeGreaterThan(widths.client * 1.8);
+    expect(widths.scroll).toBeLessThan(widths.client * 2.6);
+    const first = await table(page).first().evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }));
+    expect(first.scroll).toBe(first.client);
+    // A horizontal drag scrolls the table, not the deck.
+    await wide.scrollIntoViewIfNeeded();
+    const box = await wide.boundingBox();
+    expect(box).not.toBeNull();
+    const cx = box!.x + box!.width / 2;
+    const cy = box!.y + Math.min(60, box!.height / 2);
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx - 120, cy, { steps: 12 });
+    await page.mouse.up();
+    expect(await wide.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    await expect(page).toHaveURL(/#\/10\/2$/);
+    await expect(pill(page)).toHaveText('10 / 27');
+    // A tap on the wide table does not navigate either.
+    await page.touchscreen.tap(cx, cy);
+    await expect(page).toHaveURL(/#\/10\/2$/);
   });
 
   test('a wide table scrolls horizontally under a drag and does not advance', async ({ page }) => {

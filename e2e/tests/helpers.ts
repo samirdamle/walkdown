@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
 // selector pierces the deck's open shadow root — Playwright does
 // that for plain CSS selectors, so no shadow-piercing syntax is
 // needed. The demo deck is examples/walkdown-itself.md: 27
-// screens, 86 steps, pill "1 / 27" on load.
+// screens, 87 steps, pill "1 / 27" on load.
 
 export const deck = (page: Page) => page.locator('walkdown-deck');
 export const pill = (page: Page) => deck(page).locator('.wd-progress-text');
