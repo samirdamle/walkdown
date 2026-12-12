@@ -1293,19 +1293,25 @@ describe('Markdown mode (§6.13, issues #329, #344)', () => {
     const innerStart = DEFAULT_CSS.indexOf('.wd-markdown-inner {');
     const inner = DEFAULT_CSS.slice(innerStart, DEFAULT_CSS.indexOf('}', innerStart));
     expect(inner).toContain('max-width: 900px;');
-    // The view shares the editor's frame, scrolls itself,
-    // and keeps its lines on the body font — heading lines
-    // take the title font, fenced-code lines monospace.
+    // The view shares the editor's frame and scrolls itself.
+    // View is a rendered preview (§6.13, issue #349): the
+    // static render's wrappers flatten away (display:
+    // contents), headings take the title font, code the
+    // monospace stack, links the mode's neutral accent —
+    // and the old line-projection rules are gone.
     expect(DEFAULT_CSS).toContain('.wd-markdown-view { overflow-y: auto; }');
-    expect(DEFAULT_CSS).toContain('.wd-markdown-line--heading {');
+    expect(DEFAULT_CSS).toContain('.wd-markdown-view .wd-static-panel { display: contents; }');
+    expect(DEFAULT_CSS).toContain('.wd-markdown-view .wd-static-screen-title,');
     expect(DEFAULT_CSS).toContain('font-family: var(--_wd-font-family-title);');
-    expect(DEFAULT_CSS).toContain('.wd-markdown-line--code {');
+    expect(DEFAULT_CSS).toContain('.wd-markdown-view code {');
     expect(DEFAULT_CSS).toContain('font-family: var(--_wd-font-family-code);');
+    expect(DEFAULT_CSS).toContain('.wd-markdown-view a { color: var(--_wd-md-accent); }');
+    expect(DEFAULT_CSS).not.toContain('.wd-markdown-line');
+    expect(DEFAULT_CSS).not.toContain('.wd-markdown-fold');
     // The mode's focus rings use its own neutral accent, not
     // the deck accent — two grouped rules, view and editor
     // plus the four bar buttons.
     expect(DEFAULT_CSS).toContain('outline: 2px solid var(--_wd-md-accent);');
-    expect(DEFAULT_CSS).toContain('.wd-markdown-fold {');
   });
 });
 

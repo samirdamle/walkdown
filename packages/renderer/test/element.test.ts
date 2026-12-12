@@ -5791,12 +5791,18 @@ describe('Markdown mode (§6.13, issue #329)', () => {
       ...(el.shadowRoot?.querySelectorAll('.wd-markdown-bar > button') as NodeListOf<HTMLButtonElement>),
     ].map((b) => b.textContent ?? '');
   }
-  function folds(el: WalkdownDeckElement): HTMLElement[] {
-    return [...(markdownView(el).querySelectorAll('.wd-markdown-fold') as NodeListOf<HTMLElement>)];
+  // The rendered preview's deck title (the only h1) and
+  // screen titles (h2s), in document order. The deck title
+  // falls back to the first screen title when there is no
+  // frontmatter title (parser §2.3), so the two are read
+  // separately — the first screen title legitimately
+  // appears twice, once as h1 and once as its own h2.
+  function previewTitle(el: WalkdownDeckElement): string | null {
+    return markdownView(el).querySelector('.wd-static-deck-title')?.textContent ?? null;
   }
-  function viewLines(el: WalkdownDeckElement): string[] {
-    return [...(markdownView(el).querySelectorAll('.wd-markdown-line') as NodeListOf<HTMLElement>)].map(
-      (row) => row.textContent ?? '',
+  function previewHeadings(el: WalkdownDeckElement): string[] {
+    return [...(markdownView(el).querySelectorAll('.wd-static-screen-title') as NodeListOf<HTMLElement>)].map(
+      (heading) => heading.textContent ?? '',
     );
   }
   /** Enter Edit mode from the View default: the mode button is the only way in. */
@@ -5847,16 +5853,28 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     expect(surface(el).getAttribute('aria-label')).toBe('Markdown mode');
     expect(editor(el).getAttribute('aria-label')).toBe('Deck Markdown');
     expect(editor(el).value).toBe(SAMPLE_DECK);
-    // View is the default: focus lands in the read-only view,
-    // the editor is hidden, and the bar reads left to right
-    // View / Edit · Walkdown Code · Dark / Light · Walkdown (M).
+    // View is the default: focus lands in the rendered preview,
+    // the editor is hidden, and the Code button — which has
+    // nothing to do in View — is hidden until Edit.
     expect(el.markdownEditMode).toBe('view');
     expect(el.markdownCodeVisible).toBe(false);
     expect(markdownView(el).hidden).toBe(false);
     expect(editor(el).hidden).toBe(true);
     expect(shadowActive(el)).toBe(markdownView(el));
-    expect(markdownView(el).getAttribute('aria-label')).toBe('Deck Markdown, read-only');
+    expect(markdownView(el).getAttribute('aria-label')).toBe('Deck preview, read-only');
     expect(barLabels(el)).toEqual(['View', 'Walkdown Code Off', 'Light', 'Walkdown (M)']);
+    expect(codeBtn(el).hidden).toBe(true);
+    // The preview renders the deck, it does not quote it: the
+    // frontmatter title is a heading, the first screen title
+    // follows, and no plumbing leaks through.
+    expect(previewTitle(el)).toBe('Walkdown');
+    expect(previewHeadings(el)).toContain('What it is');
+    expect(markdownView(el).querySelector('.wd-markdown-line')).toBeNull();
+    expect(markdownView(el).querySelector('.wd-markdown-fold')).toBeNull();
+    expect(markdownView(el).textContent).not.toContain('title: Walkdown');
+    // (The deck documents its own reveal syntax in visible
+    // panels, so 'reveal: step' legitimately appears in the
+    // preview text — the marker comments themselves do not.)
     expect(el.state).toEqual(before);
     // The exit button is always visible in the mode, labelled with its shortcut.
     expect(exitBtn(el).textContent).toBe('Walkdown (M)');
@@ -6102,7 +6120,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('View / Edit and Walkdown Code follow the state model: Edit works with Code Off', () => {
-    const el = createDeck('# One\n\n- A\n\n<!-- reveal: step -->\n\n# Two\n');
+    const el = createDeck('# One\n\n- A\n\n<!-- reveal: step -->\n\n---\n\n# Two\n\n- B\n');
     key(el, 'm');
     // Defaults: View, Code Off, view focused.
     expect(el.markdownEditMode).toBe('view');
@@ -6132,17 +6150,15 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     expect(el.markdownEditMode).toBe('edit');
     expect(el.markdownCodeVisible).toBe(false);
     expect(editor(el).value).not.toContain('<!-- reveal: step -->');
-    // Back in View, Code On reveals the plumbing read-only; Off folds it again.
+    // Back in View, the preview renders both screens as
+    // headings, the Code button is hidden, and no plumbing
+    // shows — View has no Code state of its own.
     modeBtn(el).click();
     expect(el.markdownEditMode).toBe('view');
-    codeBtn(el).click();
-    expect(el.markdownCodeVisible).toBe(true);
-    expect(viewLines(el)).toContain('<!-- reveal: step -->');
-    expect(folds(el)).toHaveLength(0);
-    codeBtn(el).click();
-    expect(el.markdownCodeVisible).toBe(false);
-    expect(viewLines(el)).not.toContain('<!-- reveal: step -->');
-    expect(folds(el)).toHaveLength(1);
+    expect(codeBtn(el).hidden).toBe(true);
+    expect(previewHeadings(el)).toEqual(['One', 'Two']);
+    expect(markdownView(el).textContent).not.toContain('reveal: step');
+    expect(markdownView(el).querySelector('.wd-markdown-fold')).toBeNull();
     // The mode button toggles back and forth on its own too.
     modeBtn(el).click();
     expect(el.markdownEditMode).toBe('edit');
@@ -6386,54 +6402,49 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     expect(shadowActive(el)).toBe(markdownView(el));
   });
 
-  it('the demo deck folds its plumbing in View and reveals it with Code On, byte-identical', () => {
+  it('the demo deck previews rendered in View, plumbing hidden, source byte-identical', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'm');
-    // Frontmatter, comments, and the trailing CSS fence are
-    // folded: the first visible content is the title, and no
-    // plumbing line shows.
-    expect(folds(el).length).toBeGreaterThan(0);
-    for (const fold of folds(el)) {
-      expect(fold.textContent).toMatch(/^Walkdown code hidden · \d+ lines?$/);
-    }
-    const visible = viewLines(el);
-    expect(visible).toContain('# Walkdown');
-    expect(visible).not.toContain('title: Walkdown');
-    expect(visible).not.toContain('<!-- reveal: step -->');
-    expect(visible.filter((line) => line !== '')[0]).toBe('# Walkdown');
-    // Heading lines take the title font, fenced-code lines the
-    // monospace stack — checked on the revealed view below.
-    const titleRow = [...(markdownView(el).querySelectorAll('.wd-markdown-line') as NodeListOf<HTMLElement>)].find(
-      (row) => row.textContent === '# Walkdown',
-    );
-    expect(titleRow?.classList.contains('wd-markdown-line--heading')).toBe(true);
-    // Clicking a fold placeholder reveals the code, read-only.
-    folds(el)[0]?.click();
-    expect(el.markdownCodeVisible).toBe(true);
-    expect(folds(el)).toHaveLength(0);
-    expect(viewLines(el)).toContain('title: Walkdown');
-    expect(viewLines(el)).toContain('<!-- reveal: step -->');
-    const codeRow = [...(markdownView(el).querySelectorAll('.wd-markdown-line') as NodeListOf<HTMLElement>)].find(
-      (row) => (row.textContent ?? '').includes('.wd-panel.dimmed'),
-    );
-    expect(codeRow?.classList.contains('wd-markdown-line--code')).toBe(true);
-    // Toggling Off folds it all away again, and the source never moved.
-    codeBtn(el).click();
-    expect(folds(el).length).toBeGreaterThan(0);
+    // Frontmatter, comments, and the trailing CSS fence never
+    // render: the first heading is the deck title, the first
+    // screen title follows, and no plumbing text shows.
+    expect(previewTitle(el)).toBe('Walkdown');
+    expect(previewHeadings(el)).toContain('What it is');
+    expect(previewHeadings(el)).toContain('Shortcuts at a glance');
+    expect(markdownView(el).querySelector('.wd-markdown-line')).toBeNull();
+    expect(markdownView(el).querySelector('.wd-markdown-fold')).toBeNull();
+    expect(markdownView(el).textContent).not.toContain('title: Walkdown');
+    // (The deck documents its own reveal syntax in visible
+    // panels, so 'reveal: step' legitimately appears in the
+    // preview text — the marker comments themselves do not.)
+    expect(markdownView(el).textContent).not.toContain('.wd-panel.dimmed');
+    // The preview is the same render as the deck: the demo's
+    // shortcuts table renders as a table, captioned.
+    const wrapper = markdownView(el).querySelector('.wd-table') as HTMLElement;
+    expect(wrapper).not.toBeNull();
+    const table = wrapper.querySelector('table') as HTMLTableElement;
+    expect(table.querySelector('caption')?.textContent).toBe('Shortcuts at a glance');
+    expect(Array.from(table.querySelectorAll('th')).map((h) => h.textContent)).toEqual(['Key', 'Action', 'When']);
+    // The source never moved.
     expect(el.markdown).toBe(SAMPLE_DECK);
   });
 
   it('the View is read-only: keys and input attempts leave the source untouched', () => {
-    const el = createDeck('# One\n\n- A\n\n<!-- reveal: step -->\n\n# Two\n');
+    const el = createDeck('# One\n\n- A\n\n<!-- reveal: step -->\n\n---\n\n# Two\n\n- B\n');
     key(el, 'm');
     expect(markdownView(el).getAttribute('contenteditable')).toBeNull();
+    // The preview is rendered, not editable: no line rows,
+    // no fold placeholders, nothing to type into.
+    expect(markdownView(el).querySelector('.wd-markdown-line')).toBeNull();
+    expect(markdownView(el).querySelector('.wd-markdown-fold')).toBeNull();
+    expect(previewHeadings(el)).toEqual(['One', 'Two']);
     for (const k of ['Backspace', 'Delete', 'a', 'Enter', ' ']) {
       keyOn(markdownView(el), k);
     }
     markdownView(el).dispatchEvent(new window.Event('input', { bubbles: true, composed: true }));
-    expect(el.markdown).toBe('# One\n\n- A\n\n<!-- reveal: step -->\n\n# Two\n');
+    expect(el.markdown).toBe('# One\n\n- A\n\n<!-- reveal: step -->\n\n---\n\n# Two\n\n- B\n');
     expect(el.markdownMode).toBe(true);
-    expect(folds(el)).toHaveLength(1);
+    expect(previewHeadings(el)).toEqual(['One', 'Two']);
     // M from the view still exits, Escape too.
     keyOn(markdownView(el), 'Escape');
     expect(el.markdownMode).toBe(false);
@@ -6448,10 +6459,108 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     expect(el.markdown).toBe('# One\n\n- A\n');
     modeBtn(el).click();
     expect(el.markdownEditMode).toBe('view');
-    expect(viewLines(el)).toContain('# One edited');
+    expect(previewHeadings(el)).toEqual(['One edited']);
     // Exiting flushes the pending edit.
     exitBtn(el).click();
     expect(el.markdown).toBe('# One edited\n\n- A\n');
+  });
+
+  it('the preview renders headings, lists, code, tables and hard breaks with Walkdown styling, and no presentation chrome', () => {
+    const el = createDeck(
+      '---\ntitle: Preview Doc\n---\n\n# One\n\n- First item\n- Second item with `inline code`\n\n```js\nconst x = 1;\n```\n\n| Key | Action |\n| --- | --- |\n| Right | Next |\n\nLine one\\\nLine two\n\n---\n\n# Two\n\n- More\n',
+    );
+    key(el, 'm');
+    // The whole deck flows as one document: deck title first,
+    // then each screen title as a heading.
+    expect(previewTitle(el)).toBe('Preview Doc');
+    expect(previewHeadings(el)).toEqual(['One', 'Two']);
+    // Bullets are Walkdown panels: each renders as its own
+    // text panel, inline code included.
+    const texts = [...(markdownView(el).querySelectorAll('.wd-static-panel--text p') as NodeListOf<HTMLElement>)].map(
+      (p) => p.textContent ?? '',
+    );
+    expect(texts).toContain('First item');
+    expect(texts).toContain('Second item with inline code');
+    expect(texts).toContain('More');
+    expect(markdownView(el).querySelector('.wd-static-panel--text code')?.textContent).toBe('inline code');
+    expect(markdownView(el).querySelector('pre code')?.textContent).toContain('const x = 1;');
+    // The table renders as a table, captioned with its screen title.
+    const wrapper = markdownView(el).querySelector('.wd-table') as HTMLElement;
+    expect(wrapper).not.toBeNull();
+    const table = wrapper.querySelector('table') as HTMLTableElement;
+    expect(table.querySelector('caption')?.textContent).toBe('One');
+    expect(Array.from(table.querySelectorAll('th')).map((h) => h.textContent)).toEqual(['Key', 'Action']);
+    expect(Array.from(table.querySelectorAll('th')).every((h) => h.getAttribute('scope') === 'col')).toBe(true);
+    // The hard break renders as a break, not a collapsed space.
+    expect(markdownView(el).querySelectorAll('br')).toHaveLength(2);
+    // No presentation chrome in View: no screens, no panels,
+    // no pill, and the --- separator adds no break of its own.
+    expect(markdownView(el).querySelector('.wd-screen')).toBeNull();
+    expect(markdownView(el).querySelector('.wd-panel')).toBeNull();
+    expect(markdownView(el).querySelector('.wd-pill')).toBeNull();
+    expect(markdownView(el).querySelector('hr')).toBeNull();
+    expect(markdownView(el).textContent).not.toContain('---');
+  });
+
+  it('the preview resolves variables, like the deck', async () => {
+    const el = createDeck('# {{customer.name}}\n\n- Revenue {{revenue}}\n');
+    el.variables = { customer: { name: 'Acme' }, revenue: 42 };
+    // The variables flush is a microtask; let it land before entering.
+    await Promise.resolve();
+    await Promise.resolve();
+    key(el, 'm');
+    expect(markdownView(el).textContent).toContain('Acme');
+    expect(markdownView(el).textContent).toContain('Revenue 42');
+    expect(markdownView(el).textContent).not.toContain('{{customer.name}}');
+    expect(markdownView(el).textContent).not.toContain('{{revenue}}');
+    // The editor still shows the placeholders intact.
+    expect(editor(el).value).toContain('{{customer.name}}');
+  });
+
+  it('the preview renders images, like the deck', () => {
+    const el = createDeck('# One\n\n![Alt text](pic.png)\n\n- A\n');
+    key(el, 'm');
+    const img = markdownView(el).querySelector('img') as HTMLImageElement;
+    expect(img).not.toBeNull();
+    expect(img.getAttribute('alt')).toBe('Alt text');
+    expect(img.getAttribute('src')).toBe('pic.png');
+  });
+
+  it('malformed and empty edits never blank the preview: the last good render stays', () => {
+    const el = createDeck('# One\n\n- A\n');
+    key(el, 'm');
+    expect(previewHeadings(el)).toEqual(['One']);
+    switchToEdit(el);
+    vi.useFakeTimers();
+    try {
+      type(el, '{{{ not a deck\n\n<!-- reveal: ;;; -->\n');
+      vi.advanceTimersByTime(300);
+      modeBtn(el).click();
+      // Tolerant parse: the text renders literally, the preview is not blank.
+      expect(markdownView(el).textContent).toContain('not a deck');
+      switchToEdit(el);
+      type(el, '   \n');
+      vi.advanceTimersByTime(300);
+      expect(el.screens).toHaveLength(0);
+      modeBtn(el).click();
+      // Empty deck: the last good preview stays.
+      expect(markdownView(el).textContent).toContain('not a deck');
+      expect((markdownView(el).textContent ?? '').trim().length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a variable change while in View re-renders the preview at once', async () => {
+    const el = createDeck(
+      '---\nvariables:\n  who:\n    type: string\n    default: World\n---\n\n# Hello {{who}}\n\n- A\n',
+    );
+    key(el, 'm');
+    expect(previewHeadings(el)).toEqual(['Hello World']);
+    el.setVariable('who', 'Mars');
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(previewHeadings(el)).toEqual(['Hello Mars']);
   });
 });
 
