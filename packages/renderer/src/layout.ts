@@ -307,6 +307,30 @@ export class LayoutController {
         for (const panel of Array.from(el.querySelectorAll('.wd-panel'))) {
           if (panel.scrollWidth > panel.clientWidth + 4) return true;
         }
+        // A table whose minimum content overflows its wrapper
+        // (issue #355): the wrapper clips it, so neither the
+        // screen nor the panel reports overflow — but the
+        // table's width is proportional to the type size, so
+        // shrinking can make it fit, and a table that can fit
+        // must not clip a column. Shrink only when shrinking
+        // actually reaches a fit above the floor: the size
+        // that fits is size × client/scroll (both widths scale
+        // with the type), and a genuinely wide table — one
+        // that would still scroll at the floor — keeps the
+        // fitted size and scrolls, as issue #338 settled.
+        for (const wrap of Array.from(el.querySelectorAll('.wd-table'))) {
+          // No +4 tolerance here, unlike the screen/panel
+          // checks above: a 2px table overflow is a clipped
+          // column edge, and CI's wider fonts landed exactly
+          // there (scrollWidth 319, clientWidth 317) while the
+          // local fonts fit exactly.
+          if (
+            wrap.scrollWidth > wrap.clientWidth &&
+            (size * wrap.clientWidth) / wrap.scrollWidth >= floorPx
+          ) {
+            return true;
+          }
+        }
         return false;
       };
       const vOverflows = (): boolean => el.scrollHeight > el.clientHeight + 4;

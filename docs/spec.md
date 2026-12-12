@@ -2382,14 +2382,22 @@ lengths, container size) → CSS variables + column count. It MUST:
 - Images in panels: `object-fit: cover` within the panel,
   aspect preserved, never stretched. Code in panels: monospace,
   own scroll if long, never breaking the panel.
-- Tables in panels (issue #338): a table renders in a
-  `.wd-table` wrapper with `overflow-x: auto`, so on a narrow
-  screen a wide table scrolls horizontally inside its panel
-  instead of shrinking to unreadable — the panel never forces
-  the screen wide, and the font-fit pass MUST NOT shrink type
-  for a table that scrolls. Cells wrap; the table keeps its
-  natural content width (`width: max-content`, at least the
-  panel width). The panel's height is the table's height: there
+- Tables in panels (issues #338, #355): a table renders in a
+  `.wd-table` wrapper with `overflow-x: auto`. The table is
+  the panel width (`width: 100%`): columns share the available
+  width and cells wrap, so a table that can fit never clips a
+  column. Horizontal scroll inside the panel is only the
+  fallback when the table's minimum content genuinely cannot
+  fit — the panel never forces the screen wide. The
+  measurement pass shrinks type for an overflowing table only
+  when shrinking makes it fit above the type floor (a table's
+  width is proportional to its type size); a table that would
+  still scroll at the floor keeps the fitted size and scrolls.
+  A single-panel (hero) screen whose panel holds a table is
+  not hero-capped: the panel spans the whole content width,
+  because the 720px hero cap is a prose line-length ideal and
+  a table's columns need the width the screen has. The
+  panel's height is the table's height: there
   is no vertical scroll inside the panel, and a table taller
   than the screen scrolls the screen vertically, like any other
   tall content. A horizontal drag that starts inside a table

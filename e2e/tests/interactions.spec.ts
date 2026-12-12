@@ -1226,3 +1226,67 @@ test.describe('hard-break blank line (issue #341)', () => {
     expect(gap).toBeLessThan(lineHeight * 1.3);
   });
 });
+
+test.describe('table panel width (desktop, issue #355)', () => {
+  async function tableGeometry(page: import('@playwright/test').Page) {
+    return page.evaluate(() => {
+      const root = document.querySelector('walkdown-deck')!.shadowRoot!;
+      const q = (s: string) => root.querySelector(s) as HTMLElement;
+      const panels = q('.wd-panels').getBoundingClientRect();
+      const panel = q('.wd-panel').getBoundingClientRect();
+      const wrap = q('.wd-table');
+      const ths = [...root.querySelectorAll('.wd-table thead th')];
+      const last = ths[ths.length - 1].getBoundingClientRect();
+      return {
+        panelsW: panels.width,
+        panelW: panel.width,
+        panelRight: panel.right,
+        wrapClient: wrap.clientWidth,
+        wrapScroll: wrap.scrollWidth,
+        lastColRight: last.right,
+        lastColText: ths[ths.length - 1].textContent,
+      };
+    });
+  }
+
+  for (const width of [1440, 1920]) {
+    test(`the shortcuts table panel spans the content width at ${width}px, nothing clipped`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('./#/10/1');
+      await expect(pill(page)).toHaveText('10 / 27');
+      const g = await tableGeometry(page);
+      // The hero cap no longer applies: the panel is the whole
+      // content width (within rounding), not ~40% of it.
+      expect(Math.abs(g.panelW - g.panelsW)).toBeLessThan(2);
+      // The table fits the panel: no horizontal scroll, and the
+      // last column ("When") ends inside the panel.
+      expect(g.wrapScroll).toBe(g.wrapClient);
+      expect(g.lastColText).toBe('When');
+      expect(g.lastColRight).toBeLessThanOrEqual(g.panelRight + 1);
+    });
+  }
+
+  test('a table inside a bullet panel takes its column width and fits', async ({ page }) => {
+    await gotoDeck(page);
+    const md =
+      '# Two panels\n\n- First panel with a table\n\n  | Key | Action | When |\n  | --- | --- | --- |\n  | Right arrow | Next step | Always |\n  | M | Markdown mode | Not blanked |\n\n- Second panel, plain text to force a second column.\n';
+    await page.evaluate((m) => {
+      (document.querySelector('walkdown-deck') as { markdown: string }).markdown = m;
+    }, md);
+    await expect(pill(page)).toHaveText('1 / 1');
+    const g = await page.evaluate(() => {
+      const root = document.querySelector('walkdown-deck')!.shadowRoot!;
+      const panels = [...root.querySelectorAll('.wd-panel')] as HTMLElement[];
+      const wrap = root.querySelector('.wd-table') as HTMLElement;
+      return {
+        panelWidths: panels.map((p) => Math.round(p.getBoundingClientRect().width)),
+        wrapClient: wrap.clientWidth,
+        wrapScroll: wrap.scrollWidth,
+      };
+    });
+    // Both columns equal: the table panel takes its full column.
+    expect(g.panelWidths).toHaveLength(2);
+    expect(Math.abs(g.panelWidths[0] - g.panelWidths[1])).toBeLessThan(2);
+    expect(g.wrapScroll).toBe(g.wrapClient);
+  });
+});
