@@ -10,7 +10,7 @@
 // focusout close left to swallow a tap — the iOS-ordering
 // scenario is pinned in interactions.spec.ts instead.
 import { expect, test, type Page } from '@playwright/test';
-import { deck, gotoDeck, grid, hardBreakGap, markdown, markdownCodeBtn, markdownEditor, markdownExit, markdownModeBtn, markdownSchemeBtn, markdownView, menu, menuItems, pill, screen, tiles, title } from './helpers';
+import { deck, expectUniformMenu, gotoDeck, grid, hardBreakGap, markdown, markdownCodeBtn, markdownEditor, markdownExit, markdownModeBtn, markdownSchemeBtn, markdownView, menu, menuItems, pill, screen, tiles, title } from './helpers';
 
 test.describe('pill menu (mobile, touch, 390px)', () => {
   test('tapping a Section item navigates and closes the menu', async ({ page }) => {
@@ -63,6 +63,15 @@ test.describe('pill menu (mobile, touch, 390px)', () => {
     await expect(markdown(page)).toBeVisible();
     await markdownExit(page).tap();
     await expect(markdown(page)).toBeHidden();
+  });
+
+  test('menu items are uniform at 390px: same height, centred labels, divider after All screens (issue #368)', async ({ page }) => {
+    await gotoDeck(page);
+    await pill(page).tap();
+    await expect(menu(page)).toBeVisible();
+    const m = await expectUniformMenu(page);
+    // The 48px touch floor holds at phone width.
+    expect(m.items[0]!.height).toBeGreaterThanOrEqual(48);
   });
 
   test('tapping All screens (O) opens the overview grid; tapping a tile navigates (issue #328)', async ({ page }) => {

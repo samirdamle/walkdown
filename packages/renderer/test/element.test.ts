@@ -2053,6 +2053,40 @@ describe('navigation menu (§6.6)', () => {
     expect(DEFAULT_CSS).toContain('.wd-nav-menu-item-shortcut { opacity: 0.55; }');
   });
 
+  it('a decorative divider separates the two actions from the screen links (issue #368)', () => {
+    const el = createDeck(SAMPLE_DECK);
+    indicator(el).click();
+    const children = [...menu(el).children] as HTMLElement[];
+    // View markdown, All screens, divider, First screen, …
+    expect(children[0]?.textContent).toBe('View markdown (M)');
+    expect(children[1]?.textContent).toBe('All screens (O)');
+    const divider = children[2] as HTMLElement;
+    expect(divider.className).toBe('wd-nav-menu-divider');
+    expect(children[3]?.textContent).toBe('First screen (Home)');
+    // Decorative only: hidden from AT, no role, not an item,
+    // not focusable, no handler surface.
+    expect(divider.getAttribute('aria-hidden')).toBe('true');
+    expect(divider.getAttribute('role')).toBeNull();
+    expect(divider.classList.contains('wd-nav-menu-item')).toBe(false);
+    expect(divider.tabIndex).toBe(-1);
+    expect(divider.textContent).toBe('');
+    // Exactly one divider, however many Sections follow.
+    expect(menu(el).querySelectorAll('.wd-nav-menu-divider')).toHaveLength(1);
+    // Keyboard steps over it: ArrowDown from All screens lands
+    // on First screen, Home/End still hit the ends.
+    const items = menuItems(el);
+    items[1]?.focus();
+    items[1]?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(shadowActive(el)).toBe(items[2]);
+    expect(items[2]?.textContent).toBe('First screen (Home)');
+    items[2]?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(shadowActive(el)).toBe(items[1]);
+    items[1]?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    expect(shadowActive(el)).toBe(items[0]);
+    items[0]?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    expect(shadowActive(el)).toBe(items.at(-1));
+  });
+
   it('activating "All screens (O)" closes the menu and opens the grid on the current tile (issue #328)', () => {
     const el = createDeck(SAMPLE_DECK);
     el.jumpTo(7);

@@ -1133,11 +1133,25 @@ export const DEFAULT_CSS = `
    the controls. The type clamp is font-relative (rem) plus
    viewport-relative (vw), so it follows the user's root font
    size (§7.3); the min-height is a dimension, not type, so it
-   stays px/vw. Padding comes from --wd-space. */
+   stays px/vw. Padding comes from --wd-space.
+   One shared style centres every item (issue #368): the first
+   two items are buttons and the rest anchors, and as plain
+   blocks they disagreed — a button centres its label in the
+   min-height box while an anchor top-aligns it after the
+   padding, so the visible gap after All screens shrank.
+   Flex with align-items: center makes height, vertical
+   padding and the gap between labels identical for both
+   kinds; margin/appearance resets remove the remaining
+   button defaults. The column gap keeps the muted shortcut
+   spaced from the label now that they are flex items. */
 .wd-nav-menu-item {
-  display: block;
+  display: flex;
+  align-items: center;
+  column-gap: 0.3em;
   width: 100%;
   min-height: clamp(48px, 3vw + 12px, 56px);
+  margin: 0;
+  appearance: none;
   text-align: left;
   font-family: var(--_wd-font-family-body);
   font-size: clamp(1rem, 1.2vw + 0.625rem, 1.25rem);
@@ -1151,6 +1165,16 @@ export const DEFAULT_CSS = `
   padding: calc(var(--wd-space) * 0.5) var(--wd-space);
   cursor: pointer;
   touch-action: manipulation;
+}
+/* Divider between the two actions (View markdown, All
+   screens) and the screen links (issue #368): a 1px line in
+   the border colour, inset to the label edge, with a quarter
+   space unit above and below. Decorative — aria-hidden in
+   the DOM, never focusable. */
+.wd-nav-menu-divider {
+  height: 1px;
+  margin: calc(var(--wd-space) * 0.25) var(--wd-space);
+  background: var(--_wd-color-border);
 }
 .wd-nav-menu-item:hover { background: color-mix(in srgb, var(--_wd-color-ink) 5%, transparent); }
 .wd-nav-menu-item:focus-visible {
