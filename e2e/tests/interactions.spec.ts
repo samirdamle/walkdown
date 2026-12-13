@@ -1412,3 +1412,80 @@ test.describe('direct image (issue #361)', () => {
     expect(width).toBeGreaterThan(720);
   });
 });
+
+test.describe('image zoom (issue #360)', () => {
+  const IMG =
+    'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22800%22%20height=%22400%22%3E%3Crect%20width=%22800%22%20height=%22400%22%20fill=%22%23336699%22/%3E%3C/svg%3E';
+  async function openDeck(page: import('@playwright/test').Page): Promise<void> {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await gotoDeck(page);
+    await page.evaluate((md) => {
+      (document.querySelector('walkdown-deck') as { markdown: string }).markdown = md;
+    }, `# T\n\n![Alt](${IMG} "Cap")\n\n---\n\n# Two\n\n- Next\n`);
+    await expect(pill(page)).toHaveText('1 / 2');
+  }
+  const zoom = (page: import('@playwright/test').Page) => deck(page).locator('.wd-zoom');
+  const zoomImg = (page: import('@playwright/test').Page) => deck(page).locator('.wd-zoom-img');
+  async function scaleOf(page: import('@playwright/test').Page): Promise<number> {
+    return zoomImg(page).evaluate((el) => {
+      const m = /scale\(([\d.]+)\)/.exec((el as HTMLElement).style.transform);
+      return m ? Number(m[1]) : 0;
+    });
+  }
+
+  test('double-click opens at fit, double-click toggles 2.5x and back, Escape closes', async ({ page }) => {
+    await openDeck(page);
+    await deck(page).locator('.wd-panel img').dblclick();
+    await expect(zoom(page)).toBeVisible();
+    expect(await scaleOf(page)).toBeCloseTo(1, 2);
+    await expect(pill(page)).toHaveText('1 / 2');
+    await zoomImg(page).dblclick({ position: { x: 200, y: 150 } });
+    await expect.poll(() => scaleOf(page)).toBeCloseTo(2.5, 1);
+    await zoomImg(page).dblclick({ position: { x: 400, y: 300 } });
+    await expect.poll(() => scaleOf(page)).toBeCloseTo(1, 1);
+    await page.keyboard.press('Escape');
+    await expect(zoom(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('1 / 2');
+  });
+
+  test('wheel zooms to cursor, drag pans clamped, buttons step and reset', async ({ page }) => {
+    await openDeck(page);
+    await deck(page).locator('.wd-panel img').dblclick();
+    await expect(zoom(page)).toBeVisible();
+    await page.mouse.move(720, 450);
+    await page.mouse.wheel(0, -600);
+    await expect.poll(() => scaleOf(page)).toBeGreaterThan(1.5);
+    const before = await zoomImg(page).evaluate((el) => (el as HTMLElement).style.transform);
+    await page.mouse.move(720, 450);
+    await page.mouse.down();
+    await page.mouse.move(520, 350, { steps: 10 });
+    await page.mouse.up();
+    const after = await zoomImg(page).evaluate((el) => (el as HTMLElement).style.transform);
+    expect(after).not.toBe(before);
+    await expect(pill(page)).toHaveText('1 / 2');
+    await deck(page).locator('[data-zoom-action="reset"]').click();
+    await expect.poll(() => scaleOf(page)).toBeCloseTo(1, 1);
+    await expect(deck(page).locator('[data-zoom-action="out"]')).toBeDisabled();
+    await deck(page).locator('[data-zoom-action="in"]').click();
+    await expect.poll(() => scaleOf(page)).toBeCloseTo(1.5, 1);
+    await deck(page).locator('[data-zoom-action="close"]').click();
+    await expect(zoom(page)).toBeHidden();
+  });
+
+  test('backdrop tap closes; keyboard opens and +/- zoom without navigating', async ({ page }) => {
+    await openDeck(page);
+    await deck(page).locator('.wd-panel img').focus();
+    await page.keyboard.press('Enter');
+    await expect(zoom(page)).toBeVisible();
+    await page.keyboard.press('+');
+    await expect.poll(() => scaleOf(page)).toBeCloseTo(1.5, 1);
+    await page.keyboard.press('-');
+    await expect.poll(() => scaleOf(page)).toBeCloseTo(1, 1);
+    await expect(pill(page)).toHaveText('1 / 2');
+    // Backdrop: the fit image is 800x400 centred in 1440x900,
+    // so the top-left corner is backdrop.
+    await page.mouse.click(30, 30);
+    await expect(zoom(page)).toBeHidden();
+    await expect(pill(page)).toHaveText('1 / 2');
+  });
+});

@@ -91,6 +91,7 @@ import { animatePanelIn } from './effects.js';
 import { DeckFacts } from './facts.js';
 import { PointerTracker, isInteractiveTarget } from './gestures.js';
 import { ShortcutHelp } from './help.js';
+import { ImageZoom } from './image-zoom.js';
 import { LayoutController } from './layout.js';
 import { MarkdownMode } from './markdown.js';
 import { NavMenu } from './nav-menu.js';
@@ -206,6 +207,8 @@ export class WalkdownDeckElement extends HTMLElement {
   private helpEl!: HTMLDivElement;
   /** The Markdown mode surface (`markdown.ts`). */
   private markdownEl!: HTMLDivElement;
+  /** The image zoom lightbox (`image-zoom.ts`, issue #360). */
+  private zoomEl!: HTMLDivElement;
   private markdownViewEl!: HTMLDivElement;
   private markdownEditorEl!: HTMLTextAreaElement;
   private markdownExitBtn!: HTMLButtonElement;
@@ -270,6 +273,8 @@ export class WalkdownDeckElement extends HTMLElement {
   private _help!: ShortcutHelp;
   /** Markdown mode (`markdown.ts`, §6.13). */
   private _markdownMode!: MarkdownMode;
+  /** Image zoom lightbox (`image-zoom.ts`, issue #360). */
+  private _imageZoom!: ImageZoom;
   /** Pending debounced Markdown-mode edit (§6.13), null when none is waiting to apply. */
   private _pendingMarkdownText: string | null = null;
   private _markdownEditTimer: ReturnType<typeof setTimeout> | null = null;
@@ -393,6 +398,7 @@ export class WalkdownDeckElement extends HTMLElement {
         <div class="wd-overview" role="dialog" aria-modal="true" aria-label="Overview" hidden><div class="wd-overview-grid"></div></div>
         <div class="wd-help" role="dialog" aria-modal="true" aria-labelledby="wd-help-title" tabindex="-1" hidden><h2 id="wd-help-title" class="wd-help-title">Keyboard shortcuts</h2><dl class="wd-help-list"></dl></div>
         <div class="wd-markdown" role="region" aria-label="Markdown mode" hidden><div class="wd-markdown-inner"><div class="wd-markdown-bar"><button class="wd-markdown-mode" type="button" aria-pressed="false">View</button><button class="wd-markdown-code" type="button" aria-pressed="false" aria-label="Walkdown Code Off">Walkdown Code Off</button><button class="wd-markdown-scheme" type="button" aria-pressed="false">Light</button><button class="wd-markdown-exit" type="button" aria-keyshortcuts="m">Walkdown <span class="wd-nav-menu-item-shortcut">(M)</span></button></div><div class="wd-markdown-view" tabindex="0" aria-label="Deck preview, read-only" hidden></div><textarea class="wd-markdown-editor" aria-label="Deck Markdown" spellcheck="false" hidden></textarea></div></div>
+      <div class="wd-zoom" role="dialog" aria-modal="true" aria-label="Image zoom" tabindex="-1" hidden><img class="wd-zoom-img" alt=""><div class="wd-zoom-controls"><button class="wd-zoom-btn" type="button" data-zoom-action="out" aria-label="Zoom out"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6"/></svg></button><button class="wd-zoom-btn" type="button" data-zoom-action="in" aria-label="Zoom in"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg></button><button class="wd-zoom-btn" type="button" data-zoom-action="reset" aria-label="Reset zoom"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button><button class="wd-zoom-btn" type="button" data-zoom-action="close" aria-label="Close image zoom"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></div>
       </div>`;
     this.deckEl = this.shadow.querySelector('.wd-deck') as HTMLDivElement;
     this.screenEl = this.shadow.querySelector('.wd-screen') as HTMLDivElement;
@@ -418,6 +424,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this.overviewEl = this.shadow.querySelector('.wd-overview') as HTMLDivElement;
     this.helpEl = this.shadow.querySelector('.wd-help') as HTMLDivElement;
     this.markdownEl = this.shadow.querySelector('.wd-markdown') as HTMLDivElement;
+    this.zoomEl = this.shadow.querySelector('.wd-zoom') as HTMLDivElement;
     this.markdownViewEl = this.shadow.querySelector('.wd-markdown-view') as HTMLDivElement;
     this.markdownEditorEl = this.shadow.querySelector('.wd-markdown-editor') as HTMLTextAreaElement;
     this.markdownExitBtn = this.shadow.querySelector('.wd-markdown-exit') as HTMLButtonElement;
@@ -460,6 +467,29 @@ export class WalkdownDeckElement extends HTMLElement {
       {
         onOpen: () => this._armIdleTimer(),
         onClose: () => this._armIdleTimer(),
+      },
+    );
+    this._imageZoom = new ImageZoom(
+      this.zoomEl,
+      this.zoomEl.querySelector('.wd-zoom-img') as HTMLImageElement,
+      this.screenEl,
+      {
+        onOpen: () => {
+          this._clearPendingJump();
+          this._clearAutoAdvanceTimers();
+          this._armIdleTimer();
+        },
+        onClose: () => {
+          this._armIdleTimer();
+          this._armAutoAdvance();
+        },
+        canOpen: () =>
+          this._deck !== null &&
+          this._blank === null &&
+          !this._overview.isOpen &&
+          !this._help.isOpen &&
+          !this._markdownMode.isOpen &&
+          !this._navMenu.isOpen,
       },
     );
     this._markdownMode = new MarkdownMode(
@@ -809,6 +839,7 @@ export class WalkdownDeckElement extends HTMLElement {
     // live editing is unaffected.
     this._discardPendingMarkdownEdit();
     if (this._markdownMode.isOpen) this._markdownMode.close(false);
+    if (this._imageZoom.isOpen) this._imageZoom.close(false);
     this._deck = deck;
     this._facts = deck === null ? null : new DeckFacts(deck);
     this._deckUrl = deckUrl;
@@ -1199,6 +1230,9 @@ export class WalkdownDeckElement extends HTMLElement {
     // the source, and the deck must not advance underneath
     // the editor — the same gate again.
     if (this._markdownMode.isOpen) return undefined;
+    // Image zoom open (issue #360): the deck must not advance
+    // underneath a presenter inspecting an image.
+    if (this._imageZoom.isOpen) return undefined;
     if (prefersReducedMotion()) return undefined;
     try {
       if (document.hidden) return undefined;
@@ -2234,6 +2268,7 @@ export class WalkdownDeckElement extends HTMLElement {
   private _setPanelsHtml(html: string): void {
     const saved = this._savePanelsFocus();
     this.panelsEl.innerHTML = html;
+    this._imageZoom.decorate(this.panelsEl);
     this._restorePanelsFocus(saved);
   }
 
@@ -2810,6 +2845,14 @@ export class WalkdownDeckElement extends HTMLElement {
     // Everything else (zoom, presenter, menu) is swallowed
     // while blanked: opening a menu under the overlay would be
     // invisible, and zooming an invisible deck is meaningless.
+    // While the image zoom lightbox is open (issue #360), it
+    // owns the keys: Escape closes, +/- zoom, arrows pan (or
+    // close at fit), Tab cycles its controls, everything else
+    // is swallowed — no deck shortcut fires underneath.
+    if (this._imageZoom.isOpen) {
+      this._imageZoom.handleKeyDown(e);
+      return;
+    }
     if (this._blank !== null) {
       if (e.key === 'b' || e.key === 'B' || e.key === 'w' || e.key === 'W') {
         // Same key dismisses, the other key switches colour —
@@ -3373,6 +3416,9 @@ export class WalkdownDeckElement extends HTMLElement {
       // editing, and the cursor must stay visible over the
       // editor. Closing the mode re-arms (onClose).
       if (this._markdownMode.isOpen) return;
+      // Image zoom open is not idle either (issue #360): the
+      // cursor must stay visible over the lightbox.
+      if (this._imageZoom.isOpen) return;
       // No layout re-check on hide either (issue #203): see above.
       this.deckEl.classList.add('wd-deck--idle');
     }, IDLE_HIDE_MS);
