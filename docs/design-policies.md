@@ -627,7 +627,9 @@ a separate layout mode. The kind changes content treatment:
 - **Text:** the default. Body type, line-height, and padding
   from §2–§3.
 - **Image:** the image fills the panel's media area (§5); any
-  text in the panel becomes a caption under it.
+  text in the panel becomes a caption under it. A screen-level
+  image is direct (issue #361): no card chrome, uncropped,
+  full content width, title as caption — see §5.
 - **Code:** monospace type (§2.1), own internal scroll if the
   code is long — a code block's max-height is 40vh
   **[Proposal]**, after which it scrolls inside the panel
@@ -705,6 +707,15 @@ scroll affordance (§6.2) must say so.
   its width is the column width, and `cover` crops the sides.
   The author cannot set a focal point in v0.1 (see §9) — the
   centre crop is the policy, and it is a known limitation.
+- **Direct images (issue #361).** An image at screen level
+  (not in a bullet) renders directly on the screen: no card
+  background, border, radius, padding, or shadow; the whole
+  image visible (`object-fit: contain`, never cropped),
+  spanning the full content width in document order, its own
+  step; alone on a screen it fills the content area under the
+  title. Its height cap is `min(75vh, 1000px)` — taller than
+  the panel cap because the direct image is the content, not
+  an illustration in a card. Its title is the caption.
 - **Captions.** Caption text under an image: 12–14px (§2.1),
   line-height 1.4, margin-top one `--wd-space-sm` (§3.1),
   muted colour against the panel background. A caption is

@@ -39,9 +39,13 @@ const SWIPE_VERTICAL_MIN_PX = 10;
  * context), which is why YouTube embeds always worked. A table
  * is interactive too (issue #338): a drag starting inside one
  * belongs to the table, and a tap there must not walk the deck.
+ * A panel image is interactive too (issue #360): a tap or
+ * swipe on it belongs to image zoom (double-tap opens the
+ * lightbox), never to deck navigation — otherwise the first
+ * tap of a double-tap would walk the deck before zoom opens.
  */
 const INTERACTIVE_SELECTOR =
-  'a, button, input, textarea, select, video, audio, [contenteditable], .wd-controls, .wd-table';
+  'a, button, input, textarea, select, video, audio, [contenteditable], .wd-controls, .wd-table, .wd-panel img';
 
 /** A tap that starts a scroll/drag, or on an interactive element, is not navigation (§6.3). */
 export function isInteractiveTarget(target: EventTarget | null): boolean {

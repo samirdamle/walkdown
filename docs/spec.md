@@ -333,6 +333,15 @@ Panels are the top-level blocks of a screen, in document order.
   (not inside a list) is a panel too, in document order. Mixed
   lists and prose in one screen are allowed; order is document
   order.
+- An image at screen level renders directly on the screen
+  (issue #361): no panel card chrome, the whole image visible
+  and uncropped (`object-fit: contain`), spanning the full
+  content width in document order as its own step; a single
+  such image fills the content area under the title. Its title
+  (`![alt](src "Title")`) is a visible caption under the image;
+  the alt stays alt text. An image inside a list item stays in
+  that item's card, cropped as before — the author chose a card
+  by putting it in a bullet.
 - A table at screen level is one panel (issue #338): its own step,
   with a `<caption>` carrying the screen's title. A table inside
   a list item stays in that item's panel — no caption there, and
@@ -2061,6 +2070,39 @@ line-by-line into the buffer (see Editing while folded).
   not a modal dialog: Tab is not trapped.
 - **Shortcut help:** `M` is documented here and in §6.1;
   the shortcut table (§6.12) lists it.
+
+### 6.14 Image zoom
+
+Double-click / double-tap a panel image — a direct image
+(§2.5, issue #361) included; a screen background is not a
+content image and never zooms — and it opens in a full-screen
+lightbox (issue #360). The deck underneath is untouched.
+
+- **Toggle:** double-tap/click zooms to 2.5x centred on the
+  tap point (clamped, no empty space); again returns to fit.
+  ~250ms, reduced-motion honoured.
+- **Pinch:** continuous 1x-5x around the pinch midpoint,
+  two-finger drag pans; releasing below 1x snaps back to fit.
+- **Pan:** drag pans when zoomed, clamped at the edges; at
+  fit a drag does nothing. While open the lightbox owns every
+  gesture and key — no tap, swipe, wheel, or key walks the
+  deck.
+- **Wheel:** Cmd/Ctrl+wheel and plain wheel zoom around the
+  cursor (trackpad pinch arrives as Ctrl+wheel).
+- **Controls:** top-right Zoom out / Zoom in / Reset / Close
+  icon buttons, 44px targets; a step is x/divide 1.5 around
+  the centre; Reset returns to fit without closing; buttons
+  disable at the limits.
+- **Exits:** Escape, the close button, a tap on the backdrop;
+  an arrow key at fit closes first instead of navigating.
+  Zoom resets on every open.
+- **Keyboard:** panel images are focusable; Enter/Space
+  opens; `+`/`-` zoom; arrows pan when zoomed; Tab cycles
+  the controls; the overlay is a labelled modal dialog and
+  focus returns to the image on close.
+- **Cursors:** `zoom-in` on panel images, `grab`/`grabbing`
+  in the lightbox. A linked image keeps its link and does
+  not zoom.
 
 ## 7. Responsive layout
 

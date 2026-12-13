@@ -120,3 +120,14 @@ describe('renderStatic', () => {
     expect(html).toContain('<article class="wd-static-panel wd-static-panel--text wide"');
   });
 });
+
+describe('renderStatic direct image (issue #361)', () => {
+  it('a screen-level image carries the direct class and caption', () => {
+    const html = renderStatic(parseDeck('# T\n\n![Alt](pic.png "Cap")\n\n- ![B](b.png)\n'));
+    expect(html).toContain('wd-static-panel--direct');
+    expect(html).toContain('<figure class="wd-direct-image">');
+    expect(html).toContain('<figcaption>Cap</figcaption>');
+    // The bullet image panel is not direct.
+    expect(html.split('wd-static-panel--direct')).toHaveLength(2);
+  });
+});

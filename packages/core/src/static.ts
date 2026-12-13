@@ -25,7 +25,12 @@ import { escapeHtml } from './markdown.js';
 import type { Deck, Panel, Screen, Section } from './types.js';
 
 function renderStaticPanel(panel: Panel, index: number): string {
-  const classes = ['wd-static-panel', `wd-static-panel--${panel.kind}`, ...panel.classNames].join(' ');
+  const classes = [
+    'wd-static-panel',
+    `wd-static-panel--${panel.kind}`,
+    ...(panel.directImage ? ['wd-static-panel--direct'] : []),
+    ...panel.classNames,
+  ].join(' ');
   const inner = panel.blocks.map((b) => b.html).join('');
   return `<article class="${classes}" data-panel="${index}">${inner}</article>`;
 }

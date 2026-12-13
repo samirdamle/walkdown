@@ -486,6 +486,11 @@ export const DEFAULT_CSS = `
 }
 .wd-panel img {
   display: block;
+  /* Panel images zoom (issue #360): the cursor says so, and
+     manipulation keeps the browser double-tap zoom from
+     claiming the double-tap that opens the lightbox. */
+  cursor: zoom-in;
+  touch-action: manipulation;
   max-width: 100%;
   max-height: var(--wd-image-max-height);
   width: auto;
@@ -493,6 +498,35 @@ export const DEFAULT_CSS = `
   object-fit: cover;
   border-radius: calc(var(--wd-radius-panel) / 2);
   margin: 0 auto;
+}
+/* A screen-level image renders directly on the screen (issue
+   #361): no card chrome, the whole image visible and uncropped,
+   spanning the full content width in document order. The author
+   chose a card by putting an image in a bullet; at screen level
+   the image is the statement. The height cap is taller than a
+   panel image cap because the direct image is the content, not
+   an illustration inside a card. */
+.wd-panel--direct {
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  grid-column: 1 / -1;
+}
+.wd-direct-image { margin: 0; }
+.wd-panel--direct img {
+  width: 100%;
+  max-height: min(75vh, 1000px);
+  object-fit: contain;
+  border-radius: 0;
+}
+.wd-direct-image figcaption {
+  margin-top: 0.5em;
+  font-size: 0.875em;
+  line-height: 1.4;
+  color: var(--_wd-color-muted);
+  text-align: center;
 }
 /* Tables (issues #338, #355): a table renders in a
    horizontally scrolling wrapper inside its panel. The table
@@ -656,6 +690,14 @@ export const DEFAULT_CSS = `
 .wd-screen--hero .wd-panel:has(.wd-table) {
   max-width: none;
   width: 100%;
+}
+/* A hero direct image fills the content area under the title
+   (issue #361): no 720px cap, no hero min-height pushing the
+   caption away from the image. */
+.wd-screen--hero .wd-panel--direct {
+  max-width: none;
+  width: 100%;
+  min-height: 0;
 }
 
 /* --- Enter animations (§8): transform + opacity only.
@@ -1630,6 +1672,73 @@ export const DEFAULT_CSS = `
 }
 .wd-jump[hidden] { display: none; }
 
+/* --- Image zoom lightbox (issue #360): one overlay image
+   under a native transform; the module owns the geometry.
+   touch-action none hands every touch gesture to the module
+   (pinch, pan, double-tap) instead of the browser. --- */
+.wd-zoom {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  overflow: hidden;
+  background: rgb(0 0 0 / 0.92);
+  touch-action: none;
+  overscroll-behavior: contain;
+  cursor: zoom-in;
+}
+.wd-zoom[hidden] { display: none; }
+.wd-zoom:focus-visible { outline: none; }
+.wd-zoom--zoomed { cursor: grab; }
+.wd-zoom--grabbing { cursor: grabbing; }
+.wd-zoom-img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  user-select: none;
+  -webkit-user-drag: none;
+  touch-action: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wd-zoom-img--animate { transition: transform 250ms ease-out; }
+}
+.wd-zoom-controls {
+  position: absolute;
+  top: var(--wd-space-screen-y);
+  right: var(--wd-space-screen-x);
+  display: flex;
+  gap: calc(var(--wd-space) * 0.5);
+  z-index: 1;
+}
+.wd-zoom-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.wd-zoom-btn svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.wd-zoom-btn:hover { border-color: #fff; }
+.wd-zoom-btn:disabled { opacity: 0.35; cursor: default; }
+.wd-zoom-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.wd-panel img.wd-zoomable:focus-visible {
+  outline: 2px solid var(--_wd-color-accent);
+  outline-offset: 2px;
+}
+
 /* --- Empty deck (§3.3): surfaced as a state, not a blank page. --- */
 .wd-empty {
   height: 100%;
@@ -1650,7 +1759,8 @@ export const DEFAULT_CSS = `
 .wd-deck--empty .wd-help,
 .wd-deck--empty .wd-scroll-cue,
 .wd-deck--empty .wd-end-note,
-.wd-deck--empty .wd-jump {
+.wd-deck--empty .wd-jump,
+.wd-deck--empty .wd-zoom {
   display: none;
 }
 

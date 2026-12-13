@@ -56,12 +56,12 @@ export const SHORTCUTS: readonly ShortcutRow[] = [
   { keys: ['b', 'B'], label: 'B', action: 'Blank the screen to black' },
   { keys: ['w', 'W'], label: 'W', action: 'Blank the screen to white' },
   { keys: ['p', 'P'], label: 'P', action: 'Pause / resume auto-advance' },
-  { keys: ['+', '=', 'Add'], label: '+ / =', action: 'Zoom in' },
-  { keys: ['-', '_', 'Subtract'], label: '- / _', action: 'Zoom out' },
+  { keys: ['+', '=', 'Add'], label: '+ / =', action: 'Zoom in (text, or the image in image zoom)' },
+  { keys: ['-', '_', 'Subtract'], label: '- / _', action: 'Zoom out (text, or the image in image zoom)' },
   {
     keys: ['Escape'],
     label: 'Esc',
-    action: 'Close the menu, overview or help; exit Markdown mode; un-blank the screen; cancel a pending number',
+    action: 'Close the menu, overview, help or image zoom; exit Markdown mode; un-blank the screen; cancel a pending number',
   },
 ];
 

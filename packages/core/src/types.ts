@@ -80,6 +80,13 @@ export interface Panel {
   effect?: RevealEffect;
   /** A panel's own enter duration, ms (clamped 0–2000), from the same marker. Absent = the screen's duration. */
   durationMs?: number;
+  /**
+   * A screen-level image (issue #361): renders directly on the
+   * screen — no card chrome, uncropped — instead of in a panel
+   * card. Absent for every other panel, including a bullet
+   * whose only content is an image (that stays a card).
+   */
+  directImage?: boolean;
   /** Plain text of the whole panel, for layout estimation. */
   text: string;
 }
