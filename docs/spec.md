@@ -333,6 +333,15 @@ Panels are the top-level blocks of a screen, in document order.
   (not inside a list) is a panel too, in document order. Mixed
   lists and prose in one screen are allowed; order is document
   order.
+- An image at screen level renders directly on the screen
+  (issue #361): no panel card chrome, the whole image visible
+  and uncropped (`object-fit: contain`), spanning the full
+  content width in document order as its own step; a single
+  such image fills the content area under the title. Its title
+  (`![alt](src "Title")`) is a visible caption under the image;
+  the alt stays alt text. An image inside a list item stays in
+  that item's card, cropped as before — the author chose a card
+  by putting it in a bullet.
 - A table at screen level is one panel (issue #338): its own step,
   with a `<caption>` carrying the screen's title. A table inside
   a list item stays in that item's panel — no caption there, and

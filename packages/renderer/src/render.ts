@@ -12,7 +12,13 @@ import type { Panel } from '@walkdown/core';
  * same for every layout.
  */
 export function panelHtml(panel: Panel, index: number, extraClasses: string[], extraAttrs: string): string {
-  const classes = ['wd-panel', `wd-panel--${panel.kind}`, ...panel.classNames, ...extraClasses].join(' ');
+  const classes = [
+    'wd-panel',
+    `wd-panel--${panel.kind}`,
+    ...(panel.directImage ? ['wd-panel--direct'] : []),
+    ...panel.classNames,
+    ...extraClasses,
+  ].join(' ');
   const inner = panel.blocks.map((b) => b.html).join('');
   return `<div class="${classes}" data-panel="${index}"${extraAttrs}>${inner}</div>`;
 }

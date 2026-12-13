@@ -1454,3 +1454,54 @@ describe('tables (§2.5, §3.2, issue #338)', () => {
     expect(panel?.text).toContain('{{name}}');
   });
 });
+
+describe('direct image (issue #361)', () => {
+  it('a screen-level image is direct, with the title as caption', () => {
+    const deck = parseDeck('# T\n\n![Alt text](pic.png "My caption")\n');
+    const panel = flatScreens(deck)[0]?.panels[0];
+    expect(panel?.kind).toBe('image');
+    expect(panel?.directImage).toBe(true);
+    expect(panel?.blocks[0]?.html).toBe(
+      '<figure class="wd-direct-image"><img alt="Alt text" src="pic.png"><figcaption>My caption</figcaption></figure>',
+    );
+  });
+
+  it('no title, no caption', () => {
+    const deck = parseDeck('# T\n\n![Alt](pic.png)\n');
+    const html = flatScreens(deck)[0]?.panels[0]?.blocks[0]?.html ?? '';
+    expect(html).toContain('<figure class="wd-direct-image">');
+    expect(html).not.toContain('figcaption');
+    expect(html).not.toContain('title=');
+  });
+
+  it('a bullet image stays a card: no direct flag, no figure', () => {
+    const deck = parseDeck('# T\n\n- ![Alt](pic.png "Cap")\n');
+    const panel = flatScreens(deck)[0]?.panels[0];
+    expect(panel?.kind).toBe('image');
+    expect(panel?.directImage).toBeUndefined();
+    expect(panel?.blocks[0]?.html).not.toContain('wd-direct-image');
+    expect(panel?.blocks[0]?.html).toContain('title="Cap"');
+  });
+
+  it('mixed screen: direct image in document order, its own panel', () => {
+    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n- One\n\n![Alt](pic.png)\n\n- Two\n');
+    const panels = flatScreens(deck)[0]?.panels ?? [];
+    expect(panels.map((p) => p.kind)).toEqual(['text', 'image', 'text']);
+    expect(panels.map((p) => p.directImage === true)).toEqual([false, true, false]);
+    expect(totalSteps(deck)).toBe(3);
+  });
+
+  it('an unsafe source renders as alt text only, no figure', () => {
+    const deck = parseDeck('# T\n\n![Alt](javascript:alert(1) "Cap")\n');
+    const html = flatScreens(deck)[0]?.panels[0]?.blocks[0]?.html ?? '';
+    expect(html).toBe('Alt');
+  });
+
+  it('caption and alt are escaped', () => {
+    const deck = parseDeck('# T\n\n![A <b> & "q"](pic.png "C <script> & more")\n');
+    const html = flatScreens(deck)[0]?.panels[0]?.blocks[0]?.html ?? '';
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('<figcaption>C &lt;script&gt; &amp; more</figcaption>');
+    expect(html).toContain('alt="A &lt;b&gt; &amp; &quot;q&quot;"');
+  });
+});

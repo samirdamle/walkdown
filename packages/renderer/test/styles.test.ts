@@ -1397,3 +1397,45 @@ describe('table styles (issue #338)', () => {
     expect(head).toContain('border-bottom-width: 2px;');
   });
 });
+
+describe('direct image styles (issue #361)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('the direct panel has no card chrome and spans the grid', () => {
+    const box = ruleBlock('.wd-panel--direct {');
+    expect(box).toContain('background: none;');
+    expect(box).toContain('border: none;');
+    expect(box).toContain('border-radius: 0;');
+    expect(box).toContain('padding: 0;');
+    expect(box).toContain('box-shadow: none;');
+    expect(box).toContain('grid-column: 1 / -1;');
+  });
+
+  it('the direct image is uncropped at full width with the taller cap', () => {
+    const box = ruleBlock('.wd-panel--direct img {');
+    expect(box).toContain('width: 100%;');
+    expect(box).toContain('max-height: min(75vh, 1000px);');
+    expect(box).toContain('object-fit: contain;');
+    expect(box).toContain('border-radius: 0;');
+    // Bullet images keep the card cover treatment.
+    expect(ruleBlock('.wd-panel img {')).toContain('object-fit: cover;');
+  });
+
+  it('the caption is muted, smaller, centred', () => {
+    const box = ruleBlock('.wd-direct-image figcaption {');
+    expect(box).toContain('font-size: 0.875em;');
+    expect(box).toContain('color: var(--_wd-color-muted);');
+    expect(box).toContain('text-align: center;');
+  });
+
+  it('a hero direct image is uncapped with no hero min-height', () => {
+    const box = ruleBlock('.wd-screen--hero .wd-panel--direct {');
+    expect(box).toContain('max-width: none;');
+    expect(box).toContain('width: 100%;');
+    expect(box).toContain('min-height: 0;');
+  });
+});
