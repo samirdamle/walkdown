@@ -1248,7 +1248,18 @@ through it — the way Start and End are reached on screen.
 - **Item size and current highlight:** each item is a touch
   target at least 48px tall — a touch above the 44px floor
   (§7.3) — with type at 16–20px, both scaling with the
-  viewport. The current item is distinguished by its
+  viewport. Every item is the same height with its label
+  vertically centred — equal space above and below the text
+  — and consecutive items sit flush, so the gap between
+  labels is uniform (issue #368). Buttons and anchors share
+  one item style that centres the label by layout; as plain
+  blocks they disagreed (a button centres its label in the
+  min-height box, an anchor top-aligns it). A decorative
+  divider line separates the two actions ("View markdown
+  (M)", "All screens (O)") from the screen links: 1px in the
+  theme border colour, inset to the label edge,
+  `aria-hidden`, never focusable, and skipped by keyboard
+  navigation. The current item is distinguished by its
   background highlight only, an ocean-green tint in both
   themes: no border, no rounded corners.
 - **Closing:** the menu closes on exactly these, and on
