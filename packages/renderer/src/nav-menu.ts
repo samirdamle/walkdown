@@ -205,6 +205,14 @@ export class NavMenu {
     all.setAttribute('aria-keyshortcuts', 'o');
     appendLabel(all, 'All screens', 'O');
     this._menuEl.appendChild(all);
+    // Divider between the two actions and the screen links
+    // (issue #368): decorative only — aria-hidden, never
+    // focusable, and not a .wd-nav-menu-item, so keyboard
+    // navigation steps over it by construction.
+    const divider = document.createElement('div');
+    divider.className = 'wd-nav-menu-divider';
+    divider.setAttribute('aria-hidden', 'true');
+    this._menuEl.appendChild(divider);
     for (const target of navMenuTargets(deck, facts)) {
       const screen = facts.screens[target.screenIndex];
       const step = target.kind === 'last' && screen !== undefined ? stepsForScreen(screen) : 1;

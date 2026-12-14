@@ -13,6 +13,7 @@
 import { expect, test } from '@playwright/test';
 import {
   deck,
+  expectUniformMenu,
   focusDeck,
   gotoDeck,
   grid,
@@ -76,6 +77,27 @@ test.describe('pill menu (desktop, mouse)', () => {
     await expect(markdown(page)).toBeVisible();
     await markdownExit(page).click();
     await expect(markdown(page)).toBeHidden();
+  });
+
+  test('menu items are uniform: same height, centred labels, flush gaps, divider after All screens (issue #368)', async ({ page }) => {
+    await gotoDeck(page);
+    await pill(page).click();
+    await expect(menu(page)).toBeVisible();
+    await expectUniformMenu(page);
+    // Dark theme: the divider follows the theme border colour
+    // and the geometry is unchanged.
+    await page.goto('./?theme=dark');
+    await expect(pill(page)).toHaveText('1 / 27');
+    await pill(page).click();
+    await expect(menu(page)).toBeVisible();
+    await expectUniformMenu(page);
+    const dividerBg = await page.evaluate(() => {
+      const root = document.querySelector('walkdown-deck')?.shadowRoot;
+      const divider = root?.querySelector('.wd-nav-menu-divider') as HTMLElement | null;
+      return divider ? getComputedStyle(divider).backgroundColor : null;
+    });
+    expect(dividerBg).not.toBeNull();
+    expect(dividerBg).not.toBe('rgba(0, 0, 0, 0)');
   });
 
   test('clicking a Section item navigates and closes the menu', async ({ page }) => {

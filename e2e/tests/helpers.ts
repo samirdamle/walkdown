@@ -79,6 +79,101 @@ export async function hardBreakGap(page: Page): Promise<{ gap: number; lineHeigh
   });
 }
 
+export interface MenuItemMetric {
+  text: string;
+  tag: string;
+  top: number;
+  height: number;
+  /** Label's distance from the item's top / bottom edge. */
+  textTopGap: number;
+  textBottomGap: number;
+}
+
+export interface MenuMetrics {
+  items: MenuItemMetric[];
+  /** Index in the menu's children of each item, and of the divider (-1 when absent). */
+  childOrder: string[];
+  divider: { top: number; height: number } | null;
+}
+
+/**
+ * Measured pill-menu geometry in real layout (issue #368):
+ * every item's height and where its label sits inside it, plus
+ * the divider's place among the menu's children. The menu must
+ * already be open.
+ */
+export async function menuMetrics(page: Page): Promise<MenuMetrics> {
+  return page.evaluate(() => {
+    const root = document.querySelector('walkdown-deck')?.shadowRoot;
+    const menuEl = root?.querySelector('.wd-nav-menu') as HTMLElement | null;
+    if (!menuEl) throw new Error('no nav menu');
+    const range = document.createRange();
+    const items = [...menuEl.querySelectorAll('.wd-nav-menu-item')].map((el) => {
+      const r = el.getBoundingClientRect();
+      range.selectNodeContents(el);
+      const tr = range.getBoundingClientRect();
+      return {
+        text: el.textContent ?? '',
+        tag: el.tagName,
+        top: r.top,
+        height: r.height,
+        textTopGap: tr.top - r.top,
+        textBottomGap: r.bottom - tr.bottom,
+      };
+    });
+    const dividerEl = menuEl.querySelector('.wd-nav-menu-divider') as HTMLElement | null;
+    const dr = dividerEl?.getBoundingClientRect();
+    return {
+      items,
+      childOrder: [...menuEl.children].map((el) =>
+        el.classList.contains('wd-nav-menu-divider') ? 'divider' : (el.textContent ?? ''),
+      ),
+      divider: dr ? { top: dr.top, height: dr.height } : null,
+    };
+  });
+}
+
+/**
+ * The issue #368 contract, measured: every item the same
+ * height, its label centred (equal space above and below),
+ * consecutive items flush (uniform zero gap) except across
+ * the divider, and the divider sitting between All screens
+ * and First screen. Returns the metrics for reporting.
+ */
+export async function expectUniformMenu(page: Page): Promise<MenuMetrics> {
+  const m = await menuMetrics(page);
+  expect(m.items.length).toBeGreaterThan(3);
+  expect(m.items[0]?.tag).toBe('BUTTON');
+  expect(m.items[2]?.tag).toBe('A');
+  const height = m.items[0]!.height;
+  for (const item of m.items) {
+    expect(Math.abs(item.height - height), `${item.text} height`).toBeLessThanOrEqual(0.5);
+    expect(
+      Math.abs(item.textTopGap - item.textBottomGap),
+      `${item.text} label centred`,
+    ).toBeLessThanOrEqual(1.5);
+  }
+  // Gaps between consecutive items: flush everywhere except
+  // All screens -> First screen, where the divider sits.
+  for (let i = 1; i < m.items.length; i++) {
+    const gap = m.items[i]!.top - (m.items[i - 1]!.top + m.items[i - 1]!.height);
+    if (i === 2) {
+      expect(gap, 'divider gap').toBeGreaterThan(1);
+    } else {
+      expect(Math.abs(gap), `gap before ${m.items[i]!.text}`).toBeLessThanOrEqual(0.5);
+    }
+  }
+  expect(m.childOrder[0]).toBe('View markdown (M)');
+  expect(m.childOrder[1]).toBe('All screens (O)');
+  expect(m.childOrder[2]).toBe('divider');
+  expect(m.childOrder[3]).toBe('First screen (Home)');
+  expect(m.divider).not.toBeNull();
+  expect(m.divider!.height).toBe(1);
+  expect(m.divider!.top).toBeGreaterThan(m.items[1]!.top + m.items[1]!.height);
+  expect(m.divider!.top).toBeLessThan(m.items[2]!.top);
+  return m;
+}
+
 /**
  * Click the left half of the screen region: a tap there is
  * "previous", which clamps at the first step, so it focuses the

@@ -768,6 +768,38 @@ describe('focus ring on panel links and the screen region (issue #270)', () => {
   });
 });
 
+describe('uniform nav-menu items + divider (issue #368)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('one shared item style flex-centres buttons and anchors alike', () => {
+    // As plain blocks the two kinds disagreed: a button
+    // centres its label in the min-height box, an anchor
+    // top-aligns it after the padding — the visible gap
+    // after All screens shrank. Flex centring plus the
+    // margin/appearance resets make both kinds identical.
+    const item = ruleBlock('.wd-nav-menu-item {');
+    expect(item).toContain('display: flex;');
+    expect(item).toContain('align-items: center;');
+    expect(item).toContain('margin: 0;');
+    expect(item).toContain('appearance: none;');
+    expect(item).toContain('min-height: clamp(48px, 3vw + 12px, 56px);');
+    // Equal vertical padding, from the one space unit.
+    expect(item).toContain('padding: calc(var(--wd-space) * 0.5) var(--wd-space);');
+    expect(item).not.toContain('display: block;');
+  });
+
+  it('the divider is a 1px theme-border line with quarter-space margins', () => {
+    const divider = ruleBlock('.wd-nav-menu-divider {');
+    expect(divider).toContain('height: 1px;');
+    expect(divider).toContain('margin: calc(var(--wd-space) * 0.25) var(--wd-space);');
+    expect(divider).toContain('background: var(--_wd-color-border);');
+  });
+});
+
 describe('double-tap zoom on the chrome buttons (issue #144)', () => {
   it('the Previous / Next, nav-menu and Start over buttons carry touch-action: manipulation', () => {
     // Double-tapping Previous / Next zoomed the page: the
