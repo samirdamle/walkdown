@@ -36,3 +36,17 @@ It can hold more than one paragraph.
 # Third screen
 
 * The rule implies the screen break.
+
+***
+
+# Fourth screen
+
+:::: 2:1
+* The wide column.
+:::
+* Right top.
+**
+* Right bottom.
+::::
+
+* Full width below the region.

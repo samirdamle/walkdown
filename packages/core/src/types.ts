@@ -109,10 +109,59 @@ export interface Panel {
   text: string;
 }
 
+/**
+ * One authored column of a layout region (spec §2.9, issue
+ * #378): its panels (rows, content-sized) in document order —
+ * the same Panel objects as in the screen's flat `panels` —
+ * plus the column-top marker, when present.
+ */
+export interface LayoutColumn {
+  panels: Panel[];
+  /**
+   * `<!-- reveal: all -->` at the top of the column (§4.1,
+   * decision D6): the whole column is a single reveal unit.
+   * Parsed and modelled here; step derivation lands with the
+   * reveal issue. Absent = panel-by-panel.
+   */
+  revealAll?: boolean;
+  /** The column marker's own enter animation, for the unit's arrival (§4.1). Absent = inherit the screen's. */
+  effect?: RevealEffect;
+  /** The column marker's own enter duration, ms (clamped 0–2000). Absent = the screen's. */
+  durationMs?: number;
+}
+
+/**
+ * An authored layout region (spec §2.9, issue #378): the
+ * panels between a `:::: ratio` fence and its closing `::::`,
+ * grouped into columns by `:::` separators. One level only
+ * (D4); a screen may carry several regions, and panels outside
+ * any region are full-width (D10). The flat `Screen.panels`
+ * list stays document order — reveal, `sequence`, and steps
+ * address panels by it; `layout` only groups them.
+ */
+export interface LayoutRegion {
+  /**
+   * One share per column, in authored order (§2.9, D5/D13):
+   * relative widths — `2:1`, `4:2`, and `66:33` are the same
+   * layout. Absent ratio = equal shares; a share-count
+   * mismatch is normalised at parse time (missing = 1, extra
+   * ignored), so `shares.length === columns.length` always.
+   */
+  shares: number[];
+  columns: LayoutColumn[];
+}
+
 export interface Screen {
   /** First `#` / `##` heading, if any; removed from the panel flow (§2.3). */
   title?: string;
   panels: Panel[];
+  /**
+   * Authored layout regions (§2.9), in document order. Absent
+   * = the engine grid decides arrangement. When present,
+   * authored columns win over the `columns:` cap (D9) — the
+   * cap governs only the engine grid.
+   */
+  layout?: LayoutRegion[];
   /** Fully resolved reveal settings (§4.3). */
   reveal: Reveal;
   /** Class names from the reveal marker's `class:` (§4.2). */

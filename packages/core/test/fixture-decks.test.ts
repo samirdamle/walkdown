@@ -296,14 +296,19 @@ describe('spec §9 fixture decks', () => {
     expect(totalSteps(deck)).toBe(3);
   });
 
-  it('delimiter-standard: ----- Sections and +++ panels (epic #371, §2.4–§2.5)', () => {
+  it('delimiter-standard: **** Sections, ** panels, :::: regions (epic #371, §2.4–§2.5, §2.9)', () => {
     const deck = parseDeck(loadFixture('delimiter-standard'));
     const screens = flatScreens(deck);
     expect(deck.title).toBe('Delimiters');
     expect(deck.sections.map((s) => s.title)).toEqual(['Foundations', 'Proof']);
-    expect(deck.sections.map((s) => s.screens.length)).toEqual([2, 1]);
+    expect(deck.sections.map((s) => s.screens.length)).toEqual([2, 2]);
     expect(deck.sections.map((s) => s.classNames)).toEqual([[], ['dark']]);
-    expect(screens.map((s) => s.title)).toEqual(['First screen', 'Second screen', 'Third screen']);
+    expect(screens.map((s) => s.title)).toEqual([
+      'First screen',
+      'Second screen',
+      'Third screen',
+      'Fourth screen',
+    ]);
     // Screen 1: the run before the first +++ is panel 1 — a
     // heading lead-in, a paragraph, and a list in one panel —
     // and the run after it is panel 2, two paragraphs.
@@ -327,10 +332,25 @@ describe('spec §9 fixture decks', () => {
     expect(screens[1]?.panels[2]?.blocks[0]?.html).toContain('<li>Grouped one.</li>');
     expect(screens[1]?.panels[2]?.blocks[0]?.html).toContain('<li>Grouped two.</li>');
     // The Section's reveal: step cascades to both its screens;
-    // Proof sets only a class, so its screen is back to all.
-    expect(screens.map((s) => s.reveal.mode)).toEqual(['step', 'step', 'all']);
+    // Proof sets only a class, so its screens are back to all.
+    expect(screens.map((s) => s.reveal.mode)).toEqual(['step', 'step', 'all', 'all']);
     expect(screens[2]?.classNames).toEqual(['dark']);
     expect(screens[2]?.panels.map((p) => p.text)).toEqual(['The rule implies the screen break.']);
-    expect(totalSteps(deck)).toBe(6);
+    // Screen 4: an authored layout region (§2.9, issue #378) —
+    // shares 2:1, rows in the right column, and a full-width
+    // panel below the region outside the layout.
+    expect(screens[3]?.panels.map((p) => p.text)).toEqual([
+      'The wide column.',
+      'Right top.',
+      'Right bottom.',
+      'Full width below the region.',
+    ]);
+    expect(screens[3]?.layout).toHaveLength(1);
+    expect(screens[3]?.layout?.[0]?.shares).toEqual([2, 1]);
+    expect(
+      screens[3]?.layout?.[0]?.columns.map((c) => c.panels.map((p) => p.text)),
+    ).toEqual([['The wide column.'], ['Right top.', 'Right bottom.']]);
+    expect(screens[0]?.layout).toBeUndefined();
+    expect(totalSteps(deck)).toBe(7);
   });
 });

@@ -27,6 +27,8 @@ import type {
   ControlsMode,
   Deck,
   DeckIdentity,
+  LayoutColumn,
+  LayoutRegion,
   Panel,
   PanelKind,
   Reveal,
@@ -647,7 +649,7 @@ interface PanelUnit {
   identity: string;
 }
 
-function parsePanels(
+function parsePanelRun(
   lines: string[],
   origins: string[],
   tableCaption?: string,
@@ -756,7 +758,13 @@ function parsePanels(
       if (
         (after.type === 'panel-separator' && ((after.indent ?? 0) > 0 || after.inLooseFence)) ||
         after.type === 'section-rule' ||
-        after.type === 'screen-separator'
+        after.type === 'screen-separator' ||
+        // Layout symbols reaching a run are literal text (§2.9):
+        // structural fences/separators were consumed by the
+        // region split, so what remains is a stray `:::` (§3.3),
+        // an indented form, or one inside a loose fence.
+        after.type === 'layout-fence' ||
+        after.type === 'column-separator'
       ) {
         para.push(...after.lines);
         k++;
@@ -1195,6 +1203,151 @@ function parsePanels(
   return { panels, identities };
 }
 
+/**
+ * Parse a share ratio from a layout fence (`:::: 2:1`, §2.9):
+ * colon-separated positive numbers, one per column in
+ * authored order. Absent = equal shares. Error tolerance
+ * (§3.3): a component that is not a positive finite number
+ * (zero, negative, text, empty) counts as 1, missing shares
+ * count as 1, and extra shares are ignored — the result
+ * always has one share per column present. Shares stay
+ * relative as authored; the renderer normalises.
+ */
+function parseShares(ratio: string | undefined, columnCount: number): number[] {
+  const authored = (ratio ?? '').split(':').map((part) => {
+    const n = Number(part.trim());
+    return Number.isFinite(n) && n > 0 ? n : 1;
+  });
+  return Array.from({ length: columnCount }, (_v, i) => authored[i] ?? 1);
+}
+
+/**
+ * Parse one screen's lines into flat panels plus authored
+ * layout regions (§2.9, issue #378). The screen is split into
+ * full-width runs and regions first — a structural `::::`
+ * (column 0, outside a loose fence) opens a region, `:::`
+ * separates its columns (first column implicit), the next
+ * structural `::::` closes it, and an unclosed region closes
+ * at the end of the screen (the `***`/`****` split already
+ * bounded it, §3.3). One level only (D4): a `::::` inside a
+ * region is its close, never a nested open. Each run and each
+ * column is then parsed by the ordinary panel walk, so `**`
+ * panels, plain lists, and every other panel rule work inside
+ * a column exactly as on a screen. The flat panel list stays
+ * document order; `layout` groups the same Panel objects.
+ * Empty columns and regions drop (§3.3); a stray `:::` outside
+ * a region stays in its run as literal text.
+ */
+function parsePanels(
+  lines: string[],
+  origins: string[],
+  tableCaption?: string,
+): { panels: Panel[]; identities: string[]; layout?: LayoutRegion[] } {
+  interface Chunk {
+    lines: string[];
+    origins: string[];
+  }
+  type Piece =
+    | { kind: 'run'; chunk: Chunk }
+    | { kind: 'region'; ratio?: string; columns: Chunk[] };
+  const pieces: Piece[] = [];
+  let run: Chunk = { lines: [], origins: [] };
+  let region: { ratio?: string; columns: Chunk[] } | undefined;
+  const structural = (block: ScannedBlock): boolean =>
+    (block.indent ?? 0) === 0 && !block.inLooseFence;
+  let lineIndex = 0;
+  for (const block of scanBlocks(lines)) {
+    const chunk: Chunk = {
+      lines: block.lines,
+      origins: origins.slice(lineIndex, lineIndex + block.lines.length),
+    };
+    lineIndex += block.lines.length;
+    if (block.type === 'layout-fence' && structural(block)) {
+      if (region === undefined) {
+        pieces.push({ kind: 'run', chunk: run });
+        run = { lines: [], origins: [] };
+        region = {
+          ...(block.ratio !== undefined ? { ratio: block.ratio } : {}),
+          columns: [{ lines: [], origins: [] }],
+        };
+      } else {
+        pieces.push({ kind: 'region', ...region });
+        region = undefined;
+      }
+      continue;
+    }
+    if (block.type === 'column-separator' && structural(block) && region !== undefined) {
+      region.columns.push({ lines: [], origins: [] });
+      continue;
+    }
+    const target =
+      region !== undefined ? region.columns[region.columns.length - 1] : run;
+    target?.lines.push(...chunk.lines);
+    target?.origins.push(...chunk.origins);
+  }
+  if (region !== undefined) pieces.push({ kind: 'region', ...region });
+  pieces.push({ kind: 'run', chunk: run });
+
+  const panels: Panel[] = [];
+  const identities: string[] = [];
+  const layout: LayoutRegion[] = [];
+  for (const piece of pieces) {
+    if (piece.kind === 'run') {
+      const parsed = parsePanelRun(piece.chunk.lines, piece.chunk.origins, tableCaption);
+      panels.push(...parsed.panels);
+      identities.push(...parsed.identities);
+      continue;
+    }
+    // A column-top `reveal:` comment is the column marker
+    // (§4.1, D6/D7): parsed and attached to the column, never
+    // a panel marker. Only the first non-blank thing in the
+    // column counts; a marker anywhere else keeps its ordinary
+    // per-panel meaning inside the column's panel walk.
+    const columns: LayoutColumn[] = [];
+    const keptShares: number[] = [];
+    const shares = parseShares(piece.ratio, piece.columns.length);
+    piece.columns.forEach((columnChunk, columnIndex) => {
+      let columnLines = columnChunk.lines;
+      let columnOrigins = columnChunk.origins;
+      let marker: ScreenMarker | undefined;
+      const firstAt = columnLines.findIndex((l) => l.trim() !== '');
+      const firstBlock =
+        firstAt === -1 ? undefined : scanBlocks(columnLines.slice(firstAt))[0];
+      if (firstBlock?.type === 'comment') {
+        const inside = (firstBlock.inside ?? '').trim();
+        if (/^reveal\s*:/i.test(inside)) {
+          marker = parseRevealMarker(inside);
+          if (marker !== undefined) {
+            columnLines = [
+              ...columnLines.slice(0, firstAt),
+              ...columnLines.slice(firstAt + 1),
+            ];
+            columnOrigins = [
+              ...columnOrigins.slice(0, firstAt),
+              ...columnOrigins.slice(firstAt + 1),
+            ];
+          }
+        }
+      }
+      const parsed = parsePanelRun(columnLines, columnOrigins, tableCaption);
+      if (parsed.panels.length === 0) return; // empty column drops, share with it (§3.3)
+      panels.push(...parsed.panels);
+      identities.push(...parsed.identities);
+      keptShares.push(shares[columnIndex] ?? 1);
+      columns.push({
+        panels: parsed.panels,
+        ...(marker?.mode === 'all' ? { revealAll: true } : {}),
+        ...(marker?.effect !== undefined && marker.effect !== 'stack'
+          ? { effect: marker.effect }
+          : {}),
+        ...(marker?.durationMs !== undefined ? { durationMs: marker.durationMs } : {}),
+      });
+    });
+    if (columns.length > 0) layout.push({ shares: keptShares, columns });
+  }
+  return { panels, identities, ...(layout.length > 0 ? { layout } : {}) };
+}
+
 function resolveReveal(
   deckDefaults: DeckDefaults,
   sectionParams: SectionParams | undefined,
@@ -1349,7 +1502,7 @@ export function parseDeckWithIdentity(
       panelOrigins.splice(titleAt, 1);
     }
 
-    const { panels, identities: panelIdentities } = parsePanels(panelLines, panelOrigins, title);
+    const { panels, identities: panelIdentities, layout } = parsePanels(panelLines, panelOrigins, title);
     if (panels.length === 0) {
       // An empty screen is dropped, not rendered blank (§1.1);
       // its Section opener, if any, carries to the next screen.
@@ -1422,6 +1575,7 @@ export function parseDeckWithIdentity(
     const screen: Screen = {
       ...(title !== undefined ? { title } : {}),
       panels,
+      ...(layout !== undefined ? { layout } : {}),
       reveal,
       ...(notes !== undefined ? { notes } : {}),
       ...(maxColumns !== undefined ? { maxColumns } : {}),
