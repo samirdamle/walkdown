@@ -226,8 +226,8 @@ export interface ScannedBlock {
   inside?: string;
   /**
    * Whether the block's first line sits inside a loose fence (the
-   * M1 ```-toggle model). Only thematic-break blocks read it
-   * today — a `---` splits screens only when it is false — but
+   * M1 ```-toggle model). The delimiter symbols read it — `---`,
+   * `-----`, and `+++` are structure only when it is false — and
    * it is recorded on every block so the fence state is visible
    * here, not recomputed by a consumer.
    */

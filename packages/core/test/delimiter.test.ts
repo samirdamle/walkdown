@@ -222,6 +222,20 @@ describe('+++ panels (§2.5)', () => {
     expect(panelsOf('Words\n  +++\nmore words\n')).toEqual([['Words +++ more words']]);
   });
 
+  it('a separator inside a loose fence is literal, like --- and ----- (M1)', () => {
+    // The fence opener sits inside a list item, so parsePanels
+    // never enters its code-fence branch — only the loose-fence
+    // (M1) guard keeps the symbols literal, exactly as it keeps
+    // `---` from splitting the screen and `-----` from opening
+    // a Section in the same position.
+    const deck = '# T\n\n- One\n  ```md\n+++\n  ```\n- Two\n';
+    expect(panelsOf(deck)).toEqual([['One ```md', '+++', '``` Two']]);
+    expect(flatScreens(parseDeck(deck))).toHaveLength(1);
+    expect(panelsOf('# T\n\n- One\n  ```md\nWords\n+++\n  ```\n- Two\n')).toEqual([
+      ['One ```md', 'Words +++', '``` Two'],
+    ]);
+  });
+
   it('trailing spaces and CRLF still separate', () => {
     expect(panelsOf('One.  \r\n\r\n+++  \r\n\r\nTwo.\r\n')).toEqual([['One.', 'Two.']]);
   });

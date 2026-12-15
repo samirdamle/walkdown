@@ -735,11 +735,12 @@ function parsePanels(
         continue;
       }
       // An indented `+++` is content, not a separator (§2.5):
-      // only a column-0 separator starts the next panel. A
-      // Section rule reaching here is likewise literal text —
-      // the column-0 form split the screen before this walk.
+      // only a column-0 separator outside a loose fence (M1)
+      // starts the next panel. A Section rule reaching here is
+      // likewise literal text — the column-0 form split the
+      // screen before this walk.
       if (
-        (after.type === 'panel-separator' && (after.indent ?? 0) > 0) ||
+        (after.type === 'panel-separator' && ((after.indent ?? 0) > 0 || after.inLooseFence)) ||
         after.type === 'section-rule'
       ) {
         para.push(...after.lines);
@@ -758,8 +759,10 @@ function parsePanels(
       b++;
       continue;
     }
-    if (block.type === 'panel-separator' && (block.indent ?? 0) === 0) {
-      // `+++` starts the next panel (§2.5). A stray separator
+    if (block.type === 'panel-separator' && (block.indent ?? 0) === 0 && !block.inLooseFence) {
+      // `+++` starts the next panel (§2.5), outside a loose
+      // fence (M1) — inside one it is literal text, mirroring
+      // `---` and `-----` in splitScreens. A stray separator
       // with no unit before it on the screen is ignored (§3.3)
       // — it does not switch the screen into grouping mode.
       // Pending per-panel markers carry across it: a marker
