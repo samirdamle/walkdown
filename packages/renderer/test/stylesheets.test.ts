@@ -242,12 +242,12 @@ describe('dynamic stylesheets while presenting (element)', () => {
 stylesheets: "{{brand.sheets}}"
 ---
 # One
-- First
----
+* First
+***
 <!-- reveal: step -->
 # Two
-- Alpha
-- Beta
+* Alpha
+* Beta
 `;
 
   function createDeck(): WalkdownDeckElement {

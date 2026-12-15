@@ -18,8 +18,8 @@ variables:
 
 # Invalid values degrade
 
-- Missing required revenue: {{revenue}}
-- Unknown value: {{missing.value}}
-- Rejected path: {{__proto__.polluted}}
-- Unsafe link: [Open]({{brand.url}})
-- The deck must still render with diagnostics; strict export may fail.
+* Missing required revenue: {{revenue}}
+* Unknown value: {{missing.value}}
+* Rejected path: {{__proto__.polluted}}
+* Unsafe link: [Open]({{brand.url}})
+* The deck must still render with diagnostics; strict export may fail.

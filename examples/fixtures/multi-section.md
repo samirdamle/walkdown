@@ -6,38 +6,38 @@ title: Many sections
 
 # First of Alpha
 
-- One.
-- Two.
+* One.
+* Two.
 
----
+***
 
 # Second of Alpha
 
-- Three.
+* Three.
 
----
+***
 
 <!-- section: Beta; class: dark -->
 
 # Only of Beta
 
-- Four.
-- Five.
+* Four.
+* Five.
 
----
+***
 
 <!-- section: Gamma -->
 
 # First of Gamma
 
-- Six.
+* Six.
 
----
+***
 
 # Second of Gamma
 
-- Seven.
-- Eight.
+* Seven.
+* Eight.
 
 ```css
 .dark { background: #18181c; color: #f5f5f0; }

@@ -14,31 +14,31 @@ defaults:
 
 # Deck defaults only
 
-- Panel one.
-- Panel two.
+* Panel one.
+* Panel two.
 
----
+***
 
 <!-- section: Overridden; duration: 250ms; effect: slide-in; columns: 4 -->
 
 # Section overrides
 
-- Panel three.
-- Panel four.
+* Panel three.
+* Panel four.
 
----
+***
 
 <!-- reveal: step; duration: 1s; columns: 1; auto-advance: off -->
 
 # Screen overrides
 
-- Panel five.
-- Panel six.
+* Panel five.
+* Panel six.
 
----
+***
 
 <!-- reveal: all -->
 
 # Reveal all, the rest cascades
 
-- Panel seven.
+* Panel seven.

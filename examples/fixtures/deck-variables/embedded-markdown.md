@@ -10,14 +10,14 @@ variables:
     default: |
       ## Welcome {{customer.name}}
 
-      - What changed
-      - What happens next
+      * What changed
+      * What happens next
 
-      ---
+      ***
 
       # Embedded screen
 
-      - This screen came from a Markdown fragment.
+      * This screen came from a Markdown fragment.
   resultSummary:
     type: markdown
     default: "**strong growth**"
@@ -25,14 +25,14 @@ variables:
 
 # Embedded content
 
-- The result was {{{resultSummary}}} this quarter.
+* The result was {{{resultSummary}}} this quarter.
 
----
+***
 
 {{{intro}}}
 
----
+***
 
 # After the fragment
 
-- Navigation, steps, and identity must account for embedded screens.
+* Navigation, steps, and identity must account for embedded screens.

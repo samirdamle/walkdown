@@ -102,7 +102,7 @@ describe('marker grammar through parseDeck — what stays at the call site', () 
 
 # T
 
-- One
+* One
 `);
     expect(deck.sections[0]?.title).toBe('Q&A: hard parts');
     expect(flatScreens(deck)[0]?.reveal.effect).toBe('slide-in');
@@ -113,7 +113,7 @@ describe('marker grammar through parseDeck — what stays at the call site', () 
 
 # T
 
-- One
+* One
 `);
     expect(deck.sections).toHaveLength(1);
     expect(deck.sections[0]?.title).toBeUndefined();
@@ -124,7 +124,7 @@ describe('marker grammar through parseDeck — what stays at the call site', () 
 
 # T
 
-- One
+* One
 `);
     expect(flatScreens(deck)[0]?.reveal.mode).toBe('step');
     expect(flatScreens(deck)[0]?.reveal.effect).toBe('slide-in');
@@ -135,7 +135,7 @@ describe('marker grammar through parseDeck — what stays at the call site', () 
 
 # T
 
-- One
+* One
 `);
     expect(flatScreens(deck)[0]?.reveal.mode).toBe('all');
   });
@@ -145,7 +145,7 @@ describe('marker grammar through parseDeck — what stays at the call site', () 
 
 # T
 
-- One
+* One
 `);
     expect(flatScreens(deck)[0]?.reveal.mode).toBe('step');
   });

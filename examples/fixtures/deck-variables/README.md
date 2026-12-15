@@ -34,13 +34,13 @@ Author docs are `docs/deck-variables.md`.
 
 Rules for new fixtures:
 
-- Do not add these files to the asserted fixture list in
+* Do not add these files to the asserted fixture list in
   `packages/core/test/fixture-decks.test.ts` — they are
   templates, asserted through the compiler/export paths above.
-- Do not treat a literal rendering of `{{...}}` placeholders as
+* Do not treat a literal rendering of `{{...}}` placeholders as
   a pass, except where the fixture encodes literal/code
   behaviour.
-- A fixture for unimplemented behaviour carries a pending
+* A fixture for unimplemented behaviour carries a pending
   marker until the change that makes it pass end to end, and
   that change removes the marker.
 

@@ -23,11 +23,11 @@ variables:
     type: object
 ---
 # {{customer.name}}
-- Revenue {{revenue}} active {{active}} theme {{brandTheme}}
-- [Open]({{customer.url}})
----
+* Revenue {{revenue}} active {{active}} theme {{brandTheme}}
+* [Open]({{customer.url}})
+***
 # Second
-- Revenue again {{revenue}}
+* Revenue again {{revenue}}
 \`\`\`css
 .wd-screen.accent { --wd-color-accent: {{brand.accent}}; }
 \`\`\`
@@ -204,7 +204,7 @@ describe('URL query adapter (§12.11)', () => {
     const adapter = urlQueryAdapter(el, {
       search:
         '?customer.name=' +
-        encodeURIComponent('# Injected\n---\n- <script>alert(1)</script>') +
+        encodeURIComponent('# Injected\n***\n* <script>alert(1)</script>') +
         '&customer.url=' +
         encodeURIComponent('javascript:alert(1)') +
         '&brand.accent=' +

@@ -17,11 +17,11 @@ variables:
     type: string
 ---
 # {{customer.name}}
-- Revenue {{revenue}}
----
+* Revenue {{revenue}}
+***
 # Metrics
-- Revenue is {{revenue}}
-- Owner {{customer.name}}
+* Revenue is {{revenue}}
+* Owner {{customer.name}}
 `;
 
 let container: HTMLDivElement;

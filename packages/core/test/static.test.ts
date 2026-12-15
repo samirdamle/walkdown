@@ -44,13 +44,13 @@ describe('renderStatic', () => {
   it('labels named Sections and leaves the unnamed one bare', () => {
     const html = renderStatic(
       parseDeck(
-        '<!-- section: Part one -->\n\n# A\n\n- One\n\n---\n\n# B\n\n- Two\n',
+        '<!-- section: Part one -->\n\n# A\n\n* One\n\n***\n\n# B\n\n* Two\n',
       ),
     );
     expect(html).toContain('<p class="wd-static-section-title">Part one</p>');
     // The second screen is still in Part one (one Section);
     // a deck with no section marker has no label at all.
-    const bare = renderStatic(parseDeck('# A\n\n- One\n'));
+    const bare = renderStatic(parseDeck('# A\n\n* One\n'));
     expect(bare).not.toContain('wd-static-section-title');
   });
 
@@ -72,7 +72,7 @@ describe('renderStatic', () => {
 
   it('renders a javascript: link as plain text, never a live link (§3.2, issue #83)', () => {
     const html = renderStatic(
-      parseDeck('# A\n\n- Click [here](javascript:alert(1)) and [there](https://example.com)\n'),
+      parseDeck('# A\n\n* Click [here](javascript:alert(1)) and [there](https://example.com)\n'),
     );
     expect(html).not.toContain('javascript:');
     expect(html).not.toContain('<a href="javascript:');
@@ -82,7 +82,7 @@ describe('renderStatic', () => {
   it('renders video markers as the same player markup as the walking deck (issue #163)', () => {
     const html = renderStatic(
       parseDeck(
-        '# A\n\n<!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw -->\n\n---\n\n# B\n\n<!-- video: ./videos/walkdown-sample.mp4 -->\n',
+        '# A\n\n<!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw -->\n\n***\n\n# B\n\n<!-- video: ./videos/walkdown-sample.mp4 -->\n',
       ),
     );
     expect(html).toContain('<iframe src="https://www.youtube-nocookie.com/embed/jNQXAC9IVRw"');
@@ -92,14 +92,14 @@ describe('renderStatic', () => {
 
   it('ignores reveal markers: a stepped screen renders every panel', () => {
     const html = renderStatic(
-      parseDeck('<!-- reveal: step -->\n\n# A\n\n- One\n\n- Two\n\n- Three\n'),
+      parseDeck('<!-- reveal: step -->\n\n# A\n\n* One\n\n* Two\n\n* Three\n'),
     );
     expect(count(html, '<article class="wd-static-panel')).toBe(3);
     expect(html).not.toContain('hidden');
   });
 
   it('escapes titles (a title is author text, not markup)', () => {
-    const html = renderStatic(parseDeck('---\ntitle: A <b>bold</b> claim\n---\n\n# A\n\n- One\n'));
+    const html = renderStatic(parseDeck('---\ntitle: A <b>bold</b> claim\n---\n\n# A\n\n* One\n'));
     expect(html).toContain('<h1 class="wd-static-deck-title">A &lt;b&gt;bold&lt;/b&gt; claim</h1>');
     expect(html).not.toContain('<b>bold</b>');
   });
@@ -109,13 +109,13 @@ describe('renderStatic', () => {
     // has no title to give the deck (a lone `#` heading would
     // become the deck title — frontmatter title wins over the
     // first heading, and the first heading is the fallback).
-    const html = renderStatic(parseDeck('- One\n'));
+    const html = renderStatic(parseDeck('* One\n'));
     expect(html).not.toContain('<h1');
   });
 
   it('keeps a panel kind class and the author classes on each card', () => {
     const html = renderStatic(
-      parseDeck('<!-- reveal: all; panel-class: wide -->\n\n# A\n\n- One\n'),
+      parseDeck('<!-- reveal: all; panel-class: wide -->\n\n# A\n\n* One\n'),
     );
     expect(html).toContain('<article class="wd-static-panel wd-static-panel--text wide"');
   });
@@ -123,7 +123,7 @@ describe('renderStatic', () => {
 
 describe('renderStatic direct image (issue #361)', () => {
   it('a screen-level image carries the direct class and caption', () => {
-    const html = renderStatic(parseDeck('# T\n\n![Alt](pic.png "Cap")\n\n- ![B](b.png)\n'));
+    const html = renderStatic(parseDeck('# T\n\n![Alt](pic.png "Cap")\n\n* ![B](b.png)\n'));
     expect(html).toContain('wd-static-panel--direct');
     expect(html).toContain('<figure class="wd-direct-image">');
     expect(html).toContain('<figcaption>Cap</figcaption>');

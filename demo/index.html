@@ -45,7 +45,8 @@
     .wd-static-screen-title { font-size: 1.5rem; margin: 0 0 1rem; }
     .wd-static-panel { border: 1px solid #ddd; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
     .wd-static-panel img, .wd-static-panel video, .wd-static-panel iframe { max-width: 100%; }
-    .wd-static-panel--direct { border: none; border-radius: 0; padding: 0; }
+    .wd-static-panel--direct, .wd-static-panel--plain, .wd-static-panel--hr { border: none; border-radius: 0; padding: 0; }
+    .wd-static-panel hr { border: none; border-top: 1px solid #ddd; margin: 0; }
     .wd-direct-image { margin: 0; }
     .wd-direct-image img { width: 100%; }
     .wd-direct-image figcaption { margin-top: .5em; font-size: .875em; color: #555; text-align: center; }
@@ -144,7 +145,7 @@
 <section class="wd-static-screen" data-screen="2">
 <h2 class="wd-static-screen-title">Screens, not slides</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>A screen is one unit of the walk.<br><br>Walkdown calls them screens because they are not fixed slides.</p></article>
-<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Three dashes on their own line start a new screen.<br><br>Headings do not.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Three asterisks on their own line start a new screen.<br><br>Headings do not.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>A screen holds panels.<br><br>Panels are the cards you see, and the walk reveals them one step at a time.</p></article>
 </section>
 </section>
@@ -248,22 +249,22 @@ effect: fade-in
 
 # Hello
 
-- One bullet is one panel.
-- The walk reveals them one step at a time.
+* One bullet is one panel.
+* The walk reveals them one step at a time.
 
----
+***
 
 # One more screen
 
 &lt;!-- reveal: effect: slide-in; duration: 1s --&gt;
 
-- Three dashes start a new screen.
-- Headings do not.</code></pre></article>
+* Three asterisks start a new screen.
+* Headings do not.</code></pre></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>That is the smallest deck that still shows how it works.<br><br>Order, nesting, and per-panel effects are variations on it — this deck walks through them a few screens back.</p></article>
 </section>
 <section class="wd-static-screen" data-screen="15">
 <h2 class="wd-static-screen-title">Your first deck</h2>
-<article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Write a Markdown file.<br><br>Split it with three dashes.<br><br>Put a bullet on each idea.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Write a Markdown file.<br><br>Split it with three asterisks.<br><br>Put a bullet on each idea.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Walk it.<br><br>Then change one thing, and walk it again.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>That is Walkdown.<br><br>Markdown in, a presentation that walks.</p></article>
 </section>

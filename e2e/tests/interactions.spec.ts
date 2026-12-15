@@ -376,7 +376,7 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
   }) => {
     await gotoDeck(page);
     await focusDeck(page);
-    const md = '# One\n- A\n<!-- reveal: step -->\n# Two\n- B\n';
+    const md = '# One\n* A\n<!-- reveal: step -->\n# Two\n* B\n';
     await page.evaluate((text) => {
       (document.querySelector('walkdown-deck') as { markdown: string }).markdown = text;
     }, md);
@@ -391,10 +391,10 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
     await expect(markdownCodeBtn(page)).toHaveText('Walkdown Code Off');
     // The folded editor shows the projection, not the marker.
     const folded = await markdownEditor(page).inputValue();
-    expect(folded).toBe('# One\n- A\n# Two\n- B\n');
+    expect(folded).toBe('# One\n* A\n# Two\n* B\n');
     // Two edits in one fill (two hunks) apply, and the
     // marker survives both (polled: the apply is debounced).
-    await markdownEditor(page).fill('# One\n- A edited\n# Two\n- B edited\n');
+    await markdownEditor(page).fill('# One\n* A edited\n# Two\n* B edited\n');
     await expect
       .poll(async () => {
         return page.evaluate(() => {
@@ -402,8 +402,8 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
           return el.markdown;
         });
       })
-      .toBe('# One\n- A edited\n<!-- reveal: step -->\n# Two\n- B edited\n');
-    // Real typing: caret to the end of '- A edited', type more.
+      .toBe('# One\n* A edited\n<!-- reveal: step -->\n# Two\n* B edited\n');
+    // Real typing: caret to the end of '* A edited', type more.
     await markdownEditor(page).evaluate((el) => {
       const value = (el as HTMLTextAreaElement).value;
       const at = value.indexOf('\n# Two');
@@ -420,7 +420,7 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
     });
     await page.keyboard.press('Backspace');
     const afterKeys = await markdownEditor(page).inputValue();
-    expect(afterKeys).toBe('# One\n- A edited!\n# Two\n- B edited\n');
+    expect(afterKeys).toBe('# One\n* A edited!\n# Two\n* B edited\n');
     const caret = await markdownEditor(page).evaluate((el) => (el as HTMLTextAreaElement).selectionStart);
     expect(caret).toBe(afterKeys.indexOf('\n# Two'));
     await expect
@@ -430,7 +430,7 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
           return el.markdown;
         });
       })
-      .toBe('# One\n- A edited!\n<!-- reveal: step -->\n# Two\n- B edited\n');
+      .toBe('# One\n* A edited!\n<!-- reveal: step -->\n# Two\n* B edited\n');
   });
 
   test('the Dark / Light toggle flips the neutral scheme and persists across re-entry', async ({
@@ -1029,17 +1029,17 @@ variables:
     default: 10
 ---
 # {{customer.name}}
-- Revenue {{revenue}}
-- [Open]({{customer.url}})
----
+* Revenue {{revenue}}
+* [Open]({{customer.url}})
+***
 <!-- reveal: step; class: {{brand.class}} -->
 # Metrics
-- Revenue is {{revenue}}
-- Owner {{customer.name}}
----
+* Revenue is {{revenue}}
+* Owner {{customer.name}}
+***
 <!-- reveal: step; class: wd-theme--terracotta -->
 # Pinned
-- Pinned {{revenue}}
+* Pinned {{revenue}}
 \`\`\`css
 .wd-screen.accent { --wd-color-accent: {{brand.accent}}; }
 .wd-panel a { color: var(--wd-color-accent); }
@@ -1158,12 +1158,12 @@ variables:
 stylesheets: "{{brand.sheets}}"
 ---
 # One
-- First
----
+* First
+***
 <!-- reveal: step -->
 # Two
-- Alpha
-- Beta
+* Alpha
+* Beta
 `;
     });
     await expect(pill(page)).toHaveText('1 / 2');
@@ -1213,7 +1213,7 @@ stylesheets: "{{brand.sheets}}"
         shadowRoot: ShadowRoot;
       };
       el.variables = { extra: '' };
-      el.markdown = '# One\n- a\n---\n\n{{{extra}}}\n\n---\n# Three\n- z\n';
+      el.markdown = '# One\n* a\n***\n\n{{{extra}}}\n\n***\n# Three\n* z\n';
       (el.shadowRoot.querySelector('.wd-screen') as HTMLElement).focus();
     });
     await expect(title(page)).toHaveText('One');
@@ -1225,7 +1225,7 @@ stylesheets: "{{brand.sheets}}"
       const el = document.querySelector('walkdown-deck') as unknown as {
         setVariable(path: string, value: unknown): void;
       };
-      el.setVariable('extra', '# Two\n- inserted');
+      el.setVariable('extra', '# Two\n* inserted');
     });
     await expect(title(page)).toHaveText('Three');
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/3/1');
@@ -1244,7 +1244,7 @@ stylesheets: "{{brand.sheets}}"
       const el = document.querySelector('walkdown-deck') as unknown as {
         setVariable(path: string, value: unknown): void;
       };
-      el.setVariable('extra', '# Two\n- inserted\n---\n# Two B\n- more');
+      el.setVariable('extra', '# Two\n* inserted\n***\n# Two B\n* more');
     });
     await expect(title(page)).toHaveText('One');
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/1/1');
@@ -1354,7 +1354,7 @@ test.describe('table panel width (desktop, issue #355)', () => {
   test('a table inside a bullet panel takes its column width and fits', async ({ page }) => {
     await gotoDeck(page);
     const md =
-      '# Two panels\n\n- First panel with a table\n\n  | Key | Action | When |\n  | --- | --- | --- |\n  | Right arrow | Next step | Always |\n  | M | Markdown mode | Not blanked |\n\n- Second panel, plain text to force a second column.\n';
+      '# Two panels\n\n* First panel with a table\n\n  | Key | Action | When |\n  | --- | --- | --- |\n  | Right arrow | Next step | Always |\n  | M | Markdown mode | Not blanked |\n\n* Second panel, plain text to force a second column.\n';
     await page.evaluate((m) => {
       (document.querySelector('walkdown-deck') as { markdown: string }).markdown = m;
     }, md);
@@ -1385,7 +1385,7 @@ test.describe('direct image (issue #361)', () => {
     await gotoDeck(page);
     await page.evaluate((md) => {
       (document.querySelector('walkdown-deck') as { markdown: string }).markdown = md;
-    }, `# Mixed\n\n- ![Bullet alt](${IMG})\n\n![Direct alt](${IMG} "Direct caption")\n`);
+    }, `# Mixed\n\n* ![Bullet alt](${IMG})\n\n![Direct alt](${IMG} "Direct caption")\n`);
     await expect(pill(page)).toHaveText('1 / 1');
     const m = await deck(page).evaluate((el) => {
       const root = el.shadowRoot!;
@@ -1443,7 +1443,7 @@ test.describe('image zoom (issue #360)', () => {
     await gotoDeck(page);
     await page.evaluate((md) => {
       (document.querySelector('walkdown-deck') as { markdown: string }).markdown = md;
-    }, `# T\n\n![Alt](${IMG} "Cap")\n\n---\n\n# Two\n\n- Next\n`);
+    }, `# T\n\n![Alt](${IMG} "Cap")\n\n***\n\n# Two\n\n* Next\n`);
     await expect(pill(page)).toHaveText('1 / 2');
   }
   const zoom = (page: import('@playwright/test').Page) => deck(page).locator('.wd-zoom');

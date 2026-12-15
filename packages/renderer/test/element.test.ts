@@ -176,7 +176,7 @@ describe('<walkdown-deck> with the sample deck', () => {
 
   it('a section class lands on the screen element and leaves when the walk leaves the Section', () => {
     const el = createDeck(
-      '<!-- section: Dark; class: dark -->\n\n# A\n\n- One\n\n---\n\n<!-- section: Plain -->\n\n# B\n\n- Two\n',
+      '<!-- section: Dark; class: dark -->\n\n# A\n\n* One\n\n***\n\n<!-- section: Plain -->\n\n# B\n\n* Two\n',
     );
     expect(screenEl(el).classList.contains('dark')).toBe(true);
     el.jumpTo(1);
@@ -273,7 +273,7 @@ describe('<walkdown-deck> with the sample deck', () => {
   });
 
   it('paints a background image on the screen element, full-bleed cover centred (issue #166)', () => {
-    const el = createDeck('<!-- reveal: step; background: ./images/title-bg.svg -->\n\n# T\n\n- One\n');
+    const el = createDeck('<!-- reveal: step; background: ./images/title-bg.svg -->\n\n# T\n\n* One\n');
     const style = screenEl(el).style;
     expect(style.backgroundImage).toContain('title-bg.svg');
     expect(style.backgroundSize).toBe('cover');
@@ -282,14 +282,14 @@ describe('<walkdown-deck> with the sample deck', () => {
   });
 
   it('paints a background colour on the screen element (issue #166)', () => {
-    const el = createDeck('<!-- reveal: step; background: #0B2545 -->\n\n# T\n\n- One\n');
+    const el = createDeck('<!-- reveal: step; background: #0B2545 -->\n\n# T\n\n* One\n');
     expect(screenEl(el).style.backgroundColor).toBe('rgb(11, 37, 69)');
     expect(screenEl(el).style.backgroundImage).toBe('');
   });
 
   it('clears the background when leaving a background screen for a plain one (issue #166)', () => {
     const el = createDeck(
-      '<!-- reveal: step; background: ./images/title-bg.svg -->\n\n# First\n\n- One\n\n---\n\n# Second\n\n- Two\n',
+      '<!-- reveal: step; background: ./images/title-bg.svg -->\n\n# First\n\n* One\n\n***\n\n# Second\n\n* Two\n',
     );
     expect(screenEl(el).style.backgroundImage).toContain('title-bg.svg');
     el.jumpTo(1);
@@ -300,7 +300,7 @@ describe('<walkdown-deck> with the sample deck', () => {
 
   it('paints the deck with the screen’s background image on entry, and clears it on exit (issue #166, #159)', () => {
     const el = createDeck(
-      '<!-- reveal: step; background: ./images/title-bg.svg -->\n\n# First\n\n- One\n\n---\n\n# Second\n\n- Two\n',
+      '<!-- reveal: step; background: ./images/title-bg.svg -->\n\n# First\n\n* One\n\n***\n\n# Second\n\n* Two\n',
     );
     // jsdom does not load the image, so the computed background
     // is stubbed the way the #159 tests stub the colour: the
@@ -336,8 +336,8 @@ describe('<walkdown-deck> with the sample deck', () => {
   });
 
   it('a background does not change the fit (issue #166)', () => {
-    const withBg = createDeck('<!-- reveal: step; background: #0B2545 -->\n\n# Title\n\n- One two three four five\n- Six seven eight nine ten\n');
-    const withoutBg = createDeck('<!-- reveal: step -->\n\n# Title\n\n- One two three four five\n- Six seven eight nine ten\n');
+    const withBg = createDeck('<!-- reveal: step; background: #0B2545 -->\n\n# Title\n\n* One two three four five\n* Six seven eight nine ten\n');
+    const withoutBg = createDeck('<!-- reveal: step -->\n\n# Title\n\n* One two three four five\n* Six seven eight nine ten\n');
     expect(varOf(withBg, '--wd-font-body')).toBe(varOf(withoutBg, '--wd-font-body'));
     expect(varOf(withBg, '--wd-font-body')).not.toBe('');
   });
@@ -353,7 +353,7 @@ describe('<walkdown-deck> with the sample deck', () => {
     // owns those.
     const heroImage = (theme: string) =>
       createDeck(
-        `---\ntheme: ${theme}\n---\n\n<!-- reveal: all; background: ./images/title-bg.svg -->\n\n# T\n\n- One panel.\n`,
+        `---\ntheme: ${theme}\n---\n\n<!-- reveal: all; background: ./images/title-bg.svg -->\n\n# T\n\n* One panel.\n`,
       );
     // Light scheme: the image paints, exactly as before.
     const ocean = heroImage('ocean');
@@ -367,11 +367,11 @@ describe('<walkdown-deck> with the sample deck', () => {
     // image still paints on a non-hero screen, under the same
     // dark theme.
     const colour = createDeck(
-      '---\ntheme: terracotta\n---\n\n<!-- reveal: all; background: #0B2545 -->\n\n# T\n\n- One panel.\n',
+      '---\ntheme: terracotta\n---\n\n<!-- reveal: all; background: #0B2545 -->\n\n# T\n\n* One panel.\n',
     );
     expect(screenEl(colour).style.backgroundColor).toBe('rgb(11, 37, 69)');
     const nonHero = createDeck(
-      '---\ntheme: terracotta\n---\n\n<!-- reveal: step; background: ./images/title-bg.svg -->\n\n# T\n\n- One\n\n- Two\n',
+      '---\ntheme: terracotta\n---\n\n<!-- reveal: step; background: ./images/title-bg.svg -->\n\n# T\n\n* One\n\n* Two\n',
     );
     expect(screenEl(nonHero).style.backgroundImage).toContain('title-bg.svg');
     // Contrast, recomputed from the token values (the tokens
@@ -456,7 +456,7 @@ describe('<walkdown-deck> with the sample deck', () => {
   it('pinned theme screens fit type at the pinned theme font metrics (issue #316)', () => {
     const body = Array.from({ length: 36 }, () => 'word').join(' ');
     const deck = (theme: string, cls?: string) =>
-      `---\ntheme: ${theme}\n---\n\n${cls === undefined ? '' : `<!-- reveal: step; class: ${cls} -->\n\n`}# T\n\n- ${body}\n\n- ${body}\n\n- ${body}\n`;
+      `---\ntheme: ${theme}\n---\n\n${cls === undefined ? '' : `<!-- reveal: step; class: ${cls} -->\n\n`}# T\n\n* ${body}\n\n* ${body}\n\n* ${body}\n`;
     const fitted = (theme: string, cls?: string) => {
       const el = createDeck(deck(theme, cls));
       return parseFloat(varOf(el, '--wd-font-body'));
@@ -480,7 +480,7 @@ describe('<walkdown-deck> with the sample deck', () => {
 
   it('author CSS can override a pinned screen: deck layer loads after renderer defaults (issue #316)', () => {
     const md =
-      '---\ntheme: ocean\n---\n\n<!-- reveal: step; class: wd-theme--rose -->\n\n# T\n\n- One.\n\n```css\n.wd-screen.wd-theme--rose { --wd-color-panel: #123456; }\n```\n';
+      '---\ntheme: ocean\n---\n\n<!-- reveal: step; class: wd-theme--rose -->\n\n# T\n\n* One.\n\n```css\n.wd-screen.wd-theme--rose { --wd-color-panel: #123456; }\n```\n';
     const el = createDeck(md);
     const styles = [...(el.shadowRoot?.querySelectorAll('style') as NodeListOf<HTMLStyleElement>)];
     const ids = styles.map((st) => st.id);
@@ -608,7 +608,7 @@ describe('<walkdown-deck> with the sample deck', () => {
   });
 
   it('does not navigate when the tap starts on a link', () => {
-    const el = createDeck('# Links\n\n- See [the docs](https://example.com) for more.\n');
+    const el = createDeck('# Links\n\n* See [the docs](https://example.com) for more.\n');
     const link = screenEl(el).querySelector('a') as HTMLElement;
     expect(link).not.toBeNull();
     link.dispatchEvent(new window.MouseEvent('pointerdown', { bubbles: true, clientX: 700, clientY: 300 }));
@@ -684,7 +684,7 @@ describe('Start over button and zoom-in effect', () => {
   });
 
   it('a panel with a zoom-in marker enters with the zoom-in animation', () => {
-    const el = createDeck(`# One\n\n- A\n\n---\n\n<!-- reveal: step; effect: slide-in -->\n\n# Two\n\n<!-- reveal: effect: zoom-in -->\n- Big\n\n- Plain\n`);
+    const el = createDeck(`# One\n\n* A\n\n***\n\n<!-- reveal: step; effect: slide-in -->\n\n# Two\n\n<!-- reveal: effect: zoom-in -->\n* Big\n\n* Plain\n`);
     expect(DEFAULT_CSS).toContain('@keyframes wd-zoom-in');
     el.next(); // screen 1, step 0: panel 0 enters with its own zoom-in, not the screen's slide-in
     expect(panels(el)[0]?.classList.contains('wd-enter--zoom-in')).toBe(true);
@@ -819,7 +819,7 @@ describe('zoom and layout', () => {
   });
 
   it('applies the author column cap from frontmatter (issue #154)', () => {
-    const el = createDeck(`---\ncolumns: 2\n---\n\n# Six\n\n- One\n- Two\n- Three\n- Four\n- Five\n- Six\n`);
+    const el = createDeck(`---\ncolumns: 2\n---\n\n# Six\n\n* One\n* Two\n* Three\n* Four\n* Five\n* Six\n`);
     el.setContainerSize(1440, 900);
     expect(varOf(el, '--wd-cols')).toBe('2');
     // The cap is a maximum, not an exact count: a phone still
@@ -829,7 +829,7 @@ describe('zoom and layout', () => {
   });
 
   it('a screen marker columns: 1 beats the deck default (issue #154)', () => {
-    const el = createDeck(`---\ncolumns: 2\n---\n\n# Six\n\n- One\n- Two\n- Three\n- Four\n- Five\n- Six\n\n---\n\n<!-- reveal: step; columns: 1 -->\n\n# List\n\n- A\n- B\n- C\n`);
+    const el = createDeck(`---\ncolumns: 2\n---\n\n# Six\n\n* One\n* Two\n* Three\n* Four\n* Five\n* Six\n\n***\n\n<!-- reveal: step; columns: 1 -->\n\n# List\n\n* A\n* B\n* C\n`);
     el.setContainerSize(1440, 900);
     expect(varOf(el, '--wd-cols')).toBe('2');
     el.jumpTo(1);
@@ -854,7 +854,7 @@ describe('themes and stylesheets', () => {
   });
 
   it('a deck with no theme still gets the settled light palette', () => {
-    const el = createDeck('# Plain\n\n- One panel.\n');
+    const el = createDeck('# Plain\n\n* One panel.\n');
     expect(themeVarOf(el, '--wd-color-bg')).toBe('#FAFAF7');
     expect(themeVarOf(el, '--wd-color-ink')).toBe('#1B1B18');
     expect(themeVarOf(el, '--wd-color-accent')).toBe('#2E7D6B');
@@ -899,7 +899,7 @@ describe('themes and stylesheets', () => {
     // shadow-DOM stylesheet rules, so the rendered type itself
     // wants a live-demo check; what a test can pin is the layer.
     const mono = 'ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace';
-    const terra = createDeck('---\ntheme: terracotta\n---\n\n# T\n\n- One panel.\n');
+    const terra = createDeck('---\ntheme: terracotta\n---\n\n# T\n\n* One panel.\n');
     expect(themeVarOf(terra, '--wd-font-family-body')).toBe(mono);
     expect(themeVarOf(terra, '--wd-font-family-title')).toBe(mono);
     expect(themeVarOf(terra, '--wd-font-family-code')).toBe(mono);
@@ -907,7 +907,7 @@ describe('themes and stylesheets', () => {
     expect(themeVarOf(terra, '--wd-panel-border-width')).toBe('1px');
     const theme = terra.shadowRoot?.querySelector('#wd-theme') as HTMLStyleElement;
     expect(theme.textContent).toContain('color-scheme: dark;');
-    const rose = createDeck('---\ntheme: rose\n---\n\n# T\n\n- One panel.\n');
+    const rose = createDeck('---\ntheme: rose\n---\n\n# T\n\n* One panel.\n');
     expect(themeVarOf(rose, '--wd-font-family-body')).toContain('Inter');
     expect(themeVarOf(rose, '--wd-panel-border-width')).toBe('2px');
     const ocean = createDeck(SAMPLE_DECK);
@@ -967,7 +967,7 @@ describe('themes and stylesheets', () => {
   });
 
   it('a deck stylesheet can override a theme var without !important (§11.2)', () => {
-    const el = createDeck('# Tinted\n\n- Panel.\n\n```css\n.wd-deck { --wd-color-accent: #B00020; }\n```\n');
+    const el = createDeck('# Tinted\n\n* Panel.\n\n```css\n.wd-deck { --wd-color-accent: #B00020; }\n```\n');
     const inline = el.shadowRoot?.querySelector('#wd-inline') as HTMLStyleElement;
     expect(inline.textContent).toContain('--wd-color-accent: #B00020');
     expect(inline.textContent).not.toContain('!important');
@@ -984,7 +984,7 @@ describe('themes and stylesheets', () => {
   });
 
   it('a deck stylesheet can re-theme one screen without !important (§11.2)', () => {
-    const el = createDeck('# Tinted\n\n- Panel.\n\n```css\n.wd-screen { --wd-color-muted: #B00020; }\n```\n');
+    const el = createDeck('# Tinted\n\n* Panel.\n\n```css\n.wd-screen { --wd-color-muted: #B00020; }\n```\n');
     const inline = el.shadowRoot?.querySelector('#wd-inline') as HTMLStyleElement;
     expect(inline.textContent).toContain('.wd-screen');
     expect(inline.textContent).toContain('--wd-color-muted: #B00020');
@@ -998,7 +998,7 @@ describe('themes and stylesheets', () => {
   });
 
   it('switches to the dark palette from frontmatter theme:', () => {
-    const el = createDeck('---\ntheme: dark\n---\n\n# Dark deck\n\n- One panel.\n');
+    const el = createDeck('---\ntheme: dark\n---\n\n# Dark deck\n\n* One panel.\n');
     expect(themeVarOf(el, '--wd-color-bg')).toBe('#18181C');
     expect(themeVarOf(el, '--wd-color-ink')).toBe('#F5F5F0');
     expect(themeVarOf(el, '--wd-color-accent')).toBe('#7FC8B8');
@@ -1023,7 +1023,7 @@ describe('themes and stylesheets', () => {
       terracotta: { bg: '#3A2413', panel: '#4A2C16', ink: '#FFF3E0', accent: '#E8A06B' },
     } as const;
     for (const [theme, { bg, panel, ink, accent }] of Object.entries(palettes)) {
-      const el = createDeck(`---\ntheme: ${theme}\n---\n\n# T\n\n- One panel.\n`);
+      const el = createDeck(`---\ntheme: ${theme}\n---\n\n# T\n\n* One panel.\n`);
       expect(themeVarOf(el, '--wd-color-bg')).toBe(bg);
       expect(themeVarOf(el, '--wd-color-panel')).toBe(panel);
       expect(themeVarOf(el, '--wd-color-ink')).toBe(ink);
@@ -1079,7 +1079,7 @@ describe('themes and stylesheets', () => {
   });
 
   it('degrades gracefully when a stylesheet cannot be fetched', async () => {
-    const el = createDeck('---\nstylesheets:\n  - https://example.com/missing.css\n---\n\n# Still here\n\n- One panel.\n');
+    const el = createDeck('---\nstylesheets:\n  - https://example.com/missing.css\n---\n\n# Still here\n\n* One panel.\n');
     await vi.waitFor(() => {
       expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('Still here');
     });
@@ -1088,7 +1088,7 @@ describe('themes and stylesheets', () => {
   });
 
   it('ignores an http: stylesheet and still renders', async () => {
-    const el = createDeck('---\nstylesheets:\n  - http://example.com/theme.css\n---\n\n# Still here\n\n- One panel.\n');
+    const el = createDeck('---\nstylesheets:\n  - http://example.com/theme.css\n---\n\n# Still here\n\n* One panel.\n');
     await vi.waitFor(() => {
       expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('Still here');
     });
@@ -1096,7 +1096,7 @@ describe('themes and stylesheets', () => {
   });
 
   it('scopes the inline CSS block to the deck and sanitises it', async () => {
-    const el = createDeck('# Styled\n\n- Panel.\n\n```css\n@import url("evil.css");\n.hero { color: red; }\n.wd-panel { display: none; }\n```\n');
+    const el = createDeck('# Styled\n\n* Panel.\n\n```css\n@import url("evil.css");\n.hero { color: red; }\n.wd-panel { display: none; }\n```\n');
     const inline = el.shadowRoot?.querySelector('#wd-inline') as HTMLStyleElement;
     expect(inline.textContent).toContain('.hero');
     expect(inline.textContent).not.toContain('@import');
@@ -1139,7 +1139,7 @@ describe('scroll cue next to the pill (§7.4, issue #208)', () => {
   }
 
   it('the cue lives in the controls band, immediately right of the screen-count pill', () => {
-    const el = createDeck('# T\n\n- One.\n');
+    const el = createDeck('# T\n\n* One.\n');
     const controls = el.shadowRoot?.querySelector('.wd-controls') as HTMLElement;
     const center = el.shadowRoot?.querySelector('.wd-controls-center') as HTMLElement;
     const pill = el.shadowRoot?.querySelector('.wd-progress-text') as HTMLElement;
@@ -1156,7 +1156,7 @@ describe('scroll cue next to the pill (§7.4, issue #208)', () => {
   });
 
   it('the label is "Scroll" with an inline SVG down chevron', () => {
-    const el = createDeck('# T\n\n- One.\n');
+    const el = createDeck('# T\n\n* One.\n');
     const cue = cueEl(el);
     expect(cue.querySelector('span')?.textContent).toBe('Scroll');
     expect(cue.textContent).not.toContain('for more');
@@ -1177,7 +1177,7 @@ describe('scroll cue next to the pill (§7.4, issue #208)', () => {
     // centre wrapper, whose only in-flow child is the pill — so
     // the wrapper is exactly pill-wide and stays the centred
     // middle slot, and the cue cannot push the pill left.
-    const el = createDeck('# T\n\n- One.\n');
+    const el = createDeck('# T\n\n* One.\n');
     const css = cssOf(el);
     const cueRule = css.slice(css.indexOf('.wd-scroll-cue {'), css.indexOf('.wd-scroll-cue--visible'));
     expect(cueRule).toContain('position: absolute;');
@@ -1195,7 +1195,7 @@ describe('scroll cue next to the pill (§7.4, issue #208)', () => {
   });
 
   it("the cue is the pill's height: the same vertical box, token for token", () => {
-    const el = createDeck('# T\n\n- One.\n');
+    const el = createDeck('# T\n\n* One.\n');
     const css = cssOf(el);
     const cueRule = css.slice(css.indexOf('.wd-scroll-cue {'), css.indexOf('.wd-scroll-cue--visible'));
     // Both pill rules together carry the pill's vertical box: the
@@ -1230,7 +1230,7 @@ describe('scroll cue next to the pill (§7.4, issue #208)', () => {
     expect(css).not.toContain('wd-deck--end');
     expect(css).not.toContain('linear-gradient(to bottom, transparent, var(--_wd-color-bg) 80%)');
     expect(css).not.toContain('linear-gradient(to bottom, transparent, #18181C 80%)');
-    const el = createDeck('# T\n\n- One.\n');
+    const el = createDeck('# T\n\n* One.\n');
     const cueRule = cssOf(el).slice(cssOf(el).indexOf('.wd-scroll-cue {'), cssOf(el).indexOf('.wd-scroll-cue--visible'));
     expect(cueRule).not.toContain('bottom: var(--wd-reserve-bottom);');
     expect(cueRule).not.toContain('left: 0;');
@@ -1242,7 +1242,7 @@ describe('scroll cue next to the pill (§7.4, issue #208)', () => {
     // The last screen reveals stepwise (without a marker it would
     // be a single step, and there would be no long last screen to
     // scroll — totalSteps would be 2, not 5).
-    const el = createDeck(`# First\n\n- One.\n\n---\n\n<!-- reveal: step -->\n\n# Last\n\n- ${long}\n- ${long}\n- ${long}\n- ${long}\n`);
+    const el = createDeck(`# First\n\n* One.\n\n***\n\n<!-- reveal: step -->\n\n# Last\n\n* ${long}\n* ${long}\n* ${long}\n* ${long}\n`);
     el.goToEnd();
     expect(progressText(el)).toBe('2 / 2');
     const screen = screenEl(el);
@@ -1292,7 +1292,7 @@ describe('scroll cue next to the pill (§7.4, issue #208)', () => {
 
 describe('top-left alignment and content-fit (design-policies §2.2)', () => {
   it('panels, title and section label are top- and left-aligned', () => {
-    const el = createDeck('# Title\n\n- One.\n- Two.\n');
+    const el = createDeck('# Title\n\n* One.\n* Two.\n');
     // jsdom does not apply Shadow DOM stylesheets to computed
     // style, so the rules are asserted on the text of the
     // <style> the element actually renders with — the shipped
@@ -1309,7 +1309,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
   });
 
   it('the hero keeps its centred title treatment', () => {
-    const el = createDeck('# Hero\n\n- Only panel.\n');
+    const el = createDeck('# Hero\n\n* Only panel.\n');
     expect(screenEl(el).classList.contains('wd-screen--hero')).toBe(true);
     expect(DEFAULT_CSS).toContain('.wd-screen--hero .wd-title');
     expect(DEFAULT_CSS).toContain('.wd-screen--hero .wd-panel');
@@ -1317,7 +1317,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
 
   it('the measurement pass shrinks overflowing content to the floor and shows the scroll cue', () => {
     const long = 'word '.repeat(400);
-    const el = createDeck(`# Long\n\n- ${long}\n`);
+    const el = createDeck(`# Long\n\n* ${long}\n`);
     const screen = screenEl(el);
     // jsdom reports no layout: pretend the screen overflows at any size.
     Object.defineProperty(screen, 'scrollHeight', { value: 2000, configurable: true });
@@ -1335,7 +1335,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
   });
 
   it('the measurement pass shrinks code in lockstep with the body', () => {
-    const el = createDeck('# Short\n\n- One short bullet.\n');
+    const el = createDeck('# Short\n\n* One short bullet.\n');
     const screen = screenEl(el);
     // jsdom reports no layout: pretend the screen overflows
     // while the body is above 26px, then fits — the pass
@@ -1359,7 +1359,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
   });
 
   it('the measurement pass shrinks a screen that overflows horizontally only (issue #143)', () => {
-    const el = createDeck('# Short\n\n- One short bullet.\n');
+    const el = createDeck('# Short\n\n* One short bullet.\n');
     const screen = screenEl(el);
     // Vertically the screen fits — but horizontally it does
     // not: a word wider than the panel clips sideways, and
@@ -1388,7 +1388,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
   });
 
   it('the measurement pass shrinks a panel that overflows while the screen does not (issue #178)', () => {
-    const el = createDeck('# Short\n\n- One short bullet.\n');
+    const el = createDeck('# Short\n\n* One short bullet.\n');
     const screen = screenEl(el);
     const panel = panels(el)[0] as HTMLElement;
     // The screen fits — vertically and horizontally — but
@@ -1449,11 +1449,11 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     // further, to 343.5px, by letting the screen padding
     // grow past 48px.)
     const withHeading = createDeck(
-      '# Mixed\n\n## A verylongwordhere\n\nSome body text here.\n\n- Second panel here.\n\n- Third panel here.\n',
+      '# Mixed\n\n## A verylongwordhere\n\nSome body text here.\n\n* Second panel here.\n\n* Third panel here.\n',
     );
     expect(varOf(withHeading, '--wd-font-body')).toBe('26.4px');
     const withoutHeading = createDeck(
-      '# Mixed\n\nA verylongwordhere\n\nSome body text here.\n\n- Second panel here.\n\n- Third panel here.\n',
+      '# Mixed\n\nA verylongwordhere\n\nSome body text here.\n\n* Second panel here.\n\n* Third panel here.\n',
     );
     expect(varOf(withoutHeading, '--wd-font-body')).toBe('42.9px');
   });
@@ -1475,7 +1475,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     });
     Object.defineProperty(document, 'fonts', { value: { ready }, configurable: true });
     try {
-      const el = createDeck('# Short\n\n- One short bullet.\n');
+      const el = createDeck('# Short\n\n* One short bullet.\n');
       expect(varOf(el, '--wd-font-body')).toBe('80px');
       document.documentElement.style.fontSize = '20px';
       // The root changed but no layout re-ran yet.
@@ -1494,7 +1494,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
   });
 
   it('the measurement pass leaves a fitting screen at its fitted size', () => {
-    const el = createDeck('# Short\n\n- One short bullet.\n');
+    const el = createDeck('# Short\n\n* One short bullet.\n');
     const screen = screenEl(el);
     Object.defineProperty(screen, 'scrollHeight', { value: 400, configurable: true });
     Object.defineProperty(screen, 'clientHeight', { value: 600, configurable: true });
@@ -1508,7 +1508,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     const long = 'word '.repeat(120);
     // The reveal marker goes at the top of the screen, before
     // the title (spec §4.1: top-of-screen markers only).
-    const el = createDeck(`<!-- reveal: step -->\n\n# Mixed\n\n- Short.\n\n- ${long}\n`);
+    const el = createDeck(`<!-- reveal: step -->\n\n# Mixed\n\n* Short.\n\n* ${long}\n`);
     // The fit is computed from the TOTAL content (short + long),
     // once, at the first step — 25.7px, not the 80px ceiling
     // the first panel alone would allow. (The wider columns
@@ -1545,7 +1545,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     // before #143: a one-panel screen is a hero, so the fit
     // now runs against the 720px hero box at the 1.15×
     // rendered size instead of the 1344px column at 1×.)
-    const el = createDeck(`# One\n\n- ${'word '.repeat(190)}\n`);
+    const el = createDeck(`# One\n\n* ${'word '.repeat(190)}\n`);
     expect(varOf(el, '--wd-reserve-bottom')).toBe('97.2px');
     const size = parseFloat(varOf(el, '--wd-font-body'));
     expect(size).toBeCloseTo(18.7, 1);
@@ -1554,7 +1554,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
   });
 
   it('the screen clears the bottom controls and the measurement sees the full screen', () => {
-    const el = createDeck('# Short\n\n- One short bullet.\n');
+    const el = createDeck('# Short\n\n* One short bullet.\n');
     const styleEl = el.shadowRoot?.querySelector('#wd-default') as HTMLStyleElement;
     const css = styleEl.textContent ?? '';
     // The clearance is a trailing in-flow spacer, not bottom
@@ -1578,7 +1578,7 @@ describe('root font size scaling (§7.3, issue #76)', () => {
 
   it('a larger root scales the fitted deck type proportionally', () => {
     document.documentElement.style.fontSize = '20px';
-    const el = createDeck('# Short\n\n- One short bullet.\n');
+    const el = createDeck('# Short\n\n* One short bullet.\n');
     // One short panel fits at the ceiling at both roots:
     // 80px at the 16px default, 100px at the 20px root.
     expect(varOf(el, '--wd-font-body')).toBe('100px');
@@ -1587,21 +1587,21 @@ describe('root font size scaling (§7.3, issue #76)', () => {
   });
 
   it('the default root is unchanged', () => {
-    const el = createDeck('# Short\n\n- One short bullet.\n');
+    const el = createDeck('# Short\n\n* One short bullet.\n');
     expect(varOf(el, '--wd-font-body')).toBe('80px');
     expect(varOf(el, '--wd-font-floor')).toBe('14px');
   });
 
   it('a smaller root is clamped to the default sizes', () => {
     document.documentElement.style.fontSize = '12px';
-    const el = createDeck('# Short\n\n- One short bullet.\n');
+    const el = createDeck('# Short\n\n* One short bullet.\n');
     expect(varOf(el, '--wd-font-body')).toBe('80px');
     expect(varOf(el, '--wd-font-floor')).toBe('14px');
   });
 
   it('the measurement pass stops at the scaled floor', () => {
     document.documentElement.style.fontSize = '20px';
-    const el = createDeck('# Short\n\n- One short bullet.\n');
+    const el = createDeck('# Short\n\n* One short bullet.\n');
     const screen = screenEl(el);
     // jsdom reports no layout: pretend the screen overflows at any size.
     Object.defineProperty(screen, 'scrollHeight', { value: 2000, configurable: true });
@@ -1626,7 +1626,7 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
   }
 
   it('host min-height never exceeds the container (C1)', () => {
-    const el = createDeck('# T\n\n- One.\n');
+    const el = createDeck('# T\n\n* One.\n');
     expect(cssOf(el)).toContain('min-height: min(240px, 100%);');
     expect(cssOf(el)).not.toMatch(/min-height: 240px;/);
   });
@@ -1637,7 +1637,7 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
     // so the shipped clamp is pinned to them, not to a
     // hand-written literal — the old hardcoded 16px cap
     // stopped the shadow growing at 1200px.
-    const el = createDeck('# T\n\n- One.\n');
+    const el = createDeck('# T\n\n* One.\n');
     expect(cssOf(el)).toContain(
       `box-shadow: 0 0 clamp(${SHADOW_BLUR_MIN_PX}px, ${SHADOW_BLUR_VW}vw + ${SHADOW_BLUR_PX}px, ${SHADOW_BLUR_MAX_PX}px) rgb(0 0 0 / 0.06);`,
     );
@@ -1674,7 +1674,7 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
   });
 
   it('scroll cue height and padding derive from tokens (C5, C6)', () => {
-    const el = createDeck('# T\n\n- One.\n');
+    const el = createDeck('# T\n\n* One.\n');
     const css = cssOf(el);
     const cueRule = css.slice(css.indexOf('.wd-scroll-cue {'), css.indexOf('.wd-scroll-cue--visible'));
     // The strip's fixed height is gone with the strip (issue #208):
@@ -1690,7 +1690,7 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
   });
 
   it('control buttons derive from the clamp, with a 44px touch floor (C7, C8)', () => {
-    const el = createDeck('# T\n\n- One.\n');
+    const el = createDeck('# T\n\n* One.\n');
     const css = cssOf(el);
     expect(css).toContain('--wd-control-size: clamp(44px, 3vw + 8px, 56px);');
     expect(css).toContain('width: var(--wd-control-size);');
@@ -1717,7 +1717,7 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
   });
 
   it('end note clears the controls band; the button keeps token-based padding (C10, C11)', () => {
-    const el = createDeck('# T\n\n- One.\n');
+    const el = createDeck('# T\n\n* One.\n');
     const css = cssOf(el);
     // The note sits at the bottom reserve; the fallback is the
     // single definition on .wd-deck (control size + 2.5× space),
@@ -1750,7 +1750,7 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
       [360, 640, 64, 60],
       [1440, 900, 97.2, 88],
     ] as const) {
-      const el = createDeck('# T\n\n- One.\n');
+      const el = createDeck('# T\n\n* One.\n');
       el.setContainerSize(w, h);
       const space = parseFloat(varOf(el, '--wd-space'));
       const got = parseFloat(varOf(el, '--wd-reserve-bottom'));
@@ -1771,7 +1771,7 @@ describe('viewport-relative chrome (audit C1–C12)', () => {
     const clampPx = (w: number): number =>
       Math.min(cMax, Math.max(cMin, (cVw * w) / 100 + cAdd));
     for (const w of [360, 1440, 1920]) {
-      const el = createDeck('# T\n\n- One.\n');
+      const el = createDeck('# T\n\n* One.\n');
       el.setContainerSize(w, 900);
       const space = parseFloat(varOf(el, '--wd-space'));
       const btn = clampPx(w);
@@ -1799,7 +1799,7 @@ describe('chevron buttons (issue #145)', () => {
     // 44px button on the hero screen. The chevron is now an
     // inline SVG (precise geometry, no font metrics), sized
     // off the button (see styles.test.ts).
-    const el = createDeck('# T\n\n- One.\n');
+    const el = createDeck('# T\n\n* One.\n');
     for (const [cls, label, d] of [
       ['wd-prev', 'Previous step', 'M15 5 8 12l7 7'],
       ['wd-next', 'Next step', 'M9 5l7 7-7 7'],
@@ -1826,7 +1826,7 @@ describe('chevron buttons (issue #145)', () => {
 
   it('the chevron still navigates: clicking prev / next walks the deck', () => {
     // A stepwise screen: two panels, two steps.
-    const el = createDeck('<!-- reveal: step -->\n\n# T\n\n- One.\n\n- Two.\n');
+    const el = createDeck('<!-- reveal: step -->\n\n# T\n\n* One.\n\n* Two.\n');
     expect(progressText(el)).toBe('1 / 1');
     chevronButton(el, 'wd-next').click();
     expect(progressText(el)).toBe('1 / 1');
@@ -2379,7 +2379,7 @@ describe('navigation menu (§6.6)', () => {
     // The rebuild replaces the items — there is no focusout
     // close to trip on it any more, so the menu simply stays
     // open with the new items (the grid's rule, §6.10).
-    el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
+    el.markdown = '# New\n\n* One\n\n***\n\n# Two\n\n* Two\n';
     expect(menu(el).hidden).toBe(false);
     expect(menuLabels(el)).toEqual(['View markdown (M)', 'All screens (O)', 'First screen (Home)', 'Section 1', 'Last screen (End)']);
     // And a genuine Tab after the load still closes it.
@@ -2434,7 +2434,7 @@ describe('navigation menu (§6.6)', () => {
   });
 
   it('a Section with no title is labelled Section N', () => {
-    const el = createDeck(`# One\n\n- A\n\n---\n\n# Two\n\n- B\n`);
+    const el = createDeck(`# One\n\n* A\n\n***\n\n# Two\n\n* B\n`);
     indicator(el).click();
     expect(menuLabels(el)).toEqual(['View markdown (M)', 'All screens (O)', 'First screen (Home)', 'Section 1', 'Last screen (End)']);
   });
@@ -2671,7 +2671,7 @@ describe('reveal auto-scroll (§7.4)', () => {
     return { scrollTo };
   }
 
-  const LONG_DECK = `<!-- reveal: step -->\n\n# Long\n\n- One\n\n- Two\n\n- Three\n\n- Four\n`;
+  const LONG_DECK = `<!-- reveal: step -->\n\n# Long\n\n* One\n\n* Two\n\n* Three\n\n* Four\n`;
   // Panel content tops (200px panels): 100 / 320 / 540 / 760.
   // The reserve is 97.2px in jsdom (88px width-aware fallback
   // controls height + 9.2px half-space at 1440px), so the visible
@@ -2743,7 +2743,7 @@ describe('reveal auto-scroll (§7.4)', () => {
   });
 
   it('scrolls up to a newly revealed panel above the fold on a sequence screen', () => {
-    const el = createDeck(`<!-- reveal: step; sequence: 3, 1, 2 -->\n\n# Seq\n\n- One\n\n- Two\n\n- Three\n`);
+    const el = createDeck(`<!-- reveal: step; sequence: 3, 1, 2 -->\n\n# Seq\n\n* One\n\n* Two\n\n* Three\n`);
     // sequence: 3, 1, 2 — step 0 shows panel 2 only; the reader
     // has scrolled down to it (scrollTop 500).
     const { scrollTo } = mockScrollingScreen(el, PANEL_TOPS, { scrollTop: 500 });
@@ -2755,7 +2755,7 @@ describe('reveal auto-scroll (§7.4)', () => {
   });
 
   it('does not scroll for the first panel of a newly entered screen', () => {
-    const el = createDeck(`# One\n\n- Only.\n\n---\n\n<!-- reveal: step -->\n\n# Long\n\n- One\n\n- Two\n\n- Three\n\n- Four\n`);
+    const el = createDeck(`# One\n\n* Only.\n\n***\n\n<!-- reveal: step -->\n\n# Long\n\n* One\n\n* Two\n\n* Three\n\n* Four\n`);
     // Panel 1 sits higher in this variant (top 300, bottom 500),
     // so it is fully inside the 502.8px window — the standard
     // tops put its bottom 17.2px past the fold.
@@ -2794,7 +2794,7 @@ describe('bottom clearance is scrollable (issue #38)', () => {
   }
 
   it('the screen carries no reserve in its bottom padding', () => {
-    const css = cssOf(createDeck('# T\n\n- One.\n'));
+    const css = cssOf(createDeck('# T\n\n* One.\n'));
     const rule = ruleOf(css, '.wd-screen');
     expect(rule).not.toContain('--wd-reserve-bottom');
     expect(rule).not.toContain('padding-bottom');
@@ -2802,7 +2802,7 @@ describe('bottom clearance is scrollable (issue #38)', () => {
   });
 
   it('a trailing in-flow spacer carries the full clearance', () => {
-    const css = cssOf(createDeck('# T\n\n- One.\n'));
+    const css = cssOf(createDeck('# T\n\n* One.\n'));
     const rule = ruleOf(css, '.wd-screen::after');
     expect(rule).toContain("content: '';");
     expect(rule).toContain('flex: 0 0 auto;');
@@ -2813,7 +2813,7 @@ describe('bottom clearance is scrollable (issue #38)', () => {
   });
 
   it('the reserve fallback is defined once, on .wd-deck — the spacer, menu and end note only read the var', () => {
-    const css = cssOf(createDeck('# T\n\n- One.\n'));
+    const css = cssOf(createDeck('# T\n\n* One.\n'));
     const fallback = 'calc(var(--wd-control-size) + var(--wd-space, 8px) * 2.5)';
     // Exactly one fallback calc in the whole default stylesheet…
     expect(css.split(fallback).length - 1).toBe(1);
@@ -2841,7 +2841,7 @@ describe('bottom clearance is scrollable (issue #38)', () => {
       [1440, 900],
       [1920, 1080],
     ] as const) {
-      const el = createDeck('# T\n\n- One.\n');
+      const el = createDeck('# T\n\n* One.\n');
       el.setContainerSize(w, h);
       const space = parseFloat(varOf(el, '--wd-space'));
       const padY = parseFloat(varOf(el, '--wd-space-screen-y'));
@@ -2943,7 +2943,7 @@ describe('Space activates the focused control (§6.1, issue #73)', () => {
   });
 
   it('Space on a panel link does not go Next', () => {
-    const el = createDeck('# Links\n\n- [Walkdown](https://example.com)\n');
+    const el = createDeck('# Links\n\n* [Walkdown](https://example.com)\n');
     const link = screenEl(el).querySelector('a');
     expect(link).not.toBeNull();
     link!.focus();
@@ -3002,13 +3002,13 @@ describe('idle auto-hide (§6.5, issue #77) and hidden by default (issue #169)',
   /** A deck with `controls: always` in frontmatter — today's behaviour. */
   function alwaysDeck(): WalkdownDeckElement {
     vi.useFakeTimers();
-    return createDeck(`---\ncontrols: always\n---\n\n# A\n\n- One\n- Two\n- Three\n`);
+    return createDeck(`---\ncontrols: always\n---\n\n# A\n\n* One\n* Two\n* Three\n`);
   }
 
   /** A deck with auto-advance, for the Pause-control test. */
   function aaIdleDeck(): WalkdownDeckElement {
     vi.useFakeTimers();
-    return createDeck(`---\nauto-advance: 10\n---\n\n# A\n\n- One\n- Two\n`);
+    return createDeck(`---\nauto-advance: 10\n---\n\n# A\n\n* One\n* Two\n`);
   }
 
   /** Pretend the primary pointer is coarse (touch); returns a restore function. */
@@ -3267,7 +3267,7 @@ describe('idle auto-hide (§6.5, issue #77) and hidden by default (issue #169)',
     // link, so the menu opens from a panel link just as from
     // the pill or a button. Only a text input keeps the
     // keystroke.
-    const el = createDeck('# T\n\n- [Example](https://example.com)\n');
+    const el = createDeck('# T\n\n* [Example](https://example.com)\n');
     vi.useFakeTimers();
     const link = panels(el)[0]?.querySelector('a') as HTMLElement;
     expect(link).toBeDefined();
@@ -3420,24 +3420,24 @@ auto-advance: 2
 
 # One
 
-- Alpha
-- Beta
-- Gamma
+* Alpha
+* Beta
+* Gamma
 
----
+***
 
 <!-- reveal: step -->
 
 # Two
 
-- Delta
-- Epsilon
+* Delta
+* Epsilon
 
----
+***
 
 # Three
 
-- Zeta
+* Zeta
 `;
 
   function aaDeck(markdown = AA_DECK): WalkdownDeckElement {
@@ -3543,26 +3543,26 @@ auto-advance: 2
 
 # One
 
-- Alpha
-- Beta
+* Alpha
+* Beta
 
----
+***
 
 <!-- reveal: step; auto-advance: 1 -->
 
 # Two
 
-- Delta
-- Epsilon
+* Delta
+* Epsilon
 
----
+***
 
 <!-- reveal: step; auto-advance: off -->
 
 # Three
 
-- Zeta
-- Eta
+* Zeta
+* Eta
 `;
     const el = aaDeck(deck);
     // Screen 1: the deck default, 2s.
@@ -3603,7 +3603,7 @@ auto-advance: 2
     vi.advanceTimersByTime(2000);
     expect(el.state.stepIndex).toBe(2);
     // A deck without auto-advance has no control at all.
-    const plain = aaDeck(`# A\n\n- One\n`);
+    const plain = aaDeck(`# A\n\n* One\n`);
     expect(autoAdvanceBtn(plain).hidden).toBe(true);
   });
 
@@ -3665,7 +3665,7 @@ auto-advance: 2
   });
 
   it('P is a no-op on a deck without auto-advance', () => {
-    const el = aaDeck(`# A\n\n- One\n`);
+    const el = aaDeck(`# A\n\n* One\n`);
     const btn = autoAdvanceBtn(el);
     expect(btn.hidden).toBe(true);
     // The old binding opened a presenter window here; the new
@@ -3725,7 +3725,7 @@ auto-advance: 2
   });
 
   it('P on a link types there — it does not pause', () => {
-    const el = aaDeck(`---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# T\n\n- [Example](https://example.com)\n- Two\n`);
+    const el = aaDeck(`---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# T\n\n* [Example](https://example.com)\n* Two\n`);
     const btn = autoAdvanceBtn(el);
     expect(btn.getAttribute('aria-label')).toBe('Pause auto-advance');
     const link = panels(el)[0]?.querySelector('a') as HTMLElement;
@@ -3841,7 +3841,7 @@ describe('blank screen (§6.9, issue #170)', () => {
   }
 
   /** The auto-advance deck from the §6.8 tests: 3 screens, 6 steps, 2s delay. */
-  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
+  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n* Alpha\n* Beta\n* Gamma\n\n***\n\n<!-- reveal: step -->\n\n# Two\n\n* Delta\n* Epsilon\n\n***\n\n# Three\n\n* Zeta\n`;
 
   function aaDeck(): WalkdownDeckElement {
     if (!vi.isFakeTimers()) vi.useFakeTimers();
@@ -3938,7 +3938,7 @@ describe('blank screen (§6.9, issue #170)', () => {
     // A link is an interactive target (§6.1, issue #73): B/W
     // must type there, not blank or un-blank — same rule as
     // Space, `p` and `/`.
-    const el = createDeck('# T\n\n- [Example](https://example.com)\n');
+    const el = createDeck('# T\n\n* [Example](https://example.com)\n');
     const link = panels(el)[0]?.querySelector('a') as HTMLElement;
     expect(link).toBeDefined();
     link.dispatchEvent(
@@ -4008,7 +4008,7 @@ describe('blank screen (§6.9, issue #170)', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'b');
     expect(el.blank).toBe('black');
-    el.markdown = '# Other\n\n- One\n';
+    el.markdown = '# Other\n\n* One\n';
     expect(el.blank).toBeNull();
     expect(blankEl(el).hidden).toBe(true);
   });
@@ -4104,7 +4104,7 @@ describe('overview grid (§6.10, issue #171)', () => {
   }
 
   /** The auto-advance deck from the §6.8 tests: 3 screens, 6 steps, 2s delay. */
-  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
+  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n* Alpha\n* Beta\n* Gamma\n\n***\n\n<!-- reveal: step -->\n\n# Two\n\n* Delta\n* Epsilon\n\n***\n\n# Three\n\n* Zeta\n`;
 
   function aaDeck(): WalkdownDeckElement {
     if (!vi.isFakeTimers()) vi.useFakeTimers();
@@ -4377,7 +4377,7 @@ describe('overview grid (§6.10, issue #171)', () => {
   });
 
   it('O does nothing while focus is on a link', () => {
-    const el = createDeck('# T\n\n- [Example](https://example.com)\n');
+    const el = createDeck('# T\n\n* [Example](https://example.com)\n');
     const link = panels(el)[0]?.querySelector('a') as HTMLElement;
     expect(link).toBeDefined();
     link.dispatchEvent(
@@ -4441,7 +4441,7 @@ describe('overview grid (§6.10, issue #171)', () => {
 
   it('tile titles fall back to the first panel text, then the screen number', () => {
     const long = 'A'.repeat(100);
-    const el = createDeck(`# One\n\n- Alpha\n\n---\n\n- ${long}\n\n---\n\n<!-- video: ./videos/walkdown-sample.mp4 -->\n`);
+    const el = createDeck(`# One\n\n* Alpha\n\n***\n\n* ${long}\n\n***\n\n<!-- video: ./videos/walkdown-sample.mp4 -->\n`);
     key(el, 'o');
     expect(tiles(el)).toHaveLength(3);
     expect(tileTitle(el, 0)).toBe('One');
@@ -4456,7 +4456,7 @@ describe('overview grid (§6.10, issue #171)', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'o');
     expect(tiles(el)).toHaveLength(27);
-    el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
+    el.markdown = '# New\n\n* One\n\n***\n\n# Two\n\n* Two\n';
     expect(overview(el).hidden).toBe(false);
     expect(tiles(el)).toHaveLength(2);
     expect(tileTitle(el, 0)).toBe('New');
@@ -4482,7 +4482,7 @@ describe('overview grid (§6.10, issue #171)', () => {
       orig(...nodes);
     };
     try {
-      el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
+      el.markdown = '# New\n\n* One\n\n***\n\n# Two\n\n* Two\n';
     } finally {
       grid.replaceChildren = orig;
     }
@@ -4551,7 +4551,7 @@ describe('shortcut help (§6.12, issue #173)', () => {
   }
 
   /** The auto-advance deck from the §6.8 tests: 3 screens, 6 steps, 2s delay. */
-  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
+  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n* Alpha\n* Beta\n* Gamma\n\n***\n\n<!-- reveal: step -->\n\n# Two\n\n* Delta\n* Epsilon\n\n***\n\n# Three\n\n* Zeta\n`;
 
   function aaDeck(): WalkdownDeckElement {
     if (!vi.isFakeTimers()) vi.useFakeTimers();
@@ -4610,7 +4610,7 @@ describe('shortcut help (§6.12, issue #173)', () => {
     // A link is an interactive target (§6.1, issue #73): ?
     // must type there, not open the help — same rule as
     // Space, `p` and `/`.
-    const el = createDeck('# T\n\n- [Example](https://example.com)\n');
+    const el = createDeck('# T\n\n* [Example](https://example.com)\n');
     const link = panels(el)[0]?.querySelector('a') as HTMLElement;
     expect(link).toBeDefined();
     link.dispatchEvent(
@@ -4841,7 +4841,7 @@ describe('shortcut help (§6.12, issue #173)', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, '?');
     expect(helpRows(el)).toHaveLength(16);
-    el.markdown = '# New\n\n- One\n\n---\n\n# Two\n\n- Two\n';
+    el.markdown = '# New\n\n* One\n\n***\n\n# Two\n\n* Two\n';
     expect(helpEl(el).hidden).toBe(false);
     expect(helpRows(el)).toHaveLength(16);
     expect(helpRow(el, 12)).toEqual({ key: 'P', action: 'Pause / resume auto-advance' });
@@ -4870,10 +4870,10 @@ describe('jump by number (§6.11, issue #172)', () => {
   }
 
   /** A small deck with known steps: 3 screens, 6 steps. */
-  const JUMP_DECK = `<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
+  const JUMP_DECK = `<!-- reveal: step -->\n\n# One\n\n* Alpha\n* Beta\n* Gamma\n\n***\n\n<!-- reveal: step -->\n\n# Two\n\n* Delta\n* Epsilon\n\n***\n\n# Three\n\n* Zeta\n`;
 
   /** The auto-advance deck from the §6.8 tests: 3 screens, 6 steps, 2s delay. */
-  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n- Alpha\n- Beta\n- Gamma\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- Delta\n- Epsilon\n\n---\n\n# Three\n\n- Zeta\n`;
+  const AA_DECK = `---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# One\n\n* Alpha\n* Beta\n* Gamma\n\n***\n\n<!-- reveal: step -->\n\n# Two\n\n* Delta\n* Epsilon\n\n***\n\n# Three\n\n* Zeta\n`;
 
   function aaDeck(): WalkdownDeckElement {
     if (!vi.isFakeTimers()) vi.useFakeTimers();
@@ -4969,7 +4969,7 @@ describe('jump by number (§6.11, issue #172)', () => {
     // A link is an interactive target (§6.1, issue #73):
     // digits must type there, not start a jump — same rule as
     // Space, `p` and `/`.
-    const el = createDeck('# T\n\n- [Example](https://example.com)\n');
+    const el = createDeck('# T\n\n* [Example](https://example.com)\n');
     const link = panels(el)[0]?.querySelector('a') as HTMLElement;
     expect(link).toBeDefined();
     const onLink = (keyName: string): void => {
@@ -5094,7 +5094,7 @@ describe('jump by number (§6.11, issue #172)', () => {
     const el = createDeck(SAMPLE_DECK);
     typeDigits(el, '1');
     expect(el.pendingJump).toBe('1');
-    el.markdown = '# New\n\n- One\n';
+    el.markdown = '# New\n\n* One\n';
     expect(el.pendingJump).toBeNull();
     expect(jumpEl(el).hidden).toBe(true);
   });
@@ -5118,31 +5118,31 @@ describe('panel re-render preserves focus (§5, issue #79)', () => {
 
 # Links
 
-- [First](https://example.com/a) and [second](https://example.com/b)
+* [First](https://example.com/a) and [second](https://example.com/b)
 
-- [Third](https://example.com/c)
+* [Third](https://example.com/c)
 `;
 
   const TWO_SCREEN_DECK = `<!-- reveal: step -->
 
 # One
 
-- [Link](https://example.com)
+* [Link](https://example.com)
 
----
+***
 
 # Two
 
-- Plain panel
+* Plain panel
 `;
 
   const STACK_LINKS_DECK = `<!-- reveal: step; effect: stack; direction: left -->
 
 # Pile
 
-- [One](https://example.com/1)
-- [Two](https://example.com/2)
-- [Three](https://example.com/3)
+* [One](https://example.com/1)
+* [Two](https://example.com/2)
+* [Three](https://example.com/3)
 `;
 
   /** What the shadow tree thinks is focused (jsdom tracks this on .focus()). */
@@ -5325,7 +5325,7 @@ describe('host focus delegates to the screen region (§6.1, issue #81)', () => {
     // A keydown on a panel link also reaches the host listener
     // (ArrowRight is unconditional — only Space is target-sensitive,
     // §6.1, issue #73).
-    const links = createDeck('<!-- reveal: step -->\n\n# Links\n\n- [Walkdown](https://example.com)\n- Plain\n');
+    const links = createDeck('<!-- reveal: step -->\n\n# Links\n\n* [Walkdown](https://example.com)\n* Plain\n');
     const link = screenEl(links).querySelector('a');
     expect(link).not.toBeNull();
     link!.focus();
@@ -5379,7 +5379,7 @@ describe('document title follows the screen (§6.2, issue #86)', () => {
 
   it('leaves the title alone on a screen with no title', () => {
     const el = createDeckWithTitle(
-      '---\ntitle: Test Deck\n---\n\n# First\n\n- a\n\n---\n\n- no heading here\n\n---\n\n# Third\n\n- c\n',
+      '---\ntitle: Test Deck\n---\n\n# First\n\n* a\n\n***\n\n* no heading here\n\n***\n\n# Third\n\n* c\n',
     );
     expect(document.title).toBe('First — Test Deck');
     el.next();
@@ -5394,7 +5394,7 @@ describe('document title follows the screen (§6.2, issue #86)', () => {
     // parser has no deck title to fall back to (it falls back to
     // the first `#` heading, §2.1) — but the `##` heading still
     // titles the screen.
-    createDeckWithTitle('## Only\n\n- a\n');
+    createDeckWithTitle('## Only\n\n* a\n');
     expect(document.title).toBe('Only');
   });
 
@@ -5568,7 +5568,7 @@ describe('presenter view (§6.7, issue #162)', () => {
     const owner = createDeck(SAMPLE_DECK);
     owner.openPresenter(PRESENTER_PAGE);
     const channelId = (owner.presenterChannelName as string).replace('walkdown-presenter:', '');
-    const joined = createDeck('# Other\n\n- One\n');
+    const joined = createDeck('# Other\n\n* One\n');
     const events: unknown[] = [];
     joined.addEventListener('presenter-deck', (e) => events.push((e as CustomEvent).detail));
     joined.joinPresenterChannel(channelId);
@@ -5591,7 +5591,7 @@ describe('presenter view (§6.7, issue #162)', () => {
     // A link is an interactive target (§6.1, issue #73): `p`
     // must type there, not pause — and on a deck without
     // auto-advance there is nothing to pause anyway.
-    const linked = createDeck('# T\n\n- [Example](https://example.com)\n');
+    const linked = createDeck('# T\n\n* [Example](https://example.com)\n');
     const link = panels(linked)[0]?.querySelector('a') as HTMLElement;
     expect(link).toBeDefined();
     link.dispatchEvent(
@@ -5613,7 +5613,7 @@ describe('presenter view (§6.7, issue #162)', () => {
 
   it('notes never render in the deck — they live on the model only', () => {
     const el = createDeck(
-      '<!-- notes: Tell the room this deck is one Markdown file. -->\n\n# Hello\n\n- One\n',
+      '<!-- notes: Tell the room this deck is one Markdown file. -->\n\n# Hello\n\n* One\n',
     );
     expect(el.screens[0]?.notes).toBe('Tell the room this deck is one Markdown file.');
     const html = screenEl(el).innerHTML;
@@ -5720,7 +5720,7 @@ describe('video panels (issue #163)', () => {
 });
 
 describe('wd-panel--current (issue #297)', () => {
-  const STEP_DECK = `<!-- reveal: step -->\n\n# T\n\n- One\n- Two\n- Three\n`;
+  const STEP_DECK = `<!-- reveal: step -->\n\n# T\n\n* One\n* Two\n* Three\n`;
 
   /** The index of the single panel carrying wd-panel--current; fails when it is not exactly one. */
   function currentPanelIndex(el: WalkdownDeckElement): number {
@@ -5761,7 +5761,7 @@ describe('wd-panel--current (issue #297)', () => {
   });
 
   it('entering a new screen makes that screen’s first panel current', () => {
-    const el = createDeck(`${STEP_DECK}\n---\n\n<!-- reveal: step -->\n\n# Second\n\n- Alpha\n- Beta\n`);
+    const el = createDeck(`${STEP_DECK}\n***\n\n<!-- reveal: step -->\n\n# Second\n\n* Alpha\n* Beta\n`);
     el.jumpTo(1);
     expect(el.state).toMatchObject({ screenIndex: 1, stepIndex: 0 });
     expect(currentPanelIndex(el)).toBe(0);
@@ -5770,7 +5770,7 @@ describe('wd-panel--current (issue #297)', () => {
   });
 
   it('current follows the reveal sequence, not DOM order', () => {
-    const el = createDeck(`<!-- reveal: step; sequence: 2, 3, 1 -->\n\n# T\n\n- One\n- Two\n- Three\n`);
+    const el = createDeck(`<!-- reveal: step; sequence: 2, 3, 1 -->\n\n# T\n\n* One\n* Two\n* Three\n`);
     // Step 0 reveals panel 2 ("Two", index 1) first.
     expect(currentPanelIndex(el)).toBe(1);
     el.next();
@@ -5780,7 +5780,7 @@ describe('wd-panel--current (issue #297)', () => {
   });
 
   it('on an all-at-once screen current is the last panel in sequence', () => {
-    const el = createDeck(`# T\n\n- One\n- Two\n- Three\n`);
+    const el = createDeck(`# T\n\n* One\n* Two\n* Three\n`);
     expect(el.state).toMatchObject({ stepIndex: 0 });
     expect(currentPanelIndex(el)).toBe(2);
   });
@@ -5946,7 +5946,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('M enters from the deck, types in the editor, and exits from the Walkdown button', () => {
-    const el = createDeck('# One\n\n- A\n');
+    const el = createDeck('# One\n\n* A\n');
     key(el, 'm');
     expect(el.markdownMode).toBe(true);
     expect(el.markdownEditMode).toBe('view');
@@ -5988,7 +5988,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('the editor shows placeholders intact, never resolved values', () => {
-    const el = createDeck('# {{customer.name}}\n\n- Revenue {{revenue}}\n');
+    const el = createDeck('# {{customer.name}}\n\n* Revenue {{revenue}}\n');
     el.variables = { customer: { name: 'Acme' }, revenue: 42 };
     key(el, 'm');
     expect(editor(el).value).toContain('{{customer.name}}');
@@ -5998,7 +5998,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('edits apply live after the debounce: deck, property, event, place and focus preserved', () => {
-    const el = createDeck('# One\n\n- A\n\n---\n\n<!-- reveal: step -->\n\n# Two\n\n- B\n- C\n');
+    const el = createDeck('# One\n\n* A\n\n***\n\n<!-- reveal: step -->\n\n# Two\n\n* B\n* C\n');
     el.jumpTo(1);
     el.next();
     expect(el.state).toEqual({ screenIndex: 1, stepIndex: 1, zoom: 0 });
@@ -6014,7 +6014,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     expect(el.markdownCodeVisible).toBe(true);
     vi.useFakeTimers();
     try {
-      const edited = editor(el).value.replace('- C', '- C edited');
+      const edited = editor(el).value.replace('* C', '* C edited');
       type(el, edited);
       // Debounced: nothing applied yet.
       expect(el.markdown).not.toContain('C edited');
@@ -6036,10 +6036,10 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('exiting via the Walkdown button flushes a pending edit at once', () => {
-    const el = createDeck('# One\n\n- A\n');
+    const el = createDeck('# One\n\n* A\n');
     key(el, 'm');
     switchToEdit(el);
-    type(el, '# One edited\n\n- A\n');
+    type(el, '# One edited\n\n* A\n');
     exitBtn(el).click();
     expect(el.markdownMode).toBe(false);
     expect(el.markdown).toContain('One edited');
@@ -6048,10 +6048,10 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('Escape exits and flushes a pending edit', () => {
-    const el = createDeck('# One\n\n- A\n');
+    const el = createDeck('# One\n\n* A\n');
     key(el, 'm');
     switchToEdit(el);
-    type(el, '# Escaped\n\n- A\n');
+    type(el, '# Escaped\n\n* A\n');
     keyOn(editor(el), 'Escape');
     expect(el.markdownMode).toBe(false);
     expect(el.markdown).toContain('Escaped');
@@ -6059,7 +6059,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('typing in the editor never triggers deck shortcuts', () => {
-    const el = createDeck('# One\n\n- A\n\n---\n\n# Two\n\n- B\n');
+    const el = createDeck('# One\n\n* A\n\n***\n\n# Two\n\n* B\n');
     key(el, 'm');
     switchToEdit(el);
     const before = el.state;
@@ -6076,7 +6076,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('M is swallowed while blanked, while the overview is open, and while help is open', () => {
-    const el = createDeck('# One\n\n- A\n\n---\n\n# Two\n\n- B\n');
+    const el = createDeck('# One\n\n* A\n\n***\n\n# Two\n\n* B\n');
     key(el, 'b');
     expect(el.blank).toBe('black');
     key(el, 'm');
@@ -6099,7 +6099,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('malformed and empty edits never blank the editor; an emptied deck can be repaired via M', () => {
-    const el = createDeck('# One\n\n- A\n');
+    const el = createDeck('# One\n\n* A\n');
     key(el, 'm');
     switchToEdit(el);
     vi.useFakeTimers();
@@ -6121,23 +6121,23 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     key(el, 'm');
     expect(el.markdownMode).toBe(true);
     switchToEdit(el);
-    type(el, '# Back\n\n- A\n');
+    type(el, '# Back\n\n* A\n');
     exitBtn(el).click();
     expect(el.screens[0]?.title).toBe('Back');
   });
 
   it('a host loading a new deck exits the mode without flushing pending edits', () => {
-    const el = createDeck('# One\n\n- A\n');
+    const el = createDeck('# One\n\n* A\n');
     const events: string[] = [];
     el.addEventListener('markdown-change', (e) => {
       events.push((e as CustomEvent<{ markdown: string }>).detail.markdown);
     });
     key(el, 'm');
     switchToEdit(el);
-    type(el, '# Pending edit\n\n- A\n');
-    el.markdown = '# Host deck\n\n- B\n';
+    type(el, '# Pending edit\n\n* A\n');
+    el.markdown = '# Host deck\n\n* B\n';
     expect(el.markdownMode).toBe(false);
-    expect(el.markdown).toBe('# Host deck\n\n- B\n');
+    expect(el.markdown).toBe('# Host deck\n\n* B\n');
     expect(el.screens[0]?.title).toBe('Host deck');
     expect(events).toEqual([]);
   });
@@ -6170,7 +6170,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('a dark deck theme opens Dark with no stored choice', () => {
-    const el = createDeck('---\ntheme: dark\n---\n\n# One\n\n- A\n');
+    const el = createDeck('---\ntheme: dark\n---\n\n# One\n\n* A\n');
     key(el, 'm');
     expect(el.markdownScheme).toBe('dark');
     expect(schemeBtn(el).textContent).toBe('Dark');
@@ -6179,7 +6179,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('View / Edit and Walkdown Code follow the state model: Edit works with Code Off', () => {
-    const el = createDeck('# One\n\n- A\n\n<!-- reveal: step -->\n\n---\n\n# Two\n\n- B\n');
+    const el = createDeck('# One\n\n* A\n\n<!-- reveal: step -->\n\n***\n\n# Two\n\n* B\n');
     key(el, 'm');
     // Defaults: View, Code Off, view focused.
     expect(el.markdownEditMode).toBe('view');
@@ -6229,10 +6229,10 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   // a whole-line reveal marker, a multi-line comment
   // block, and a trailing CSS fence.
   const FOLD_DECK =
-    '---\ntitle: Folded\n---\n\n# One\n\n- A\n\n<!-- reveal: step -->\n\n# Two\n\n- B\n\n<!--\nmulti\nline\n-->\n\n# Three\n\n- C\n\n```css\n.wd-panel { color: red; }\n```\n';
+    '---\ntitle: Folded\n---\n\n# One\n\n* A\n\n<!-- reveal: step -->\n\n# Two\n\n* B\n\n<!--\nmulti\nline\n-->\n\n# Three\n\n* C\n\n```css\n.wd-panel { color: red; }\n```\n';
   // Tight adjacency: the marker sits directly between two
   // content lines, so the fold boundary is a keydown away.
-  const GUARD_DECK = '# One\n- A\n<!-- reveal: step -->\n# Two\n- B\n';
+  const GUARD_DECK = '# One\n* A\n<!-- reveal: step -->\n# Two\n* B\n';
 
   it('editing a visible sentence while folded keeps the plumbing byte-identical', () => {
     const el = createDeck(FOLD_DECK);
@@ -6243,16 +6243,16 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     expect(projection).not.toContain('title: Folded');
     expect(projection).not.toContain('<!-- reveal: step -->');
     expect(projection).not.toContain('.wd-panel');
-    expect(projection).toContain('- A');
+    expect(projection).toContain('* A');
     vi.useFakeTimers();
     try {
-      type(el, projection.replace('- A', '- A edited'));
+      type(el, projection.replace('* A', '* A edited'));
       vi.advanceTimersByTime(300);
       expect(el.markdown).toBe(
-        FOLD_DECK.replace('- A\n', '- A edited\n'),
+        FOLD_DECK.replace('* A\n', '* A edited\n'),
       );
       // The editor still shows the projection, with the edit.
-      expect(editor(el).value).toContain('- A edited');
+      expect(editor(el).value).toContain('* A edited');
       expect(editor(el).value).not.toContain('<!-- reveal: step -->');
     } finally {
       vi.useRealTimers();
@@ -6269,10 +6269,10 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     switchToEdit(el);
     vi.useFakeTimers();
     try {
-      type(el, editor(el).value.replace('- B', '- B edited'));
+      type(el, editor(el).value.replace('* B', '* B edited'));
       expect(events).toEqual([]);
       vi.advanceTimersByTime(300);
-      expect(events).toEqual(['# One\n- A\n<!-- reveal: step -->\n# Two\n- B edited\n']);
+      expect(events).toEqual(['# One\n* A\n<!-- reveal: step -->\n# Two\n* B edited\n']);
     } finally {
       vi.useRealTimers();
     }
@@ -6283,7 +6283,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     key(el, 'm');
     switchToEdit(el);
     const before = editor(el).value;
-    expect(before).toBe('# One\n- A\n# Two\n- B\n');
+    expect(before).toBe('# One\n* A\n# Two\n* B\n');
     const twoStart = before.indexOf('# Two');
     editor(el).setSelectionRange(twoStart, twoStart);
     keyOn(editor(el), 'Backspace');
@@ -6316,7 +6316,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     try {
       // What a paste (or a programmatic set) across the fold
       // would leave in the textarea: the two lines joined.
-      type(el, '# One\n- A# Two\n- B\n');
+      type(el, '# One\n* A# Two\n* B\n');
       expect(editor(el).value).toBe(before);
       vi.advanceTimersByTime(300);
       expect(el.markdown).toBe(GUARD_DECK);
@@ -6331,10 +6331,10 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     switchToEdit(el);
     vi.useFakeTimers();
     try {
-      // A selection from mid '- A' to mid '# Two', replaced
+      // A selection from mid '* A' to mid '# Two', replaced
       // by pasted text, joins the lines across the fold.
-      type(el, '# One\n- PASTEwo\n- B\n');
-      expect(editor(el).value).toBe('# One\n- A\n# Two\n- B\n');
+      type(el, '# One\n* PASTEwo\n* B\n');
+      expect(editor(el).value).toBe('# One\n* A\n# Two\n* B\n');
       vi.advanceTimersByTime(300);
       expect(el.markdown).toBe(GUARD_DECK);
     } finally {
@@ -6348,9 +6348,9 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     switchToEdit(el);
     vi.useFakeTimers();
     try {
-      type(el, '# One\n# Two\n- B\n');
+      type(el, '# One\n# Two\n* B\n');
       vi.advanceTimersByTime(300);
-      expect(el.markdown).toBe('# One\n<!-- reveal: step -->\n# Two\n- B\n');
+      expect(el.markdown).toBe('# One\n<!-- reveal: step -->\n# Two\n* B\n');
     } finally {
       vi.useRealTimers();
     }
@@ -6362,10 +6362,10 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     switchToEdit(el);
     vi.useFakeTimers();
     try {
-      // Enter at the end of '- A': a blank line before the marker.
-      type(el, '# One\n- A\n\n# Two\n- B\n');
+      // Enter at the end of '* A': a blank line before the marker.
+      type(el, '# One\n* A\n\n# Two\n* B\n');
       vi.advanceTimersByTime(300);
-      expect(el.markdown).toBe('# One\n- A\n\n<!-- reveal: step -->\n# Two\n- B\n');
+      expect(el.markdown).toBe('# One\n* A\n\n<!-- reveal: step -->\n# Two\n* B\n');
     } finally {
       vi.useRealTimers();
     }
@@ -6392,7 +6392,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     const projection = editor(el).value;
     vi.useFakeTimers();
     try {
-      // Insert a comment line after '- B': it folds away on
+      // Insert a comment line after '* B': it folds away on
       // the next render, but the buffer keeps it.
       type(el, `${projection}<!-- note -->\n`);
       expect(editor(el).value).toBe(projection);
@@ -6401,12 +6401,12 @@ describe('Markdown mode (§6.13, issue #329)', () => {
       // Code On shows it; editing it into content unfolds it.
       codeBtn(el).click();
       expect(editor(el).value).toContain('<!-- note -->');
-      type(el, editor(el).value.replace('<!-- note -->', '- D'));
+      type(el, editor(el).value.replace('<!-- note -->', '* D'));
       codeBtn(el).click();
-      expect(editor(el).value).toContain('- D');
+      expect(editor(el).value).toContain('* D');
       expect(editor(el).value).not.toContain('<!-- note -->');
       vi.advanceTimersByTime(300);
-      expect(el.markdown).toBe('# One\n- A\n<!-- reveal: step -->\n# Two\n- B\n- D\n');
+      expect(el.markdown).toBe('# One\n* A\n<!-- reveal: step -->\n# Two\n* B\n* D\n');
     } finally {
       vi.useRealTimers();
     }
@@ -6419,10 +6419,10 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     const projection = editor(el).value;
     vi.useFakeTimers();
     try {
-      type(el, projection.replace('- B', '- B edited').replace('- C', '- C edited'));
+      type(el, projection.replace('* B', '* B edited').replace('* C', '* C edited'));
       vi.advanceTimersByTime(300);
       expect(el.markdown).toBe(
-        FOLD_DECK.replace('- B\n', '- B edited\n').replace('- C\n', '- C edited\n'),
+        FOLD_DECK.replace('* B\n', '* B edited\n').replace('* C\n', '* C edited\n'),
       );
       expect(el.markdown).toContain('<!--\nmulti\nline\n-->');
       expect(el.markdown).toContain('```css\n.wd-panel { color: red; }\n```');
@@ -6438,20 +6438,20 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     const projection = editor(el).value;
     vi.useFakeTimers();
     try {
-      type(el, projection.replace('- A', '- A edited'));
+      type(el, projection.replace('* A', '* A edited'));
       codeBtn(el).click();
-      expect(editor(el).value).toBe(FOLD_DECK.replace('- A\n', '- A edited\n'));
+      expect(editor(el).value).toBe(FOLD_DECK.replace('* A\n', '* A edited\n'));
       codeBtn(el).click();
-      expect(editor(el).value).toBe(projection.replace('- A', '- A edited'));
+      expect(editor(el).value).toBe(projection.replace('* A', '* A edited'));
       vi.advanceTimersByTime(300);
-      expect(el.markdown).toBe(FOLD_DECK.replace('- A\n', '- A edited\n'));
+      expect(el.markdown).toBe(FOLD_DECK.replace('* A\n', '* A edited\n'));
     } finally {
       vi.useRealTimers();
     }
   });
 
   it('re-entering resets to View with Code Off, even after leaving in Edit', () => {
-    const el = createDeck('# One\n\n- A\n');
+    const el = createDeck('# One\n\n* A\n');
     key(el, 'm');
     switchToEdit(el);
     exitBtn(el).click();
@@ -6489,7 +6489,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('the View is read-only: keys and input attempts leave the source untouched', () => {
-    const el = createDeck('# One\n\n- A\n\n<!-- reveal: step -->\n\n---\n\n# Two\n\n- B\n');
+    const el = createDeck('# One\n\n* A\n\n<!-- reveal: step -->\n\n***\n\n# Two\n\n* B\n');
     key(el, 'm');
     expect(markdownView(el).getAttribute('contenteditable')).toBeNull();
     // The preview is rendered, not editable: no line rows,
@@ -6501,7 +6501,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
       keyOn(markdownView(el), k);
     }
     markdownView(el).dispatchEvent(new window.Event('input', { bubbles: true, composed: true }));
-    expect(el.markdown).toBe('# One\n\n- A\n\n<!-- reveal: step -->\n\n---\n\n# Two\n\n- B\n');
+    expect(el.markdown).toBe('# One\n\n* A\n\n<!-- reveal: step -->\n\n***\n\n# Two\n\n* B\n');
     expect(el.markdownMode).toBe(true);
     expect(previewHeadings(el)).toEqual(['One', 'Two']);
     // M from the view still exits, Escape too.
@@ -6510,23 +6510,23 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('switching back to View renders the buffer, including an unapplied edit', () => {
-    const el = createDeck('# One\n\n- A\n');
+    const el = createDeck('# One\n\n* A\n');
     key(el, 'm');
     switchToEdit(el);
-    type(el, '# One edited\n\n- A\n');
+    type(el, '# One edited\n\n* A\n');
     // Still debounced: the deck property has not applied yet.
-    expect(el.markdown).toBe('# One\n\n- A\n');
+    expect(el.markdown).toBe('# One\n\n* A\n');
     modeBtn(el).click();
     expect(el.markdownEditMode).toBe('view');
     expect(previewHeadings(el)).toEqual(['One edited']);
     // Exiting flushes the pending edit.
     exitBtn(el).click();
-    expect(el.markdown).toBe('# One edited\n\n- A\n');
+    expect(el.markdown).toBe('# One edited\n\n* A\n');
   });
 
   it('the preview renders headings, lists, code, tables and hard breaks with Walkdown styling, and no presentation chrome', () => {
     const el = createDeck(
-      '---\ntitle: Preview Doc\n---\n\n# One\n\n- First item\n- Second item with `inline code`\n\n```js\nconst x = 1;\n```\n\n| Key | Action |\n| --- | --- |\n| Right | Next |\n\nLine one\\\nLine two\n\n---\n\n# Two\n\n- More\n',
+      '---\ntitle: Preview Doc\n---\n\n# One\n\n* First item\n* Second item with `inline code`\n\n```js\nconst x = 1;\n```\n\n| Key | Action |\n| --- | --- |\n| Right | Next |\n\nLine one\\\nLine two\n\n***\n\n# Two\n\n* More\n',
     );
     key(el, 'm');
     // The whole deck flows as one document: deck title first,
@@ -6562,7 +6562,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('the preview resolves variables, like the deck', async () => {
-    const el = createDeck('# {{customer.name}}\n\n- Revenue {{revenue}}\n');
+    const el = createDeck('# {{customer.name}}\n\n* Revenue {{revenue}}\n');
     el.variables = { customer: { name: 'Acme' }, revenue: 42 };
     // The variables flush is a microtask; let it land before entering.
     await Promise.resolve();
@@ -6577,7 +6577,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('the preview renders images, like the deck', () => {
-    const el = createDeck('# One\n\n![Alt text](pic.png)\n\n- A\n');
+    const el = createDeck('# One\n\n![Alt text](pic.png)\n\n* A\n');
     key(el, 'm');
     const img = markdownView(el).querySelector('img') as HTMLImageElement;
     expect(img).not.toBeNull();
@@ -6586,7 +6586,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
   });
 
   it('malformed and empty edits never blank the preview: the last good render stays', () => {
-    const el = createDeck('# One\n\n- A\n');
+    const el = createDeck('# One\n\n* A\n');
     key(el, 'm');
     expect(previewHeadings(el)).toEqual(['One']);
     switchToEdit(el);
@@ -6612,7 +6612,7 @@ describe('Markdown mode (§6.13, issue #329)', () => {
 
   it('a variable change while in View re-renders the preview at once', async () => {
     const el = createDeck(
-      '---\nvariables:\n  who:\n    type: string\n    default: World\n---\n\n# Hello {{who}}\n\n- A\n',
+      '---\nvariables:\n  who:\n    type: string\n    default: World\n---\n\n# Hello {{who}}\n\n* A\n',
     );
     key(el, 'm');
     expect(previewHeadings(el)).toEqual(['Hello World']);
@@ -6672,7 +6672,7 @@ describe('tables (issue #338)', () => {
   });
 
   it('a tap inside the table does not navigate, but a tap outside it still does', () => {
-    const el = createDeck(TABLE_DECK + '\n---\n\n# After\n\n- One\n');
+    const el = createDeck(TABLE_DECK + '\n***\n\n# After\n\n* One\n');
     const table = screenEl(el).querySelector('.wd-table') as HTMLElement;
     tablePointer(table, 'pointerdown', 700);
     tablePointer(table, 'pointerup', 700);
@@ -6693,7 +6693,7 @@ describe('tables (issue #338)', () => {
   });
 
   it('a horizontal drag starting outside the table still swipes', () => {
-    const el = createDeck(TABLE_DECK + '\n---\n\n# After\n\n- One\n');
+    const el = createDeck(TABLE_DECK + '\n***\n\n# After\n\n* One\n');
     const table = screenEl(el).querySelector('.wd-table') as HTMLElement;
     expect(table).not.toBeNull();
     pointer(el, 'pointerdown', 400);
@@ -6722,7 +6722,7 @@ describe('tables (issue #338)', () => {
   });
 
   it('keyboard navigation still works from a table screen', () => {
-    const el = createDeck(TABLE_DECK + '\n---\n\n# After\n\n- One\n');
+    const el = createDeck(TABLE_DECK + '\n***\n\n# After\n\n* One\n');
     key(el, 'ArrowRight');
     expect(el.state.screenIndex).toBe(1);
     key(el, 'ArrowLeft');
@@ -6743,10 +6743,10 @@ describe('hard-break blank line fit (§7.2, issue #341)', () => {
     // line after a bullet is a new panel, not part of the
     // bullet — pre-existing #336 behaviour, not this issue.)
     const sentence = 'The quick brown fox jumps over the lazy dog. ';
-    const plain = createDeck('# Sentences\n\n- ' + sentence.repeat(6).trim() + '\n');
+    const plain = createDeck('# Sentences\n\n* ' + sentence.repeat(6).trim() + '\n');
     const plainBody = parseFloat(varOf(plain, '--wd-font-body'));
     const broken = createDeck(
-      '# Sentences\n\n- ' + Array(6).fill(sentence.trim()).join('\\\n  ') + '\n',
+      '# Sentences\n\n* ' + Array(6).fill(sentence.trim()).join('\\\n  ') + '\n',
     );
     const brokenBody = parseFloat(varOf(broken, '--wd-font-body'));
     expect(brokenBody).toBeLessThan(plainBody);
@@ -6758,7 +6758,7 @@ describe('hard-break blank line fit (§7.2, issue #341)', () => {
 });
 
 describe('image zoom lightbox (issue #360)', () => {
-  const IMG_DECK = '# T\n\n![Alt](pic.png "Cap")\n\n---\n\n# Two\n\n- ![B](b.png)\n';
+  const IMG_DECK = '# T\n\n![Alt](pic.png "Cap")\n\n***\n\n# Two\n\n* ![B](b.png)\n';
   function zoomEl(el: WalkdownDeckElement): HTMLElement {
     return el.shadowRoot?.querySelector('.wd-zoom') as HTMLElement;
   }
@@ -6858,7 +6858,7 @@ describe('image zoom lightbox (issue #360)', () => {
   });
 
   it('a linked image keeps its link and does not zoom', () => {
-    const el = createDeck('# T\n\n- [![Alt](pic.png)](https://example.com)\n');
+    const el = createDeck('# T\n\n* [![Alt](pic.png)](https://example.com)\n');
     const img = panelImg(el);
     expect(img.tabIndex).toBe(-1);
     img.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true }));

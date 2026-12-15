@@ -403,7 +403,7 @@ test.describe('image zoom (issue #360)', () => {
     await gotoDeck(page);
     await page.evaluate((md) => {
       (document.querySelector('walkdown-deck') as { markdown: string }).markdown = md;
-    }, `# T\n\n![Alt](${IMG})\n\n---\n\n# Two\n\n- Next\n`);
+    }, `# T\n\n![Alt](${IMG})\n\n***\n\n# Two\n\n* Next\n`);
     await expect(pill(page)).toHaveText('1 / 2');
     const img = deck(page).locator('.wd-panel img');
     await img.tap();
