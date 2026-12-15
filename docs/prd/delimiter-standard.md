@@ -1,18 +1,21 @@
 # Walkdown — Delimiter & Layout Notation Standard
 
-- **Status:** Proposal for review — planning/specification only, no code
+- **Status:** LOCKED 2026-12-14 — Approach E (Rules and Boxes,
+  symbol-only) adopted; D1–D13 all defaults accepted by Samir.
+  Planning/specification only, no code yet
 - **Date:** 2026-12-14
 - **Owner:** Samir Damle
 - **Epic:** [#371](https://github.com/samirdamle/walkdown/issues/371)
 - **This document:** [#372](https://github.com/samirdamle/walkdown/issues/372);
-  grill/lock is #373, spec integration is #374
+  locked under #373; next step is #374 (spec integration +
+  implementation issues) under epic #371
 - **Builds on:** [docs/spec.md](../spec.md),
   [docs/design-policies.md](../design-policies.md),
   [docs/product-brief.md](../product-brief.md),
   [examples/walkdown-itself.md](../../examples/walkdown-itself.md)
 - **Normative language:** MUST / MUST NOT / SHOULD / MAY are used as in
-  RFC 2119, but only for the *proposed* standard. Nothing here changes
-  the current spec until #373 locks it and #374 integrates it.
+  RFC 2119, for the *locked* standard (Approach E). Nothing here
+  changes the current spec until #374 integrates it.
 
 ## 0. The brief
 
@@ -67,9 +70,9 @@ brackets, was proposed by Samir during review and is recorded
 with its vetting), each designed on its own merits, deliberately
 *not* aimed at the synthesis. §7 reviews them with fresh eyes and
 combines their merits into **Approach E, the synthesized**
-solution. §8 lists numbered open decisions (D1, D2, …),
-each with a recommendation, for Samir to answer by number or with
-"Defaults".
+solution. §8 lists the numbered decisions (D1–D13), each with its
+recommendation — all locked 2026-12-14 when Samir accepted the
+defaults.
 
 Every approach is shown against the **same reference content**, so
 the notations can be compared like for like:
@@ -1496,67 +1499,68 @@ decks differ only in what authors choose to write.
 
 ---
 
-## 8. Open decisions
+## 8. Decisions — locked
 
-Each decision carries a recommendation. Samir: answer by number, or
-"Defaults" to accept every recommendation. These are the grill
-input for #373; nothing here is locked until then.
+**Locked 2026-12-14:** Samir accepted every recommendation below
+("Defaults — lock D1–D13", #373). Each decision is decided as its
+recommendation states; alternatives and reasoning are kept for the
+record.
 
 **D1. Section rule spelling.** `----- Title` (5 dashes) vs keeping
 only the comment marker vs `=== Title` (rejected in §0 for Setext).
-*Recommendation: `----- Title`, comment marker kept as legacy
+*Decided (locked 2026-12-14): `----- Title`, comment marker kept as legacy
 sugar.* It makes chapters visible, which is the audit's clearest
 gap, at zero compatibility cost.
 
 **D2. Panel separator spelling.** `+++` vs `***`/`___` (thematic
 breaks — would fight `---` for meaning) vs a `<!-- panel -->`
 comment (invisible, verbose).
-*Recommendation: `+++`.* Distinct from every rule, reads as "add
+*Decided (locked 2026-12-14): `+++`.* Distinct from every rule, reads as "add
 another", no collision.
 
 **D3. Does the first `+++` panel need an introducer?** Separator
 semantics (first panel implicit, `+++` only between panels) vs
 introducer semantics (every multi-block panel starts with `+++`,
 including the first).
-*Recommendation: separator semantics*, mirroring `---` (first
+*Decided (locked 2026-12-14): separator semantics*, mirroring `---` (first
 screen implicit). One rule for all rules.
 
 **D4. Nesting depth for columns.** One level (one `::::` region
 of columns, no columns-in-columns) vs arbitrary nesting with
 longer colon fences.
-*Recommendation: one level.* It covers the brief's layout and
+*Decided (locked 2026-12-14): one level.* It covers the brief's layout and
 every layout in the demo deck's class; deeper nesting is where
 decks become documents that should be two screens. The fence
 grammar can grow later without breaking one-level decks.
 
 **D5. Ratio syntax.** Shares on the opening fence (`:::: 2:1`) vs
 percentages (`70% 30%`) vs a share after each `:::` separator.
-*Recommendation: fence shares `2:1`.* Relative, forgiving
+*Decided (locked 2026-12-14): fence shares `2:1`.* Relative, forgiving
 (`2:1` = `4:2` = `66:33`), beside the division, no unit to argue
 about. Percentages invite pixel-thinking (P5).
 
 **D6. Reveal unit for columns.** Column reveals panel-by-panel by
 default, `<!-- reveal: all -->` in the column makes it one step —
 vs columns always landing whole.
-*Recommendation: panel-by-panel default, opt-in unit.* Consistent
+*Decided (locked 2026-12-14): panel-by-panel default, opt-in unit.* Consistent
 with screens today; the brief's right-hand rows are three ideas
 and should be able to arrive as three steps.
 
 **D7. Attribute channel.** Marker comments only (synthesis) vs
 fence attributes (`::: column {.dark}`) vs `+++`-line parameters.
-*Recommendation: marker comments only.* One grammar to learn, one
+*Decided (locked 2026-12-14): marker comments only.* One grammar to learn, one
 cascade to implement, zero new punctuation. The cost — attributes
 are invisible in previews — is already paid today.
 
 **D8. Legacy section comment.** Keep forever vs deprecate after
 the rule ships.
-*Recommendation: keep forever.* It costs one parser branch,
+*Decided (locked 2026-12-14): keep forever.* It costs one parser branch,
 existing decks use it, and "unknown/legacy markers degrade" is
 already the spec's posture (§3.3).
 
 **D9. `columns:` cap vs authored columns.** When a screen has a
 `::::` region, does the `columns: 1–4` cap (§4.2) still apply?
-*Recommendation: authored columns win; the cap governs only the
+*Decided (locked 2026-12-14): authored columns win; the cap governs only the
 engine grid.* The cap exists to stop the engine over-dividing;
 an author who wrote three columns asked for three columns. The
 260px minimum and portrait collapse still apply (P5).
@@ -1564,20 +1568,20 @@ an author who wrote three columns asked for three columns. The
 **D10. Full-width panels around a layout region.** Allowed
 (Approach E: panels before/after a `::::` region span the screen) vs
 layout region must be the whole screen.
-*Recommendation: allowed.* Title panel over two columns is the
+*Decided (locked 2026-12-14): allowed.* Title panel over two columns is the
 most common authored layout in real decks; forbidding it would
 push authors back to the engine grid.
 
 **D11. Row height shares.** Panels in a column size to content
 (today's row behaviour) vs optional `{row=2}`-style shares.
-*Recommendation: content-sized only, for now.* Unequal *columns*
+*Decided (locked 2026-12-14): content-sized only, for now.* Unequal *columns*
 were the brief; unequal rows are a second feature that should earn
 its notation from real decks, not symmetry.
 
 **D12. Demo deck showcase.** Add screens demonstrating `+++`
 panels, `-----` sections, and a `:::: 2:1` layout to
 `examples/walkdown-itself.md` when implemented.
-*Recommendation: yes* — the demo deck is the documentation authors
+*Decided (locked 2026-12-14): yes* — the demo deck is the documentation authors
 actually read, and each new symbol should appear there exactly
 once, explained in its own panel.
 
@@ -1586,11 +1590,11 @@ order; layout mirrors with deck direction (first-authored column
 on the right in RTL, reveals first); ratio shares bind to authored
 order, not to the leftmost column — vs pinning columns and shares
 to physical left-to-right positions.
-*Recommendation: mirror, shares bound to authored order.* It is
+*Decided (locked 2026-12-14): mirror, shares bound to authored order.* It is
 what logical flow (`dir=rtl`) gives for free, it matches how
 reading order already works for steps and screen readers, and
 retrofitting mirroring after ratios are implemented is the
-expensive path. Lock it now, while it is one line.
+expensive path. Locked now, while it is one line.
 
 ---
 
@@ -1598,7 +1602,7 @@ expensive path. Lock it now, while it is one line.
 
 Implementation order, parser changes, model changes (a layout tree
 vs flat panels with column metadata), font-fit measurement details,
-and test fixtures belong to #374 and its children, after #373 locks
-D1–D13. This document's job was the notation: four honest
+and test fixtures belong to #374 and its children, now that #373
+has locked D1–D13. This document's job was the notation: four honest
 approaches (A–D), one synthesis (E), and the decisions named so they can be
 answered by number.
