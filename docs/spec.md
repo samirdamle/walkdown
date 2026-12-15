@@ -107,8 +107,9 @@ Deck
          │   └─ classNames: string[]   // `panel-class:` on the screen marker, then the panel's own `class:` (§4.2)
          ├─ layout?: LayoutRegion[]    // authored layout (§2.9); absent = engine grid
          │   ├─ shares: number[]       // one per column, authored order (§2.9)
-         │   └─ columns: Panel[][]     // columns of panels (rows); the same
-         │                              // Panel objects as in `panels`, grouped
+         │   └─ columns: LayoutColumn[] // columns of panels (rows); the same
+         │       ├─ panels: Panel[]    // Panel objects as in `panels`, grouped
+         │       └─ revealAll?: boolean // column-top `reveal: all` (§4.1, D6)
          └─ reveal: Reveal             // screen-level reveal settings (§4),
                                         // fully resolved by the defaults cascade (§4.3)
 ```
@@ -2917,9 +2918,9 @@ are asserted by `packages/core/test/fixture-decks.test.ts`):
   stylesheet + trailing ```css block + `class:` /
   `panel-class:`).
 - `examples/fixtures/delimiter-standard.md` — delimiter
-  standard fixture (§2.4–§2.5, epic #371), migrated to
-  Approach F notation with its implementation issue;
-  layout regions join it with their implementation issues.
+  standard fixture (§2.4–§2.5, §2.9, epic #371), migrated to
+  Approach F notation with its implementation issue, with an
+  authored layout region from issue #378.
 
 Pending deck-variables fixtures (issue #303) live in
 `examples/fixtures/deck-variables/` with a `README.md` manifest.

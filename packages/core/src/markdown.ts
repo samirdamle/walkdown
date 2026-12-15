@@ -765,6 +765,8 @@ export function renderBlocks(markdown: string, tableCaption?: string): string {
         next.type === 'section-rule' ||
         next.type === 'screen-separator' ||
         next.type === 'panel-separator' ||
+        next.type === 'layout-fence' ||
+        next.type === 'column-separator' ||
         (next.type === 'fence' && !next.strictOpen)
       ) {
         for (const line of next.lines) para.push(stripIndent(line));

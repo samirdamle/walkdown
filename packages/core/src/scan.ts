@@ -62,6 +62,17 @@ const SCREEN_SEPARATOR = '***';
 const PANEL_SEPARATOR = '**';
 
 /**
+ * A layout fence (spec §2.9, issue #378): exactly four colons,
+ * then either end of line (a close, or an open with equal
+ * shares) or whitespace and the share ratio (`:::: 2:1`).
+ * Five colons and `::::2:1` (no space) are ordinary text.
+ */
+const LAYOUT_FENCE = /^::::(?:\s+(.*\S))?\s*$/;
+
+/** A column separator (spec §2.9): exactly three colons alone on a line. */
+const COLUMN_SEPARATOR = ':::';
+
+/**
  * A thematic break / horizontal rule (spec §2.2): `---` (or
  * more dashes), `___`, or spaced asterisks (`* * *`) — the
  * Markdown forms that are not Walkdown structure. The exact
@@ -214,6 +225,8 @@ export type ScannedBlockType =
   | 'section-rule'
   | 'screen-separator'
   | 'panel-separator'
+  | 'layout-fence'
+  | 'column-separator'
   | 'table'
   | 'text';
 
@@ -237,10 +250,13 @@ export interface ScannedBlock {
   indent?: number;
   /** Comment blocks: the text inside <!-- ... -->. */
   inside?: string;
+  /** Layout-fence blocks: the raw ratio text after `::::`, absent when bare. */
+  ratio?: string;
   /**
    * Whether the block's first line sits inside a loose fence (the
    * M1 ```-toggle model). The delimiter symbols read it — `****`,
-   * `***`, and `**` are structure only when it is false — and
+   * `***`, `**`, `::::`, and `:::` are structure only when it
+   * is false — and
    * it is recorded on every block so the fence state is visible
    * here, not recomputed by a consumer.
    */
@@ -376,6 +392,30 @@ export function scanBlocks(lines: string[]): ScannedBlock[] {
       i++;
       continue;
     }
+    const layoutFence = LAYOUT_FENCE.exec(trimmed);
+    if (layoutFence) {
+      blocks.push({
+        type: 'layout-fence',
+        lines: [line],
+        start: i,
+        indent: indentWidth(line),
+        ...(layoutFence[1] !== undefined ? { ratio: layoutFence[1] } : {}),
+        inLooseFence: inLoose,
+      });
+      i++;
+      continue;
+    }
+    if (trimmed === COLUMN_SEPARATOR) {
+      blocks.push({
+        type: 'column-separator',
+        lines: [line],
+        start: i,
+        indent: indentWidth(line),
+        inLooseFence: inLoose,
+      });
+      i++;
+      continue;
+    }
     // Text run: ordinary lines at one indent. A run ends at any
     // line another kind claims, or when the indent changes.
     const start = i;
@@ -396,6 +436,8 @@ export function scanBlocks(lines: string[]): ScannedBlock[] {
         SECTION_RULE.test(nt) ||
         nt === SCREEN_SEPARATOR ||
         nt === PANEL_SEPARATOR ||
+        LAYOUT_FENCE.test(nt) ||
+        nt === COLUMN_SEPARATOR ||
         isTableStart(lines, i) ||
         indentWidth(next) !== indent
       ) {
