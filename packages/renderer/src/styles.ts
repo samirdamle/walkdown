@@ -1570,6 +1570,11 @@ export const DEFAULT_CSS = `
   margin: 0 0 0.5em;
 }
 .wd-markdown-view p { margin: 0 0 0.6em; }
+.wd-markdown-view hr {
+  border: none;
+  border-top: 1px solid var(--_wd-md-border);
+  margin: 0.6em 0;
+}
 .wd-markdown-view ul, .wd-markdown-view ol { margin: 0; padding-left: 1.25em; }
 .wd-markdown-view li { margin: 0.25em 0; }
 .wd-markdown-view li > ul, .wd-markdown-view li > ol { margin-top: 0.25em; }

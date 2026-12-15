@@ -242,7 +242,7 @@ defaults:
 # Your first deck
 
 * Write a Markdown file.\
-  Split it with three dashes.\
+  Split it with three asterisks.\
   Put a bullet on each idea.
 * Walk it.\
   Then change one thing, and walk it again.
