@@ -1,21 +1,24 @@
 # Walkdown — Delimiter & Layout Notation Standard
 
-- **Status:** LOCKED 2026-12-14 — Approach E (Rules and Boxes,
-  symbol-only) adopted; D1–D13 all defaults accepted by Samir.
-  Planning/specification only, no code yet
-- **Date:** 2026-12-14
+- **Status:** LOCKED 2026-12-15 — **Approach F (Asterisks)**
+  selected by Samir, superseding Approach E (locked
+  2026-12-14, D1–D13). F decisions Q1–Q12 locked 2026-12-15
+  (§9). Planning/specification only; implementation queued
+  under epic #371
+- **Date:** 2026-12-14; F selected 2026-12-15
 - **Owner:** Samir Damle
 - **Epic:** [#371](https://github.com/samirdamle/walkdown/issues/371)
 - **This document:** [#372](https://github.com/samirdamle/walkdown/issues/372);
-  locked under #373; next step is #374 (spec integration +
-  implementation issues) under epic #371
+  E locked under #373, integrated by #374; F selected
+  2026-12-15 and integrated into the spec the same day.
+  Implementation queue under epic #371
 - **Builds on:** [docs/spec.md](../spec.md),
   [docs/design-policies.md](../design-policies.md),
   [docs/product-brief.md](../product-brief.md),
   [examples/walkdown-itself.md](../../examples/walkdown-itself.md)
 - **Normative language:** MUST / MUST NOT / SHOULD / MAY are used as in
-  RFC 2119, for the *locked* standard (Approach E). Nothing here
-  changes the current spec until #374 integrates it.
+  RFC 2119, for the *locked* standard (Approach F, §8).
+  Approaches A–E are kept for documentation; E is superseded.
 
 ## 0. The brief
 
@@ -1218,7 +1221,7 @@ family Markdown authors' editors will not leave alone.
 
 ---
 
-## 7. Fresh-eyes review and Approach E — the synthesized solution
+## 7. Fresh-eyes review and Approach E — the synthesized solution (superseded by F, §8)
 
 ### 7.1 The four approaches against the criteria
 
@@ -1272,6 +1275,11 @@ Reading the table with fresh eyes, three facts stand out:
 The synthesis therefore follows one rule: **separators for sequence,
 containers for nesting, headings for titles — each mechanism used
 only where it is the best one, and nowhere else.**
+
+> **Superseded 2026-12-15.** Samir reviewed E and the asterisk
+> notation (Approach F, §8) side by side visually and selected
+> F. This section is kept as the record of how E was reached;
+> §8 is the locked standard.
 
 ### 7.2 Approach E: "Rules and Boxes"
 
@@ -1499,30 +1507,273 @@ decks differ only in what authors choose to write.
 
 ---
 
-## 8. Decisions — locked
 
-**Locked 2026-12-14:** Samir accepted every recommendation below
-("Defaults — lock D1–D13", #373). Each decision is decided as its
-recommendation states; alternatives and reasoning are kept for the
-record.
+## 8. Approach F — Asterisks (SELECTED, locked 2026-12-15)
+
+Samir proposed F on 2026-12-15, after E was locked and its
+first implementation issue (#377, `-----`/`+++`) had merged.
+It was vetted in debate, corrected on one point (below), shown
+side by side with E as sample decks, and selected by Samir
+after visual review. His rationale, recorded verbatim in
+substance: **simplicity, consistent hierarchy, not clashing
+with the existing horizontal rule, and overall elegance** —
+in E, "`+++` for panels breaks the rhythm."
+
+### 8.1 The idea
+
+One symbol family, hierarchy by count — more asterisks, bigger
+division:
+
+| Form | Meaning |
+| --- | --- |
+| `**** Title` | Section separator (optional `; params`) |
+| `***` | Screen separator |
+| `**` | Panel separator (multi-block panels) |
+| `* item` | Bullet panel |
+| `- item` / `+ item` | Plain bullet list — **not** panels |
+| `:::: ratio` … `:::` … `::::` | Authored layout region (unchanged from E) |
+
+`---` returns to being only a horizontal rule, as in Markdown.
+`-----` and `+++` are removed, with **no aliases**: only
+asterisk sections, screens, and panels. The legacy
+`<!-- section: … -->` comment still works. Columns keep E's
+colon notation — F has no layout symbol of its own, and the
+ratio/RTL/reveal/cap/full-width/content-row rules of E
+(D4–D6, D9–D11, D13) carry over unchanged.
+
+The `-`/`*` split is a feature, not a migration cost: `- `
+bullets render as a plain list directly on the screen
+background, no card, so authors can put bullet points on the
+screen itself; `* ` bullets are panels. Only `*` makes panels.
+
+### 8.2 Grammar sketch
+
+- `**** Title` at column 0 starts a Section, implies a screen
+  break; parameters after a semicolon in marker grammar
+  (`**** Proof; class: dark; reveal: step`); bare `****` opens
+  an unnamed Section. Legacy section comment equivalent.
+- `***` at column 0 starts a screen. Headings do not.
+- `**` at column 0 separates multi-block panels: first panel
+  implicit, separators between panels. Wrapper-style use is
+  tolerated — empty runs before, after, or between consecutive
+  `**` separators create **no blank panel**.
+- Top-level `* ` items are panels, one per item. Top-level
+  `- `/`+ ` items form one plain-list block: no card, revealed
+  as one step, in document order among panels. A marker change
+  mid-list starts a new block; nested sub-bullets keep their
+  parent's kind regardless of marker.
+- Screen-level blocks (paragraph, image, quote, code, table,
+  video marker) remain panels in document order, as in E.
+- Exact spellings only: column 0, optional trailing spaces.
+  Spaced forms (`* * *`) are not structural — they stay
+  horizontal rule / literal text as Markdown has them. Five
+  or more asterisks are literal text. Structural symbols
+  inside fenced code, blockquotes, table cells, and list
+  items are literal; the loose-fence guard applies to every
+  structural symbol, as it does to `+++` today.
+- `---` is a horizontal rule inside a panel/screen, never a
+  screen boundary. (Frontmatter fences at file start are
+  unchanged — that is YAML, not structure.)
+- Marker comments remain the sole attribute channel (D7).
+
+### 8.3 Reference content in Approach F
+
+**(a) Simple deck**
+
+```markdown
+# Why Walkdown
+
+* A deck is a Markdown file.
+* It walks on any screen.
+* It never clips.
+
+***
+
+# Responsive by construction
+
+* Phones get a vertical stack.
+* Desktops get a grid.
+```
+
+**(b) Multi-block panel**
+
+````markdown
+# One panel, many blocks
+
+## The claim
+
+Panels should hold real documents, not just bullets.
+
+- Paragraphs
+- Lists
+- Code
+
+```sh
+walkdown deck.md
+```
+
+**
+
+And the next panel is just the next panel.
+````
+
+Note the `-` list inside the panel: plain bullets in the
+panel's content, not sub-panels.
+
+**(c) Unequal columns, right side in rows**
+
+```markdown
+<!-- reveal: step -->
+
+# The offer
+
+:::: 2:1
+## Everything in one file
+
+Write Markdown. Walkdown lays it out for the rectangle you
+actually have — phone, tablet, or projector.
+
+:::
+**Proof** — 27 screens, one file.
+
+**
+
+**Price** — free and open source.
+
+**
+
+**Plan** — write, walk, share.
+::::
+```
+
+**(d) Sectioned deck**
+
+```markdown
+**** Foundations
+
+# Why Walkdown
+
+* A deck is a Markdown file.
+
+***
+
+# Screens, not slides
+
+* A screen is one unit of the walk.
+
+**** Proof
+
+# It walks on a phone
+
+* One column, readable type, internal scroll.
+```
+
+### 8.4 Collision analysis (honest vetting)
+
+- **Line-alone `**` does not bold.** CommonMark flanking
+  rules: an opening `**` cannot be followed by whitespace and
+  a closing `**` cannot be preceded by it, so `**` on its own
+  lines around content renders as literal asterisks elsewhere,
+  never bold. (An earlier objection claiming otherwise was
+  withdrawn on correction, 2026-12-15.)
+- **`***` and `****` are both horizontal rules** in
+  CommonMark/GFM (three or more of `-`, `_`, `*`). The
+  section/screen distinction is Walkdown's; elsewhere both
+  degrade gracefully to a rule. Counting three vs four is
+  the spelling risk; exact-spelling rules (§8.2) contain it.
+- **Family meaning.** `*` is emphasis and bullet in Markdown.
+  Line-anchored `**`/`***`/`****` are formally safe, but
+  authors context-switch: asterisks hugging text are emphasis,
+  asterisks alone are structure. This trade-off was weighed
+  and accepted for the consistent hierarchy.
+- **`---` freed.** Unlike E, F never spends the thematic
+  break: authors keep `---` as a horizontal rule inside
+  content, exactly as Markdown has it.
+- Scores against §2.2, for the record: C1 ◐ (formally clean,
+  family-shared), C2 ●, C3 ●, C4 ●, C5 ◐ (layout still
+  colons), C6 ◐, C7 ●, C8 ◐, C9 ● (nothing to close; empty
+  runs dropped), C10 ○ (existing decks migrate — accepted,
+  pre-1.0), C11 ◐ (rules + literal `**` lines), C12 ●,
+  C13 ● (symbols only).
+
+### 8.5 Migration
+
+Hard switch, no aliases (Q3–Q4). All our decks, demos, and
+fixtures migrate in implementation: `---` screens → `***`,
+`-----` sections → `****`, `+++` panels → `**`, `-` bullet
+panels → `*` mechanically, deck totals/steps unchanged.
+`-` lists that are wanted as background content stay `-`.
+E's merged parser work (#377) is replaced, not extended —
+the loose-fence guard and separator machinery carry over to
+the new spellings.
+
+### 8.6 Why F over E
+
+E's families each meant one thing, but its panel symbol was
+the odd one out visually. F spends one family on the whole
+hierarchy, returns `---` to Markdown, and turns the `-`/`*`
+bullet distinction into a capability (background lists vs
+panels) instead of a redundancy. The costs — migration,
+family-sharing, counting asterisks — were named, weighed,
+and accepted by Samir on visual review of both notations.
+
+---
+
+## 9. Decisions — locked
+
+**E locked 2026-12-14** (D1–D13, #373), then **F selected
+2026-12-15**: Samir answered Q1–Q8 and accepted Q9–Q12
+defaults. D1–D3 are superseded by F; D4–D13 carry over.
+Alternatives and reasoning are kept for the record.
+
+**F decisions (locked 2026-12-15):**
+
+- **Q1.** `**` is a separator (first panel implicit);
+  wrapper-style use tolerated, empty runs create no blank
+  panel.
+- **Q2.** `- ` bullets only for plain lists, never panels;
+  panels only with `* `, so bullets can sit on the screen
+  background without a card.
+- **Q3.** Migrate all our rules, decks, and demos to the
+  asterisk notation.
+- **Q4.** No aliases. Only asterisk sections, screens, and
+  panels; `-----`/`+++` removed, `---` is horizontal rule
+  only.
+- **Q5.** `**** Title` section form, `; params` as before.
+- **Q6.** Columns stay `::::`/`:::`.
+- **Q7.** Exact spellings, column 0, no spaced forms, 5+
+  asterisks literal, literal in fences/quotes/tables/lists,
+  loose-fence guard on all structural symbols.
+- **Q8.** A–E kept for documentation; F documented as
+  selected for simplicity, consistent hierarchy, not
+  clashing with the horizontal rule, and overall elegance.
+- **Q9.** A `- `/`+ ` list is one plain block on the screen
+  background, no card, one reveal step, document order.
+- **Q10.** A list is all-plain or all-panel; marker change
+  mid-list starts a new block; nested sub-bullets keep the
+  parent's kind.
+- **Q11.** `+ ` bullets are plain like `-`; only `*` makes
+  panels.
+- **Q12.** Demo/fixtures migrate `-` panels to `*`
+  mechanically; totals/steps unchanged.
 
 **D1. Section rule spelling.** `----- Title` (5 dashes) vs keeping
 only the comment marker vs `=== Title` (rejected in §0 for Setext).
-*Decided (locked 2026-12-14): `----- Title`, comment marker kept as legacy
+*Decided (locked 2026-12-14; superseded by F, §8): `----- Title`, comment marker kept as legacy
 sugar.* It makes chapters visible, which is the audit's clearest
 gap, at zero compatibility cost.
 
 **D2. Panel separator spelling.** `+++` vs `***`/`___` (thematic
 breaks — would fight `---` for meaning) vs a `<!-- panel -->`
 comment (invisible, verbose).
-*Decided (locked 2026-12-14): `+++`.* Distinct from every rule, reads as "add
+*Decided (locked 2026-12-14; superseded by F, §8): `+++`.* Distinct from every rule, reads as "add
 another", no collision.
 
 **D3. Does the first `+++` panel need an introducer?** Separator
 semantics (first panel implicit, `+++` only between panels) vs
 introducer semantics (every multi-block panel starts with `+++`,
 including the first).
-*Decided (locked 2026-12-14): separator semantics*, mirroring `---` (first
+*Decided (locked 2026-12-14; superseded by F, §8): separator semantics*, mirroring `---` (first
 screen implicit). One rule for all rules.
 
 **D4. Nesting depth for columns.** One level (one `::::` region
@@ -1598,11 +1849,12 @@ expensive path. Locked now, while it is one line.
 
 ---
 
-## 9. What this document does not decide
+## 10. What this document does not decide
 
 Implementation order, parser changes, model changes (a layout tree
 vs flat panels with column metadata), font-fit measurement details,
-and test fixtures belong to #374 and its children, now that #373
-has locked D1–D13. This document's job was the notation: four honest
-approaches (A–D), one synthesis (E), and the decisions named so they can be
-answered by number.
+and test fixtures belong to the implementation queue under epic
+#371. This document's job was the notation: four honest approaches
+(A–D), one synthesis (E, superseded), the selected asterisk
+standard (F), and the decisions named so they can be answered by
+number.

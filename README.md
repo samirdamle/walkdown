@@ -38,17 +38,18 @@ defaults:
 
 # Hello
 
-- One bullet is one panel.
-- The walk reveals them one step at a time.
+* One asterisk bullet is one panel.
+* The walk reveals them one step at a time.
 
----
+***
 
 # One more screen
 
 <!-- reveal: effect: slide-in; duration: 1s -->
 
-- Three dashes start a new screen.
-- Headings do not.
+* Three asterisks start a new screen.
+* Headings do not.
+- Hyphen bullets are a plain list on the screen, no card.
 ```
 
 **Save this as `walk.html`, next to it:**
@@ -91,13 +92,17 @@ panel at a time; `→` or a tap on the right half advances,
 `←` goes back. Change one thing in `my-deck.md`, reload,
 walk it again.
 
-The whole structural notation is five symbol forms — no
-English keywords: `----- Title` starts a Section, `---` a
-screen, `-` a bullet panel, `+++` a multi-block panel, and
-`:::: 2:1` … `:::` … `::::` an authored layout region with
-unequal columns. See [docs/spec.md](docs/spec.md) §2 and the
-locked standard in
+The whole structural notation is one asterisk hierarchy
+plus colon layout forms — no English keywords: `**** Title`
+starts a Section, `***` a screen, `**` separates multi-block
+panels, `*` is a bullet panel, `-`/`+` a plain list on the
+screen background, and `:::: 2:1` … `:::` … `::::` an
+authored layout region with unequal columns. `---` stays a
+horizontal rule, as in Markdown. See
+[docs/spec.md](docs/spec.md) §2 and the locked standard in
 [docs/prd/delimiter-standard.md](docs/prd/delimiter-standard.md).
+(Notation locked 2026-12-15; implementation is queued under
+epic #371 — the demo deck migrates with it.)
 
 (HTTP, not `file://`: `fetch()` cannot load the deck from a
 file URL. The demo page, `demo/index.html`, is the same
