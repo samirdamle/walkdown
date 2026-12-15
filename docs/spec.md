@@ -44,20 +44,26 @@ Parked (2026-12-03, issue #190): the presenter view has no
 button and no keybinding for now — `P` is Pause — while the
 implementation stays in the repo, unreachable (§6.7).
 
-Scope addition (2026-12-14, epic #371, issue #374): the
-**delimiter and layout notation standard** is specified in
-§2.2, §2.4, §2.5, and §2.9 — `----- Title` Sections, `+++`
-multi-block panels, and authored layout regions (`:::: ratio`
-with `:::` column separators). The standard (Approach E,
-decisions D1–D13) was locked by Samir on 2026-12-14; the
-rationale, rejected alternatives, and collision analysis live
-in `docs/prd/delimiter-standard.md`, which this spec
-cross-references rather than duplicates. Until the
-implementation issues under epic #371 land, those sections
-are the normative target, in the same way §12 was for deck
-variables. Existing decks parse identically: every new
-meaning attaches to a line that is literal text today, and
-inside code fences the new symbols remain literal forever.
+Scope addition (2026-12-14, epic #371, issue #374; notation
+replaced 2026-12-15): the **delimiter and layout notation
+standard** is specified in §2.2, §2.4, §2.5, and §2.9 —
+`**** Title` Sections, `***` screens, `**` multi-block
+panels, `*` bullet panels, `-`/`+` plain lists, and authored
+layout regions (`:::: ratio` with `:::` column separators).
+Approach E (D1–D13) was locked 2026-12-14; Samir selected
+**Approach F (asterisks, Q1–Q12)** on 2026-12-15 for
+simplicity, consistent hierarchy, not clashing with the
+existing horizontal rule, and overall elegance. Rationale,
+rejected alternatives, and collision analysis live in
+`docs/prd/delimiter-standard.md`, which this spec
+cross-references rather than duplicates. Implementation
+state, honestly: develop currently implements E symbols
+(#377 merged); F implementation is queued under epic #371,
+and until it lands these sections are the normative target,
+in the same way §12 was for deck variables. F is a hard
+switch with no aliases — existing decks migrate (§2.2);
+inside code fences structural symbols remain literal
+forever.
 
 Scope addition (2026-12-08, issues #301 and #303): **deck
 variables** are specified in §12 — placeholders in Markdown,
@@ -117,12 +123,16 @@ Deck
   A Section MUST contain at least one screen.
 - A **screen** is one unit of the walk. A screen MUST contain at
   least one panel. A screen with no panels (e.g. an empty stretch
-  between two `---` lines) MUST be dropped by the parser, not
+  between two `***` lines) MUST be dropped by the parser, not
   rendered as a blank screen.
 - A **panel** is one tile / card inside a screen. A panel MUST
   contain at least one block of content. A panel is authored
-  as a top-level bullet, a screen-level block, or a
-  `+++`-separated run of blocks (§2.5).
+  as a top-level `*` bullet, a screen-level block, or a
+  `**`-separated run of blocks (§2.5).
+- A **plain list** is a top-level `-` or `+` list: bullets
+  rendered directly on the screen background, no card, one
+  reveal unit in document order among panels (§2.5). Only
+  `*` makes panels.
 - A **layout region** is an authored arrangement of some of a
   screen's panels into columns (§2.9): `:::: ratio` opens it,
   `:::` separates columns, `::::` closes it. Panels before or
@@ -194,18 +204,28 @@ A walk position is addressable as `#/<screen>/<step>`, both
 
 ## 2. Input: Markdown in
 
-The structural notation is five symbol forms — `-----`
-Section, `---` screen, `+++` panel, `::::` layout region,
-`:::` column separator — plus numbers for ratios. No English
-keyword appears anywhere in the structure, so an author needs
-no English vocabulary to lay out a deck; English lives only in
-optional attributes (frontmatter keys, marker comments), as it
-does in HTML/CSS. Separators go *between* things, never before
-the first thing: the first Section, screen, panel, and column
-are implicit. Marker comments are the sole attribute channel
-(§4). This is the locked standard of epic #371
-(`docs/prd/delimiter-standard.md` §7–§8); the sections below
-are its normative form.
+The structural notation is one asterisk hierarchy plus the
+colon layout forms — `****` Section, `***` screen, `**`
+panel separator, `*` bullet panel, `::::` layout region,
+`:::` column separator — plus numbers for ratios. More
+asterisks, bigger division. No English keyword appears
+anywhere in the structure, so an author needs no English
+vocabulary to lay out a deck; English lives only in optional
+attributes (frontmatter keys, marker comments), as it does in
+HTML/CSS. Separators go *between* things, never before the
+first thing: the first Section, screen, panel, and column
+are implicit (wrapper-style `**` is tolerated — empty runs
+create no blank panel, §2.5). Marker comments are the sole
+attribute channel (§4). `---` is a horizontal rule only, as
+in Markdown; `-----` and `+++` have no structural meaning
+and no aliases. This is the locked standard of epic #371
+(`docs/prd/delimiter-standard.md` §8–§9, Approach F); the
+sections below are its normative form. Exact spellings only:
+column 0, optional trailing spaces, no spaced forms
+(`* * *` stays a horizontal rule / literal), five or more
+asterisks are literal text, and structural symbols inside
+fenced code, blockquotes, table cells, and list items are
+literal — the loose-fence guard applies to all of them.
 
 ### 2.1 Frontmatter
 
@@ -318,17 +338,25 @@ stylesheets:
   `title` and a first `#` heading exist, frontmatter wins.
 
 Note: a frontmatter block is not a screen boundary. The `---` that
-closes frontmatter does not start a new screen.
+closes frontmatter is a YAML fence, not structure (§2.2).
 
 ### 2.2 Screen delimiter
 
-`---` (a thematic break, on its own line) starts a new screen.
-This is settled (brief §15.2). Headings do NOT start a new screen.
-A file with no `---` is a one-screen deck. Consecutive `---` lines
-with nothing between them produce no empty screen (§1.1). A
-`-----` Section rule (§2.4) also implies a screen break. Inside
-a fenced code block, `---` is literal code, never a delimiter —
-as are all the structural symbols in this section.
+`***` on its own line (column 0, optional trailing spaces)
+starts a new screen (epic #371, Approach F). Headings do NOT
+start a new screen. A file with no `***` is a one-screen
+deck. Consecutive `***` lines with nothing between them
+produce no empty screen (§1.1). A `****` Section separator
+(§2.4) also implies a screen break. Inside a fenced code
+block, `***` is literal code, never a delimiter — as are all
+the structural symbols in this section.
+
+`---` is a horizontal rule only, exactly as in Markdown: it
+renders as a rule inside a panel or screen and never starts
+a screen. There is no alias: decks written with `---`
+screens, `-----` sections, or `+++` panels (Approach E)
+migrate to `***` / `****` / `**` — a hard switch, accepted
+pre-1.0 (Q3–Q4 in `docs/prd/delimiter-standard.md` §9).
 
 ### 2.3 Screen titles
 
@@ -341,33 +369,33 @@ title (§2.1), is both deck title and first screen's title.
 
 ### 2.4 Sections
 
-A Section is opened with a five-dash rule carrying its title
-(epic #371, decision D1):
+A Section is opened with a four-asterisk separator carrying
+its title (epic #371, Approach F, Q5):
 
 ```markdown
------ Why it matters
+**** Why it matters
 
 # Why it matters
 
-- ...
+* ...
 ```
 
-- `----- <title>` starts a new Section with the given title and
+- `**** <title>` starts a new Section with the given title and
   implies a screen break: the content after it is the Section's
   first screen. Parameters ride after a semicolon in marker
-  grammar (§4.1): `----- Proof; class: dark; reveal: step` —
+  grammar (§4.1): `**** Proof; class: dark; reveal: step` —
   the same parameters, cascade, and class inheritance as the
-  legacy marker below. A bare `-----` with no title opens an
+  legacy marker below. A bare `****` with no title opens an
   unnamed Section.
 - The legacy HTML comment marker means the same and is kept
-  forever (decision D8), so existing decks parse identically:
+  forever (decision D8):
 
   ```markdown
   <!-- section: Why it matters -->
 
   # Why it matters
 
-  - ...
+  * ...
   ```
 
 - `<!-- section: <title> -->` starts a new Section with the given
@@ -388,38 +416,47 @@ A Section is opened with a five-dash rule carrying its title
   per-screen only (§4.2).
 - A Section title is plain text; Markdown formatting inside a
   Section title is not supported. On the legacy marker it MUST
-  be non-empty; on the rule, an absent title means an unnamed
-  Section.
-- A deck with no Section rule or `section:` marker is a single
-  unnamed Section containing all screens.
-- A second Section opener (rule or marker) before any screen
-  content of the current Section (i.e. two openers in a row) is
-  an author error the parser MUST tolerate: the later opener
-  wins, the earlier empty Section is dropped.
+  be non-empty; on the separator, an absent title means an
+  unnamed Section.
+- A deck with no Section separator or `section:` marker is a
+  single unnamed Section containing all screens.
+- A second Section opener (separator or marker) before any
+  screen content of the current Section (i.e. two openers in
+  a row) is an author error the parser MUST tolerate: the
+  later opener wins, the earlier empty Section is dropped.
 
 ### 2.5 Panels
 
 Panels are the top-level blocks of a screen, in document order.
 
-- The top-level list items (`-`, `*`, `+`, or `1.` / `1)` …) of a
-  screen become its panels, in order. Three bullets → three panels.
-  Six bullets → six panels.
+- The top-level `*` list items of a screen become its panels,
+  in order. Three `*` bullets → three panels. Six → six.
+  Only `*` makes panels (Approach F, Q2/Q11).
+- A top-level `-` or `+` list is a **plain list**: bullets
+  rendered directly on the screen background, no card, one
+  block revealed as one step, in document order among
+  panels (Q9). A list is all-plain or all-panel: a marker
+  change mid-list starts a new block; nested sub-bullets
+  keep their parent's kind regardless of marker (Q10).
+  Ordered lists (`1.` / `1)`) are plain lists like `-`.
 - A paragraph, image, blockquote, code block, or table at screen level
   (not inside a list) is a panel too, in document order. Mixed
   lists and prose in one screen are allowed; order is document
   order.
-- A `+++` line starts the next panel (epic #371, decisions
-  D2–D3): every block after it, up to the next `+++`, `---`,
-  `-----`, layout fence (§2.9), or end of screen, belongs to
-  that one panel — a multi-block panel with no list
-  indentation. Separator semantics: the first panel on a
-  screen needs no introducer, and `+++` appears only between
-  panels. A stray `+++` with nothing before it on the screen
-  is ignored (§3.3). Inside a layout column, `+++` separates
-  that column's panels (its rows) exactly as on a screen.
-  A `+++` panel's kind is determined by its dominant content,
-  as for list items below. Per-panel attributes use the
-  existing markers (§4.1–§4.2) placed before the panel.
+- A `**` line separates multi-block panels (epic #371,
+  Approach F, Q1): every block after it, up to the next
+  `**`, `***`, `****`, layout fence (§2.9), or end of
+  screen, belongs to that one panel — a multi-block panel
+  with no list indentation. Separator semantics: the first
+  panel on a screen needs no introducer, and `**` appears
+  only between panels. Wrapper-style use is tolerated:
+  empty runs before, after, or between consecutive `**`
+  separators create no blank panel (§3.3). Inside a layout
+  column, `**` separates that column's panels (its rows)
+  exactly as on a screen. A `**` panel's kind is determined
+  by its dominant content, as for list items below.
+  Per-panel attributes use the existing markers (§4.1–§4.2)
+  placed before the panel.
 - An image at screen level renders directly on the screen
   (issue #361): no panel card chrome, the whole image visible
   and uncropped (`object-fit: contain`), spanning the full
@@ -428,7 +465,7 @@ Panels are the top-level blocks of a screen, in document order.
   (`![alt](src "Title")`) is a visible caption under the image;
   the alt stays alt text. An image inside a list item stays in
   that item's card, cropped as before — the author chose a card
-  by putting it in a bullet.
+  by putting it in a `*` bullet.
 - A table at screen level is one panel (issue #338): its own step,
   with a `<caption>` carrying the screen's title. A table inside
   a list item stays in that item's panel — no caption there, and
@@ -549,11 +586,11 @@ actually have — phone, tablet, or projector.
 :::
 **Proof** — 27 screens, one file.
 
-+++
+**
 
 **Price** — free and open source.
 
-+++
+**
 
 **Plan** — write, walk, share.
 ::::
@@ -571,7 +608,8 @@ actually have — phone, tablet, or projector.
   separator: it appears only *between* columns, never before
   the first — the first column is implicit, exactly as the
   first panel is (§2.5). Column contents are ordinary panels
-  — bullets, screen-level blocks, `+++`-separated runs —
+  — `*` bullets, screen-level blocks, `**`-separated runs,
+  and plain `-`/`+` lists —
   stacking as rows, sized to content (decision D11: no row
   shares). A `:::` outside a region is literal text (§3.3).
 - One level of columns per region (decision D4): columns
@@ -604,7 +642,7 @@ actually have — phone, tablet, or projector.
   index (§4.2). A marker comment at the top of a column
   describes that column; marker comments remain the sole
   attribute channel (decision D7) — there are no fence
-  attributes and no `+++`-line parameters.
+  attributes and no `**`-line parameters.
 - Font-fit is computed once per screen from total content
   (§7.2 rule 4), with characters-per-line measured at each
   panel's resolved width — its column's share at wide sizes,
@@ -612,7 +650,7 @@ actually have — phone, tablet, or projector.
   arrangement, re-runs on resize, and never changes on step
   change. The 14px floor and 80px ceiling are untouched.
 - Errors (§3.3): an unclosed `::::` region closes at the next
-  `---`, `-----`, or end of file. A ratio whose share count
+  `***`, `****`, or end of file. A ratio whose share count
   differs from the column count is normalised over the
   columns present (missing shares = 1). Empty panels,
   columns, and regions are dropped. Nothing swallows content.
@@ -625,7 +663,7 @@ actually have — phone, tablet, or projector.
 Markdown text
   → frontmatter extraction (§2.1)
   → inline CSS block extraction (§2.8)
-  → Section/screen splitting on `-----` / `---` (§2.2, §2.4)
+  → Section/screen splitting on `****` / `***` (§2.2, §2.4)
   → per-screen: section marker, title, reveal marker, blocks
   → blocks → panels (§2.5, §2.6), layout regions grouped (§2.9)
   → defaults resolution (§4.3) — each Screen.reveal fully computed
@@ -774,9 +812,10 @@ still render as far as possible.
   parser error — the deck still renders.
 - Unknown frontmatter keys are ignored (§2.1). Unknown reveal
   parameters are ignored (§4.2).
-- Delimiter mistakes degrade, never swallow content (§2.9): a
-  stray `+++` with nothing before it is ignored; an unclosed
-  `::::` region closes at the next `---`, `-----`, or end of
+- Delimiter mistakes degrade, never swallow content (§2.9):
+  empty runs around `**` separators create no blank panel;
+  an unclosed `::::` region closes at the next `***`,
+  `****`, or end of
   file; a `:::` outside a region is literal text; a ratio
   whose share count differs from the column count is
   normalised over the columns present (missing shares = 1);
@@ -1020,7 +1059,7 @@ Rules:
   Sections and is not part of `defaults:`.
 - A panel's own class (§11.3, issue #165) puts class names on
   one panel only: `<!-- class: highlight -->`, either inline at
-  the end of the bullet's own lines (`- point <!-- class:
+  the end of the bullet's own lines (`* point <!-- class:
   highlight -->`) or on its own line immediately before the
   panel (the same position as a per-panel reveal marker, §4.1).
   The two forms are the same marker: a class comment on a
@@ -2106,8 +2145,9 @@ line-by-line into the buffer (see Editing while folded).
   flow, all panels visible. The section/screen/panel
   wrappers flatten away (`display: contents`) — no cards,
   no screen breaks, no reveal sequencing, no pill, no
-  step navigation; `---` separators do not render as
-  breaks. Headings, lists, code, tables, hard breaks,
+  step navigation; `***`/`****`/`**` separators do not
+  render as breaks (`---` horizontal rules render as
+  rules, as in Markdown). Headings, lists, code, tables, hard breaks,
   images, and video render with the Walkdown rules and
   the mode's neutral palette; `{{…}}` placeholders render
   resolved, as in the deck. Reveal markers, `class:`
@@ -2840,8 +2880,9 @@ A renderer conforms to this spec when, for every fixture deck:
   stays in the repo, unreachable (§6.7). If the presenter is
   unparked, this bullet applies again as written.
 - the no-JS render is a readable linear document;
-- for a deck using the delimiter standard (§2.9): `-----`
-  Sections, `+++` panels, and `::::`/`:::` layout regions
+- for a deck using the delimiter standard (§2.9): `****`
+  Sections, `***` screens, `**`/`*` panels, `-`/`+` plain
+  lists, and `::::`/`:::` layout regions
   parse to the expected model, authored columns hold or
   stack per §7.2 rule 3, reveal units count steps per §1.3,
   and RTL decks mirror with shares bound to authored order
@@ -2875,9 +2916,10 @@ are asserted by `packages/core/test/fixture-decks.test.ts`):
   `examples/fixtures/styled.md` — a styled deck (external
   stylesheet + trailing ```css block + `class:` /
   `panel-class:`).
-- `examples/fixtures/delimiter-standard.md` — `-----` Sections
-  and `+++` multi-block panels (§2.4–§2.5, epic #371); layout
-  regions join it with their implementation issues.
+- `examples/fixtures/delimiter-standard.md` — delimiter
+  standard fixture (§2.4–§2.5, epic #371), migrated to
+  Approach F notation with its implementation issue;
+  layout regions join it with their implementation issues.
 
 Pending deck-variables fixtures (issue #303) live in
 `examples/fixtures/deck-variables/` with a `README.md` manifest.
@@ -2915,10 +2957,12 @@ source. No open questions remain. The 10 questions in brief
    (`examples/walkdown-itself.md`) and pinned by tests
    (`packages/core/test/marker.test.ts`, `parser.test.ts`).
    The provisional status is removed. *Extended 2026-12-14
-   (epic #371, decision D1/D8): `----- Title` is the visible
-   Section form (§2.4); the comment marker remains supported
-   forever as legacy sugar. This adds a spelling, it does
-   not reopen the settlement.*
+   (epic #371): the visible Section form is `**** Title`
+   (§2.4, Approach F, 2026-12-15; `----- Title` under the
+   superseded Approach E never shipped in a release); the
+   comment marker remains supported forever as legacy
+   sugar (D8). This adds a spelling, it does not reopen
+   the settlement.*
 3. **Single-file standalone `.html` export:** settled
    2026-12-05 — v0.2. Samir approved the plan's Q2
    recommendation (v0.2) with his Go on the Phase 4 plan;
@@ -3494,7 +3538,7 @@ stylesheet attachment.
 
 - A triple-brace placeholder alone in a block is a block splice.
   It MAY introduce panels, screens, and sections, including
-  `---` screen delimiters and section/reveal markers where
+  `***` screen delimiters and section/reveal markers where
   those markers are legal in authored decks.
 - A triple-brace placeholder inside a paragraph or list item is
   an inline splice. It MAY introduce inline formatting and

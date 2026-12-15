@@ -719,6 +719,20 @@ authored shares instead of an engine-chosen count:
   when stacked — once per screen, fixed across steps, floor
   and ceiling untouched (§2.1).
 
+### 4.7 Plain lists and horizontal rules (Approach F)
+
+Spec §2.5: a top-level `-`/`+` list is a plain list on the
+screen background — no card chrome, no panel padding, body
+type at the screen's fitted size, standard list indentation
+and markers, revealed as one unit. It occupies its document
+position in the flow like a full-width panel for spacing
+(panel gap around it) but never takes panel background,
+border, or radius; `panel-class:` does not land on it, a
+`class:` marker before it does. `---` is a horizontal rule
+as in Markdown: a quiet divider inside a panel or between
+screen blocks, themed border colour, panel-gap spacing
+around it, never a screen boundary.
+
 ## 5. Images
 
 - **Max-width: 100% of the panel's content box [Settled in
