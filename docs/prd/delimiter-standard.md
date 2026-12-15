@@ -51,7 +51,7 @@ so they do not need re-litigating:
   theory, but authors forget blank lines, and the failure mode is
   silent and confusing (a heading appears where a panel break was
   meant). A standard whose most likely typo changes the document
-  outline is not a standard. `===` is rejected in all four
+  outline is not a standard. `===` is rejected in all five
   approaches below.
 - **A lone `|` as a column break collides visually with tables.**
   Walkdown tables are GFM pipe tables whose every row starts with
@@ -62,10 +62,12 @@ so they do not need re-litigating:
 
 Method, per the brief: §1 audits what exists today, verified against
 the spec and source. §2 states principles and evaluation criteria.
-§3–§5 draft **three distinct approaches**, each designed on its own
-merits, deliberately *not* aimed at the synthesis. §6 reviews them
-with fresh eyes and combines their merits into a **fourth,
-synthesized** solution. §7 lists numbered open decisions (D1, D2, …),
+§3–§6 draft **four distinct approaches** (A–D; D, square
+brackets, was proposed by Samir during review and is recorded
+with its vetting), each designed on its own merits, deliberately
+*not* aimed at the synthesis. §7 reviews them with fresh eyes and
+combines their merits into **Approach E, the synthesized**
+solution. §8 lists numbered open decisions (D1, D2, …),
 each with a recommendation, for Samir to answer by number or with
 "Defaults".
 
@@ -254,9 +256,19 @@ P8. **Accessible by construction.** Document order = reading order =
 step order. Headings keep a sane outline. Nothing structural is
 conveyed by colour or position alone in the source.
 
+P9. **No English keywords for structure.** Markdown's structural
+syntax is symbols (`#`, `-`, `>`, `---`); a Hindi- or
+Japanese-speaking author must never need English vocabulary to lay
+out a slide. Structure is symbols and numbers only. English may
+remain where it already lives — optional attributes (frontmatter
+keys, marker comments), the same place HTML/CSS keep it — but no
+new structural keyword may be introduced. Direction is part of
+this principle: authored order is reading order, and layout
+mirrors with deck direction (see D13).
+
 ### 2.2 Evaluation criteria
 
-Each approach in §3–§5, and the synthesis in §6, is judged on:
+Each approach in §3–§6, and Approach E in §7, is judged on:
 
 | # | Criterion | Question it asks |
 | --- | --- | --- |
@@ -272,6 +284,7 @@ Each approach in §3–§5, and the synthesis in §6, is judged on:
 | C10 | Backward compatibility | Do today's decks parse identically? Migration cost if not. |
 | C11 | Degradation elsewhere | GitHub preview / plain renderer: readable document or gibberish? |
 | C12 | Learnability | How many new facts? Do they form one system or a list? |
+| C13 | Internationalization | Any English keyword in structure? Does layout mirror correctly for RTL decks, ratios bound to authored order? |
 
 ---
 
@@ -986,43 +999,266 @@ hear as hierarchy that may not be real.
 
 ---
 
-## 6. Fresh-eyes review and the synthesized fourth solution
+## 6. Approach D — Square Brackets
 
-### 6.1 The three approaches against the criteria
+*Philosophy: a panel is a box, so draw the box. Square brackets on
+their own lines open and close panels, the way `[` … `]` encloses
+an item in a list of things. Proposed by Samir, 2026-12-14, and
+vetted in discussion the same day; recorded here in full, with the
+vetting, so the idea is judged on its merits and not re-litigated
+from memory.*
+
+### 6.1 The idea
+
+A line containing only `[` opens a panel; a line containing only
+`][` closes it and opens the next; a line containing only `]`
+closes the last:
+
+```
+[
+Content of first panel
+][
+Second panel
+][
+And a third one
+]
+```
+
+Extended to the whole structure, in the same spirit:
+
+- **Panels** are bracket boxes as above. Inside a box, content is
+  ordinary Markdown blocks — paragraphs, lists, code, tables,
+  images, headings as lead-ins — with no indentation. Multi-block
+  panels are the natural case. Bullet panels remain the quick path
+  outside boxes, exactly as today, and the two mix in document
+  order.
+- **Screens** keep `---`; **Sections** keep the marker comment (or
+  adopt a heavier bracket spelling such as `[[` … `]]` around a
+  Section's screens — see the nesting problem below). Brackets are
+  a panel notation first; they do not need to swallow the deck.
+- **Columns** would be boxes inside boxes: an outer box per column,
+  panels stacked inside it as rows, ratios written on the opening
+  bracket line (`[ 2` / `[ 1`). This is where the notation strains:
+  nested boxes need a way to tell column brackets from panel
+  brackets — counting (`[[` vs `[`), indentation, or position —
+  and each answer spends the simplicity that made the idea
+  attractive.
+- **Attributes** use the existing marker comments, placed inside
+  the box at the top or before the opening bracket. No new
+  attribute syntax.
+- **Reveal:** panels in document order, as today; a column box
+  could reveal as one unit with `<!-- reveal: all -->`.
+- **Responsive:** column boxes stack in document order when narrow
+  or portrait; ratios ignored while stacked.
+- **Error tolerance:** an unclosed `[` closes at the next `---`,
+  Section boundary, or end of file, per P6. A stray `]` is literal
+  text. Empty boxes are dropped.
+
+### 6.2 Grammar sketch
+
+```
+panel    := "[" NEWLINE block+ ("][" NEWLINE block+)* "]"
+column   := "[ " share? NEWLINE panel+ "]"     (inside a screen)
+```
+
+Bracket lines are recognised only when the line contains nothing
+but the bracket(s) (and, for a column, an optional share number),
+outside code fences. Inside code fences brackets are literal
+forever, as with every approach.
+
+### 6.3 Reference content in Approach D
+
+**(a) Simple deck** — unchanged from today; bullets need no boxes.
+
+```markdown
+# Why Walkdown
+
+- A deck is a Markdown file.
+- It walks on any screen.
+- It never clips.
+
+---
+
+# Responsive by construction
+
+- Phones get a vertical stack.
+- Desktops get a grid.
+```
+
+**(b) Multi-block panel**
+
+````markdown
+# One panel, many blocks
+
+[
+## The claim
+
+Panels should hold real documents, not just bullets.
+
+- Paragraphs
+- Lists
+- Code
+
+```sh
+walkdown deck.md
+```
+][
+And the next panel is just the next panel.
+]
+````
+
+**(c) Unequal columns, right side in rows**
+
+```markdown
+# The offer
+
+[ 2
+[
+## Everything in one file
+
+Write Markdown. Walkdown lays it out for the rectangle you
+actually have — phone, tablet, or projector.
+]
+]
+[ 1
+[
+**Proof** — 27 screens, one file.
+][
+**Price** — free and open source.
+][
+**Plan** — write, walk, share.
+]
+]
+```
+
+**(d) Sectioned deck** — brackets say nothing about Sections, so
+the marker comment stays:
+
+```markdown
+<!-- section: Foundations -->
+
+# Why Walkdown
+
+- A deck is a Markdown file.
+
+---
+
+# Screens, not slides
+
+- A screen is one unit of the walk.
+
+---
+
+<!-- section: Proof -->
+
+# It walks on a phone
+
+- One column, readable type, internal scroll.
+```
+
+### 6.4 Collision analysis
+
+The vetting, stated fairly. **Where the idea is right:** line-
+anchored `[`, `][`, and `]` do not formally collide with link
+syntax. Links need `[text](url)` or `[text][ref]` on one line; a
+bracket alone on a line is just a paragraph in CommonMark, and
+inside code fences brackets stay literal. Walkdown's parser could
+claim those exact lines safely. The visual metaphor is real —
+brackets *look* like a container — there is no English keyword,
+and the characters are easy to type on any keyboard.
+
+**Where it fails:**
+
+1. **Editor auto-close (the serious one).** Most Markdown editors
+   auto-pair `[` with `]` the moment it is typed: the author types
+   `[`, gets `[]` with the cursor inside, and every panel delimiter
+   becomes a small wrestling match with their own editor. `:::`,
+   `+++`, and `---` are never auto-paired anywhere. A delimiter
+   that fights the author's tools on every use cannot be the
+   standard, however elegant it looks on paper.
+2. **Degradation.** In GitHub preview or any plain Markdown
+   renderer, the deck shows literal `[` and `][` lines scattered
+   through it — it reads like broken JSON. `+++` and `---` degrade
+   to a rule or a plain line that looks intentional; brackets look
+   like a mistake. This fails P1/C11.
+3. **Family confusion.** In Markdown, `[` already means
+   link/reference/footnote/task: `[text]`, `[^1]`, `- [ ]`. Even
+   without a formal collision, authors will hesitate — "is this
+   bracket a panel or a link thing?" One meaning per symbol family
+   (P2) is exactly the principle that rejected a lone `|` for
+   columns (§0); brackets fail the same test.
+4. **Minor:** `][` is visually cramped, and screen readers announce
+   "left bracket, right bracket" when reading raw source, taxing
+   the accessibility the notation otherwise preserves.
+
+### 6.5 Migration / backward compatibility
+
+Excellent on paper: bracket lines are literal text today, so
+existing decks parse identically, and boxes are purely additive.
+The cost is not migration but adoption — every author who uses
+boxes pays the auto-close tax in their editor, forever.
+
+### 6.6 Pros and cons
+
+**Pros.** The metaphor is the best of any approach: the source
+literally draws the panel. No English, no new vocabulary, trivial
+to explain ("put the panel in brackets"), multi-block content with
+no indentation, backward compatible, formally collision-free.
+
+**Cons.** Editor auto-pairing fights every delimiter. Degradation
+elsewhere looks broken. The `[` family already means links.
+Nesting for columns needs bracket-counting that spends the
+simplicity. Verdict: **considered and rejected for panels, with
+the metaphor credited** — it is the right instinct (structure
+should be visible and symbol-only) attached to the one symbol
+family Markdown authors' editors will not leave alone.
+
+---
+
+## 7. Fresh-eyes review and Approach E — the synthesized solution
+
+### 7.1 The four approaches against the criteria
 
 Scores: ● strong, ◐ adequate, ○ weak. Judged for Walkdown's actual
 centre of gravity: most decks are headings + bullets; some screens
 need rich panels; a few screens need authored layout.
 
-| Criterion | A: Separator Ladder | B: Named Containers | C: Heading Outline |
+| Criterion | A: Separator Ladder | B: Named Containers | C: Heading Outline | D: Square Brackets |
 | --- | --- | --- | --- |
-| C1 Collision safety | ◐ `+++`/`\|\|\|` clean; `-----` shares the `---` Setext divergence | ● `:::` means nothing in CommonMark/GFM | ● Headings are Markdown itself |
-| C2 Raw readability | ● Rules sketch the deck at a glance | ○ Fence scaffolding dominates layout screens | ● Reads as a document outline |
-| C3 Typability | ● 3–5 keystrokes, nothing to close | ○ Open + close + colon-counting | ● `#`s authors already type |
-| C4 Multi-block panels | ● `+++` separates, no indent | ● `::: panel` contains anything | ● Headed block, natural |
-| C5 Layout expressiveness | ◐ Columns of rows, two levels, no spanning | ● Arbitrary nesting and spanning | ◐ Two levels, depth-capped, forced labels |
-| C6 Reveal semantics | ◐ Flat panel order; no reveal units | ● Reveal units at any level | ◐ Flat order; column unit via marker |
-| C7 Responsive collapse | ● Stack in document order | ● Recursive stack in document order | ● Outline order is reading order |
-| C8 Attributes | ◐ Marker comments + `+++` line params | ● One channel, on the fence | ◐ Marker comments under headings |
-| C9 Error tolerance | ● Nothing to leave unclosed | ◐ Unclosed fences need recovery rules | ● Almost nothing to get wrong |
-| C10 Backward compatibility | ● Existing decks identical | ○ Pure form breaks `---` decks | ○ Restructures every deck |
-| C11 Degradation elsewhere | ◐ Rules + stray `+++`/`\|\|\|` paragraphs | ○ Fence lines as literal paragraphs | ● Perfect outlined document |
-| C12 Learnability | ● One ladder, already half-known | ○ Five names + attrs + nesting | ● One idea, already known |
+| C1 Collision safety | ◐ `+++`/`\|\|\|` clean; `-----` shares the `---` Setext divergence | ● `:::` means nothing in CommonMark/GFM | ● Headings are Markdown itself | ◐ Formally clean line-anchored; `[` family means links |
+| C2 Raw readability | ● Rules sketch the deck at a glance | ○ Fence scaffolding dominates layout screens | ● Reads as a document outline | ● Source draws the panel |
+| C3 Typability | ● 3–5 keystrokes, nothing to close | ○ Open + close + colon-counting | ● `#`s authors already type | ○ Editors auto-pair `[` with `]` — fights every delimiter |
+| C4 Multi-block panels | ● `+++` separates, no indent | ● `::: panel` contains anything | ● Headed block, natural | ● Box contains anything, no indent |
+| C5 Layout expressiveness | ◐ Columns of rows, two levels, no spanning | ● Arbitrary nesting and spanning | ◐ Two levels, depth-capped, forced labels | ◐ Boxes in boxes need bracket-counting |
+| C6 Reveal semantics | ◐ Flat panel order; no reveal units | ● Reveal units at any level | ◐ Flat order; column unit via marker | ◐ Flat order; column unit via marker |
+| C7 Responsive collapse | ● Stack in document order | ● Recursive stack in document order | ● Outline order is reading order | ● Stack in document order |
+| C8 Attributes | ◐ Marker comments + `+++` line params | ● One channel, on the fence | ◐ Marker comments under headings | ◐ Marker comments in/before the box |
+| C9 Error tolerance | ● Nothing to leave unclosed | ◐ Unclosed fences need recovery rules | ● Almost nothing to get wrong | ◐ Unclosed `[` needs recovery rules |
+| C10 Backward compatibility | ● Existing decks identical | ○ Pure form breaks `---` decks | ○ Restructures every deck | ● Existing decks identical |
+| C11 Degradation elsewhere | ◐ Rules + stray `+++`/`\|\|\|` paragraphs | ○ Fence lines as literal paragraphs | ● Perfect outlined document | ○ Literal `[`/`][` lines — broken JSON |
+| C12 Learnability | ● One ladder, already half-known | ○ Five names + attrs + nesting | ● One idea, already known | ● One metaphor, instantly grasped |
+| C13 Internationalization | ● Symbols only | ○ English container names (`columns`, `column`, …) | ● Symbols only | ● Symbols only |
 
 Reading the table with fresh eyes, three facts stand out:
 
 1. **No approach wins everywhere, and the losses are in different
    places.** A loses on nesting and attribute placement. B loses on
-   the common case — it taxes every deck for the rarest layout. C
-   loses on compatibility and depth, the two things a standard
-   cannot spend casually.
+   the common case — it taxes every deck for the rarest layout,
+   and its container names are English keywords, which P9 now
+   forbids for structure. C loses on compatibility and depth, the
+   two things a standard cannot spend casually. D loses in the
+   author's editor, where auto-pairing fights every delimiter.
 2. **The approaches are good at different *levels*.** A is the best
    notation for flat sequence (sections, screens, panels in a
    stream). B is the best notation for nested layout (columns
    containing rows containing panels). C is the best *degradation*
    story and the best accessibility story, but as a primary syntax
    it costs the installed base.
-3. **Walkdown's decks are mostly flat.** The demo deck is 27
+3. **D's instinct is right even though its symbol is wrong.**
+   Structure should be visible and symbol-only; brackets are
+   simply the one family editors will not leave alone. Approach E
+   keeps the instinct and changes the symbol.
+4. **Walkdown's decks are mostly flat.** The demo deck is 27
    screens of bullets and blocks; authored two-level layout would
    touch perhaps two of them. A standard optimised for the layout
    screen (B) at the expense of the bullet screen gets the centre
@@ -1034,14 +1270,18 @@ The synthesis therefore follows one rule: **separators for sequence,
 containers for nesting, headings for titles — each mechanism used
 only where it is the best one, and nowhere else.**
 
-### 6.2 The fourth solution: "Rules and Boxes"
+### 7.2 Approach E: "Rules and Boxes"
 
 **The standard in one paragraph.** A deck is a flat stream cut by
 rules, as today: `-----` starts a Section, `---` starts a screen,
 `+++` starts a panel, bullets are panels. When — and only when — a
-screen needs authored layout, the author opens a box: `::: columns
-2:1` containing `::: column` boxes, whose contents are ordinary
-panels (bullets or `+++`-separated). Headings keep their current
+screen needs authored layout, the author opens a region with
+`:::: 2:1`, separates columns with `:::` (only *between* columns;
+the first column is implicit, exactly as the first panel is), and
+closes with `::::`. Column contents are ordinary panels (bullets
+or `+++`-separated) stacking as rows. No English keyword appears
+anywhere in the structure (P9): five symbol forms — `-----`,
+`---`, `+++`, `::::`, `:::` — plus numbers for ratios. Headings keep their current
 job (screen title, panel lead-in) and gain no structural meaning.
 Marker comments keep their current job (attributes) and gain no new
 rivals. Nothing existing changes meaning.
@@ -1054,11 +1294,12 @@ rivals. Nothing existing changes meaning.
 | `-----` Section rule + title | A | **Keep** | Sections become visible (today's invisible comment is the audit's clearest defect, §1.5). Weight = importance is intuitive. The old `<!-- section: … -->` remains accepted as legacy sugar so existing decks parse identically; new decks write the rule. |
 | `+++` panel separator | A | **Keep** | Solves the originating problem (multi-block panels without list indentation) in 3 keystrokes, no closing fence, no collision. |
 | Bullet panels | Today | **Keep** | The quick path. P4: simple decks must not change. |
-| `:::` containers for layout only | B | **Keep, scoped** | Nesting is exactly what containers are for; scoping them to `columns`/`column` means most authors never meet a fence, and those who do meet it where its power is needed. Ratios sit beside the division (fixing A's weakest point). |
-| `::: screen` / `::: section` / `::: panel` | B | **Reject** | Containers for flat sequence tax the common case (B's C2/C3/C11 losses) to solve a problem separators already solve. |
-| `|||` column separator | A | **Reject** | Superseded by `::: columns`: the box carries ratios, supports a full-width panel above/below the columns, and gives reveal units. Two column notations would violate P2. |
+| `::::` region + `:::` column separator | B, respelled | **Keep, scoped, symbol-only** | Nesting is exactly what containers are for; scoping them to authored layout means most authors never meet a fence. B's English names (`columns`/`column`) are dropped per P9: fence length distinguishes region (`::::`) from separator (`:::`), the same counting skill as `#` heading levels. `:::` is a pure separator between columns, never before the first — one rule for all separators. Ratios sit beside the division (fixing A's weakest point). |
+| Named containers for sequence | B | **Reject** | Containers for flat sequence tax the common case (B's C2/C3/C11 losses) to solve a problem separators already solve — and their names are English keywords (P9). |
+| Square-bracket panels | D | **Reject, metaphor credited** | Editor auto-close fights every delimiter; degradation reads as broken JSON; `[` already means links. The visible, symbol-only instinct survives in E's separators. |
+| `|||` column separator | A | **Reject** | Superseded by the `::::` region: it carries ratios, supports a full-width panel above/below the columns, and gives reveal units. Two column notations would violate P2. |
 | Heading outline as structure | C | **Reject as syntax, keep as values** | Reversing "headings do not start screens" and restructuring every deck (C10) buys degradation/accessibility wins that the synthesis gets most of anyway: rules degrade to rules, panels keep real headings, document order stays reading order. |
-| Marker comments for attributes | Today / C | **Keep, sole channel** | One attribute grammar (§4.1) for section/screen/panel/column. No `+++`-line params, no fence attributes — P2, one character one job. A marker before a `::: column` or inside it at the top describes that column. |
+| Marker comments for attributes | Today / C | **Keep, sole channel** | One attribute grammar (§4.1) for section/screen/panel/column. No `+++`-line params, no fence attributes — P2, one character one job. A marker at the top of a column describes that column. |
 | Reveal units | B | **Keep, scoped** | `<!-- reveal: all -->` at the top of a column makes the column one step; default remains panel-by-panel. This is the one B idea worth its complexity, and it reuses existing vocabulary. |
 
 #### The notation, completely
@@ -1082,17 +1323,34 @@ use the existing markers (`<!-- class: … -->`,
 `<!-- reveal: effect: … -->`) placed before the panel or, for
 bullets, inline as today.
 
-**Layout.** `::: columns` opens an authored layout region on a
-screen; `::: column` opens a column inside it; `:::` closes.
-Ratios on the opening fence: `::: columns 2:1` (shares, normalised;
-absent = equal). Inside a column, panels are written exactly as on
-a screen — bullets, blocks, `+++` separators — and stack as rows.
-Panels before the `::: columns` region are full-width above it;
-panels after it are full-width below it. One level of columns per
-region; a screen may contain more than one region. Columns inside
-columns are not part of the standard (see D4) — if a layout needs
-that, it needs two screens, and the standard should say so proudly
-rather than grow a grid language.
+**Layout.** `::::` opens an authored layout region on a screen and
+`::::` closes it — the only paired construct in the standard,
+necessary so the parser knows where authored layout ends and
+full-width panels resume. Ratios ride on the opening fence:
+`:::: 2:1` (shares, normalised; absent = equal; one share per
+column, in authored order). Inside the region, `:::` is a pure
+column separator: it appears only *between* columns, never before
+the first — the first column is implicit, exactly as the first
+panel on a screen is implicit and `+++` appears only between
+panels. One rule for every separator in the system: **separators
+go between things, never before the first thing.** Inside a
+column, panels are written exactly as on a screen — bullets,
+blocks, `+++` separators — and stack as rows. Panels before the
+region are full-width above it; panels after it are full-width
+below it. One level of columns per region; a screen may contain
+more than one region. Columns inside columns are not part of the
+standard (see D4) — if a layout needs that, it needs two screens,
+and the standard should say so proudly rather than grow a grid
+language.
+
+**Direction (RTL).** Authored order is reading order. In a
+right-to-left deck the first-authored column sits on the right and
+reveals first, and each ratio share binds to its column in
+authored order — the `2` in `:::: 2:1` belongs to the
+first-authored column, not the leftmost one. This falls out of
+logical flow (`dir=rtl`) and MUST NOT be defeated by pinning
+explicit left-to-right placement in implementation. ASCII digits
+in ratios stay, as in Markdown itself. (Decision D13.)
 
 **Reveal.** Steps reveal panels in document order (full-width
 panels and column panels interleaved as written; within columns,
@@ -1113,13 +1371,13 @@ resize, never on step change, §7.2). The 14px floor and 80px
 ceiling are untouched.
 
 **Errors.** A stray `+++` (nothing before it) is ignored. An
-unclosed `::: columns`/`::: column` closes at the next `---`,
-`-----`, or end of file. A `::: column` outside `::: columns` is
-treated as a plain panel region (contents render in place). Unknown
-container names render their contents in place. Empty panels,
-columns, and screens are dropped. Nothing swallows content (P6).
+unclosed `::::` region closes at the next `---`, `-----`, or end
+of file. A `:::` outside a region is literal text. A ratio whose
+share count differs from the column count is normalised over the
+columns present (missing shares = 1). Empty panels, columns, and
+screens are dropped. Nothing swallows content (P6).
 
-#### Reference content in the synthesized notation
+#### Reference content in Approach E
 
 **(a) Simple deck** — byte-identical to today.
 
@@ -1167,15 +1425,13 @@ And the next panel is just the next panel.
 
 # The offer
 
-::: columns 2:1
-::: column
+:::: 2:1
 ## Everything in one file
 
 Write Markdown. Walkdown lays it out for the rectangle you
 actually have — phone, tablet, or projector.
-:::
 
-::: column
+:::
 **Proof** — 27 screens, one file.
 
 +++
@@ -1185,8 +1441,7 @@ actually have — phone, tablet, or projector.
 +++
 
 **Plan** — write, walk, share.
-:::
-:::
+::::
 ```
 
 **(d) Sectioned deck**
@@ -1211,7 +1466,7 @@ actually have — phone, tablet, or projector.
 - One column, readable type, internal scroll.
 ```
 
-#### Collision table for the synthesis
+#### Collision table for Approach E
 
 | Symbol | CommonMark/GFM meaning | Walkdown meaning | Verdict |
 | --- | --- | --- | --- |
@@ -1219,8 +1474,9 @@ actually have — phone, tablet, or projector.
 | `----- Title` | Paragraph text (not a break — text follows the dashes) | Section start | Degrades to a visible title line elsewhere; no fabricated structure |
 | `-----` alone | Thematic break (Setext H2 under a paragraph) | Unnamed Section | Same divergence class as `---` |
 | `+++` | Paragraph text; Hugo TOML fence only at line 1 | Panel break | Clean; visible and harmless elsewhere |
-| `::: columns 2:1` | Paragraph text; Pandoc fenced div where supported | Layout region | Clean in CommonMark/GFM; structured in Pandoc |
-| `::: column`, `:::` | Paragraph text | Column open/close | As above |
+| `:::: 2:1` | Paragraph text; Pandoc fenced div where supported | Layout region open/close | Clean in CommonMark/GFM; structured in Pandoc; no English keyword (P9) |
+| `:::` | Paragraph text | Column separator (between columns only) | As above |
+| `[`, `][`, `]` alone on a line | Paragraph text; `[` family = links/footnotes/tasks | — | **Not used** (Approach D, rejected: editor auto-close) |
 | `- item` | List item | Panel | Unchanged |
 | `#`/`##` | Headings | Screen title / lead-in | Unchanged |
 | `<!-- key: value -->` | HTML comment | Attributes | Unchanged |
@@ -1231,7 +1487,7 @@ actually have — phone, tablet, or projector.
 #### Migration / backward compatibility
 
 Existing decks parse identically. The only new meanings attach to
-lines that are literal text today (`-----…`, `+++`, `::: …`), and
+lines that are literal text today (`-----…`, `+++`, `::::`, `:::`), and
 inside code fences they remain literal forever. The demo deck
 changes only where Samir wants it to showcase the new notation
 (implementation issue, #374's children). No converter is needed;
@@ -1240,7 +1496,7 @@ decks differ only in what authors choose to write.
 
 ---
 
-## 7. Open decisions
+## 8. Open decisions
 
 Each decision carries a recommendation. Samir: answer by number, or
 "Defaults" to accept every recommendation. These are the grill
@@ -1265,16 +1521,16 @@ including the first).
 *Recommendation: separator semantics*, mirroring `---` (first
 screen implicit). One rule for all rules.
 
-**D4. Nesting depth for columns.** One level (`columns` of
-`column`s, no columns-in-columns) vs arbitrary nesting with
-colon-count fences.
+**D4. Nesting depth for columns.** One level (one `::::` region
+of columns, no columns-in-columns) vs arbitrary nesting with
+longer colon fences.
 *Recommendation: one level.* It covers the brief's layout and
 every layout in the demo deck's class; deeper nesting is where
 decks become documents that should be two screens. The fence
 grammar can grow later without breaking one-level decks.
 
-**D5. Ratio syntax.** Shares on the fence (`::: columns 2:1`) vs
-percentages (`70% 30%`) vs per-column shares (`::: column 2`).
+**D5. Ratio syntax.** Shares on the opening fence (`:::: 2:1`) vs
+percentages (`70% 30%`) vs a share after each `:::` separator.
 *Recommendation: fence shares `2:1`.* Relative, forgiving
 (`2:1` = `4:2` = `66:33`), beside the division, no unit to argue
 about. Percentages invite pixel-thinking (P5).
@@ -1298,15 +1554,15 @@ the rule ships.
 existing decks use it, and "unknown/legacy markers degrade" is
 already the spec's posture (§3.3).
 
-**D9. `columns:` cap vs authored columns.** When a screen has
-`::: columns`, does the `columns: 1–4` cap (§4.2) still apply?
+**D9. `columns:` cap vs authored columns.** When a screen has a
+`::::` region, does the `columns: 1–4` cap (§4.2) still apply?
 *Recommendation: authored columns win; the cap governs only the
 engine grid.* The cap exists to stop the engine over-dividing;
 an author who wrote three columns asked for three columns. The
 260px minimum and portrait collapse still apply (P5).
 
 **D10. Full-width panels around a layout region.** Allowed
-(synthesis: panels before/after `::: columns` span the screen) vs
+(Approach E: panels before/after a `::::` region span the screen) vs
 layout region must be the whole screen.
 *Recommendation: allowed.* Title panel over two columns is the
 most common authored layout in real decks; forbidding it would
@@ -1319,19 +1575,30 @@ were the brief; unequal rows are a second feature that should earn
 its notation from real decks, not symmetry.
 
 **D12. Demo deck showcase.** Add screens demonstrating `+++`
-panels, `-----` sections, and a `::: columns 2:1` layout to
+panels, `-----` sections, and a `:::: 2:1` layout to
 `examples/walkdown-itself.md` when implemented.
 *Recommendation: yes* — the demo deck is the documentation authors
 actually read, and each new symbol should appear there exactly
 once, explained in its own panel.
 
+**D13. Direction and ratios (RTL).** Authored order is reading
+order; layout mirrors with deck direction (first-authored column
+on the right in RTL, reveals first); ratio shares bind to authored
+order, not to the leftmost column — vs pinning columns and shares
+to physical left-to-right positions.
+*Recommendation: mirror, shares bound to authored order.* It is
+what logical flow (`dir=rtl`) gives for free, it matches how
+reading order already works for steps and screen readers, and
+retrofitting mirroring after ratios are implemented is the
+expensive path. Lock it now, while it is one line.
+
 ---
 
-## 8. What this document does not decide
+## 9. What this document does not decide
 
 Implementation order, parser changes, model changes (a layout tree
 vs flat panels with column metadata), font-fit measurement details,
 and test fixtures belong to #374 and its children, after #373 locks
-D1–D12. This document's job was the notation: three honest
-approaches, one synthesis, and the decisions named so they can be
+D1–D13. This document's job was the notation: four honest
+approaches (A–D), one synthesis (E), and the decisions named so they can be
 answered by number.
