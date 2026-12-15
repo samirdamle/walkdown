@@ -166,7 +166,7 @@ describe('navMenuTargets (nav-menu.ts)', () => {
   });
 
   it('labels a Section with no title `Section N`', () => {
-    const deck = parseDeck('# A\n\n- One\n\n---\n\n# B\n\n- Two\n');
+    const deck = parseDeck('# A\n\n* One\n\n***\n\n# B\n\n* Two\n');
     const facts = new DeckFacts(deck);
     expect(navMenuTargets(deck, facts).map((t) => t.label)).toEqual([
       'First screen',
@@ -255,7 +255,7 @@ describe('PointerTracker (gestures.ts)', () => {
 
 describe('panelsHtml (render.ts)', () => {
   it('renders one .wd-panel per panel, hidden ones inert', () => {
-    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n- One\n- Two\n');
+    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n* One\n* Two\n');
     const facts = new DeckFacts(deck);
     const screen = facts.screen(0);
     expect(screen).toBeDefined();
@@ -268,8 +268,21 @@ describe('panelsHtml (render.ts)', () => {
     expect(html).toMatch(/data-panel="1"[^>]*hidden aria-hidden="true"/);
   });
 
+  it('plain lists and rules carry their no-card classes (issue #385)', () => {
+    const deck = parseDeck('# T\n\n- plain\n\n---\n\n* card\n');
+    const facts = new DeckFacts(deck);
+    const screen = facts.screen(0);
+    expect(screen).toBeDefined();
+    if (screen === undefined) return;
+    const html = panelsHtml(screen.panels, new Set([0, 1, 2]), 2);
+    expect(html).toMatch(/class="[^"]*wd-panel--plain[^"]*" data-panel="0"/);
+    expect(html).toMatch(/class="[^"]*wd-panel--hr[^"]*" data-panel="1"/);
+    expect(html).toContain('<hr>');
+    expect(html).not.toMatch(/class="[^"]*wd-panel--plain[^"]*" data-panel="2"/);
+  });
+
   it('marks exactly the current panel wd-panel--current, and no other', () => {
-    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n- One\n- Two\n- Three\n');
+    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n* One\n* Two\n* Three\n');
     const facts = new DeckFacts(deck);
     const screen = facts.screen(0);
     expect(screen).toBeDefined();
@@ -282,7 +295,7 @@ describe('panelsHtml (render.ts)', () => {
   });
 
   it('marks nothing current when no panel is visible', () => {
-    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n- One\n- Two\n');
+    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n* One\n* Two\n');
     const facts = new DeckFacts(deck);
     const screen = facts.screen(0);
     expect(screen).toBeDefined();
@@ -301,7 +314,7 @@ describe('animatePanelIn (effects.ts)', () => {
   }
 
   it('plays the screen effect with the screen duration', () => {
-    const screen = firstScreen('<!-- reveal: step; effect: slide-in; duration: 2s -->\n\n# T\n\n- One\n');
+    const screen = firstScreen('<!-- reveal: step; effect: slide-in; duration: 2s -->\n\n# T\n\n* One\n');
     const el = document.createElement('div');
     animatePanelIn(el, screen.panels[0] as Panel, screen, true);
     expect(el.classList.contains('wd-enter--slide-in-forward')).toBe(true);
@@ -309,13 +322,13 @@ describe('animatePanelIn (effects.ts)', () => {
   });
 
   it('plays the backward slide when stepping back, and a panel marker wins over the screen', () => {
-    const screen = firstScreen('<!-- reveal: step; effect: slide-in -->\n\n# T\n\n- One\n');
+    const screen = firstScreen('<!-- reveal: step; effect: slide-in -->\n\n# T\n\n* One\n');
     const back = document.createElement('div');
     animatePanelIn(back, screen.panels[0] as Panel, screen, false);
     expect(back.classList.contains('wd-enter--slide-in-backward')).toBe(true);
 
     const twoPanel = firstScreen(
-      '<!-- reveal: step -->\n\n# T\n\n- One\n\n<!-- reveal: effect: zoom-in; duration: 1s -->\n\n- Two\n',
+      '<!-- reveal: step -->\n\n# T\n\n* One\n\n<!-- reveal: effect: zoom-in; duration: 1s -->\n\n* Two\n',
     );
     const zoom = document.createElement('div');
     animatePanelIn(zoom, twoPanel.panels[1] as Panel, twoPanel, true);
@@ -328,7 +341,7 @@ describe('animatePanelIn (effects.ts)', () => {
   });
 
   it('plays nothing for effect none', () => {
-    const screen = firstScreen('<!-- reveal: step; effect: none -->\n\n# T\n\n- One\n');
+    const screen = firstScreen('<!-- reveal: step; effect: none -->\n\n# T\n\n* One\n');
     const el = document.createElement('div');
     animatePanelIn(el, screen.panels[0] as Panel, screen, true);
     expect(el.className).toBe('');
@@ -350,13 +363,13 @@ describe('animatePanelIn (effects.ts)', () => {
         }) as MediaQueryList,
     );
     // Default effect (fade-in).
-    const screen = firstScreen('<!-- reveal: step -->\n\n# T\n\n- One\n');
+    const screen = firstScreen('<!-- reveal: step -->\n\n# T\n\n* One\n');
     const el = document.createElement('div');
     animatePanelIn(el, screen.panels[0] as Panel, screen, true);
     expect(el.className).toBe('');
     expect(el.style.getPropertyValue('--wd-anim-duration')).toBe('');
     // Slide-in, forward: the early return happens before the class is picked.
-    const slide = firstScreen('<!-- reveal: step; effect: slide-in; duration: 2s -->\n\n# T\n\n- One\n');
+    const slide = firstScreen('<!-- reveal: step; effect: slide-in; duration: 2s -->\n\n# T\n\n* One\n');
     const sliding = document.createElement('div');
     animatePanelIn(sliding, slide.panels[0] as Panel, slide, true);
     expect(sliding.className).toBe('');
@@ -379,7 +392,7 @@ describe('animatePanelIn (effects.ts)', () => {
           dispatchEvent: () => false,
         }) as MediaQueryList,
     );
-    const screen = firstScreen('<!-- reveal: step -->\n\n# T\n\n- One\n');
+    const screen = firstScreen('<!-- reveal: step -->\n\n# T\n\n* One\n');
     const el = document.createElement('div');
     animatePanelIn(el, screen.panels[0] as Panel, screen, true);
     expect(el.className).toBe('');

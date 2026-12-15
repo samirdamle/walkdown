@@ -12,7 +12,7 @@
  * they disagree on edge inputs (an info string with spaces, a
  * four-backtick fence, a ```lang line used as a closer):
  * - M1, the loose ```-toggle, which splitScreens uses to decide
- *   whether a `---` line splits screens. Tracked here as
+ *   whether a `***` line splits screens. Tracked here as
  *   `inLooseFence` on every block.
  * - M2, loose-open / strict-close, which parsePanels uses for
  *   code panels: any ```-starting line opens, only a ```-only
@@ -48,15 +48,27 @@ const HEADING = /^(#{1,6})\s+(.*)$/;
 const COMMENT_LINE = /^\s*<!--(.*?)-->\s*$/;
 
 /**
- * A Section rule (spec §2.4, epic #371): exactly five dashes,
- * then either end of line (an unnamed Section) or whitespace
- * and a title/parameters. `-----Title` and six dashes are
- * ordinary text, as `----` already was.
+ * A Section rule (spec §2.4, epic #371 Approach F): exactly
+ * four asterisks, then either end of line (an unnamed
+ * Section) or whitespace and a title/parameters.
+ * `****Title` and five asterisks are ordinary text.
  */
-const SECTION_RULE = /^-----(\s+.*)?$/;
+const SECTION_RULE = /^\*\*\*\*(\s+.*)?$/;
 
-/** A panel separator (spec §2.5): exactly three pluses alone on a line. */
-const PANEL_SEPARATOR = '+++';
+/** A screen separator (spec §2.2): exactly three asterisks alone on a line. */
+const SCREEN_SEPARATOR = '***';
+
+/** A panel separator (spec §2.5): exactly two asterisks alone on a line. */
+const PANEL_SEPARATOR = '**';
+
+/**
+ * A thematic break / horizontal rule (spec §2.2): `---` (or
+ * more dashes), `___`, or spaced asterisks (`* * *`) — the
+ * Markdown forms that are not Walkdown structure. The exact
+ * asterisk runs `**`/`***`/`****` are structure above, and
+ * five or more unspaced asterisks are literal text (§2.5).
+ */
+const THEMATIC_BREAK = /^(?:-{3,}|_{3,}|\*(?:[ \t]+\*){2,})$/;
 
 /**
  * Whether a trimmed line is a lone image (`![alt](src "title")`).
@@ -200,6 +212,7 @@ export type ScannedBlockType =
   | 'comment'
   | 'thematic-break'
   | 'section-rule'
+  | 'screen-separator'
   | 'panel-separator'
   | 'table'
   | 'text';
@@ -226,8 +239,8 @@ export interface ScannedBlock {
   inside?: string;
   /**
    * Whether the block's first line sits inside a loose fence (the
-   * M1 ```-toggle model). The delimiter symbols read it — `---`,
-   * `-----`, and `+++` are structure only when it is false — and
+   * M1 ```-toggle model). The delimiter symbols read it — `****`,
+   * `***`, and `**` are structure only when it is false — and
    * it is recorded on every block so the fence state is visible
    * here, not recomputed by a consumer.
    */
@@ -285,6 +298,11 @@ export function scanBlocks(lines: string[]): ScannedBlock[] {
       blocks.push({ type: 'quote', lines: run, start, inLooseFence: inLoose });
       continue;
     }
+    if (THEMATIC_BREAK.test(trimmed)) {
+      blocks.push({ type: 'thematic-break', lines: [line], start: i, indent: indentWidth(line), inLooseFence: inLoose });
+      i++;
+      continue;
+    }
     const marker = LIST_MARKER.exec(trimmed);
     if (marker) {
       blocks.push({
@@ -325,14 +343,20 @@ export function scanBlocks(lines: string[]): ScannedBlock[] {
       blocks.push({ type: 'table', lines: run, start, inLooseFence: inLoose });
       continue;
     }
-    if (trimmed === '---') {
-      blocks.push({ type: 'thematic-break', lines: [line], start: i, inLooseFence: inLoose });
-      i++;
-      continue;
-    }
     if (SECTION_RULE.test(trimmed)) {
       blocks.push({
         type: 'section-rule',
+        lines: [line],
+        start: i,
+        indent: indentWidth(line),
+        inLooseFence: inLoose,
+      });
+      i++;
+      continue;
+    }
+    if (trimmed === SCREEN_SEPARATOR) {
+      blocks.push({
+        type: 'screen-separator',
         lines: [line],
         start: i,
         indent: indentWidth(line),
@@ -368,8 +392,9 @@ export function scanBlocks(lines: string[]): ScannedBlock[] {
         LIST_MARKER.test(nt) ||
         isImageLine(nt) ||
         COMMENT_LINE.test(next) ||
-        nt === '---' ||
+        THEMATIC_BREAK.test(nt) ||
         SECTION_RULE.test(nt) ||
+        nt === SCREEN_SEPARATOR ||
         nt === PANEL_SEPARATOR ||
         isTableStart(lines, i) ||
         indentWidth(next) !== indent

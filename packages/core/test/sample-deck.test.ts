@@ -144,7 +144,7 @@ describe('examples/walkdown-itself.md', () => {
         '<tr><td>M</td><td>Markdown mode</td><td>Not blanked</td></tr></tbody></table></div>',
     );
     // The panel's text is the cell text, separator excluded:
-    // the fit counts the words, not the `|` or `---` syntax.
+    // the fit counts the words, not the `|` or `***` syntax.
     expect(panel?.text).toBe(
       'Key Action When Right arrow Next step Always Left arrow Previous step Always O All screens Not blanked M Markdown mode Not blanked',
     );
@@ -292,7 +292,7 @@ describe('examples/walkdown-itself.md', () => {
     // becomes a space, so assert on the unhyphenated words.)
     expect(panels[0]?.text).toContain('Copy it into a file, walk it');
     expect(panels[2]?.text).toContain('smallest deck that still shows how it works');
-    // The sample itself is displayed as code, verbatim — its `---`
+    // The sample itself is displayed as code, verbatim — its `***`
     // lines and `<!-- ... -->` comment lines are inert text inside
     // the fence, so they create no extra screen or panel.
     const sample = [
@@ -307,17 +307,17 @@ describe('examples/walkdown-itself.md', () => {
       '',
       '# Hello',
       '',
-      '- One bullet is one panel.',
-      '- The walk reveals them one step at a time.',
+      '* One bullet is one panel.',
+      '* The walk reveals them one step at a time.',
       '',
-      '---',
+      '***',
       '',
       '# One more screen',
       '',
       '<!-- reveal: effect: slide-in; duration: 1s -->',
       '',
-      '- Three dashes start a new screen.',
-      '- Headings do not.',
+      '* Three asterisks start a new screen.',
+      '* Headings do not.',
     ].join('\n');
     const code = panels[1]?.blocks[0];
     expect(code?.type).toBe('code');

@@ -9,7 +9,7 @@
  * Pipeline (§3.1):
  *   frontmatter extraction (§2.1)
  *   → inline CSS block extraction (§2.8)
- *   → screen splitting on `---` (§2.2)
+ *   → screen splitting on `***` / `****` (§2.2, §2.4)
  *   → per-screen: section marker, title, reveal marker, blocks
  *   → blocks → panels (§2.5, §2.6)
  *   → defaults resolution (§4.3) — each Screen.reveal fully computed
@@ -283,14 +283,15 @@ function extractInlineCss(
 }
 
 /**
- * Split into screens on `---` lines outside fenced code blocks
- * (§2.2). A `---` splits only when the scanner says it sits
- * outside a loose fence (M1). A Section rule (`-----`, §2.4) at
+ * Split into screens on `***` lines outside fenced code blocks
+ * (§2.2, Approach F). A separator splits only at column 0 and
+ * outside a loose fence (M1). A Section rule (`****`, §2.4) at
  * column 0 also implies a screen break; its line rides into the
  * new screen group so the marker scan can read its title and
- * parameters. An indented rule is content (a list item's line),
- * never structure — existing decks parse identically. Line
- * origins ride along for structural identity (§12.8).
+ * parameters. An indented symbol is content (a list item's
+ * line), never structure. `---` is a horizontal rule only and
+ * never splits. Line origins ride along for structural
+ * identity (§12.8).
  */
 function splitScreens(
   lines: string[],
@@ -302,7 +303,9 @@ function splitScreens(
   for (const block of scanBlocks(lines)) {
     const isSectionRule =
       block.type === 'section-rule' && (block.indent ?? 0) === 0 && !block.inLooseFence;
-    if ((block.type === 'thematic-break' && !block.inLooseFence) || isSectionRule) {
+    const isScreenSeparator =
+      block.type === 'screen-separator' && (block.indent ?? 0) === 0 && !block.inLooseFence;
+    if (isScreenSeparator || isSectionRule) {
       screens.push(current);
       current = { lines: [], origins: [] };
       if (isSectionRule) {
@@ -489,14 +492,14 @@ function parseRevealMarker(inside: string): ScreenMarker | undefined {
 }
 
 interface SectionMarker {
-  /** Absent only for a bare `-----` rule — an unnamed Section (§2.4). */
+  /** Absent only for a bare `****` rule — an unnamed Section (§2.4). */
   title?: string;
   params: SectionParams;
 }
 
 /**
  * The Section parameter table (§2.4), shared by the legacy
- * comment marker and the `-----` rule: the segments after the
+ * comment marker and the `****` rule: the segments after the
  * title, read through the shared `key: value` parser. Unknown
  * keys and `sequence` are ignored, never an error (§3.3).
  */
@@ -530,15 +533,15 @@ function parseSectionMarker(inside: string): SectionMarker | undefined {
 }
 
 /**
- * A Section rule line (§2.4): `----- Title; class: dark`. The
+ * A Section rule line (§2.4): `**** Title; class: dark`. The
  * first segment is the title (it may contain ':'); parameters
  * ride after `;` in the same grammar as the legacy marker. A
- * bare `-----` — or parameters with no title — opens an
+ * bare `****` — or parameters with no title — opens an
  * unnamed Section. There is no bare mode value, exactly as on
  * the legacy marker: the mode is set with the `reveal:` key.
  */
 function parseSectionRule(line: string): SectionMarker {
-  const after = line.trim().slice('-----'.length).trim();
+  const after = line.trim().slice('****'.length).trim();
   const segments = splitMarkerSegments(after);
   const title = segments[0] ?? '';
   return {
@@ -618,18 +621,22 @@ function videoMarkerBlocks(line: string, url: string): Block[] | null {
 }
 
 /**
- * One panel-sized unit as the walk finds it, before `+++`
- * grouping (§2.5): a bullet, a screen-level block, a
- * heading+paragraph pair, a video with its attachments. Units
- * in one `+++` segment merge into a single multi-block panel;
- * with no separator each unit is its own panel, exactly as
- * before the delimiter standard.
+ * One panel-sized unit as the walk finds it, before `**`
+ * grouping (§2.5): a bullet, a plain list, a screen-level
+ * block, a heading+paragraph pair, a video with its
+ * attachments. Units in one `**` segment merge into a single
+ * multi-block panel; with no separator each unit is its own
+ * panel (a plain list its own no-card unit).
  */
 interface PanelUnit {
   blocks: Block[];
   kindLines: string[];
   directImage: boolean;
-  /** A top-level list item — bullet panels stay separate before the first `+++`. */
+  /** A plain `-`/`+`/ordered list (§2.5): no card, one step. */
+  plainList: boolean;
+  /** A horizontal rule standing between screen blocks (§2.2). */
+  hr: boolean;
+  /** A top-level `*` list item — bullet panels stay separate before the first `**`. */
   isBullet: boolean;
   /** Bullet units only: the item as list Markdown (marker kept), so merged bullets render as one list. */
   listMarkdown?: string;
@@ -654,7 +661,7 @@ function parsePanels(
       lineIndex += block.lines.length;
     }
   }
-  // `+++` segments (§2.5): units before the first separator,
+  // `**` segments (§2.5): units before the first separator,
   // then one segment per separator. A stray separator with no
   // unit before it is ignored and does not start grouping.
   const segments: PanelUnit[][] = [[]];
@@ -685,13 +692,20 @@ function parsePanels(
     startBlock: number,
     directImage = false,
     bullet?: { listMarkdown: string },
+    flags?: { plainList?: boolean; hr?: boolean; listMarkdown?: string },
   ) => {
     segments[segments.length - 1]?.push({
       blocks,
       kindLines,
       directImage,
+      plainList: flags?.plainList ?? false,
+      hr: flags?.hr ?? false,
       isBullet: bullet !== undefined,
-      ...(bullet !== undefined ? { listMarkdown: bullet.listMarkdown } : {}),
+      ...(bullet !== undefined
+        ? { listMarkdown: bullet.listMarkdown }
+        : flags?.listMarkdown !== undefined
+          ? { listMarkdown: flags.listMarkdown }
+          : {}),
       classNames: [...new Set(pendingClassNames)],
       ...(pendingEffect !== undefined ? { effect: pendingEffect } : {}),
       ...(pendingDurationMs !== undefined ? { durationMs: pendingDurationMs } : {}),
@@ -734,14 +748,15 @@ function parsePanels(
         k++;
         continue;
       }
-      // An indented `+++` is content, not a separator (§2.5):
+      // An indented `**` is content, not a separator (§2.5):
       // only a column-0 separator outside a loose fence (M1)
-      // starts the next panel. A Section rule reaching here is
-      // likewise literal text — the column-0 form split the
-      // screen before this walk.
+      // starts the next panel. Section/screen symbols reaching
+      // here are likewise literal text — the column-0 forms
+      // split the screen before this walk.
       if (
         (after.type === 'panel-separator' && ((after.indent ?? 0) > 0 || after.inLooseFence)) ||
-        after.type === 'section-rule'
+        after.type === 'section-rule' ||
+        after.type === 'screen-separator'
       ) {
         para.push(...after.lines);
         k++;
@@ -760,13 +775,15 @@ function parsePanels(
       continue;
     }
     if (block.type === 'panel-separator' && (block.indent ?? 0) === 0 && !block.inLooseFence) {
-      // `+++` starts the next panel (§2.5), outside a loose
+      // `**` starts the next panel (§2.5), outside a loose
       // fence (M1) — inside one it is literal text, mirroring
-      // `---` and `-----` in splitScreens. A stray separator
-      // with no unit before it on the screen is ignored (§3.3)
-      // — it does not switch the screen into grouping mode.
-      // Pending per-panel markers carry across it: a marker
-      // before the separator describes the panel after it.
+      // `***` and `****` in splitScreens. Wrapper-style use is
+      // tolerated: a separator with no unit before it on the
+      // screen creates no blank panel and does not switch the
+      // screen into grouping mode; consecutive/trailing
+      // separators drop at materialise time. Pending per-panel
+      // markers carry across it: a marker before the separator
+      // describes the panel after it.
       if (segments.some((s) => s.length > 0)) {
         sawSeparator = true;
         segments.push([]);
@@ -892,9 +909,109 @@ function parsePanels(
       push([makeBlock('quote', quoteLines.join('\n'))], quoteLines, startBlock);
       continue;
     }
+    if (block.type === 'thematic-break' && indentOf(block.lines[0] ?? '') === 0) {
+      // A horizontal rule between screen blocks (§2.2): its own
+      // no-card unit in document order. Inside a `**` segment it
+      // merges as an hr block of that card.
+      push([makeBlock('hr', (block.lines[0] ?? '').trim())], block.lines, b, false, undefined, {
+        hr: true,
+      });
+      b++;
+      continue;
+    }
+    if (
+      block.type === 'list-marker' &&
+      indentOf(block.lines[0] ?? '') === 0 &&
+      !(block.lines[0] ?? '').trimStart().startsWith('* ')
+    ) {
+      // A plain list (§2.5, Q9–Q11): `-`, `+`, and ordered
+      // markers never make panels. The whole same-family run is
+      // one block on the screen background, one reveal step in
+      // document order; a marker change starts a new block, and
+      // nested sub-bullets keep the parent's plain kind whatever
+      // their marker. Only `* ` items are bullet panels below.
+      const startBlock = b;
+      const familyOf = (line: string): string => {
+        const m = /^(?:([-+])|(\d+)([.)]))\s+/.exec(line.trimStart());
+        return m?.[1] ?? `ordered${m?.[3] ?? '.'}`;
+      };
+      const family = familyOf(block.lines[0] ?? '');
+      const listLines: string[] = [];
+      const kindLines: string[] = [];
+      while (b < blocks.length) {
+        const item = blocks[b];
+        if (
+          item === undefined ||
+          item.type !== 'list-marker' ||
+          indentOf(item.lines[0] ?? '') !== 0 ||
+          familyOf(item.lines[0] ?? '') !== family
+        ) {
+          break;
+        }
+        const firstLine = item.lines[0] ?? '';
+        const marker = firstLine.slice(0, item.markerWidth ?? 0);
+        const itemLines: string[] = [
+          firstLine.slice(item.markerWidth ?? 0).trimStart(),
+        ];
+        kindLines.push(firstLine);
+        b++;
+        while (b < blocks.length) {
+          const next = blocks[b];
+          if (next === undefined) break;
+          if (next.type === 'blank') {
+            const after = blocks[b + 1];
+            if (
+              after !== undefined &&
+              after.lines[0] !== undefined &&
+              after.lines[0].trim() !== '' &&
+              indentOf(after.lines[0]) > 0
+            ) {
+              b++;
+              continue;
+            }
+            break;
+          }
+          if (indentOf(next.lines[0] ?? '') > 0) {
+            itemLines.push(...next.lines);
+            kindLines.push(...next.lines);
+            b++;
+          } else {
+            break;
+          }
+        }
+        const { lines: cleanLines, classNames: inlineClasses, id: inlineId } =
+          extractInlineClassComments(itemLines);
+        pendingClassNames = [...pendingClassNames, ...inlineClasses];
+        if (inlineId !== undefined) pendingId = inlineId;
+        listLines.push(marker + (cleanLines[0] ?? ''), ...cleanLines.slice(1));
+        // A blank line between same-family items keeps one loose
+        // list; anything else ends the block.
+        let peek = b;
+        while (blocks[peek]?.type === 'blank') peek++;
+        const after = blocks[peek];
+        if (
+          after !== undefined &&
+          after.type === 'list-marker' &&
+          indentOf(after.lines[0] ?? '') === 0 &&
+          familyOf(after.lines[0] ?? '') === family
+        ) {
+          b = peek;
+          continue;
+        }
+        break;
+      }
+      const listMarkdown = listLines.join('\n');
+      push([makeBlock('list', listMarkdown)], kindLines, startBlock, false, undefined, {
+        plainList: true,
+        listMarkdown,
+      });
+      continue;
+    }
     if (block.type === 'list-marker' && indentOf(block.lines[0] ?? '') === 0) {
-      // One top-level list item: its lines plus indented
-      // continuation / nested-list lines (§2.6).
+      // One top-level `*` list item — a bullet panel: its lines
+      // plus indented continuation / nested-list lines (§2.6).
+      // Nested sub-bullets keep the panel kind whatever their
+      // marker (§2.5).
       const startBlock = b;
       const firstLine = block.lines[0] ?? '';
       const itemLines: string[] = [firstLine.slice(indentOf(firstLine) + (block.markerWidth ?? 0)).trimStart()];
@@ -935,7 +1052,7 @@ function parsePanels(
       pendingClassNames = [...pendingClassNames, ...inlineClasses];
       if (inlineId !== undefined) pendingId = inlineId;
       const markdown = cleanLines.join('\n');
-      // The item as list Markdown, marker kept: when `+++`
+      // The item as list Markdown, marker kept: when `**`
       // grouping merges adjacent bullets into one panel, they
       // render as one list, not one list per bullet (§2.5).
       const marker = firstLine.slice(indentOf(firstLine), indentOf(firstLine) + (block.markerWidth ?? 0));
@@ -995,9 +1112,11 @@ function parsePanels(
   // every unit is its own panel — existing decks parse
   // identically. With a separator, each later segment is one
   // multi-block panel; the segment before the first separator
-  // is panel 1 as one run, unless it is already bullet panels
-  // (all bullets), which stay separate so bullet panels and
-  // `+++` panels mix in document order. Empty segments —
+  // is panel 1 as one run (spec example: heading, plain list,
+  // and code before the first separator are one card), unless
+  // it is already bullet panels (all bullets), which stay
+  // separate so bullet panels and `**` panels mix in document
+  // order. Empty segments —
   // consecutive or trailing separators — drop (§3.3).
   const panels: Panel[] = [];
   const identities: string[] = [];
@@ -1010,12 +1129,13 @@ function parsePanels(
         .filter((t) => t !== '')
         .join('\n');
       panels.push({
-        kind: panelKindFor(first.kindLines, first.blocks[0]?.type ?? 'paragraph'),
+        kind: first.hr ? 'hr' : panelKindFor(first.kindLines, first.blocks[0]?.type ?? 'paragraph'),
         blocks: first.blocks,
         classNames: first.classNames,
         ...(first.effect !== undefined ? { effect: first.effect } : {}),
         ...(first.durationMs !== undefined ? { durationMs: first.durationMs } : {}),
         ...(first.directImage ? { directImage: true } : {}),
+        ...(first.plainList ? { plainList: true } : {}),
         text,
       });
       identities.push(first.identity);
@@ -1250,7 +1370,7 @@ export function parseDeckWithIdentity(
       if (current.screens.length === 0) {
         // Later marker wins; the earlier empty Section is dropped (§2.4).
         if (sectionMarker.title !== undefined) current.title = sectionMarker.title;
-        else delete current.title; // a bare `-----` opens an unnamed Section
+        else delete current.title; // a bare `****` opens an unnamed Section
         current.classNames = sectionMarker.params.classNames;
         currentParams = sectionMarker.params;
         currentIdentity.id = sectionId;
@@ -1291,7 +1411,14 @@ export function parseDeckWithIdentity(
     // both classes set, the panel's own class wins by the
     // authoring rule in §4.2 (per-panel rules are defined after
     // screen panel-class rules, at equal specificity).
-    for (const panel of panels) panel.classNames = [...panelClassNames, ...panel.classNames];
+    for (const panel of panels) {
+      // `panel-class:` styles cards; a plain list (and a rule)
+      // is not a card, so it does not land there (§4.7 design
+      // policy) — a `class:` marker before it still does.
+      if (!panel.plainList && panel.kind !== 'hr') {
+        panel.classNames = [...panelClassNames, ...panel.classNames];
+      }
+    }
     const screen: Screen = {
       ...(title !== undefined ? { title } : {}),
       panels,

@@ -20,8 +20,8 @@ variables:
 
 # Dynamic styling
 
-- Theme, stylesheet list, class, and background come from variables.
-- CSS selector, value, and fragment below also come from variables.
+* Theme, stylesheet list, class, and background come from variables.
+* CSS selector, value, and fragment below also come from variables.
 
 ```css
 .wd-deck { --wd-color-accent: {{brand.accent}}; }

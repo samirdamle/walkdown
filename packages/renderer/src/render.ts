@@ -16,6 +16,7 @@ export function panelHtml(panel: Panel, index: number, extraClasses: string[], e
     'wd-panel',
     `wd-panel--${panel.kind}`,
     ...(panel.directImage ? ['wd-panel--direct'] : []),
+    ...(panel.plainList ? ['wd-panel--plain'] : []),
     ...panel.classNames,
     ...extraClasses,
   ].join(' ');

@@ -6,9 +6,9 @@ title: Six panels
 
 # Six panels
 
-- Panel one.
-- Panel two.
-- Panel three.
-- Panel four.
-- Panel five.
-- Panel six.
+* Panel one.
+* Panel two.
+* Panel three.
+* Panel four.
+* Panel five.
+* Panel six.

@@ -20,26 +20,26 @@ const THREE_STEP = parseDeck(`<!-- reveal: step -->
 
 # A
 
-- One
-- Two
-- Three
+* One
+* Two
+* Three
 
----
+***
 
 <!-- reveal: all -->
 
 # B
 
-- One
+* One
 
----
+***
 
 <!-- reveal: step -->
 
 # C
 
-- One
-- Two
+* One
+* Two
 `);
 
 describe('steps', () => {
@@ -52,9 +52,9 @@ describe('steps', () => {
 
 # Ordered
 
-- One
-- Two
-- Three
+* One
+* Two
+* Three
 `);
     const screen = deck.sections[0]?.screens[0];
     if (!screen) throw new Error('no screen');

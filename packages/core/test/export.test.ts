@@ -33,7 +33,7 @@ function readRepo(path: string): string {
 
 describe('resolved snapshot export (spec §12.12, issue #312)', () => {
   it('exports exactly the resolved deck as static HTML, with a complete manifest', () => {
-    const markdown = '# {{customer.name}}\n\n- Revenue {{revenue | currency:USD}}\n';
+    const markdown = '# {{customer.name}}\n\n* Revenue {{revenue | currency:USD}}\n';
     const values = { customer: { name: 'Acme' }, revenue: 42 };
     const result = exportDeckSnapshot(markdown, values, { exportedAt: AT });
     const resolved = compileDeck(markdown, values);
@@ -61,7 +61,7 @@ describe('resolved snapshot export (spec §12.12, issue #312)', () => {
   });
 
   it('hashes are stable across value key order and change with template or public values', () => {
-    const markdown = '# {{a}} {{b}}\n\n- x\n';
+    const markdown = '# {{a}} {{b}}\n\n* x\n';
     const one = exportDeckSnapshot(markdown, { a: 1, b: { y: 2, x: 3 } }, { exportedAt: AT });
     const two = exportDeckSnapshot(markdown, { b: { x: 3, y: 2 }, a: 1 }, { exportedAt: AT });
     expect(two.manifest.valuesHash).toBe(one.manifest.valuesHash);
@@ -71,7 +71,7 @@ describe('resolved snapshot export (spec §12.12, issue #312)', () => {
     const otherTemplate = exportDeckSnapshot(`${markdown}\n`, { a: 1, b: { x: 3, y: 2 } });
     expect(otherTemplate.manifest.templateHash).not.toBe(one.manifest.templateHash);
     // Unicode templates hash as UTF-8, matching the independent oracle.
-    const unicode = '# Café {{a}}\n\n- ☕\n';
+    const unicode = '# Café {{a}}\n\n* ☕\n';
     expect(exportDeckSnapshot(unicode, { a: '☕' }).manifest.templateHash).toBe(sha256(unicode));
     expect(exportDeckSnapshot('', {}).manifest.templateHash).toBe(sha256(''));
   });
@@ -86,7 +86,7 @@ variables:
 
 # {{name}}
 
-- x
+* x
 `;
     const result = exportDeckSnapshot(markdown, { name: 'Host' }, {
       adapterValues: [{ name: 'Adapter' }],
@@ -102,7 +102,7 @@ variables:
   });
 
   it('exportResolvedDeck matches exportDeckSnapshot for a scanned template', () => {
-    const markdown = '# {{name}}\n\n- x\n';
+    const markdown = '# {{name}}\n\n* x\n';
     const viaTemplate = exportResolvedDeck(parseDeckTemplate(markdown), { name: 'Acme' }, {
       exportedAt: AT,
     });
@@ -112,7 +112,7 @@ variables:
   });
 
   it('records an injected Date timestamp and version override', () => {
-    const result = exportDeckSnapshot('# A\n\n- x\n', {}, {
+    const result = exportDeckSnapshot('# A\n\n* x\n', {}, {
       exportedAt: new Date(AT),
       walkdownVersion: '9.9.9-test',
     });
@@ -163,15 +163,15 @@ describe('strict export (spec §12.7/§12.12)', () => {
   });
 
   it.each([
-    ['missing required', '---\nvariables:\n  revenue:\n    type: number\n    required: true\n---\n\n# {{revenue}}\n\n- x\n', {}],
-    ['missing undeclared', '# {{nope}}\n\n- x\n', {}],
+    ['missing required', '---\nvariables:\n  revenue:\n    type: number\n    required: true\n---\n\n# {{revenue}}\n\n* x\n', {}],
+    ['missing undeclared', '# {{nope}}\n\n* x\n', {}],
     [
       'invalid enum',
-      '---\nvariables:\n  theme:\n    type: enum\n    values: [light, dark]\n---\n\n# {{theme}}\n\n- x\n',
+      '---\nvariables:\n  theme:\n    type: enum\n    values: [light, dark]\n---\n\n# {{theme}}\n\n* x\n',
       { theme: 'neon-secret-value' },
     ],
-    ['malformed placeholder', '# {{ }}\n\n- x\n', {}],
-    ['non-scalar without formatter', '# {{customer}}\n\n- x\n', { customer: { name: 'Acme' } }],
+    ['malformed placeholder', '# {{ }}\n\n* x\n', {}],
+    ['non-scalar without formatter', '# {{customer}}\n\n* x\n', { customer: { name: 'Acme' } }],
   ])('strict export fails on %s; non-strict degrades and records diagnostics', (_label, markdown, values) => {
     expect(() =>
       exportDeckSnapshot(markdown, values as Record<string, DeckVariableValue>, { strict: true }),
@@ -197,7 +197,7 @@ variables:
 
 # {{name}}
 
-- x
+* x
 `;
     const result = exportDeckSnapshot(markdown, {}, { strict: true, exportedAt: AT });
     expect(result.diagnostics.length).toBeGreaterThan(0);
@@ -217,7 +217,7 @@ variables:
 });
 
 describe('manifest redaction (spec §12.11/§12.12)', () => {
-  const markdown = '# {{customer.name}}\n\n- x\n';
+  const markdown = '# {{customer.name}}\n\n* x\n';
   const secretValues = {
     customer: { name: 'Acme', apiKey: 'sk-live-123', nested: { password: 'hunter2' } },
     apiToken: 'tok-456',
@@ -363,7 +363,7 @@ describe('dynamic example deck (issue #312)', () => {
           accent: '#C2185B',
           class: 'globex',
         },
-        intro: '## Hello {{customer.name}}\n\n- Custom intro\n',
+        intro: '## Hello {{customer.name}}\n\n* Custom intro\n',
         summary: '**steady growth**',
       },
       { strict: true, exportedAt: AT },

@@ -59,17 +59,20 @@ describe('scanBlocks — fence grammar', () => {
 });
 
 describe('scanBlocks — loose fence parity', () => {
-  it('a --- inside a loose fence is marked; one outside is not', () => {
-    const blocks = scanBlocks(['```', '---', '```', '---']);
-    const breaks = blocks.filter((b) => b.type === 'thematic-break');
+  it('a *** inside a loose fence is marked; one outside is not', () => {
+    const blocks = scanBlocks(['```', '***', '```', '***']);
+    const breaks = blocks.filter((b) => b.type === 'screen-separator');
     expect(breaks).toHaveLength(2);
     expect(breaks[0]?.inLooseFence).toBe(true);
     expect(breaks[1]?.inLooseFence).toBe(false);
   });
 
-  it('--- with trailing spaces is a break; ---- is text', () => {
+  it('--- with trailing spaces is a rule; ---- and ----- are rules too, never structure', () => {
     expect(scanBlocks(['---  '])[0]?.type).toBe('thematic-break');
-    expect(scanBlocks(['----'])[0]?.type).toBe('text');
+    expect(scanBlocks(['----'])[0]?.type).toBe('thematic-break');
+    expect(scanBlocks(['-----'])[0]?.type).toBe('thematic-break');
+    expect(scanBlocks(['* * *'])[0]?.type).toBe('thematic-break');
+    expect(scanBlocks(['*****'])[0]?.type).toBe('text');
   });
 });
 
@@ -153,28 +156,28 @@ describe('scanBlocks — other kinds', () => {
 
 describe('fence models preserved end to end', () => {
   it('an info string with spaces is a code panel but not a css block', () => {
-    const deck = parseDeck('# T\n\n```foo bar\ncode\n```\n\n- One\n');
+    const deck = parseDeck('# T\n\n```foo bar\ncode\n```\n\n* One\n');
     expect(deck.styles).toBe('');
     expect(flatScreens(deck)[0]?.panels[0]?.kind).toBe('code');
   });
 
-  it('screens still split on --- after a spaced-info fence', () => {
-    const deck = parseDeck('```foo bar\ncode\n```\n\n---\n\n- One\n');
+  it('screens still split on *** after a spaced-info fence', () => {
+    const deck = parseDeck('```foo bar\ncode\n```\n\n***\n\n* One\n');
     expect(flatScreens(deck)).toHaveLength(2);
   });
 
   it('a four-backtick fence still toggles screen splitting', () => {
-    const deck = parseDeck('````\ncode\n````\n\n---\n\n- One\n');
+    const deck = parseDeck('````\ncode\n````\n\n***\n\n* One\n');
     expect(flatScreens(deck)).toHaveLength(2);
   });
 
   it('an uppercase ```CSS block is still extracted as the stylesheet', () => {
-    const deck = parseDeck('# Styled\n\n- One\n\n```CSS\n.hero { color: red; }\n```\n');
+    const deck = parseDeck('# Styled\n\n* One\n\n```CSS\n.hero { color: red; }\n```\n');
     expect(deck.styles).toContain('.hero');
   });
 
   it('an unclosed ```css block is not extracted', () => {
-    const deck = parseDeck('# Styled\n\n- One\n\n```css\n.hero { color: red; }\n');
+    const deck = parseDeck('# Styled\n\n* One\n\n```css\n.hero { color: red; }\n');
     expect(deck.styles).toBe('');
   });
 

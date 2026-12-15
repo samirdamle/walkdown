@@ -7,12 +7,12 @@ const flatScreenIds = (identity: DeckIdentity): string[] =>
 const flatTitles = (deck: ReturnType<typeof compileDeck>['deck']): Array<string | undefined> =>
   deck.sections.flatMap((section) => section.screens.map((screen) => screen.title));
 
-const INSERT_MD = ['# One', '- a', '---', '', '{{{extra}}}', '', '---', '# Three', '- z'].join('\n');
+const INSERT_MD = ['# One', '* a', '***', '', '{{{extra}}}', '', '***', '# Three', '* z'].join('\n');
 
 describe('structural identity (§12.8, issue #308)', () => {
   it('authored identity survives fragment insertion/removal before it', () => {
     const empty = compileDeck(INSERT_MD, { extra: '' });
-    const filled = compileDeck(INSERT_MD, { extra: '# Two\n- x\n- y\n---\n# Two B\n- q' });
+    const filled = compileDeck(INSERT_MD, { extra: '# Two\n* x\n* y\n***\n# Two B\n* q' });
     expect(flatTitles(empty.deck)).toEqual(['One', 'Three']);
     expect(flatTitles(filled.deck)).toEqual(['One', 'Two', 'Two B', 'Three']);
     const emptyIds = flatScreenIds(empty.identity);
@@ -26,9 +26,9 @@ describe('structural identity (§12.8, issue #308)', () => {
   });
 
   it('identity is stable across unrelated value changes and fragment edits in place', () => {
-    const md = '# {{name}}\n- Revenue {{revenue}}\n---\n\n{{{extra}}}\n\n---\n# End\n- done';
-    const first = compileDeck(md, { name: 'Acme', revenue: 1, extra: '# Mid\n- one' });
-    const second = compileDeck(md, { name: 'Globex', revenue: 999, extra: '# Mid renamed\n- one edited' });
+    const md = '# {{name}}\n* Revenue {{revenue}}\n***\n\n{{{extra}}}\n\n***\n# End\n* done';
+    const first = compileDeck(md, { name: 'Acme', revenue: 1, extra: '# Mid\n* one' });
+    const second = compileDeck(md, { name: 'Globex', revenue: 999, extra: '# Mid renamed\n* one edited' });
     expect(first.identity.sections[0]?.screens).toHaveLength(3);
     expect(flatScreenIds(first.identity).every((id) => id.length > 0)).toBe(true);
     expect(second.identity).toEqual(first.identity);
@@ -36,8 +36,8 @@ describe('structural identity (§12.8, issue #308)', () => {
 
   it('identity mapping is parallel to the deck model', () => {
     const md =
-      '<!-- section: Start -->\n# One\n- a\n- b\n---\n\n{{{extra}}}\n\n---\n<!-- section: End -->\n# Three\n- z';
-    const { deck, identity } = compileDeck(md, { extra: '# Two\n- x' });
+      '<!-- section: Start -->\n# One\n* a\n* b\n***\n\n{{{extra}}}\n\n***\n<!-- section: End -->\n# Three\n* z';
+    const { deck, identity } = compileDeck(md, { extra: '# Two\n* x' });
     expect(identity.sections).toHaveLength(deck.sections.length);
     identity.sections.forEach((section, si) => {
       expect(section.screens).toHaveLength(deck.sections[si]?.screens.length ?? -1);
@@ -53,13 +53,13 @@ describe('structural identity (§12.8, issue #308)', () => {
       '<!-- reveal: step; id: intro-screen -->',
       '# One',
       '<!-- id: first-panel -->',
-      '- a',
-      '- b <!-- id: second-panel -->',
-      '---',
+      '* a',
+      '* b <!-- id: second-panel -->',
+      '***',
       '<!-- reveal: id: only-id -->',
       '# Two',
       '<!-- reveal: effect: fade-in; id: third-panel -->',
-      '- c',
+      '* c',
     ].join('\n');
     const { deck, identity } = compileDeck(md, {});
     expect(identity.sections[0]?.id).toBe('id:intro-section');
@@ -74,17 +74,17 @@ describe('structural identity (§12.8, issue #308)', () => {
 
   it('explicit ids inside fragments survive fragment content changes', () => {
     const first = compileDeck(INSERT_MD, {
-      extra: '<!-- reveal: step; id: dynamic -->\n# Two\n<!-- id: dyn-panel -->\n- x',
+      extra: '<!-- reveal: step; id: dynamic -->\n# Two\n<!-- id: dyn-panel -->\n* x',
     });
     const second = compileDeck(INSERT_MD, {
-      extra: '<!-- reveal: step; id: dynamic -->\n# Renamed\n<!-- id: dyn-panel -->\n- changed',
+      extra: '<!-- reveal: step; id: dynamic -->\n# Renamed\n<!-- id: dyn-panel -->\n* changed',
     });
     expect(flatScreenIds(second.identity)).toEqual(flatScreenIds(first.identity));
     expect(second.identity.sections[0]?.screens[1]?.panels).toEqual(['id:dyn-panel']);
   });
 
   it('dynamic marker id values are validated and cannot smuggle marker parameters', () => {
-    const md = '<!-- reveal: step; id: {{screenId}} -->\n# One\n- a';
+    const md = '<!-- reveal: step; id: {{screenId}} -->\n# One\n* a';
     const good = compileDeck(md, { screenId: 'welcome' });
     expect(good.identity.sections[0]?.screens[0]?.id).toBe('id:welcome');
     const hostile = compileDeck(md, { screenId: 'x; class: evil -->\n# Pwned' });
@@ -99,11 +99,11 @@ describe('structural identity (§12.8, issue #308)', () => {
     const md = [
       '<!-- reveal: step; id: dup -->',
       '# One',
-      '- a <!-- id: same -->',
-      '---',
+      '* a <!-- id: same -->',
+      '***',
       '<!-- reveal: step; id: dup -->',
       '# Two',
-      '- b <!-- id: same -->',
+      '* b <!-- id: same -->',
     ].join('\n');
     const first = compileDeck(md, {});
     const second = compileDeck(md, {});
@@ -115,8 +115,8 @@ describe('structural identity (§12.8, issue #308)', () => {
   });
 
   it('the same fragment path spliced twice stays distinguishable', () => {
-    const md = '# One\n- a\n---\n\n{{{extra}}}\n\n---\n# Mid\n- m\n---\n\n{{{extra}}}\n\n---\n# End\n- z';
-    const { deck, identity } = compileDeck(md, { extra: '# Dyn\n- x' });
+    const md = '# One\n* a\n***\n\n{{{extra}}}\n\n***\n# Mid\n* m\n***\n\n{{{extra}}}\n\n***\n# End\n* z';
+    const { deck, identity } = compileDeck(md, { extra: '# Dyn\n* x' });
     expect(flatTitles(deck)).toEqual(['One', 'Dyn', 'Mid', 'Dyn', 'End']);
     const ids = flatScreenIds(identity);
     expect(new Set(ids).size).toBe(ids.length);
@@ -125,16 +125,16 @@ describe('structural identity (§12.8, issue #308)', () => {
   });
 
   it('nested fragments carry the placeholder chain and stay stable in place', () => {
-    const md = '# One\n- a\n---\n\n{{{outer}}}\n\n---\n# End\n- z';
-    const first = compileDeck(md, { outer: '# Outer\n\n{{{inner}}}', inner: '- deep' });
-    const second = compileDeck(md, { outer: '# Outer renamed\n\n{{{inner}}}', inner: '- deep edited' });
+    const md = '# One\n* a\n***\n\n{{{outer}}}\n\n***\n# End\n* z';
+    const first = compileDeck(md, { outer: '# Outer\n\n{{{inner}}}', inner: '* deep' });
+    const second = compileDeck(md, { outer: '# Outer renamed\n\n{{{inner}}}', inner: '* deep edited' });
     expect(second.identity).toEqual(first.identity);
     const panelIds = first.identity.sections[0]?.screens[1]?.panels ?? [];
     expect(panelIds.some((id) => id.includes('outer') && id.includes('inner'))).toBe(true);
   });
 
   it('inline fragments keep the authored panel identity', () => {
-    const md = '# One\n- Before {{{extra}}} after\n- b';
+    const md = '# One\n* Before {{{extra}}} after\n* b';
     const first = compileDeck(md, { extra: '**bold**' });
     const second = compileDeck(md, { extra: '[link](https://example.com)' });
     expect(first.identity.sections[0]?.screens[0]?.panels).toHaveLength(2);
@@ -143,7 +143,7 @@ describe('structural identity (§12.8, issue #308)', () => {
   });
 
   it('a plain deck compiles deep-equal to parseDeck and still carries identity', () => {
-    const md = '# One\n- a\n---\n# Two\n- b';
+    const md = '# One\n* a\n***\n# Two\n* b';
     const { deck, identity } = compileDeck(md, {});
     expect(deck).toEqual(parseDeck(md));
     expect(flatScreenIds(identity)).toHaveLength(2);
@@ -154,7 +154,7 @@ describe('fragment embedding (§12.10, issue #308)', () => {
   it('block fragments add sections, screens, and panels with legal markers', () => {
     const { deck } = compileDeck(INSERT_MD, {
       extra:
-        '<!-- section: Dynamic -->\n<!-- reveal: step -->\n# Two\n- x\n- y\n---\n# Two B\n- q',
+        '<!-- section: Dynamic -->\n<!-- reveal: step -->\n# Two\n* x\n* y\n***\n# Two B\n* q',
     });
     expect(deck.sections.map((section) => section.title)).toEqual([undefined, 'Dynamic']);
     expect(flatTitles(deck)).toEqual(['One', 'Two', 'Two B', 'Three']);
@@ -164,9 +164,9 @@ describe('fragment embedding (§12.10, issue #308)', () => {
   });
 
   it('inline fragments cannot smuggle structure or markers', () => {
-    const md = '# One\n- Before {{{extra}}} after\n- b';
+    const md = '# One\n* Before {{{extra}}} after\n* b';
     const { deck } = compileDeck(md, {
-      extra: '# Heading\n- item\n---\n<!-- section: Evil -->\n> quote',
+      extra: '# Heading\n* item\n***\n<!-- section: Evil -->\n> quote',
     });
     expect(deck.sections).toHaveLength(1);
     expect(deck.sections[0]?.title).toBeUndefined();
@@ -180,7 +180,7 @@ describe('fragment embedding (§12.10, issue #308)', () => {
   it('raw HTML and unsafe links/images inside fragments follow Markdown safety rules', () => {
     const { deck } = compileDeck(INSERT_MD, {
       extra:
-        '# Two\n- <script>alert(1)</script> safe\n- [click](javascript:alert(1))\n- ![x](data:text/html;base64,AAAA)\n- <img src=x onerror=alert(1)>',
+        '# Two\n* <script>alert(1)</script> safe\n* [click](javascript:alert(1))\n* ![x](data:text/html;base64,AAAA)\n* <img src=x onerror=alert(1)>',
     });
     const html = deck.sections
       .flatMap((section) => section.screens)
@@ -214,7 +214,7 @@ describe('fragment embedding (§12.10, issue #308)', () => {
   });
 
   it('last-good fragment is kept on invalid, cyclic, and oversized updates', () => {
-    const good = compileDeck(INSERT_MD, { extra: '# Two\n- x' });
+    const good = compileDeck(INSERT_MD, { extra: '# Two\n* x' });
     const invalid = compileDeck(
       INSERT_MD,
       { extra: 42 as unknown as string },
@@ -234,7 +234,7 @@ describe('fragment embedding (§12.10, issue #308)', () => {
 
     const huge = compileDeck(
       INSERT_MD,
-      { extra: `# Huge\n- ${'x'.repeat(250_000)}` },
+      { extra: `# Huge\n* ${'x'.repeat(250_000)}` },
       { lastGoodFragments: good.fragments },
     );
     expect(flatTitles(huge.deck)).toEqual(['One', 'Two', 'Three']);
@@ -242,7 +242,7 @@ describe('fragment embedding (§12.10, issue #308)', () => {
   });
 
   it('missing or emptied fragments do not resurrect last-good content', () => {
-    const good = compileDeck(INSERT_MD, { extra: '# Two\n- x' });
+    const good = compileDeck(INSERT_MD, { extra: '# Two\n* x' });
     const missing = compileDeck(INSERT_MD, {}, { lastGoodFragments: good.fragments });
     expect(flatTitles(missing.deck)).toEqual(['One', 'Three']);
     const emptied = compileDeck(INSERT_MD, { extra: '' }, { lastGoodFragments: good.fragments });
@@ -262,7 +262,7 @@ describe('fragment embedding (§12.10, issue #308)', () => {
 
     const values: Record<string, string> = {};
     for (let i = 0; i < 12; i++) values[`f${i}`] = `{{{f${i + 1}}}}`;
-    values.f12 = '# Deep\n- x';
+    values.f12 = '# Deep\n* x';
     const deep = compileDeck(INSERT_MD.replace('extra', 'f0'), values);
     expect(deep.diagnostics.some((d) => d.code === 'fragment-too-deep')).toBe(true);
     expect(flatTitles(deep.deck)).not.toContain('Deep');
@@ -270,7 +270,7 @@ describe('fragment embedding (§12.10, issue #308)', () => {
 
   it('oversized first-load fragments are capped, not rendered', () => {
     const { deck, diagnostics } = compileDeck(INSERT_MD, {
-      extra: `# Huge\n- ${'x'.repeat(250_000)}`,
+      extra: `# Huge\n* ${'x'.repeat(250_000)}`,
     });
     expect(flatTitles(deck)).not.toContain('Huge');
     expect(diagnostics.length).toBeGreaterThan(0);

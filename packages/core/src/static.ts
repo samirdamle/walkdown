@@ -29,6 +29,7 @@ function renderStaticPanel(panel: Panel, index: number): string {
     'wd-static-panel',
     `wd-static-panel--${panel.kind}`,
     ...(panel.directImage ? ['wd-static-panel--direct'] : []),
+    ...(panel.plainList ? ['wd-static-panel--plain'] : []),
     ...panel.classNames,
   ].join(' ');
   const inner = panel.blocks.map((b) => b.html).join('');

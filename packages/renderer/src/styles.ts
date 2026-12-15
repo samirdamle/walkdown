@@ -499,6 +499,25 @@ export const DEFAULT_CSS = `
   border-radius: calc(var(--wd-radius-panel) / 2);
   margin: 0 auto;
 }
+/* A plain list (Approach F, design-policies 4.7): the author
+   chose background text over a card by using a dash, plus, or
+   ordered marker. No card chrome, no panel padding, body type
+   at the fitted size, standard list indentation, full content
+   width in document order. A horizontal rule between screen
+   blocks is the same no-card treatment: a quiet divider. */
+.wd-panel--plain, .wd-panel--hr {
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  grid-column: 1 / -1;
+}
+.wd-panel hr {
+  border: none;
+  border-top: 1px solid var(--_wd-color-border);
+  margin: 0;
+}
 /* A screen-level image renders directly on the screen (issue
    #361): no card chrome, the whole image visible and uncropped,
    spanning the full content width in document order. The author
@@ -690,6 +709,18 @@ export const DEFAULT_CSS = `
 .wd-screen--hero .wd-panel:has(.wd-table) {
   max-width: none;
   width: 100%;
+}
+/* A lone plain list or rule is not a hero card: full width,
+   body size, no hero min-height or padding. */
+.wd-screen--hero .wd-panel--plain, .wd-screen--hero .wd-panel--hr {
+  max-width: none;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  font-size: var(--wd-font-body);
+  text-align: start;
+  display: block;
+  margin: 0;
 }
 /* A hero direct image fills the content area under the title
    (issue #361): no 720px cap, no hero min-height pushing the

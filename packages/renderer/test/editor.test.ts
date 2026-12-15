@@ -60,7 +60,7 @@ variables:
     default: []
   intro:
     type: markdown
-    default: "- Default intro"
+    default: "* Default intro"
   extraCss:
     type: css
     default: ".accent { color: red; }"
@@ -75,10 +75,10 @@ variables:
     pattern: "^[A-Z]+$"
 ---
 # {{customerName}}
-- Revenue {{revenue}} active {{active}} theme {{brandTheme}}
----
+* Revenue {{revenue}} active {{active}} theme {{brandTheme}}
+***
 # Second
-- Revenue again {{revenue}} for {{customerName}}
+* Revenue again {{revenue}} for {{customerName}}
 `;
 
 function createDeck(markdown = DECK): WalkdownDeckElement {
@@ -439,7 +439,7 @@ describe('placeholder autocomplete (§12.11)', () => {
       kind: 'formatter',
       insertText: 'currency:USD',
     });
-    const templateSource = '# {{customer.name}} {{revenue}}\n- {{rev';
+    const templateSource = '# {{customer.name}} {{revenue}}\n* {{rev';
     const template = parseDeckTemplate(templateSource);
     const paths = placeholderCompletions(templateSource, templateSource.length, template).map((c) => c.path);
     expect(paths).toContain('revenue');
@@ -593,7 +593,7 @@ describe('connectors (§12.11)', () => {
     const mdDeck = createDeck('# Title\n\n{{{intro}}}\n');
     const md = fileVariablesAdapter(mdDeck, {
       path: 'intro',
-      file: { name: 'intro.md', text: async () => '- From file' },
+      file: { name: 'intro.md', text: async () => '* From file' },
     });
     await md.load();
     await tick();

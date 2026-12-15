@@ -19,7 +19,7 @@ stylesheets:
 
 # Hello
 
-- One
+* One
 `);
     expect(deck.title).toBe('My deck');
     expect(deck.author).toBe('Samir');
@@ -36,7 +36,7 @@ stylesheets:
     // (reworked issue #223: ocean went dark, forest became rose,
     // sunset was renamed terracotta).
     for (const theme of ['ocean', 'rose', 'terracotta'] as const) {
-      const deck = parseDeck(`---\ntheme: ${theme}\n---\n\n# T\n\n- One\n`);
+      const deck = parseDeck(`---\ntheme: ${theme}\n---\n\n# T\n\n* One\n`);
       expect(deck.theme).toBe(theme);
     }
     // Case-insensitive, like the other frontmatter enums — and
@@ -49,10 +49,10 @@ stylesheets:
     // half-parsed theme (§3.3).
     expect(parseTheme('midnight')).toBeUndefined();
     expect(parseTheme('')).toBeUndefined();
-    const deck = parseDeck(`---\ntheme: midnight\n---\n\n# T\n\n- One\n`);
+    const deck = parseDeck(`---\ntheme: midnight\n---\n\n# T\n\n* One\n`);
     expect(deck.theme).toBe('light');
     // No frontmatter at all: the default theme.
-    expect(parseDeck('# T\n\n- One\n').theme).toBe('light');
+    expect(parseDeck('# T\n\n* One\n').theme).toBe('light');
   });
 
   it('frontmatter title wins over the first heading', () => {
@@ -62,7 +62,7 @@ title: Frontmatter wins
 
 # Heading title
 
-- One
+* One
 `);
     expect(deck.title).toBe('Frontmatter wins');
     expect(flatScreens(deck)[0]?.title).toBe('Heading title');
@@ -79,7 +79,7 @@ defaults:
 
 # T
 
-- One
+* One
 `);
     // reveal: sideways is malformed → ignored, so the base default 'all' applies.
     expect(flatScreens(deck)[0]?.reveal.mode).toBe('all');
@@ -87,7 +87,7 @@ defaults:
   });
 
   it('a file with no frontmatter is a one-screen deck', () => {
-    const deck = parseDeck('# Hello\n\n- One\n- Two\n');
+    const deck = parseDeck('# Hello\n\n* One\n* Two\n');
     expect(deck.sections).toHaveLength(1);
     expect(flatScreens(deck)).toHaveLength(1);
     expect(flatScreens(deck)[0]?.panels).toHaveLength(2);
@@ -98,17 +98,17 @@ describe('screen delimiter', () => {
   it('--- splits screens; headings do not', () => {
     const deck = parseDeck(`# A
 
-- One
+* One
 
 # Still A
 
-- Two
+* Two
 
----
+***
 
 # B
 
-- Three
+* Three
 `);
     const screens = flatScreens(deck);
     expect(screens).toHaveLength(2);
@@ -123,15 +123,15 @@ describe('screen delimiter', () => {
   it('consecutive --- lines produce no empty screen', () => {
     const deck = parseDeck(`# A
 
-- One
+* One
 
----
+***
 
----
+***
 
 # B
 
-- Two
+* Two
 `);
     expect(flatScreens(deck)).toHaveLength(2);
   });
@@ -140,10 +140,10 @@ describe('screen delimiter', () => {
     const deck = parseDeck(`# A
 
 \`\`\`
----
+***
 \`\`\`
 
-- One
+* One
 `);
     expect(flatScreens(deck)).toHaveLength(1);
     expect(flatScreens(deck)[0]?.panels).toHaveLength(2);
@@ -179,10 +179,10 @@ const x = 1;
   it('nested lists stay inside their parent panel', () => {
     const deck = parseDeck(`# Nested
 
-- A panel with structure.
+* A panel with structure.
   - Nested one stays inside.
   - Nested two stays inside.
-- Second panel.
+* Second panel.
 `);
     const panels = flatScreens(deck)[0]?.panels ?? [];
     expect(panels).toHaveLength(2);
@@ -194,11 +194,11 @@ const x = 1;
   it('a list item with a fenced code block is a code panel', () => {
     const deck = parseDeck(`# Code in a bullet
 
-- Run it:
+* Run it:
   \`\`\`
   walkdown deck.md
   \`\`\`
-- Plain.
+* Plain.
 `);
     const panels = flatScreens(deck)[0]?.panels ?? [];
     expect(panels.map((p) => p.kind)).toEqual(['code', 'text']);
@@ -241,8 +241,8 @@ Body text here.
 
 ## Subhead
 
-- One.
-- Two.
+* One.
+* Two.
 `);
     const panels = flatScreens(deck)[0]?.panels ?? [];
     expect(panels).toHaveLength(3);
@@ -257,7 +257,7 @@ Body text here.
 
 ## Alone
 
----
+***
 
 # Second
 
@@ -344,9 +344,9 @@ describe('reveal markers', () => {
 
 # Ordered
 
-- One
-- Two
-- Three
+* One
+* Two
+* Three
 `);
     const screen = flatScreens(deck)[0];
     expect(screen?.reveal.mode).toBe('step');
@@ -360,17 +360,17 @@ describe('reveal markers', () => {
 
 # Dup
 
-- One
-- Two
-- Three
+* One
+* Two
+* Three
 `);
     expect(flatScreens(dup)[0]?.reveal.sequence).toEqual([0, 1, 2]);
     const oor = parseDeck(`<!-- reveal: step; sequence: 1, 5 -->
 
 # Out of range
 
-- One
-- Two
+* One
+* Two
 `);
     expect(flatScreens(oor)[0]?.reveal.sequence).toEqual([0, 1]);
   });
@@ -380,14 +380,14 @@ describe('reveal markers', () => {
 
 # Big
 
-- One
+* One
 `);
     expect(flatScreens(big)[0]?.reveal.durationMs).toBe(2000);
     const bad = parseDeck(`<!-- reveal: step; duration: soon -->
 
 # Bad
 
-- One
+* One
 `);
     expect(flatScreens(bad)[0]?.reveal.durationMs).toBe(300);
   });
@@ -397,8 +397,8 @@ describe('reveal markers', () => {
 
 # Styled
 
-- One
-- Two
+* One
+* Two
 `);
     const screen = flatScreens(deck)[0];
     expect(screen?.reveal.mode).toBe('all');
@@ -410,11 +410,11 @@ describe('reveal markers', () => {
   it('a panel marker with no effect or duration changes nothing', () => {
     const deck = parseDeck(`# Late marker
 
-- One
+* One
 
 <!-- reveal: step -->
 
-- Two
+* Two
 `);
     // The second bullet is still a panel; the marker sets no
     // per-panel effect or duration, and `step` is screen-level,
@@ -429,12 +429,12 @@ describe('reveal markers', () => {
     const deck = parseDeck(`# Moves
 
 <!-- reveal: effect: zoom-in -->
-- Big
+* Big
 
 <!-- reveal: effect: slide-in; duration: 250ms -->
-- Glider
+* Glider
 
-- Plain
+* Plain
 `);
     const screen = flatScreens(deck)[0];
     // The screen itself keeps its defaults; only the panels change.
@@ -453,7 +453,7 @@ describe('reveal markers', () => {
 
 <!-- reveal: class: accent -->
 
-- One
+* One
 `);
     const screen = flatScreens(deck)[0];
     expect(screen?.panels[0]?.effect).toBeUndefined();
@@ -464,7 +464,7 @@ describe('reveal markers', () => {
 
 <!-- reveal: effect: spin -->
 
-- One
+* One
 `);
     expect(flatScreens(deck)[0]?.panels[0]?.effect).toBeUndefined();
   });
@@ -472,8 +472,8 @@ describe('reveal markers', () => {
   it('a reveal marker before the first panel is the screen marker, not a panel marker', () => {
     const deck = parseDeck(`<!-- reveal: effect: zoom-in -->
 
-- One
-- Two
+* One
+* Two
 `);
     const screen = flatScreens(deck)[0];
     expect(screen?.reveal.effect).toBe('zoom-in');
@@ -485,13 +485,13 @@ describe('reveal markers', () => {
 
 # Bad marker
 
-- One
+* One
 
----
+***
 
 # Next
 
-- Two
+* Two
 `);
     expect(flatScreens(deck)).toHaveLength(2);
     expect(flatScreens(deck)[0]?.reveal.mode).toBe('all');
@@ -504,8 +504,8 @@ describe('reveal markers', () => {
 
 # Two markers
 
-- One
-- Two
+* One
+* Two
 `);
     expect(flatScreens(deck)[0]?.reveal.mode).toBe('step');
   });
@@ -515,7 +515,7 @@ describe('reveal markers', () => {
 
 # Not a marker
 
-- One
+* One
 `);
     const screen = flatScreens(deck)[0];
     expect(screen?.reveal.mode).toBe('all');
@@ -538,23 +538,23 @@ defaults:
 
 # Screen one
 
-- One
-- Two
+* One
+* Two
 
----
+***
 
 <!-- reveal: duration: 1s -->
 
 # Screen two
 
-- One
-- Two
+* One
+* Two
 
----
+***
 
 # Screen three
 
-- One
+* One
 `);
     const screens = flatScreens(deck);
     // Screen one: deck fade-in/500ms, Section 250ms.
@@ -577,8 +577,8 @@ defaults:
 
 # T
 
-- One
-- Two
+* One
+* Two
 `);
     expect(flatScreens(deck)[0]?.reveal.sequence).toEqual([0, 1]);
     expect(flatScreens(deck)[0]?.reveal.mode).toBe('step');
@@ -587,12 +587,12 @@ defaults:
 
 describe('author columns (issue #154)', () => {
   it('frontmatter columns: resolves as the deck default', () => {
-    const deck = parseDeck(`---\ncolumns: 2\n---\n\n# A\n\n- One\n- Two\n- Three\n\n---\n\n# B\n\n- Four\n- Five\n`);
+    const deck = parseDeck(`---\ncolumns: 2\n---\n\n# A\n\n* One\n* Two\n* Three\n\n***\n\n# B\n\n* Four\n* Five\n`);
     expect(flatScreens(deck).map((s) => s.maxColumns)).toEqual([2, 2]);
   });
 
   it('resolves per property: screen wins over Section over deck', () => {
-    const deck = parseDeck(`---\ncolumns: 2\n---\n\n<!-- section: S; columns: 3 -->\n\n# A\n\n- One\n- Two\n- Three\n\n---\n\n<!-- reveal: step; columns: 1 -->\n\n# B\n\n- Four\n- Five\n\n---\n\n# C\n\n- Six\n- Seven\n`);
+    const deck = parseDeck(`---\ncolumns: 2\n---\n\n<!-- section: S; columns: 3 -->\n\n# A\n\n* One\n* Two\n* Three\n\n***\n\n<!-- reveal: step; columns: 1 -->\n\n# B\n\n* Four\n* Five\n\n***\n\n# C\n\n* Six\n* Seven\n`);
     const screens = flatScreens(deck);
     // A: the Section's 3 beats the deck's 2. B: the screen's 1
     // beats both. C: same Section, no screen marker — the
@@ -601,7 +601,7 @@ describe('author columns (issue #154)', () => {
   });
 
   it('no columns anywhere leaves maxColumns absent (default cap 3)', () => {
-    const deck = parseDeck(`# A\n\n- One\n- Two\n`);
+    const deck = parseDeck(`# A\n\n* One\n* Two\n`);
     expect(flatScreens(deck)[0]?.maxColumns).toBeUndefined();
   });
 
@@ -609,7 +609,7 @@ describe('author columns (issue #154)', () => {
     // `columns` is a layout setting, not a reveal parameter
     // (§4.2): like `class:`, it must not make a screen
     // step-reveal on its own.
-    const deck = parseDeck(`<!-- reveal: columns: 1 -->\n\n# A\n\n- One\n- Two\n`);
+    const deck = parseDeck(`<!-- reveal: columns: 1 -->\n\n# A\n\n* One\n* Two\n`);
     const screen = flatScreens(deck)[0];
     expect(screen?.maxColumns).toBe(1);
     expect(screen?.reveal.mode).toBe('all');
@@ -623,12 +623,12 @@ describe('author columns (issue #154)', () => {
     expect(parseColumns('two')).toBeUndefined();
     expect(parseColumns('')).toBeUndefined();
     // Through the deck: frontmatter columns: 9 clamps to 4.
-    const deck = parseDeck(`---\ncolumns: 9\n---\n\n# A\n\n- One\n`);
+    const deck = parseDeck(`---\ncolumns: 9\n---\n\n# A\n\n* One\n`);
     expect(flatScreens(deck)[0]?.maxColumns).toBe(4);
   });
 
   it('columns: inside defaults: is ignored (it is a top-level key)', () => {
-    const deck = parseDeck(`---\ndefaults:\n  columns: 2\n---\n\n# A\n\n- One\n`);
+    const deck = parseDeck(`---\ndefaults:\n  columns: 2\n---\n\n# A\n\n* One\n`);
     expect(flatScreens(deck)[0]?.maxColumns).toBeUndefined();
   });
 
@@ -636,7 +636,7 @@ describe('author columns (issue #154)', () => {
     // The comment sits after the title, so it addresses the
     // next panel only — and panels take only effect/duration
     // from a marker (§4.1).
-    const deck = parseDeck(`# A\n\n<!-- reveal: columns: 1 -->\n\n- One\n- Two\n`);
+    const deck = parseDeck(`# A\n\n<!-- reveal: columns: 1 -->\n\n* One\n* Two\n`);
     expect(flatScreens(deck)[0]?.maxColumns).toBeUndefined();
   });
 });
@@ -665,13 +665,13 @@ describe('auto-advance (issue #167, §6.8)', () => {
   });
 
   it('frontmatter auto-advance: resolves as the deck default', () => {
-    const deck = parseDeck(`---\nauto-advance: 10\n---\n\n# A\n\n- One\n- Two\n\n---\n\n# B\n\n- Three\n`);
+    const deck = parseDeck(`---\nauto-advance: 10\n---\n\n# A\n\n* One\n* Two\n\n***\n\n# B\n\n* Three\n`);
     expect(flatScreens(deck).map((s) => s.autoAdvanceMs)).toEqual([10_000, 10_000]);
   });
 
   it('resolves per property: screen wins over deck, off turns it off', () => {
     const deck = parseDeck(
-      `---\nauto-advance: 10\n---\n\n# A\n\n- One\n\n---\n\n<!-- reveal: step; auto-advance: 30 -->\n\n# B\n\n- Two\n\n---\n\n<!-- reveal: step; auto-advance: off -->\n\n# C\n\n- Three\n\n---\n\n<!-- reveal: step; auto-advance: 0 -->\n\n# D\n\n- Four\n`,
+      `---\nauto-advance: 10\n---\n\n# A\n\n* One\n\n***\n\n<!-- reveal: step; auto-advance: 30 -->\n\n# B\n\n* Two\n\n***\n\n<!-- reveal: step; auto-advance: off -->\n\n# C\n\n* Three\n\n***\n\n<!-- reveal: step; auto-advance: 0 -->\n\n# D\n\n* Four\n`,
     );
     // A: the deck default. B: the screen's 30 beats it. C and
     // D: a screen that says off (or 0) is off, even when the
@@ -680,7 +680,7 @@ describe('auto-advance (issue #167, §6.8)', () => {
   });
 
   it('no auto-advance anywhere leaves autoAdvanceMs absent', () => {
-    const deck = parseDeck(`# A\n\n- One\n- Two\n`);
+    const deck = parseDeck(`# A\n\n* One\n* Two\n`);
     expect(flatScreens(deck)[0]?.autoAdvanceMs).toBeUndefined();
   });
 
@@ -688,30 +688,30 @@ describe('auto-advance (issue #167, §6.8)', () => {
     // `auto-advance` is a behaviour setting, not a reveal
     // parameter (§6.8): like `columns:`, it must not make a
     // screen step-reveal on its own.
-    const deck = parseDeck(`<!-- reveal: auto-advance: 10 -->\n\n# A\n\n- One\n- Two\n`);
+    const deck = parseDeck(`<!-- reveal: auto-advance: 10 -->\n\n# A\n\n* One\n* Two\n`);
     const screen = flatScreens(deck)[0];
     expect(screen?.autoAdvanceMs).toBe(10_000);
     expect(screen?.reveal.mode).toBe('all');
   });
 
   it('malformed values are ignored, never an error (§3.3)', () => {
-    const deck = parseDeck(`---\nauto-advance: soon\n---\n\n# A\n\n- One\n`);
+    const deck = parseDeck(`---\nauto-advance: soon\n---\n\n# A\n\n* One\n`);
     expect(flatScreens(deck)[0]?.autoAdvanceMs).toBeUndefined();
     // A malformed screen value falls through to the deck
     // default — it is ignored, not a zero.
     const deck2 = parseDeck(
-      `---\nauto-advance: 10\n---\n\n<!-- reveal: step; auto-advance: soon -->\n\n# A\n\n- One\n`,
+      `---\nauto-advance: 10\n---\n\n<!-- reveal: step; auto-advance: soon -->\n\n# A\n\n* One\n`,
     );
     expect(flatScreens(deck2)[0]?.autoAdvanceMs).toBe(10_000);
   });
 
   it('auto-advance: inside defaults: is ignored (it is a top-level key)', () => {
-    const deck = parseDeck(`---\ndefaults:\n  auto-advance: 10\n---\n\n# A\n\n- One\n`);
+    const deck = parseDeck(`---\ndefaults:\n  auto-advance: 10\n---\n\n# A\n\n* One\n`);
     expect(flatScreens(deck)[0]?.autoAdvanceMs).toBeUndefined();
   });
 
   it('auto-advance: in a panel marker is ignored (screen-level only)', () => {
-    const deck = parseDeck(`# A\n\n<!-- reveal: auto-advance: 10 -->\n\n- One\n- Two\n`);
+    const deck = parseDeck(`# A\n\n<!-- reveal: auto-advance: 10 -->\n\n* One\n* Two\n`);
     expect(flatScreens(deck)[0]?.autoAdvanceMs).toBeUndefined();
   });
 });
@@ -729,22 +729,22 @@ describe('controls (issue #169, §6.5)', () => {
   });
 
   it('frontmatter controls: always resolves onto the deck', () => {
-    const deck = parseDeck(`---\ncontrols: always\n---\n\n# A\n\n- One\n`);
+    const deck = parseDeck(`---\ncontrols: always\n---\n\n# A\n\n* One\n`);
     expect(deck.controls).toBe('always');
   });
 
   it('frontmatter controls: auto, and absent, both resolve to auto (the default)', () => {
-    expect(parseDeck(`---\ncontrols: auto\n---\n\n# A\n\n- One\n`).controls).toBe('auto');
-    expect(parseDeck(`# A\n\n- One\n`).controls).toBe('auto');
+    expect(parseDeck(`---\ncontrols: auto\n---\n\n# A\n\n* One\n`).controls).toBe('auto');
+    expect(parseDeck(`# A\n\n* One\n`).controls).toBe('auto');
   });
 
   it('a malformed controls: value is ignored, never an error (§3.3)', () => {
-    const deck = parseDeck(`---\ncontrols: sometimes\n---\n\n# A\n\n- One\n`);
+    const deck = parseDeck(`---\ncontrols: sometimes\n---\n\n# A\n\n* One\n`);
     expect(deck.controls).toBe('auto');
   });
 
   it('controls: inside defaults: is ignored (it is a top-level key)', () => {
-    const deck = parseDeck(`---\ndefaults:\n  controls: always\n---\n\n# A\n\n- One\n`);
+    const deck = parseDeck(`---\ndefaults:\n  controls: always\n---\n\n# A\n\n* One\n`);
     expect(deck.controls).toBe('auto');
   });
 });
@@ -753,13 +753,13 @@ describe('sections', () => {
   it('a deck with no markers is one unnamed Section', () => {
     const deck = parseDeck(`# A
 
-- One
+* One
 
----
+***
 
 # B
 
-- Two
+* Two
 `);
     expect(deck.sections).toHaveLength(1);
     expect(deck.sections[0]?.title).toBeUndefined();
@@ -771,15 +771,15 @@ describe('sections', () => {
 
 # A
 
-- One
+* One
 
----
+***
 
 <!-- section: Second -->
 
 # B
 
-- Two
+* Two
 `);
     expect(deck.sections.map((s) => s.title)).toEqual(['First', 'Second']);
     expect(deck.sections[0]?.classNames).toEqual(['dark']);
@@ -794,21 +794,21 @@ describe('sections', () => {
 
 # A
 
-- One
+* One
 
----
+***
 
 # B
 
-- Two
+* Two
 
----
+***
 
 <!-- section: Plain -->
 
 # C
 
-- Three
+* Three
 `);
     const screens = flatScreens(deck);
     // Section first, then the screen's own class.
@@ -824,7 +824,7 @@ describe('sections', () => {
 
 # A
 
-- One
+* One
 `);
     expect(deck.sections[0]?.classNames).toEqual([]);
     expect(flatScreens(deck)[0]?.classNames).toEqual([]);
@@ -837,7 +837,7 @@ describe('sections', () => {
 
 # A
 
-- One
+* One
 `);
     expect(deck.sections).toHaveLength(1);
     expect(deck.sections[0]?.title).toBe('Second');
@@ -865,7 +865,7 @@ describe('inline CSS block (§2.8)', () => {
 .a { color: red; }
 \`\`\`
 
-- One
+* One
 `);
     expect(deck.styles).toBe('');
     expect(flatScreens(deck)[0]?.panels).toHaveLength(2);
@@ -877,17 +877,17 @@ describe('inline CSS block (§2.8)', () => {
 
 # Hero
 
-- One
+* One
 
----
+***
 
 <!-- reveal: step -->
 
 # Stepped
 
-- One
-- Two
-- Three
+* One
+* Two
+* Three
 `);
     expect(totalSteps(deck)).toBe(1 + 3);
   });
@@ -899,9 +899,9 @@ describe('stack effect and direction (§4.2)', () => {
 
 # Pile
 
-- One
-- Two
-- Three
+* One
+* Two
+* Three
 `);
     const screen = flatScreens(deck)[0];
     expect(screen?.reveal.effect).toBe('stack');
@@ -914,8 +914,8 @@ describe('stack effect and direction (§4.2)', () => {
 
 # Pile
 
-- One
-- Two
+* One
+* Two
 `);
     const screen = flatScreens(deck)[0];
     expect(screen?.reveal.effect).toBe('stack');
@@ -927,8 +927,8 @@ describe('stack effect and direction (§4.2)', () => {
 
 # Plain
 
-- One
-- Two
+* One
+* Two
 `);
     expect(flatScreens(deck)[0]?.reveal.direction).toBe('left');
   });
@@ -938,8 +938,8 @@ describe('stack effect and direction (§4.2)', () => {
 
 # Pile
 
-- One
-- Two
+* One
+* Two
 `);
     const screen = flatScreens(deck)[0];
     expect(screen?.reveal.effect).toBe('stack');
@@ -958,24 +958,24 @@ defaults:
 
 # Screen one
 
-- One
-- Two
+* One
+* Two
 
----
+***
 
 <!-- reveal: direction: right -->
 
 # Screen two
 
-- One
-- Two
+* One
+* Two
 
----
+***
 
 # Screen three
 
-- One
-- Two
+* One
+* Two
 `);
     const screens = flatScreens(deck);
     // Screen one: deck direction up, Section overrides to down.
@@ -993,11 +993,11 @@ defaults:
 
 # Moves
 
-- One
+* One
 
 <!-- reveal: effect: stack; duration: 1s -->
 
-- Two
+* Two
 `);
     const screen = flatScreens(deck)[0];
     expect(screen?.reveal.effect).toBe('fade-in');
@@ -1010,9 +1010,9 @@ defaults:
 
 # Ordered pile
 
-- One
-- Two
-- Three
+* One
+* Two
+* Three
 `);
     const screen = flatScreens(deck)[0];
     expect(screen?.reveal.sequence).toEqual([2, 0, 1]);
@@ -1046,7 +1046,7 @@ describe('panel headings cap at h2 (issue #90)', () => {
 describe('speaker notes (issue #162, §4.4)', () => {
   it('a notes comment at the top of a screen lands on Screen.notes, verbatim', () => {
     const deck = parseDeck(
-      '<!-- notes: Welcome the room: this deck explains Walkdown itself. -->\n\n# Hello\n\n- One\n',
+      '<!-- notes: Welcome the room: this deck explains Walkdown itself. -->\n\n# Hello\n\n* One\n',
     );
     const screen = flatScreens(deck)[0];
     expect(screen?.notes).toBe('Welcome the room: this deck explains Walkdown itself.');
@@ -1054,7 +1054,7 @@ describe('speaker notes (issue #162, §4.4)', () => {
 
   it('semicolons and colons inside a note are just text — the note is not a reveal marker', () => {
     const deck = parseDeck(
-      '<!-- notes: Remind the room: the demo is live; do not click the menu yet. -->\n\n# Hello\n\n- One\n',
+      '<!-- notes: Remind the room: the demo is live; do not click the menu yet. -->\n\n# Hello\n\n* One\n',
     );
     const screen = flatScreens(deck)[0];
     expect(screen?.notes).toBe('Remind the room: the demo is live; do not click the menu yet.');
@@ -1064,7 +1064,7 @@ describe('speaker notes (issue #162, §4.4)', () => {
 
   it('the first notes comment wins; notes sit beside section and reveal markers, in any order', () => {
     const deck = parseDeck(
-      '<!-- reveal: step -->\n\n<!-- notes: Second note wins? No — the first does. -->\n\n<!-- notes: Ignored, the second. -->\n\n# Hello\n\n- One\n- Two\n',
+      '<!-- reveal: step -->\n\n<!-- notes: Second note wins? No — the first does. -->\n\n<!-- notes: Ignored, the second. -->\n\n# Hello\n\n* One\n* Two\n',
     );
     const screen = flatScreens(deck)[0];
     expect(screen?.notes).toBe('Second note wins? No — the first does.');
@@ -1072,18 +1072,18 @@ describe('speaker notes (issue #162, §4.4)', () => {
   });
 
   it('an empty notes comment means no notes', () => {
-    const deck = parseDeck('<!-- notes:   -->\n\n# Hello\n\n- One\n');
+    const deck = parseDeck('<!-- notes:   -->\n\n# Hello\n\n* One\n');
     expect(flatScreens(deck)[0]?.notes).toBeUndefined();
   });
 
   it('a notes comment after the content begins is ignored — notes live at the top of the screen', () => {
-    const deck = parseDeck('# Hello\n\n- One\n\n<!-- notes: Too late, this is a panel comment. -->\n\n- Two\n');
+    const deck = parseDeck('# Hello\n\n* One\n\n<!-- notes: Too late, this is a panel comment. -->\n\n* Two\n');
     expect(flatScreens(deck)[0]?.notes).toBeUndefined();
   });
 
   it('notes stay on their own screen and never become panels, steps, or deck content', () => {
     const deck = parseDeck(
-      '<!-- notes: Screen one note. -->\n\n# One\n\n- A\n\n---\n\n# Two\n\n- B\n\n---\n\n<!-- notes: Screen three note. -->\n\n# Three\n\n- C\n',
+      '<!-- notes: Screen one note. -->\n\n# One\n\n* A\n\n***\n\n# Two\n\n* B\n\n***\n\n<!-- notes: Screen three note. -->\n\n# Three\n\n* C\n',
     );
     const screens = flatScreens(deck);
     expect(screens.map((s) => s.notes)).toEqual(['Screen one note.', undefined, 'Screen three note.']);
@@ -1097,7 +1097,7 @@ describe('speaker notes (issue #162, §4.4)', () => {
 
 describe('video markers (issue #163)', () => {
   it('a `video:` line on its own is a video panel, with the player as its only block', () => {
-    const deck = parseDeck('# T\n\n<!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw -->\n\n- Text\n');
+    const deck = parseDeck('# T\n\n<!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw -->\n\n* Text\n');
     const screen = flatScreens(deck)[0];
     expect(screen?.panels).toHaveLength(2);
     const panel = screen?.panels[0];
@@ -1137,7 +1137,7 @@ describe('video markers (issue #163)', () => {
   });
 
   it('an empty `video:` marker is ignored (§3.3): it adds no panel', () => {
-    const deck = parseDeck('# T\n\n<!-- video: -->\n\n- Text\n');
+    const deck = parseDeck('# T\n\n<!-- video: -->\n\n* Text\n');
     expect(flatScreens(deck)[0]?.panels).toHaveLength(1);
   });
 
@@ -1145,14 +1145,14 @@ describe('video markers (issue #163)', () => {
     // The top-of-screen marker scan ends at a `video:` comment
     // instead of skipping it — otherwise a video-first screen
     // would lose its player.
-    const deck = parseDeck('<!-- video: https://youtu.be/jNQXAC9IVRw -->\n\n# T\n\n- Text\n');
+    const deck = parseDeck('<!-- video: https://youtu.be/jNQXAC9IVRw -->\n\n# T\n\n* Text\n');
     const screen = flatScreens(deck)[0];
     expect(screen?.panels).toHaveLength(2);
     expect(screen?.panels[0]?.kind).toBe('video');
   });
 
   it('a video marker after the screen reveal marker still becomes a panel', () => {
-    const deck = parseDeck('<!-- reveal: step -->\n\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\n\n# T\n\n- Text\n');
+    const deck = parseDeck('<!-- reveal: step -->\n\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\n\n# T\n\n* Text\n');
     const screen = flatScreens(deck)[0];
     expect(screen?.panels).toHaveLength(2);
     expect(screen?.panels[0]?.kind).toBe('video');
@@ -1168,7 +1168,7 @@ describe('video markers (issue #163)', () => {
   });
 
   it('a video marker inside a list item is literal text, not a panel', () => {
-    const deck = parseDeck('# T\n\n- point <!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw -->\n');
+    const deck = parseDeck('# T\n\n* point <!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw -->\n');
     const screen = flatScreens(deck)[0];
     expect(screen?.panels).toHaveLength(1);
     expect(screen?.panels[0]?.kind).toBe('text');
@@ -1237,7 +1237,7 @@ describe('video markers (issue #163)', () => {
   });
 
   it('a list after a video marker is its own panel, not attached content (issue #234)', () => {
-    const deck = parseDeck('# T\n\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\n- Caption\n');
+    const deck = parseDeck('# T\n\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\n* Caption\n');
     const screen = flatScreens(deck)[0];
     expect(screen?.panels).toHaveLength(2);
     expect(screen?.panels[0]?.kind).toBe('video');
@@ -1285,7 +1285,7 @@ describe('video markers (issue #163)', () => {
 
 describe('per-panel classes (issue #165, §4.2)', () => {
   it('an inline `class:` comment on a bullet sets that panel only, and is stripped from the text', () => {
-    const deck = parseDeck('# T\n\n- One\n- Two <!-- class: highlight -->\n- Three\n');
+    const deck = parseDeck('# T\n\n* One\n* Two <!-- class: highlight -->\n* Three\n');
     const screen = flatScreens(deck)[0];
     expect(screen?.panels).toHaveLength(3);
     expect(screen?.panels.map((p) => p.classNames)).toEqual([[], ['highlight'], []]);
@@ -1297,7 +1297,7 @@ describe('per-panel classes (issue #165, §4.2)', () => {
   });
 
   it('a `class:` comment on its own line before a panel sets that panel only', () => {
-    const deck = parseDeck('# T\n\n- One\n\n<!-- class: highlight -->\n\n- Two\n\n- Three\n');
+    const deck = parseDeck('# T\n\n* One\n\n<!-- class: highlight -->\n\n* Two\n\n* Three\n');
     const screen = flatScreens(deck)[0];
     expect(screen?.panels).toHaveLength(3);
     expect(screen?.panels.map((p) => p.classNames)).toEqual([[], ['highlight'], []]);
@@ -1311,20 +1311,20 @@ describe('per-panel classes (issue #165, §4.2)', () => {
   });
 
   it('a panel class composes with the screen `panel-class:` — screen first, panel own after', () => {
-    const deck = parseDeck('<!-- reveal: step; panel-class: dimmed -->\n\n# T\n\n- One\n- Two <!-- class: highlight -->\n- Three\n');
+    const deck = parseDeck('<!-- reveal: step; panel-class: dimmed -->\n\n# T\n\n* One\n* Two <!-- class: highlight -->\n* Three\n');
     const screen = flatScreens(deck)[0];
     expect(screen?.panels.map((p) => p.classNames)).toEqual([['dimmed'], ['dimmed', 'highlight'], ['dimmed']]);
   });
 
   it('invalid class tokens are ignored, and two class comments before one panel combine', () => {
-    const deck = parseDeck('# T\n\n<!-- class: 123bad ok -->\n\n- One <!-- class: also-ok -->\n');
+    const deck = parseDeck('# T\n\n<!-- class: 123bad ok -->\n\n* One <!-- class: also-ok -->\n');
     const screen = flatScreens(deck)[0];
     expect(screen?.panels).toHaveLength(1);
     expect(screen?.panels[0]?.classNames).toEqual(['ok', 'also-ok']);
   });
 
   it('a `class:` comment inside a backtick code span is displayed text, not a marker', () => {
-    const deck = parseDeck('# T\n\n- Show `<!-- class: not-a-marker -->` as code\n');
+    const deck = parseDeck('# T\n\n* Show `<!-- class: not-a-marker -->` as code\n');
     const screen = flatScreens(deck)[0];
     expect(screen?.panels).toHaveLength(1);
     expect(screen?.panels[0]?.classNames).toEqual([]);
@@ -1332,7 +1332,7 @@ describe('per-panel classes (issue #165, §4.2)', () => {
   });
 
   it('a class marker and a reveal marker on the same panel both apply', () => {
-    const deck = parseDeck('# T\n\n<!-- reveal: effect: zoom-in; duration: 1s -->\n\n<!-- class: highlight -->\n\n- One\n');
+    const deck = parseDeck('# T\n\n<!-- reveal: effect: zoom-in; duration: 1s -->\n\n<!-- class: highlight -->\n\n* One\n');
     const panel = flatScreens(deck)[0]?.panels[0];
     expect(panel?.effect).toBe('zoom-in');
     expect(panel?.durationMs).toBe(1000);
@@ -1350,12 +1350,12 @@ describe('per-panel classes (issue #165, §4.2)', () => {
     // A class comment for the first panel goes after the screen
     // title — at the top of the screen it sits in the marker
     // scan, which ignores unknown comments.
-    const deck = parseDeck('<!-- class: highlight -->\n\n# T\n\n- One\n');
+    const deck = parseDeck('<!-- class: highlight -->\n\n# T\n\n* One\n');
     expect(flatScreens(deck)[0]?.panels[0]?.classNames).toEqual([]);
   });
 
   it('a `class:` key inside a panel `reveal:` marker is still ignored (§4.1)', () => {
-    const deck = parseDeck('# T\n\n<!-- reveal: effect: fade-in; class: highlight -->\n\n- One\n');
+    const deck = parseDeck('# T\n\n<!-- reveal: effect: fade-in; class: highlight -->\n\n* One\n');
     const panel = flatScreens(deck)[0]?.panels[0];
     expect(panel?.effect).toBe('fade-in');
     expect(panel?.classNames).toEqual([]);
@@ -1364,17 +1364,17 @@ describe('per-panel classes (issue #165, §4.2)', () => {
 
 describe('screen backgrounds (issue #166, §4.2)', () => {
   it('a `background:` colour lands on the screen model', () => {
-    const deck = parseDeck('<!-- reveal: step; background: #0B2545 -->\n\n# T\n\n- One\n');
+    const deck = parseDeck('<!-- reveal: step; background: #0B2545 -->\n\n# T\n\n* One\n');
     expect(flatScreens(deck)[0]?.background).toEqual({ kind: 'color', value: '#0B2545' });
   });
 
   it('a `background:` image path lands on the screen model', () => {
-    const deck = parseDeck('<!-- reveal: step; background: ./images/title.jpg -->\n\n# T\n\n- One\n');
+    const deck = parseDeck('<!-- reveal: step; background: ./images/title.jpg -->\n\n# T\n\n* One\n');
     expect(flatScreens(deck)[0]?.background).toEqual({ kind: 'image', value: './images/title.jpg' });
   });
 
   it('a `background:` does not change the reveal mode, and composes with class and columns', () => {
-    const deck = parseDeck('<!-- reveal: background: ./images/title.jpg; class: hero; columns: 2 -->\n\n# T\n\n- One\n');
+    const deck = parseDeck('<!-- reveal: background: ./images/title.jpg; class: hero; columns: 2 -->\n\n# T\n\n* One\n');
     const screen = flatScreens(deck)[0];
     expect(screen?.reveal.mode).toBe('all');
     expect(screen?.background).toEqual({ kind: 'image', value: './images/title.jpg' });
@@ -1383,19 +1383,19 @@ describe('screen backgrounds (issue #166, §4.2)', () => {
   });
 
   it('a `background:` that cannot be a background is ignored, never an error', () => {
-    const deck = parseDeck('<!-- reveal: step; background: http://example.com/bg.jpg -->\n\n# T\n\n- One\n');
+    const deck = parseDeck('<!-- reveal: step; background: http://example.com/bg.jpg -->\n\n# T\n\n* One\n');
     expect(flatScreens(deck)[0]?.background).toBeUndefined();
-    const deck2 = parseDeck('<!-- reveal: step; background: //example.com/bg.jpg -->\n\n# T\n\n- One\n');
+    const deck2 = parseDeck('<!-- reveal: step; background: //example.com/bg.jpg -->\n\n# T\n\n* One\n');
     expect(flatScreens(deck2)[0]?.background).toBeUndefined();
   });
 
   it('a screen with no `background:` carries no background field', () => {
-    const deck = parseDeck('# T\n\n- One\n');
+    const deck = parseDeck('# T\n\n* One\n');
     expect(flatScreens(deck)[0]?.background).toBeUndefined();
   });
 
   it('a `background:` in a panel marker is ignored — it is screen-level only (§4.1)', () => {
-    const deck = parseDeck('# T\n\n- One\n\n<!-- reveal: effect: zoom-in; background: #0B2545 -->\n\n- Two\n');
+    const deck = parseDeck('# T\n\n* One\n\n<!-- reveal: effect: zoom-in; background: #0B2545 -->\n\n* Two\n');
     expect(flatScreens(deck)[0]?.background).toBeUndefined();
   });
 });
@@ -1420,7 +1420,7 @@ describe('tables (§2.5, §3.2, issue #338)', () => {
   });
 
   it('a table inside a list item stays in that item’s panel, with no caption', () => {
-    const deck = parseDeck(`# In a bullet\n\n- Lead text\n  | A | B |\n  | --- | --- |\n  | x | y |\n- Next panel.\n`);
+    const deck = parseDeck(`# In a bullet\n\n* Lead text\n  | A | B |\n  | --- | --- |\n  | x | y |\n* Next panel.\n`);
     const panels = flatScreens(deck)[0]?.panels ?? [];
     expect(panels).toHaveLength(2);
     expect(panels[0]?.kind).toBe('text');
@@ -1475,7 +1475,7 @@ describe('direct image (issue #361)', () => {
   });
 
   it('a bullet image stays a card: no direct flag, no figure', () => {
-    const deck = parseDeck('# T\n\n- ![Alt](pic.png "Cap")\n');
+    const deck = parseDeck('# T\n\n* ![Alt](pic.png "Cap")\n');
     const panel = flatScreens(deck)[0]?.panels[0];
     expect(panel?.kind).toBe('image');
     expect(panel?.directImage).toBeUndefined();
@@ -1484,7 +1484,7 @@ describe('direct image (issue #361)', () => {
   });
 
   it('mixed screen: direct image in document order, its own panel', () => {
-    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n- One\n\n![Alt](pic.png)\n\n- Two\n');
+    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n* One\n\n![Alt](pic.png)\n\n* Two\n');
     const panels = flatScreens(deck)[0]?.panels ?? [];
     expect(panels.map((p) => p.kind)).toEqual(['text', 'image', 'text']);
     expect(panels.map((p) => p.directImage === true)).toEqual([false, true, false]);

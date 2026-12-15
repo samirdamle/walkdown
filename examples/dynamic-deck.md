@@ -31,14 +31,14 @@ variables:
     default: |
       ## Welcome {{customer.name}}
 
-      - What changed
-      - What happens next
+      * What changed
+      * What happens next
 
-      ---
+      ***
 
       # Embedded screen
 
-      - This screen came from a Markdown fragment.
+      * This screen came from a Markdown fragment.
   summary:
     type: markdown
     label: Summary
@@ -49,25 +49,25 @@ variables:
 
 # {{customer.name}}
 
-- Revenue is {{revenue}}.
-- Health is {{customer.health | title}}.
-- The result was {{{summary}}} this quarter.
-- [Open the account]({{customer.url}})
-- Code stays literal: `{{customer.name}}`
-- Escaped braces stay literal: \{{customer.name}}
+* Revenue is {{revenue}}.
+* Health is {{customer.health | title}}.
+* The result was {{{summary}}} this quarter.
+* [Open the account]({{customer.url}})
+* Code stays literal: `{{customer.name}}`
+* Escaped braces stay literal: \{{customer.name}}
 
----
+***
 
 {{{intro}}}
 
----
+***
 
 <!-- reveal: step; class: {{brand.class}} -->
 
 # Next steps
 
-- Theme, stylesheet, accent, and this screen's class come from variables.
-- Change the values and the same deck re-renders in place.
+* Theme, stylesheet, accent, and this screen's class come from variables.
+* Change the values and the same deck re-renders in place.
 
 ```css
 .wd-deck { --wd-color-accent: {{brand.accent}}; }

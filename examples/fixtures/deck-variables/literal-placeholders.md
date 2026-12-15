@@ -8,7 +8,7 @@ variables:
 
 # Literal placeholders
 
-- Escaped value placeholder: \{{name}}
-- Escaped Markdown placeholder: \{{{name}}}
-- Single braces are ordinary text: {name}
-- Unescaped value still resolves: {{name}}
+* Escaped value placeholder: \{{name}}
+* Escaped Markdown placeholder: \{{{name}}}
+* Single braces are ordinary text: {name}
+* Unescaped value still resolves: {{name}}

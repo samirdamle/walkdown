@@ -119,7 +119,7 @@ describe('PresenterChannel', () => {
 
 describe('presenterPreviewHtml', () => {
   it('shows the next screen title and every panel, from the model', () => {
-    const deck = parseDeck('<!-- reveal: step -->\n\n# Next up\n\n- Point one\n- Point two\n');
+    const deck = parseDeck('<!-- reveal: step -->\n\n# Next up\n\n* Point one\n* Point two\n');
     const screen = deck.sections[0]?.screens[0];
     expect(screen).toBeDefined();
     if (screen === undefined) return;
@@ -131,7 +131,7 @@ describe('presenterPreviewHtml', () => {
   });
 
   it('shows all panels of the next screen, not just the visible step', () => {
-    const deck = parseDeck('<!-- reveal: step -->\n\n# Next\n\n- One\n- Two\n- Three\n');
+    const deck = parseDeck('<!-- reveal: step -->\n\n# Next\n\n* One\n* Two\n* Three\n');
     const screen = deck.sections[0]?.screens[0];
     if (screen === undefined) return;
     const html = presenterPreviewHtml(screen);
@@ -141,7 +141,7 @@ describe('presenterPreviewHtml', () => {
   });
 
   it('escapes the title (it is author text, not HTML)', () => {
-    const deck = parseDeck('# <script>alert(1)</script>\n\n- One\n');
+    const deck = parseDeck('# <script>alert(1)</script>\n\n* One\n');
     const screen = deck.sections[0]?.screens[0];
     if (screen === undefined) return;
     expect(presenterPreviewHtml(screen)).not.toContain('<script>alert(1)</script>');

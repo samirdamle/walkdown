@@ -8,10 +8,10 @@ stylesheets:
 
 # Styled
 
-- First card, plain.
-- Second card, standing out. <!-- class: highlight -->
+* First card, plain.
+* Second card, standing out. <!-- class: highlight -->
 
----
+***
 
 # Leading off
 
