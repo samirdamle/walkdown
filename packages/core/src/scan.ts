@@ -48,6 +48,17 @@ const HEADING = /^(#{1,6})\s+(.*)$/;
 const COMMENT_LINE = /^\s*<!--(.*?)-->\s*$/;
 
 /**
+ * A Section rule (spec §2.4, epic #371): exactly five dashes,
+ * then either end of line (an unnamed Section) or whitespace
+ * and a title/parameters. `-----Title` and six dashes are
+ * ordinary text, as `----` already was.
+ */
+const SECTION_RULE = /^-----(\s+.*)?$/;
+
+/** A panel separator (spec §2.5): exactly three pluses alone on a line. */
+const PANEL_SEPARATOR = '+++';
+
+/**
  * Whether a trimmed line is a lone image (`![alt](src "title")`).
  * A regex cannot count parens, so this is a scanner, not a regex:
  * the src is scanned with CommonMark balanced parens (issue #126)
@@ -188,6 +199,8 @@ export type ScannedBlockType =
   | 'image'
   | 'comment'
   | 'thematic-break'
+  | 'section-rule'
+  | 'panel-separator'
   | 'table'
   | 'text';
 
@@ -317,6 +330,28 @@ export function scanBlocks(lines: string[]): ScannedBlock[] {
       i++;
       continue;
     }
+    if (SECTION_RULE.test(trimmed)) {
+      blocks.push({
+        type: 'section-rule',
+        lines: [line],
+        start: i,
+        indent: indentWidth(line),
+        inLooseFence: inLoose,
+      });
+      i++;
+      continue;
+    }
+    if (trimmed === PANEL_SEPARATOR) {
+      blocks.push({
+        type: 'panel-separator',
+        lines: [line],
+        start: i,
+        indent: indentWidth(line),
+        inLooseFence: inLoose,
+      });
+      i++;
+      continue;
+    }
     // Text run: ordinary lines at one indent. A run ends at any
     // line another kind claims, or when the indent changes.
     const start = i;
@@ -334,6 +369,8 @@ export function scanBlocks(lines: string[]): ScannedBlock[] {
         isImageLine(nt) ||
         COMMENT_LINE.test(next) ||
         nt === '---' ||
+        SECTION_RULE.test(nt) ||
+        nt === PANEL_SEPARATOR ||
         isTableStart(lines, i) ||
         indentWidth(next) !== indent
       ) {
