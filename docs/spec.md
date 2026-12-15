@@ -2853,8 +2853,9 @@ A renderer conforms to this spec when, for every fixture deck:
   preservation, dynamic stylesheet behaviour, embedded
   Markdown placement, and resolved-snapshot export.
 
-Fixture decks (written against this spec; the eight in
+Fixture decks (written against this spec; the nine in
 `examples/fixtures/` were added in Phase 4, issue #248, and
+the delimiter-standard fixture in issue #377, and
 are asserted by `packages/core/test/fixture-decks.test.ts`):
 
 - `examples/walkdown-itself.md` — the first real deck, a deck
@@ -2874,6 +2875,9 @@ are asserted by `packages/core/test/fixture-decks.test.ts`):
   `examples/fixtures/styled.md` — a styled deck (external
   stylesheet + trailing ```css block + `class:` /
   `panel-class:`).
+- `examples/fixtures/delimiter-standard.md` — `-----` Sections
+  and `+++` multi-block panels (§2.4–§2.5, epic #371); layout
+  regions join it with their implementation issues.
 
 Pending deck-variables fixtures (issue #303) live in
 `examples/fixtures/deck-variables/` with a `README.md` manifest.

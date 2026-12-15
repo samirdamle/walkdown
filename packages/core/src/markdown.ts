@@ -719,6 +719,12 @@ export function renderBlocks(markdown: string, tableCaption?: string): string {
         next.type === 'comment' ||
         next.type === 'image' ||
         next.type === 'thematic-break' ||
+        // Structural symbols inside panel content are literal
+        // text (§2.4–§2.5): the parser claims them only at
+        // screen level, so a renderer meeting one here — in a
+        // bullet, a quote, a merged list — renders it as written.
+        next.type === 'section-rule' ||
+        next.type === 'panel-separator' ||
         (next.type === 'fence' && !next.strictOpen)
       ) {
         for (const line of next.lines) para.push(stripIndent(line));
