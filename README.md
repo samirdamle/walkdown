@@ -91,6 +91,14 @@ panel at a time; `→` or a tap on the right half advances,
 `←` goes back. Change one thing in `my-deck.md`, reload,
 walk it again.
 
+The whole structural notation is five symbol forms — no
+English keywords: `----- Title` starts a Section, `---` a
+screen, `-` a bullet panel, `+++` a multi-block panel, and
+`:::: 2:1` … `:::` … `::::` an authored layout region with
+unequal columns. See [docs/spec.md](docs/spec.md) §2 and the
+locked standard in
+[docs/prd/delimiter-standard.md](docs/prd/delimiter-standard.md).
+
 (HTTP, not `file://`: `fetch()` cannot load the deck from a
 file URL. The demo page, `demo/index.html`, is the same
 pattern pointed at `examples/walkdown-itself.md`.)

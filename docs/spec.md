@@ -44,6 +44,21 @@ Parked (2026-12-03, issue #190): the presenter view has no
 button and no keybinding for now — `P` is Pause — while the
 implementation stays in the repo, unreachable (§6.7).
 
+Scope addition (2026-12-14, epic #371, issue #374): the
+**delimiter and layout notation standard** is specified in
+§2.2, §2.4, §2.5, and §2.9 — `----- Title` Sections, `+++`
+multi-block panels, and authored layout regions (`:::: ratio`
+with `:::` column separators). The standard (Approach E,
+decisions D1–D13) was locked by Samir on 2026-12-14; the
+rationale, rejected alternatives, and collision analysis live
+in `docs/prd/delimiter-standard.md`, which this spec
+cross-references rather than duplicates. Until the
+implementation issues under epic #371 land, those sections
+are the normative target, in the same way §12 was for deck
+variables. Existing decks parse identically: every new
+meaning attaches to a line that is literal text today, and
+inside code fences the new symbols remain literal forever.
+
 Scope addition (2026-12-08, issues #301 and #303): **deck
 variables** are specified in §12 — placeholders in Markdown,
 frontmatter, markers, CSS, stylesheet attachment, embedded
@@ -79,11 +94,15 @@ Deck
          ├─ classNames: string[]       // its Section's `class:` (§2.4), then its own on the reveal marker (§4.2, §11.3)
          ├─ background?: ScreenBackground // `background:` on the reveal marker (§4.2) — a colour or an image, painted behind the panels
          ├─ notes?: string             // speaker notes (§4.4) — never rendered in the deck
-         ├─ panels: Panel[]            // one or more
+         ├─ panels: Panel[]            // one or more, flat document order
          │   ├─ kind: 'text' | 'image' | 'code' | 'quote'
          │   ├─ content: <parsed Markdown AST>
          │   ├─ reveal: 'on-arrival' | 'step'
          │   └─ classNames: string[]   // `panel-class:` on the screen marker, then the panel's own `class:` (§4.2)
+         ├─ layout?: LayoutRegion[]    // authored layout (§2.9); absent = engine grid
+         │   ├─ shares: number[]       // one per column, authored order (§2.9)
+         │   └─ columns: Panel[][]     // columns of panels (rows); the same
+         │                              // Panel objects as in `panels`, grouped
          └─ reveal: Reveal             // screen-level reveal settings (§4),
                                         // fully resolved by the defaults cascade (§4.3)
 ```
@@ -101,7 +120,18 @@ Deck
   between two `---` lines) MUST be dropped by the parser, not
   rendered as a blank screen.
 - A **panel** is one tile / card inside a screen. A panel MUST
-  contain at least one block of content.
+  contain at least one block of content. A panel is authored
+  as a top-level bullet, a screen-level block, or a
+  `+++`-separated run of blocks (§2.5).
+- A **layout region** is an authored arrangement of some of a
+  screen's panels into columns (§2.9): `:::: ratio` opens it,
+  `:::` separates columns, `::::` closes it. Panels before or
+  after a region are full-width. A screen MAY contain more
+  than one region; columns MUST NOT nest inside columns (one
+  level, decision D4 in `docs/prd/delimiter-standard.md` §8).
+  The flat `panels` list stays the screen's document order —
+  reveal, `sequence`, and step derivation address panels by
+  that flat order; `layout` only groups them for arrangement.
 - A **step** is one atomic advance of the walk. Steps are derived,
   never authored (§1.3).
 
@@ -136,6 +166,15 @@ all *n*. The last step of a screen is always the fully-revealed
 screen, so Next from a fully-revealed screen always moves to the
 next screen.
 
+One refinement (issue #374, decision D6): a column of an
+authored layout region (§2.9) MAY be a single **reveal unit**
+— `<!-- reveal: all -->` at the top of the column makes all
+its panels arrive in one step (§4.1). A stepped screen then
+contributes one step per reveal unit, where a unit is a panel
+or a whole column; without the marker, columns reveal
+panel-by-panel and the count is *n* as above. Either way the
+last step is the fully-revealed screen.
+
 **Total steps** = sum of per-screen steps over the deck. The progress
 bar MUST count steps, not screens, so a stepped screen honestly
 reports its length; the pill in the bottom nav shows the screen
@@ -154,6 +193,19 @@ A walk position is addressable as `#/<screen>/<step>`, both
 - treat a bare `#/3` as screen 3, step 1.
 
 ## 2. Input: Markdown in
+
+The structural notation is five symbol forms — `-----`
+Section, `---` screen, `+++` panel, `::::` layout region,
+`:::` column separator — plus numbers for ratios. No English
+keyword appears anywhere in the structure, so an author needs
+no English vocabulary to lay out a deck; English lives only in
+optional attributes (frontmatter keys, marker comments), as it
+does in HTML/CSS. Separators go *between* things, never before
+the first thing: the first Section, screen, panel, and column
+are implicit. Marker comments are the sole attribute channel
+(§4). This is the locked standard of epic #371
+(`docs/prd/delimiter-standard.md` §7–§8); the sections below
+are its normative form.
 
 ### 2.1 Frontmatter
 
@@ -273,7 +325,10 @@ closes frontmatter does not start a new screen.
 `---` (a thematic break, on its own line) starts a new screen.
 This is settled (brief §15.2). Headings do NOT start a new screen.
 A file with no `---` is a one-screen deck. Consecutive `---` lines
-with nothing between them produce no empty screen (§1.1).
+with nothing between them produce no empty screen (§1.1). A
+`-----` Section rule (§2.4) also implies a screen break. Inside
+a fenced code block, `---` is literal code, never a delimiter —
+as are all the structural symbols in this section.
 
 ### 2.3 Screen titles
 
@@ -286,16 +341,34 @@ title (§2.1), is both deck title and first screen's title.
 
 ### 2.4 Sections
 
-A Section is opened with an HTML comment marker placed before the
-first screen of the Section:
+A Section is opened with a five-dash rule carrying its title
+(epic #371, decision D1):
 
 ```markdown
-<!-- section: Why it matters -->
+----- Why it matters
 
 # Why it matters
 
 - ...
 ```
+
+- `----- <title>` starts a new Section with the given title and
+  implies a screen break: the content after it is the Section's
+  first screen. Parameters ride after a semicolon in marker
+  grammar (§4.1): `----- Proof; class: dark; reveal: step` —
+  the same parameters, cascade, and class inheritance as the
+  legacy marker below. A bare `-----` with no title opens an
+  unnamed Section.
+- The legacy HTML comment marker means the same and is kept
+  forever (decision D8), so existing decks parse identically:
+
+  ```markdown
+  <!-- section: Why it matters -->
+
+  # Why it matters
+
+  - ...
+  ```
 
 - `<!-- section: <title> -->` starts a new Section with the given
   title. The marker MUST appear before any content of the screen
@@ -313,14 +386,16 @@ first screen of the Section:
   mode value in a section marker, so the mode is set with the
   `reveal:` key. `sequence` is NOT a section parameter — it is
   per-screen only (§4.2).
-- A Section title MUST be non-empty plain text; Markdown
-  formatting inside a Section title is not supported.
-- A deck with no `section:` marker is a single unnamed Section
-  containing all screens.
-- A second `section:` marker before any screen content of the
-  current Section (i.e. two markers in a row) is an author error
-  the parser MUST tolerate: the later marker wins, the earlier
-  empty Section is dropped.
+- A Section title is plain text; Markdown formatting inside a
+  Section title is not supported. On the legacy marker it MUST
+  be non-empty; on the rule, an absent title means an unnamed
+  Section.
+- A deck with no Section rule or `section:` marker is a single
+  unnamed Section containing all screens.
+- A second Section opener (rule or marker) before any screen
+  content of the current Section (i.e. two openers in a row) is
+  an author error the parser MUST tolerate: the later opener
+  wins, the earlier empty Section is dropped.
 
 ### 2.5 Panels
 
@@ -333,6 +408,18 @@ Panels are the top-level blocks of a screen, in document order.
   (not inside a list) is a panel too, in document order. Mixed
   lists and prose in one screen are allowed; order is document
   order.
+- A `+++` line starts the next panel (epic #371, decisions
+  D2–D3): every block after it, up to the next `+++`, `---`,
+  `-----`, layout fence (§2.9), or end of screen, belongs to
+  that one panel — a multi-block panel with no list
+  indentation. Separator semantics: the first panel on a
+  screen needs no introducer, and `+++` appears only between
+  panels. A stray `+++` with nothing before it on the screen
+  is ignored (§3.3). Inside a layout column, `+++` separates
+  that column's panels (its rows) exactly as on a screen.
+  A `+++` panel's kind is determined by its dominant content,
+  as for list items below. Per-panel attributes use the
+  existing markers (§4.1–§4.2) placed before the panel.
 - An image at screen level renders directly on the screen
   (issue #361): no panel card chrome, the whole image visible
   and uncropped (`object-fit: contain`), spanning the full
@@ -390,8 +477,11 @@ as a sub-list, with the renderer's standard nested-list styling.
   presenter view (§6.7) — never in the deck. Presenter mode and
   timers are renderer features (§6.7), not parser features.
 - Per-panel layout directives (`layout: 2-col`, `size: large`):
-  not supported. The engine decides layout; the author decides
-  content and order.
+  not supported. Authored layout exists only as the symbol
+  notation of §2.9 (`::::`/`:::`), never as English keywords
+  or per-panel size directives. Outside an authored region
+  the engine decides layout; the author decides content and
+  order.
 - HTML embeds (other than the `section:`, `reveal:`, and `video:`
   comment markers defined here), plugins: not supported by the
   spec. A renderer MAY pass through raw HTML at its own risk; the
@@ -439,6 +529,94 @@ inline stylesheet:
   a stylesheet, not displayed code; ordinary code spans and
   code blocks remain literal (§12.2).
 
+### 2.9 Authored layout — columns and rows
+
+When a screen needs authored layout — unequal columns, a
+column subdivided into rows — the author opens a layout
+region (epic #371, decisions D4–D6, D9–D11, D13):
+
+```markdown
+<!-- reveal: step -->
+
+# The offer
+
+:::: 2:1
+## Everything in one file
+
+Write Markdown. Walkdown lays it out for the rectangle you
+actually have — phone, tablet, or projector.
+
+:::
+**Proof** — 27 screens, one file.
+
++++
+
+**Price** — free and open source.
+
++++
+
+**Plan** — write, walk, share.
+::::
+```
+
+- `::::` on its own line opens a region and `::::` closes it —
+  the only paired construct in the notation, necessary so the
+  parser knows where authored layout ends and full-width
+  panels resume. Ratios ride on the opening fence as shares:
+  `:::: 2:1` (normalised; absent = equal shares; one share per
+  column, in authored order). Shares are relative — `2:1`,
+  `4:2`, and `66:33` are the same layout. Percentages are not
+  part of the notation.
+- Inside a region, `:::` on its own line is a pure column
+  separator: it appears only *between* columns, never before
+  the first — the first column is implicit, exactly as the
+  first panel is (§2.5). Column contents are ordinary panels
+  — bullets, screen-level blocks, `+++`-separated runs —
+  stacking as rows, sized to content (decision D11: no row
+  shares). A `:::` outside a region is literal text (§3.3).
+- One level of columns per region (decision D4): columns
+  inside columns are not part of the notation. A screen MAY
+  contain more than one region. Panels before a region are
+  full-width above it and panels after it are full-width
+  below it (decision D10).
+- Authored columns win over the `columns:` cap (decision
+  D9): the cap (§4.2) governs only the engine grid. The
+  minimum readable column width and the portrait collapse
+  still apply (§7.2): authored columns hold while every
+  column stays at or above the 260px minimum and the
+  container is not portrait ≤1024px; otherwise columns stack
+  in document order, ratios are ignored, rows become ordinary
+  panels, and the screen scrolls internally as today (§7.4).
+- Direction (decision D13): authored order is reading order.
+  In a right-to-left deck the first-authored column sits on
+  the right and reveals first, and each ratio share binds to
+  its column in authored order — the `2` in `:::: 2:1`
+  belongs to the first-authored column, not the leftmost one.
+  Implementation MUST use logical flow and MUST NOT pin
+  explicit left-to-right placement. Ratio digits are ASCII,
+  as in Markdown itself.
+- Reveal: steps reveal panels in document order (full-width
+  panels and column panels interleaved as written; within a
+  region, column-major). `<!-- reveal: all -->` at the top of
+  a column makes that column a single reveal unit (§1.3,
+  §4.1); the default is panel-by-panel (decision D6).
+  `sequence:` continues to address panels by flat document
+  index (§4.2). A marker comment at the top of a column
+  describes that column; marker comments remain the sole
+  attribute channel (decision D7) — there are no fence
+  attributes and no `+++`-line parameters.
+- Font-fit is computed once per screen from total content
+  (§7.2 rule 4), with characters-per-line measured at each
+  panel's resolved width — its column's share at wide sizes,
+  full width when stacked. The fit uses the current
+  arrangement, re-runs on resize, and never changes on step
+  change. The 14px floor and 80px ceiling are untouched.
+- Errors (§3.3): an unclosed `::::` region closes at the next
+  `---`, `-----`, or end of file. A ratio whose share count
+  differs from the column count is normalised over the
+  columns present (missing shares = 1). Empty panels,
+  columns, and regions are dropped. Nothing swallows content.
+
 ## 3. Parsing
 
 ### 3.1 Pipeline
@@ -447,9 +625,9 @@ inline stylesheet:
 Markdown text
   → frontmatter extraction (§2.1)
   → inline CSS block extraction (§2.8)
-  → screen splitting on `---` (§2.2)
+  → Section/screen splitting on `-----` / `---` (§2.2, §2.4)
   → per-screen: section marker, title, reveal marker, blocks
-  → blocks → panels (§2.5, §2.6)
+  → blocks → panels (§2.5, §2.6), layout regions grouped (§2.9)
   → defaults resolution (§4.3) — each Screen.reveal fully computed
   → steps derived (§1.3)
   → Deck model (§1.1)
@@ -596,6 +774,15 @@ still render as far as possible.
   parser error — the deck still renders.
 - Unknown frontmatter keys are ignored (§2.1). Unknown reveal
   parameters are ignored (§4.2).
+- Delimiter mistakes degrade, never swallow content (§2.9): a
+  stray `+++` with nothing before it is ignored; an unclosed
+  `::::` region closes at the next `---`, `-----`, or end of
+  file; a `:::` outside a region is literal text; a ratio
+  whose share count differs from the column count is
+  normalised over the columns present (missing shares = 1);
+  empty panels, columns, regions, and Sections are dropped.
+  Inside fenced code blocks every structural symbol is
+  literal.
 - A deck that parses to zero screens (empty file, frontmatter
   only) is an error the renderer MUST surface as an empty-deck
   state, not a blank page and not a crash.
@@ -669,6 +856,18 @@ Rules:
   comment, `<!-- class: ... -->` (§4.2) — on the panel's own
   lines, or on its own line immediately before the panel.
 
+- A `reveal:` comment at the top of a layout column (§2.9) —
+  the first thing in the column, before its first panel — is
+  a **column marker**: `<!-- reveal: all -->` there makes the
+  whole column a single reveal unit (§1.3, decision D6).
+  It is the one position where a bare `all` below screen
+  level takes effect; in an ordinary panel marker the mode
+  stays ignored, as above. Other parameters in a column
+  marker follow panel-marker rules (effect/duration apply to
+  the unit's arrival). Marker comments are the sole attribute
+  channel at every level — Section, screen, panel, column
+  (decision D7).
+
 ### 4.2 Parameters
 
 | Parameter | Values | Default |
@@ -690,6 +889,10 @@ Rules:
   (missing, duplicate, or out-of-range index) is ignored in full
   and document order is used. The sequence does not change panel
   positions on the screen — only the order they appear in.
+  Indices are flat document order, including panels inside
+  layout regions (§2.9); a column reveal unit (§4.1) arrives
+  when its first panel's turn comes, bringing the whole
+  column with it.
   Example: `<!-- reveal: step; sequence: 3, 1, 2; effect: fade-in; duration: 1s -->`
   reveals panel 3 first, then panel 1, then panel 2.
 - `effect` names the enter animation (§8). `none` means panels
@@ -725,7 +928,11 @@ Rules:
   not a reveal setting: it never changes mode, sequence,
   effect, or duration — and, unlike the reveal parameters, a
   marker with only `columns:` does not flip the mode to `step`
-  (§4.1).
+  (§4.1). Authored layout regions (§2.9) are exempt from the
+  cap (decision D9): an author who wrote three columns asked
+  for three columns, and the cap governs only the engine
+  grid — the 260px minimum and portrait collapse (§7.2)
+  still apply to authored columns.
 - `stack` lays a screen's panels out as a pile — a card deck —
   instead of a grid (§8): the front card is in flow, the cards
   behind peek at the top edge, scaled down and shaded darker
@@ -940,7 +1147,11 @@ the deck itself.
 - Step *k* of a `step` screen shows the first *k* + 1 panels in
   reveal sequence; all other panels are hidden (not rendered
   off-screen, not merely transparent — hidden, so they take no
-  space and are not focusable).
+  space and are not focusable). Where a layout column is a
+  reveal unit (§2.9, §4.1), the unit counts as one step and
+  its panels arrive together; hidden column panels likewise
+  take no space, so a column grows as its rows arrive and
+  neighbouring columns do not move.
 - The most recently revealed panel carries the
   `wd-panel--current` class (issue #297): on a step forward it is
   the newly revealed panel; on a jump it is the last panel in the
@@ -2122,7 +2333,7 @@ lightbox (issue #360). The deck underneath is untouched.
 | Adapts | Mechanism |
 | ------ | --------- |
 | Font size | Fluid type: `clamp()` between a floor and a ceiling, driven by container width *and* height, plus panel count. A 6-panel screen uses a smaller base size than a 1-panel screen at the same viewport. |
-| Panel arrangement | CSS grid with `auto-fit` / `auto-fill` + container queries. Column count is chosen from (container aspect, panel count, panel content length). |
+| Panel arrangement | CSS grid with `auto-fit` / `auto-fill` + container queries. Column count is chosen from (container aspect, panel count, panel content length) — unless the author wrote a layout region (§2.9), whose columns and shares are theirs, stacking when they no longer fit (§7.2 rule 3). |
 | Padding / margins / gaps | Fluid spacing scale (same `clamp()` family as type). Gutters shrink before type does; type shrinks before layout degrades. |
 | Panel height | Panels in a row share a row height; a screen is a grid that fills the container height, not a fixed-height slide scaled down. |
 | Overflow | If content still does not fit after all adaptation, the *screen* scrolls internally (§7.4). Never the page. |
@@ -2148,8 +2359,18 @@ lengths, container size) → CSS variables + column count. It MUST:
    readable width (260px preferred, ~240–280 CSS px range for
    text panels, less for short labels), the row count stays
    reasonable, and *c* does not exceed the screen's maximum
-   columns — the author's `columns:` (§4.2), default 3. The
-   minimum is measured on the width the columns actually
+   columns — the author's `columns:` (§4.2), default 3.
+   **Authored layout regions (§2.9) are exempt from this
+   choice and from the cap** (decision D9): their column
+   count and shares are the author's. They hold while every
+   column — content width minus gaps, split by shares —
+   stays at or above the 260px minimum and the container is
+   not portrait ≤1024px; otherwise the region's columns
+   stack in document order with ratios ignored. Columns are
+   laid out in logical flow, so in a right-to-left deck the
+   first-authored column is rightmost (decision D13); the
+   engine MUST NOT pin physical left-to-right placement.
+   The minimum is measured on the width the columns actually
    occupy, not on the full container width: padding and gaps
    come off first, so a column count that would leave panels
    below the minimum is never chosen (issue #200 — before
@@ -2214,7 +2435,12 @@ lengths, container size) → CSS variables + column count. It MUST:
    0.85 × the fitted body size (§7.3), and the measurement
    pass shrinks it in lockstep with the body, so code never
    exceeds the body. The fitted size is FIXED for the screen: it
-   MUST NOT change as steps reveal more panels. The renderer
+   MUST NOT change as steps reveal more panels. On a screen
+   with authored layout regions (§2.9), characters-per-line
+   is measured at each panel's resolved width — its column's
+   share at wide sizes, full width when stacked; the fit
+   uses the current arrangement and re-runs on resize (rule
+   6), never on step change. The renderer
    MUST NOT grow type past the fit; growing is the fit's job,
    on the next layout pass.
 5. Emit layout as CSS variables (`--wd-cols`, `--wd-font`,
@@ -2480,8 +2706,12 @@ Applied in order; each rung MUST still look designed:
    The linear document is a pure function over the parsed
    model (core `renderStatic`, issue #246): every panel
    renders (no stepping without JS), speaker notes never
-   appear, and the block HTML is reused verbatim — so a
-   `javascript:` URL is plain text and a video marker is the
+   appear, and the block HTML is reused verbatim. Authored
+   layout regions (§2.9) render in document order — columns
+   in authored order, rows within them — so the linear
+   document is the reading order, in RTL decks too; the
+   Markdown-mode View preview (§6.13) shows the same order.
+   A `javascript:` URL is plain text and a video marker is the
    same player markup as the walking deck. Screen backgrounds
    are not painted in it (presentation, not content). The demo
    page carries the render inside `<noscript>`, generated at
@@ -2610,6 +2840,14 @@ A renderer conforms to this spec when, for every fixture deck:
   stays in the repo, unreachable (§6.7). If the presenter is
   unparked, this bullet applies again as written.
 - the no-JS render is a readable linear document;
+- for a deck using the delimiter standard (§2.9): `-----`
+  Sections, `+++` panels, and `::::`/`:::` layout regions
+  parse to the expected model, authored columns hold or
+  stack per §7.2 rule 3, reveal units count steps per §1.3,
+  and RTL decks mirror with shares bound to authored order
+  (fixture decks arrive with the implementation issues under
+  epic #371; until then this bullet is the normative target,
+  not conformance evidence);
 - for a deck with variables, resolution follows §12: context
   encoding/validation, diagnostics, live-update state
   preservation, dynamic stylesheet behaviour, embedded
@@ -2672,7 +2910,11 @@ source. No open questions remain. The 10 questions in brief
    It is shipped in the demo deck
    (`examples/walkdown-itself.md`) and pinned by tests
    (`packages/core/test/marker.test.ts`, `parser.test.ts`).
-   The provisional status is removed.
+   The provisional status is removed. *Extended 2026-12-14
+   (epic #371, decision D1/D8): `----- Title` is the visible
+   Section form (§2.4); the comment marker remains supported
+   forever as legacy sugar. This adds a spelling, it does
+   not reopen the settlement.*
 3. **Single-file standalone `.html` export:** settled
    2026-12-05 — v0.2. Samir approved the plan's Q2
    recommendation (v0.2) with his Go on the Phase 4 plan;
