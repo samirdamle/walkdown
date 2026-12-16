@@ -279,6 +279,19 @@ export interface ScreenHeightEstimate {
   gapTitlePx: number;
   padPanelPx: number;
   gapPanelPx: number;
+  /**
+   * Authored arrangement (§2.9, issue #379): each panel's
+   * resolved width (its column share, or full width when
+   * stacked / outside a region) and the vertical blocks in
+   * document order — a block is columns of panel indexes; its
+   * height is the tallest column (rows content-sized, D11).
+   * A full-width panel is a one-column block; a stacked
+   * region contributes one block per panel. Absent = the
+   * engine grid (`columns` × `columnWidth`).
+   */
+  arrangement?: { panelWidths: number[]; blocks: number[][][] };
+  /** Fixed player height per panel (authored widths differ per panel), parallel to `contentLengths`. Overrides `videoHeightPx` per panel. */
+  videoHeightsPx?: number[];
 }
 
 /**
@@ -332,8 +345,14 @@ export function estimateScreenHeight(e: ScreenHeightEstimate): number {
   // underestimates the height and the fit picks a size that
   // clips (the measurement pass would shrink it back, but
   // the fit's job is to land right first time).
-  const cpl = charsPerLine(e.columnWidth, e.padPanelPx, e.fontBodyPx, e.avgCharWidthEm ?? AVG_CHAR_WIDTH_EM);
+  const avgChar = e.avgCharWidthEm ?? AVG_CHAR_WIDTH_EM;
+  const cpl = charsPerLine(e.columnWidth, e.padPanelPx, e.fontBodyPx, avgChar);
   const panelHeights = (e.contentLengths.length > 0 ? e.contentLengths : [0]).map((len, i) => {
+    // Authored panels measure characters-per-line at their
+    // resolved width (§2.9): a narrow column wraps sooner.
+    const panelCpl = e.arrangement
+      ? charsPerLine(e.arrangement.panelWidths[i] ?? e.columnWidth, e.padPanelPx, e.fontBodyPx, avgChar)
+      : cpl;
     // A video panel is a fixed-height player (issue #163), not
     // text: its height is the player height plus the panel
     // padding, whatever the fitted size — plus the height of
@@ -354,15 +373,29 @@ export function estimateScreenHeight(e: ScreenHeightEstimate): number {
     // the length (`plainText` drops it), so without this the
     // estimate would be short by one line per break.
     const breaks = Math.max(0, e.hardBreaks?.[i] ?? 0);
-    if (e.videoPanels?.[i] === true && (e.videoHeightPx ?? 0) > 0) {
-      const lines = Math.ceil(len / cpl);
-      return (e.videoHeightPx ?? 0) + (lines + breaks) * e.fontBodyPx * LINE_HEIGHT_BODY + 2 * e.padPanelPx;
+    const videoH = e.videoHeightsPx?.[i] ?? e.videoHeightPx ?? 0;
+    if (e.videoPanels?.[i] === true && videoH > 0) {
+      const lines = Math.ceil(len / panelCpl);
+      return videoH + (lines + breaks) * e.fontBodyPx * LINE_HEIGHT_BODY + 2 * e.padPanelPx;
     }
-    const lines = Math.max(1, Math.ceil(len / cpl));
+    const lines = Math.max(1, Math.ceil(len / panelCpl));
     return (lines + breaks) * e.fontBodyPx * LINE_HEIGHT_BODY + 2 * e.padPanelPx;
   });
-  const rows = Math.ceil(panelHeights.length / e.columns);
   let height = 2 * e.screenPadYPx + e.titlePx * 1.1 + e.gapTitlePx;
+  if (e.arrangement) {
+    // Authored blocks (§2.9): a block is as tall as its
+    // tallest column; rows inside a column are content-sized
+    // with the panel gap between them (D11).
+    e.arrangement.blocks.forEach((block, b) => {
+      const colHeights = block.map((col) =>
+        col.reduce((sum, i) => sum + (panelHeights[i] ?? 0), 0) + Math.max(0, col.length - 1) * e.gapPanelPx,
+      );
+      height += Math.max(...colHeights, 0);
+      if (b < e.arrangement!.blocks.length - 1) height += e.gapPanelPx;
+    });
+    return height;
+  }
+  const rows = Math.ceil(panelHeights.length / e.columns);
   for (let r = 0; r < rows; r++) {
     const rowPanels = panelHeights.slice(r * e.columns, (r + 1) * e.columns);
     height += Math.max(...rowPanels, 0);
@@ -449,6 +482,10 @@ export interface FitFontSizeInput {
    * body word at the bold advance. Default 0 (no headings).
    */
   longestHeadingWordLength?: number;
+  /** Authored arrangement (§2.9) — see `ScreenHeightEstimate.arrangement`. The word bound then uses the narrowest panel width. */
+  arrangement?: { panelWidths: number[]; blocks: number[][][] };
+  /** Per-panel video heights — see `ScreenHeightEstimate.videoHeightsPx`. */
+  videoHeightsPx?: number[];
 }
 
 /**
@@ -494,7 +531,8 @@ export function fitFontSize(input: FitFontSizeInput): number {
   // the floor wins and the screen scrolls (§7.3).
   const wordLength = input.longestWordLength ?? 0;
   const headingLength = input.longestHeadingWordLength ?? 0;
-  const contentWidth = Math.max(1, input.columnWidth - 2 * input.padPanelPx);
+  const narrowest = input.arrangement ? Math.min(input.columnWidth, ...input.arrangement.panelWidths) : input.columnWidth;
+  const contentWidth = Math.max(1, narrowest - 2 * input.padPanelPx);
   // The body word is measured at the theme's average advance
   // (issue #226): a monospace word is 0.6em per character,
   // so at the 0.5em default it would be allowed a size ~20%
@@ -707,7 +745,53 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   // clamps still apply below it.
   const authorMax = input.maxColumns ?? COLS_MAX;
   const maxColumns = isPortraitSingleColumn ? Math.min(authorMax, 1) : authorMax;
-  const columns = isStack ? 1 : columnCount(contentWidth, gapPanelPx, panelCount, maxColumns);
+  // Authored regions (§2.9, issue #379): the author's columns
+  // govern — the `columns:` cap does not apply (D9). A region
+  // holds while every column clears the 260px minimum on the
+  // width it actually occupies (content minus gaps, split by
+  // shares) and the container is not portrait ≤1024px;
+  // otherwise it stacks in document order, ratios ignored.
+  const authored = !isStack && (input.authoredRegions?.length ?? 0) > 0 ? input.authoredRegions! : undefined;
+  const authoredStacked: boolean[] = [];
+  const panelWidths: number[] = Array.from({ length: panelCount }, () => contentWidth);
+  const blocks: number[][][] = [];
+  if (authored) {
+    const regionOf = new Map<number, number>();
+    authored.forEach((region, r) => {
+      const totalShare = region.shares.reduce((a, b) => a + b, 0) || region.columns.length;
+      const occupied = contentWidth - (region.columns.length - 1) * gapPanelPx;
+      const colWidths = region.columns.map((_, c) => (occupied * (region.shares[c] ?? 1)) / totalShare);
+      const stacked = isPortraitSingleColumn || colWidths.some((w) => w < PANEL_MIN_WIDTH_PX);
+      authoredStacked.push(stacked);
+      region.columns.forEach((col, c) => {
+        for (const i of col) {
+          regionOf.set(i, r);
+          if (!stacked) panelWidths[i] = Math.max(1, colWidths[c]!);
+        }
+      });
+    });
+    const emitted = new Set<number>();
+    for (let i = 0; i < panelCount; i++) {
+      const r = regionOf.get(i);
+      if (r === undefined) {
+        blocks.push([[i]]);
+      } else if (!emitted.has(r)) {
+        emitted.add(r);
+        const region = authored[r]!;
+        if (authoredStacked[r]) {
+          for (const col of region.columns) for (const j of col) blocks.push([[j]]);
+        } else {
+          blocks.push(region.columns.map((col) => [...col]));
+        }
+      }
+    }
+  }
+  const arrangement = authored ? { panelWidths, blocks } : undefined;
+  const columns = isStack
+    ? 1
+    : authored
+      ? Math.max(...authored.map((r) => r.columns.length))
+      : columnCount(contentWidth, gapPanelPx, panelCount, maxColumns);
 
   const spacePx = spaceUnitPx(width);
   const gapTitlePx = round1(clampPx(GAP_TITLE_MIN_PX, GAP_TITLE_VW * vw + GAP_TITLE_PX, GAP_TITLE_MAX_PX));
@@ -730,7 +814,9 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   // the ceiling and clips, as the first screen did on a
   // phone. The title, gap and padding are unchanged: only
   // the panel's rendered size and the fit column change.
-  const isHero = input.isHero ?? false;
+  // A lone panel inside an authored region is not a hero:
+  // the region's columns are its arrangement (§2.9).
+  const isHero = (input.isHero ?? false) && !authored;
   const heroFactor = isHero ? HERO_FONT_FACTOR : 1;
   const fitColumnWidth = isHero ? Math.min(columnWidth, HERO_MAX_WIDTH_PX) : columnWidth;
   // Stack pile (§4.2, issue #146): the pile shows one card at
@@ -765,6 +851,10 @@ export function computeLayout(input: LayoutInput): LayoutResult {
   // text panels only (see `LayoutInput.videoPanels`).
   const hasVideoPanel = (input.videoPanels ?? []).some(Boolean);
   const fitVideoHeightPx = hasVideoPanel ? videoHeightPx(fitColumnWidth, padPanelPx, height) : 0;
+  // Authored video panels size to their column (§2.9).
+  const fitVideoHeightsPx = authored
+    ? panelWidths.map((w) => videoHeightPx(w, padPanelPx, height))
+    : undefined;
   const fitBodyPx = fitFontSize({
     containerHeight: height,
     reservedBottomPx: reserved,
@@ -772,6 +862,8 @@ export function computeLayout(input: LayoutInput): LayoutResult {
     hardBreaks: fitBreaks,
     videoPanels: isStack ? undefined : input.videoPanels,
     videoHeightPx: isStack ? undefined : fitVideoHeightPx,
+    arrangement,
+    videoHeightsPx: isStack ? undefined : fitVideoHeightsPx,
     columns,
     columnWidth: fitColumnWidth,
     screenPadYPx,
@@ -821,6 +913,7 @@ export function computeLayout(input: LayoutInput): LayoutResult {
 
   return {
     columns,
+    ...(authored ? { authoredStacked } : {}),
     fontBodyPx,
     fontTitlePx,
     // The measurement pass's estimate inputs (§7.4, issue
@@ -840,6 +933,8 @@ export function computeLayout(input: LayoutInput): LayoutResult {
       hardBreaks: fitBreaks,
       videoPanels: isStack ? undefined : input.videoPanels,
       videoHeightPx: isStack ? undefined : fitVideoHeightPx,
+      arrangement,
+      videoHeightsPx: isStack ? undefined : fitVideoHeightsPx,
       avgCharWidthEm: input.avgCharWidthEm,
       columns,
       columnWidth: fitColumnWidth,

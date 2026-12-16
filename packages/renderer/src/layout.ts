@@ -68,6 +68,8 @@ export class LayoutController {
   private _fittedBodyPx = 0;
   /** Measured container size override (tests / embedded contexts); null means measure the host. */
   private _containerSize: ContainerSize | null = null;
+  /** Last layout pass's per-region stacking verdict (§2.9), so step re-renders keep the arrangement. */
+  authoredStacked: boolean[] = [];
 
   /**
    * @param deckEl the `.wd-deck` element (carries the layout CSS variables).
@@ -173,9 +175,26 @@ export class LayoutController {
       avgCharWidthEm,
       longestWordLength: longestWordLength(screen.panels.map((p) => p.text)),
       longestHeadingWordLength: longestHeadingWordLength(screen.panels),
+      // Authored regions (§2.9, issue #379): shares + columns
+      // as flat panel indexes; the engine decides stacking
+      // and fits type at each panel's resolved width. The
+      // columns: cap does not apply to authored columns (D9).
+      authoredRegions: screen.layout?.map((region) => ({
+        shares: region.shares,
+        columns: region.columns.map((column) =>
+          column.panels.map((panel) => screen.panels.indexOf(panel)),
+        ),
+      })),
     });
     for (const [k, v] of Object.entries(result.vars)) this._deckEl.style.setProperty(k, v);
     this._fittedBodyPx = result.fontBodyPx;
+    // Stacking verdict (§2.9): remember it for step
+    // re-renders and apply it to the live region boxes, so a
+    // resize restacks without a re-render.
+    this.authoredStacked = result.authoredStacked ?? [];
+    this._screenEl.querySelectorAll('.wd-layout-region').forEach((el, r) => {
+      el.classList.toggle('wd-layout-region--stacked', this.authoredStacked[r] === true);
+    });
     this._fitMeasuredFont(result, rootFontSizePx);
     this.updateScrollCue();
   }

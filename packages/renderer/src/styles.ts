@@ -350,6 +350,39 @@ export const DEFAULT_CSS = `
   flex: 0 0 auto;
 }
 
+/* --- Authored layout regions (§2.9, issue #379). The panels
+   container becomes a vertical flow: full-width panels and
+   region boxes in document order, panel gap between every
+   block. A region is a grid whose tracks are the authored
+   shares (inline --wd-region-cols, authored order); grid
+   auto-placement follows direction, so in RTL the
+   first-authored column is rightmost and its share travels
+   with it (D13) — no pinned left/right placement anywhere.
+   Each column is a flex stack of content-sized rows (D11).
+   Stacked (layout pass verdict: a column under the 260px
+   minimum, or portrait at most 1024px) the tracks collapse
+   to one and columns read in document order. --- */
+.wd-panels--authored {
+  display: flex;
+  flex-direction: column;
+}
+.wd-layout-region {
+  display: grid;
+  grid-template-columns: var(--wd-region-cols, minmax(0, 1fr));
+  gap: var(--wd-gap-panel);
+  width: 100%;
+  align-items: start;
+}
+.wd-layout-region--stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+.wd-layout-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wd-gap-panel);
+  min-width: 0;
+}
+
 /* --- Stack pile (§4.2): panels as a card deck instead of a grid. --- */
 /* The pile container is a flex column, not a grid: it grows
    (flex: 1 1 auto) to fill the screen's available height above
