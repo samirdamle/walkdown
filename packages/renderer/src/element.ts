@@ -98,7 +98,7 @@ import { NavMenu } from './nav-menu.js';
 import { OverviewGrid } from './overview.js';
 import { PresenterChannel, newPresenterChannelId, presenterPageUrl } from './presenter.js';
 import type { PresenterMessage } from './presenter.js';
-import { panelsHtml } from './render.js';
+import { screenPanelsHtml } from './render.js';
 import { panelContentRect, prefersReducedMotion, scrollPanelIntoView } from './scroll.js';
 import { animateStackStep, isStackScreen, stackPanelsHtml } from './stack.js';
 import { StylesheetManager } from './loader.js';
@@ -2328,7 +2328,12 @@ export class WalkdownDeckElement extends HTMLElement {
       'aria-label',
       `Screen ${this._state.screenIndex + 1} of ${screens.length}${screen.title ? `: ${screen.title}` : ''}`,
     );
-    this.screenEl.classList.toggle('wd-screen--hero', screen.panels.length === 1);
+    // A lone panel inside an authored region is arranged by
+    // its columns, not the hero treatment (§2.9).
+    this.screenEl.classList.toggle(
+      'wd-screen--hero',
+      screen.panels.length === 1 && !screen.layout?.length,
+    );
     this.screenEl.classList.remove('wd-screen-enter--forward', 'wd-screen-enter--backward');
     // Force a reflow so a re-added enter animation replays.
     void this.screenEl.offsetWidth;
@@ -2347,6 +2352,7 @@ export class WalkdownDeckElement extends HTMLElement {
     // render leaves the panels alone.
     const isStack = isStackScreen(screen);
     this.panelsEl.classList.toggle('wd-panels--stack', isStack);
+    this.panelsEl.classList.toggle('wd-panels--authored', !isStack && !!screen.layout?.length);
     if (isStack) this.panelsEl.setAttribute('data-stack-direction', screen.reveal.direction);
     else this.panelsEl.removeAttribute('data-stack-direction');
     // A screen change abandons any in-flight stack
@@ -2358,7 +2364,9 @@ export class WalkdownDeckElement extends HTMLElement {
     }
     if (!stackAnimating) {
       this._setPanelsHtml(
-        isStack ? stackPanelsHtml(screen, this._state.stepIndex) : panelsHtml(screen.panels, visible, currentPanel),
+        isStack
+          ? stackPanelsHtml(screen, this._state.stepIndex)
+          : screenPanelsHtml(screen, visible, currentPanel, this._layout.authoredStacked),
       );
     }
     // Screen-level class hooks (§11.3).

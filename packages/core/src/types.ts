@@ -371,11 +371,23 @@ export interface LayoutInput {
    * average clips. Default 0 (no headings on the screen).
    */
   longestHeadingWordLength?: number;
+  /**
+   * Authored layout regions (§2.9, issue #379): shares and
+   * columns as flat panel indexes, in authored order. When
+   * present (and the screen is not a stack pile), the authored
+   * columns govern arrangement and the font-fit — the
+   * `columns:` cap does not apply (D9); a region stacks in
+   * document order when any column would fall below the
+   * 260px minimum or the container is portrait ≤1024px.
+   */
+  authoredRegions?: { shares: number[]; columns: number[][] }[];
 }
 
 /** Output of the layout engine: CSS variables + column count (§7.2). */
 export interface LayoutResult {
   columns: number;
+  /** Per authored region (§2.9): true when it stacks in document order at this container size. Absent without authored regions. */
+  authoredStacked?: boolean[];
   /**
    * Computed body type size in px, after clamp and zoom — the
    * measurement pass's starting size (§7.4). The renderer
