@@ -113,14 +113,14 @@ afterEach(() => {
 });
 
 describe('<walkdown-deck> with the sample deck', () => {
-  it('renders 27 screens / 87 steps, starting at the hero', () => {
+  it('renders 29 screens / 97 steps, starting at the hero', () => {
     const el = createDeck(SAMPLE_DECK);
-    expect(el.screens).toHaveLength(27);
-    expect(el.stepsTotal).toBe(87);
+    expect(el.screens).toHaveLength(29);
+    expect(el.stepsTotal).toBe(97);
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('Walkdown');
     expect(screenEl(el).classList.contains('wd-screen--hero')).toBe(true);
-    expect(progressText(el)).toBe('1 / 27');
+    expect(progressText(el)).toBe('1 / 29');
   });
 
   it('the smallest deck screen is not hero-centred (3 panels, code block full width)', () => {
@@ -532,15 +532,15 @@ describe('<walkdown-deck> with the sample deck', () => {
     el.prev();
     expect(el.state.screenIndex).toBe(0);
     expect(el.state.stepIndex).toBe(0);
-    for (let i = 0; i < 88; i++) el.next();
-    expect(el.state.screenIndex).toBe(26);
+    for (let i = 0; i < 98; i++) el.next();
+    expect(el.state.screenIndex).toBe(28);
     expect(el.state.stepIndex).toBe(2); // last screen has 3 panels, all stepped
     el.next();
-    expect(el.state.screenIndex).toBe(26);
+    expect(el.state.screenIndex).toBe(28);
     el.goToStart();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     el.goToEnd();
-    expect(el.state.screenIndex).toBe(26);
+    expect(el.state.screenIndex).toBe(28);
     expect(el.state.stepIndex).toBe(2);
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(false);
   });
@@ -556,7 +556,7 @@ describe('<walkdown-deck> with the sample deck', () => {
     key(el, ' ');
     expect(el.state.screenIndex).toBe(1);
     key(el, 'End');
-    expect(el.state.screenIndex).toBe(26);
+    expect(el.state.screenIndex).toBe(28);
     key(el, 'Home');
     expect(el.state.screenIndex).toBe(0);
     key(el, '+');
@@ -577,7 +577,7 @@ describe('<walkdown-deck> with the sample deck', () => {
   it('clamps an out-of-range deep link to the last step', () => {
     window.location.hash = '#/99/99';
     const el = createDeck(SAMPLE_DECK);
-    expect(el.state.screenIndex).toBe(26);
+    expect(el.state.screenIndex).toBe(28);
     expect(el.state.stepIndex).toBe(2);
   });
 
@@ -633,7 +633,7 @@ describe('Start over button and zoom-in effect', () => {
     restart.click();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     expect((el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement).hidden).toBe(true);
-    expect(progressText(el)).toBe('1 / 27');
+    expect(progressText(el)).toBe('1 / 29');
   });
 
   it('the Start over button is a native keyboard-operable button', () => {
@@ -1434,7 +1434,7 @@ describe('top-left alignment and content-fit (design-policies §2.2)', () => {
     const el = createDeck(SAMPLE_DECK);
     el.setContainerSize(390, 844);
     expect(varOf(el, '--wd-font-body')).toBe('42.6px');
-    expect(progressText(el)).toBe('1 / 27');
+    expect(progressText(el)).toBe('1 / 29');
   });
 
   it('a heading caps the fit on a generic screen, not just a hero (issue #178)', () => {
@@ -1909,6 +1909,7 @@ describe('navigation menu (§6.6)', () => {
       'Customize',
       'Examples',
       'Themes',
+      'Layout',
       'Last screen (End)',
     ]);
     // "View markdown (M)" (first, issue #359) and "All
@@ -1935,7 +1936,8 @@ describe('navigation menu (§6.6)', () => {
       '#/11/1',
       '#/17/1',
       '#/24/1',
-      '#/27/3',
+      '#/28/1',
+      '#/29/3',
     ]);
     // At the start the current Section is "Intro", and focus moved to it.
     expect(shadowActive(el)?.textContent).toBe('Intro');
@@ -2015,12 +2017,12 @@ describe('navigation menu (§6.6)', () => {
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
     indicator(el).click();
     const last = menuItems(el).find((b) => b.textContent === 'Last screen (End)');
-    expect(last?.getAttribute('href')).toBe('#/27/3');
+    expect(last?.getAttribute('href')).toBe('#/29/3');
     last?.click();
     expect(menu(el).hidden).toBe(true);
-    window.location.hash = '#/27/3';
+    window.location.hash = '#/29/3';
     window.dispatchEvent(new window.HashChangeEvent('hashchange'));
-    expect(el.state.screenIndex).toBe(26);
+    expect(el.state.screenIndex).toBe(28);
     expect(el.state.stepIndex).toBe(2);
   });
 
@@ -2104,7 +2106,7 @@ describe('navigation menu (§6.6)', () => {
     expect(indicator(el).getAttribute('aria-expanded')).toBe('false');
     expect(overview.hidden).toBe(false);
     const tiles = [...(el.shadowRoot?.querySelectorAll('.wd-overview-tile') as NodeListOf<HTMLAnchorElement>)];
-    expect(tiles).toHaveLength(27);
+    expect(tiles).toHaveLength(29);
     // Focus lands on the current screen's tile, exactly as O does,
     // and opening the grid does not move the walk.
     expect(shadowActive(el)).toBe(tiles[7]);
@@ -2222,12 +2224,12 @@ describe('navigation menu (§6.6)', () => {
     indicator(el).click();
     menuKey(el, 'Home');
     const seen: string[] = [];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 11; i++) {
       seen.push(shadowActive(el)?.textContent ?? '');
       menuKey(el, 'ArrowDown');
     }
-    expect(seen).toEqual(['View markdown (M)', 'All screens (O)', 'First screen (Home)', 'Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes', 'Last screen (End)']);
-    // After the tenth ArrowDown focus wrapped to the first item;
+    expect(seen).toEqual(['View markdown (M)', 'All screens (O)', 'First screen (Home)', 'Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes', 'Layout', 'Last screen (End)']);
+    // After the eleventh ArrowDown focus wrapped to the first item;
     // ArrowUp from there lands back on the last.
     expect(shadowActive(el)?.textContent).toBe('View markdown (M)');
     menuKey(el, 'ArrowUp');
@@ -2513,7 +2515,7 @@ describe('screen-count indicator name (§6.6, issue #82)', () => {
     // is exactly the visible text — a voice-control user saying
     // "click 1 / 27" matches it (WCAG 2.5.3 Label in Name).
     expect(btn.hasAttribute('aria-label')).toBe(false);
-    expect(btn.textContent).toBe('1 / 27');
+    expect(btn.textContent).toBe('1 / 29');
     // jsdom does not compute accessible names, so the name is pinned
     // at the mechanism level: no label override + content IS the
     // visible text. The computed name itself wants a live check
@@ -2521,43 +2523,43 @@ describe('screen-count indicator name (§6.6, issue #82)', () => {
     expect(btn.getAttribute('aria-describedby')).toBe('wd-progress-desc');
     const desc = description(el);
     expect(desc.classList.contains('wd-visually-hidden')).toBe(true);
-    expect(desc.textContent).toBe('Screen 1 of 27. Activate to jump to a screen.');
+    expect(desc.textContent).toBe('Screen 1 of 29. Activate to jump to a screen.');
   });
 
   it('the description follows the screen as the deck walks', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'ArrowRight');
-    expect(progressText(el)).toBe('2 / 27');
-    expect(description(el).textContent).toBe('Screen 2 of 27. Activate to jump to a screen.');
+    expect(progressText(el)).toBe('2 / 29');
+    expect(description(el).textContent).toBe('Screen 2 of 29. Activate to jump to a screen.');
     el.jumpTo(14);
-    expect(progressText(el)).toBe('15 / 27');
-    expect(description(el).textContent).toBe('Screen 15 of 27. Activate to jump to a screen.');
+    expect(progressText(el)).toBe('15 / 29');
+    expect(description(el).textContent).toBe('Screen 15 of 29. Activate to jump to a screen.');
   });
 
   it('the pill shows the screen count, not the step count (issue #282)', () => {
     const el = createDeck(SAMPLE_DECK);
-    // Screen 1 of 27 on the cover.
-    expect(progressText(el)).toBe('1 / 27');
-    // Themes is screen 24: its first step is step 76 of 87, but
+    // Screen 1 of 29 on the cover.
+    expect(progressText(el)).toBe('1 / 29');
+    // Themes is screen 24: its first step is step 76 of 97, but
     // the pill reads the screen number, and so does its description.
     const themes = el.screens.findIndex((s) => s.title === 'Three palettes, settled');
     expect(themes).toBe(23);
     el.jumpTo(themes);
-    expect(progressText(el)).toBe('24 / 27');
-    expect(description(el).textContent).toBe('Screen 24 of 27. Activate to jump to a screen.');
+    expect(progressText(el)).toBe('24 / 29');
+    expect(description(el).textContent).toBe('Screen 24 of 29. Activate to jump to a screen.');
     // Stepping within the same screen keeps the same number: the
     // pill no longer shows step progress within a screen.
     el.next();
     expect(el.state.screenIndex).toBe(23);
-    expect(progressText(el)).toBe('24 / 27');
+    expect(progressText(el)).toBe('24 / 29');
     el.next();
     expect(el.state.screenIndex).toBe(23);
-    expect(progressText(el)).toBe('24 / 27');
+    expect(progressText(el)).toBe('24 / 29');
     // The third step is the last on this screen: one more Next
     // enters screen 25.
     el.next();
     expect(el.state.screenIndex).toBe(24);
-    expect(progressText(el)).toBe('25 / 27');
+    expect(progressText(el)).toBe('25 / 29');
   });
 
   it('an empty deck clears the count and the description', () => {
@@ -2575,7 +2577,7 @@ describe('screen-count indicator name (§6.6, issue #82)', () => {
     const btn = indicator(el);
     const count = btn.querySelector('.wd-progress-count') as HTMLElement;
     const caret = btn.querySelector('.wd-progress-caret') as HTMLElement;
-    expect(count.textContent).toBe('1 / 27');
+    expect(count.textContent).toBe('1 / 29');
     // Caret after the count, nothing else in the pill.
     expect(btn.children).toHaveLength(2);
     expect(btn.children[0]).toBe(count);
@@ -2588,12 +2590,12 @@ describe('screen-count indicator name (§6.6, issue #82)', () => {
     expect(caret.hidden).toBe(false);
     // No keyboard caret or glyph anywhere in the pill, and the
     // accessible name stays exactly the count.
-    expect(btn.textContent).toBe('1 / 27');
+    expect(btn.textContent).toBe('1 / 29');
     expect(btn.textContent).not.toContain('^');
     expect(btn.hasAttribute('aria-label')).toBe(false);
     expect(btn.getAttribute('aria-haspopup')).toBe('menu');
     expect(btn.getAttribute('aria-expanded')).toBe('false');
-    expect(description(el).textContent).toBe('Screen 1 of 27. Activate to jump to a screen.');
+    expect(description(el).textContent).toBe('Screen 1 of 29. Activate to jump to a screen.');
   });
 
   it('the caret survives navigation and menu toggling (issue #332)', () => {
@@ -2601,7 +2603,7 @@ describe('screen-count indicator name (§6.6, issue #82)', () => {
     const btn = indicator(el);
     const caret = btn.querySelector('.wd-progress-caret') as HTMLElement;
     el.jumpTo(2);
-    expect(progressText(el)).toBe('3 / 27');
+    expect(progressText(el)).toBe('3 / 29');
     expect(btn.querySelector('.wd-progress-caret')).toBe(caret);
     expect(caret.hidden).toBe(false);
     btn.click();
@@ -2609,7 +2611,7 @@ describe('screen-count indicator name (§6.6, issue #82)', () => {
     btn.click();
     expect(btn.getAttribute('aria-expanded')).toBe('false');
     expect(btn.querySelector('.wd-progress-caret')).toBe(caret);
-    expect(progressText(el)).toBe('3 / 27');
+    expect(progressText(el)).toBe('3 / 29');
   });
 });
 
@@ -2911,12 +2913,12 @@ describe('Space activates the focused control (§6.1, issue #73)', () => {
   it('Space on Start over does not go Next; clicking it restarts', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'End');
-    expect(el.state.screenIndex).toBe(26);
+    expect(el.state.screenIndex).toBe(28);
     const btn = restartBtn(el);
     btn.focus();
     const ev = spaceOn(btn);
     expect(ev.defaultPrevented).toBe(false);
-    expect(el.state.screenIndex).toBe(26);
+    expect(el.state.screenIndex).toBe(28);
     btn.click();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
@@ -3086,7 +3088,7 @@ describe('idle auto-hide (§6.5, issue #77) and hidden by default (issue #169)',
     // The hero has one step, so the tap walks to screen 2.
     expect(el.state.screenIndex).toBe(1);
     expect(isIdle(el)).toBe(true);
-    expect(progressText(el)).toBe('2 / 27');
+    expect(progressText(el)).toBe('2 / 29');
   });
 
   it('idle hide/show transitions never re-run layout (issue #203)', () => {
@@ -4120,7 +4122,7 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(ov.getAttribute('aria-label')).toBe('Overview');
     key(el, 'o');
     expect(ov.hidden).toBe(false);
-    expect(tiles(el)).toHaveLength(27);
+    expect(tiles(el)).toHaveLength(29);
     expect(tileTitle(el, 0)).toBe('Walkdown');
     expect(tileTitle(el, 3)).toBe('Bullets become panels');
     expect(tileTitle(el, 18)).toBe('A video, right here');
@@ -4139,7 +4141,7 @@ describe('overview grid (§6.10, issue #171)', () => {
     // a tile (issue #290).
     expect(tiles(el).every((t) => t.tagName === 'A')).toBe(true);
     expect(tiles(el).map((t) => t.getAttribute('href'))).toEqual(
-      Array.from({ length: 27 }, (_, i) => `#/${i + 1}/1`),
+      Array.from({ length: 29 }, (_, i) => `#/${i + 1}/1`),
     );
     // The current screen's tile is highlighted, and only it.
     expect(tiles(el)[0]?.classList.contains('wd-overview-tile--current')).toBe(true);
@@ -4223,7 +4225,7 @@ describe('overview grid (§6.10, issue #171)', () => {
     expect(shadowActive(el)).toBe(tiles(el)[3]);
     // Home/End jump to the first/last tile.
     gridKey(el, 'End');
-    expect(shadowActive(el)).toBe(tiles(el)[26]);
+    expect(shadowActive(el)).toBe(tiles(el)[28]);
     gridKey(el, 'Home');
     expect(shadowActive(el)).toBe(tiles(el)[0]);
     // PageDown/PageUp move one visible page (4 columns × 2
@@ -4455,7 +4457,7 @@ describe('overview grid (§6.10, issue #171)', () => {
   it('the grid survives a deck load, rebuilt for the new deck', () => {
     const el = createDeck(SAMPLE_DECK);
     key(el, 'o');
-    expect(tiles(el)).toHaveLength(27);
+    expect(tiles(el)).toHaveLength(29);
     el.markdown = '# New\n\n* One\n\n***\n\n# Two\n\n* Two\n';
     expect(overview(el).hidden).toBe(false);
     expect(tiles(el)).toHaveLength(2);
@@ -5023,7 +5025,7 @@ describe('jump by number (§6.11, issue #172)', () => {
     const el = createDeck(SAMPLE_DECK);
     typeDigits(el, '99');
     key(el, 'Enter');
-    expect(el.state.screenIndex).toBe(26);
+    expect(el.state.screenIndex).toBe(28);
     expect(el.state.stepIndex).toBe(0);
     typeDigits(el, '0');
     key(el, 'Enter');
@@ -5295,7 +5297,7 @@ describe('host focus delegates to the screen region (§6.1, issue #81)', () => {
     expect(firstFocusable(el)).toBe(screen);
     expect(screen.tabIndex).toBe(0);
     expect(screen.getAttribute('role')).toBe('region');
-    expect(screen.getAttribute('aria-label')?.startsWith('Screen 1 of 27')).toBe(true);
+    expect(screen.getAttribute('aria-label')?.startsWith('Screen 1 of 29')).toBe(true);
   });
 
   it('the screen region carries no aria-roledescription — it announces as "region", never "presentation" (§6.1, issue #91)', () => {
@@ -5524,7 +5526,7 @@ describe('presenter view (§6.7, issue #162)', () => {
     expect(el.openPresenter(PRESENTER_PAGE)).toBeNull();
     expect(el.presenterChannelName).toBeNull();
     expect(el.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
-    expect(progressText(el)).toBe('1 / 27');
+    expect(progressText(el)).toBe('1 / 29');
   });
 
   it('local navigation broadcasts a state message to the presenter window', () => {
@@ -5580,7 +5582,7 @@ describe('presenter view (§6.7, issue #162)', () => {
     // applies the state: the joined element now shows the deck.
     joined.loadDeck(detail.deck as never);
     joined.applyRemoteState(detail.state as never);
-    expect(joined.screens).toHaveLength(27);
+    expect(joined.screens).toHaveLength(29);
     expect(joined.state).toEqual({ screenIndex: 0, stepIndex: 0, zoom: 0 });
   });
 
@@ -6658,7 +6660,7 @@ describe('tables (issue #338)', () => {
     const idx = el.screens.findIndex((s) => s.title === 'Shortcuts at a glance');
     expect(idx).toBe(9);
     el.jumpTo(idx);
-    expect(progressText(el)).toBe('10 / 27');
+    expect(progressText(el)).toBe('10 / 29');
     expect(el.screens[idx]?.panels).toHaveLength(2);
     expect(el.screens[idx]?.panels[0]?.kind).toBe('table');
     const card = panels(el)[0];

@@ -15,10 +15,10 @@ function count(html: string, needle: string): number {
 }
 
 describe('renderStatic', () => {
-  it('renders the demo deck as 27 sections and 87 panels, all visible', () => {
+  it('renders the demo deck as 29 sections and 98 panels, all visible', () => {
     const html = renderStatic(parseDeck(SAMPLE_DECK));
-    expect(count(html, 'class="wd-static-screen"')).toBe(27);
-    expect(count(html, '<article class="wd-static-panel')).toBe(87);
+    expect(count(html, 'class="wd-static-screen"')).toBe(29);
+    expect(count(html, '<article class="wd-static-panel')).toBe(98);
     // No stepping without JS: nothing is hidden, nothing is
     // aria-hidden — every panel renders, on every screen.
     expect(html).not.toContain('hidden');
@@ -34,11 +34,11 @@ describe('renderStatic', () => {
     expect(html).toContain('<p class="wd-static-section-title">Themes</p>');
   });
 
-  it('numbers screens flat across Sections (data-screen 0–26)', () => {
+  it('numbers screens flat across Sections (data-screen 0–28)', () => {
     const html = renderStatic(parseDeck(SAMPLE_DECK));
     expect(html).toContain('data-screen="0"');
-    expect(html).toContain('data-screen="26"');
-    expect(html).not.toContain('data-screen="27"');
+    expect(html).toContain('data-screen="28"');
+    expect(html).not.toContain('data-screen="29"');
   });
 
   it('labels named Sections and leaves the unnamed one bare', () => {
@@ -206,9 +206,9 @@ describe('renderStatic layout regions (§2.9, §7.5, issue #381)', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
-  it('a screen with no region renders flat, no wrappers (demo identical)', () => {
+  it('the demo showcase region wraps once, other screens flat', () => {
     const html = renderStatic(parseDeck(SAMPLE_DECK));
-    expect(html).not.toContain('wd-static-layout');
-    expect(count(html, '<article class="wd-static-panel')).toBe(87);
+    expect(count(html, 'wd-static-layout-region')).toBe(1);
+    expect(count(html, '<article class="wd-static-panel')).toBe(98);
   });
 });

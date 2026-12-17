@@ -13,16 +13,40 @@ describe('examples/walkdown-itself.md', () => {
   const deck = parseDeck(SAMPLE_DECK);
   const screens = flatScreens(deck);
 
-  it('parses to 27 screens in 6 Sections', () => {
-    expect(screens).toHaveLength(27);
-    expect(deck.sections.map((s) => s.title)).toEqual(['Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes']);
-    expect(deck.sections.map((s) => s.screens.length)).toEqual([3, 4, 3, 6, 7, 4]);
+  it('parses to 29 screens in 7 Sections', () => {
+    expect(screens).toHaveLength(29);
+    expect(deck.sections.map((s) => s.title)).toEqual(['Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes', 'Layout']);
+    expect(deck.sections.map((s) => s.screens.length)).toEqual([3, 4, 3, 6, 7, 4, 2]);
   });
 
-  it('parses to 87 panels and 87 steps', () => {
+  it('parses to 98 panels and 97 steps', () => {
     const panelCount = screens.reduce((sum, s) => sum + s.panels.length, 0);
-    expect(panelCount).toBe(87);
-    expect(totalSteps(deck)).toBe(87);
+    expect(panelCount).toBe(98);
+    expect(totalSteps(deck)).toBe(97);
+  });
+
+  it('showcases each delimiter symbol once in the Layout section (issue #382, D12)', () => {
+    const [symbols, columns] = screens.slice(27);
+    expect(deck.sections[6]?.title).toBe('Layout');
+    // **** section + *** screen + * panels, then - plain list,
+    // --- rule, and a **-separated multi-block panel.
+    expect(symbols?.panels.map((p) => [p.kind, p.plainList ?? false])).toEqual([
+      ['text', false],
+      ['text', false],
+      ['text', true],
+      ['text', false],
+      ['text', false],
+      ['hr', false],
+      ['text', false],
+    ]);
+    expect(symbols?.panels[6]?.blocks).toHaveLength(2);
+    // :::: 2:1 region, ::: separator, reveal-all second column,
+    // full-width panel after the region.
+    expect(columns?.layout).toHaveLength(1);
+    expect(columns?.layout?.[0]?.shares).toEqual([2, 1]);
+    expect(columns?.layout?.[0]?.columns.map((c) => c.panels.length)).toEqual([1, 2]);
+    expect(columns?.layout?.[0]?.columns[1]?.revealAll).toBe(true);
+    expect(columns?.panels).toHaveLength(4);
   });
 
   it('the shortcuts screen carries a second, wide table sample (issue #358)', () => {
@@ -45,7 +69,7 @@ describe('examples/walkdown-itself.md', () => {
   it('every multi-sentence panel renders one sentence per line (issue #336)', () => {
     // The deck uses the backslash hard break (§3.2): each
     // sentence after the first starts on a new line in the same
-    // panel — 46 breaks in all, and the totals above are
+    // panel — 49 breaks in all, and the totals above are
     // unchanged, so no sentence became a panel of its own.
     // Each break renders as `<br><br>` (issue #341): a line
     // break plus one blank line — so the count below counts
@@ -56,8 +80,8 @@ describe('examples/walkdown-itself.md', () => {
         0,
       ),
     );
-    expect(breaks).toEqual([0, 1, 3, 2, 0, 0, 7, 3, 3, 0, 3, 2, 3, 2, 2, 4, 0, 0, 0, 2, 0, 3, 0, 1, 1, 2, 2]);
-    expect(breaks.reduce((a, b) => a + b, 0)).toBe(46);
+    expect(breaks).toEqual([0, 1, 3, 2, 0, 0, 7, 3, 3, 0, 3, 2, 3, 2, 2, 4, 0, 0, 0, 2, 0, 3, 0, 1, 1, 2, 2, 1, 2]);
+    expect(breaks.reduce((a, b) => a + b, 0)).toBe(49);
     // Spot checks: a two-sentence panel, a three-sentence one
     // on the long screen, and a break inside a link-heavy panel.
     expect(screens[1]?.panels[2]?.blocks[0]?.html).toBe(
@@ -83,16 +107,16 @@ describe('examples/walkdown-itself.md', () => {
     expect(screens[0]?.notes).toBe(
       'Welcome the room: this deck explains Walkdown itself. The whole deck is one Markdown file — this screen is its first line.',
     );
-    expect(screens.slice(1).map((s) => s.notes)).toEqual(Array(26).fill(undefined));
+    expect(screens.slice(1).map((s) => s.notes)).toEqual(Array(28).fill(undefined));
   });
 
   it('the title screen carries a background image; no other screen does (issue #166)', () => {
     expect(screens[0]?.background).toEqual({ kind: 'image', value: './images/title-bg.svg' });
-    expect(screens.slice(1).map((s) => s.background)).toEqual(Array(26).fill(undefined));
+    expect(screens.slice(1).map((s) => s.background)).toEqual(Array(28).fill(undefined));
   });
 
   it('has the right panel counts per screen', () => {
-    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 2, 3, 3, 4, 4, 3, 3, 3, 3, 2, 3, 2, 3, 3, 3, 3, 3, 3]);
+    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 2, 3, 3, 4, 4, 3, 3, 3, 3, 2, 3, 2, 3, 3, 3, 3, 3, 3, 7, 4]);
   });
 
   it('has the right screen titles', () => {
@@ -124,6 +148,8 @@ describe('examples/walkdown-itself.md', () => {
       'Ocean',
       'Rose',
       'Terracotta',
+      'One hierarchy, by count',
+      'Columns, authored',
     ]);
   });
 
