@@ -79,7 +79,16 @@ verified by computation and match exactly.
   clear the non-text 3:1 bar. The ratios
   are computed from the token values, not asserted as strings
   — `tokens.test.ts` recomputes the WCAG ratios for every
-  theme. The demo deck renders in `ocean` (frontmatter
+  theme. Since issue #394 (Samir, 2026-12-17) the three
+  backgrounds are very subtle circular radial gradients
+  (`--wd-bg-image`), lighter at the centre and darker at the
+  border, painted over the flat `--wd-color-bg` base above:
+  ocean `#BFE5E2` → `#A9DCD8` → `#9CD7D2`, rose `#FFFFFF` →
+  `#FCEEF1` → `#FAE1E6`, terracotta `#51321B` → `#3A2413` →
+  `#2D1C0F` (centre / 55% / edge). Ink/muted/accent stay AA at
+  both outer stops (worst case rose muted 4.5:1 at the edge);
+  `tokens.test.ts` recomputes those ratios too. Light and dark
+  stay flat. The demo deck renders in `ocean` (frontmatter
   `theme: ocean`), and its Examples section ends with a
   "Built-in themes" screen naming all three.
 - **Per-theme fonts and panel borders (Proposal, issue #226).**

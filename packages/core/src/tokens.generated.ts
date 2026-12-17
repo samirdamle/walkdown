@@ -70,6 +70,7 @@ export const TOKEN_META = {
   "--wd-font-family-title": { property: "Title font stack", status: "settled", min: null, preferred: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif", max: null, units: "font-stack", settledDate: "2026-11-27", settledSource: "Samir's decision 2026-11-27 (Inter Bold for headings; supersedes the 2026-11-25 Georgia default — the Bold weight comes from the stylesheet, font-weight: 700 on .wd-title and the browser default on panel headings)" },
   "--wd-font-family-code": { property: "Code font stack", status: "settled", min: null, preferred: "ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace", max: null, units: "font-stack", settledDate: "2026-11-25", settledSource: "Samir adopted Neo's palette recommendation 2026-11-25 (system stacks, no webfont download)" },
   "--wd-color-bg": { property: "Deck background", status: "settled", min: null, preferred: null, max: null, units: "hex", settledDate: "2026-11-25", settledSource: "Samir adopted Neo's palette recommendation 2026-11-25" },
+  "--wd-bg-image": { property: "Deck background image", status: "settled", min: null, preferred: null, max: null, units: "css-image", settledDate: "2026-12-17", settledSource: "Samir directed subtle radial gradients for ocean/rose/terracotta 2026-12-17 (issue #394, Q1-Q4 defaults)" },
   "--wd-color-panel": { property: "Panel background", status: "settled", min: null, preferred: null, max: null, units: "hex", settledDate: "2026-11-25", settledSource: "Samir adopted Neo's palette recommendation 2026-11-25" },
   "--wd-color-ink": { property: "Primary text", status: "settled", min: null, preferred: null, max: null, units: "hex", settledDate: "2026-11-25", settledSource: "Samir adopted Neo's palette recommendation 2026-11-25" },
   "--wd-color-muted": { property: "Secondary text", status: "settled", min: null, preferred: null, max: null, units: "hex", settledDate: "2026-11-25", settledSource: "Samir adopted Neo's palette recommendation 2026-11-25" },
@@ -136,6 +137,14 @@ export const PANEL_BORDER_WIDTHS: Record<Theme, string> = {
   ocean: "1px",
   rose: "2px",
   terracotta: "1px",
+};
+// --wd-bg-image (settled; per-theme values — subtle radial gradient in ocean/rose/terracotta, none in light/dark, issue #394)
+export const BG_IMAGES: Record<Theme, string> = {
+  light: "none",
+  dark: "none",
+  ocean: "radial-gradient(circle at center, #BFE5E2 0%, #A9DCD8 55%, #9CD7D2 100%)",
+  rose: "radial-gradient(circle at center, #FFFFFF 0%, #FCEEF1 55%, #FAE1E6 100%)",
+  terracotta: "radial-gradient(circle at center, #51321B 0%, #3A2413 55%, #2D1C0F 100%)",
 };
 // PROPOSAL — Themes whose body font family is the monospace (code) stack — derived from the --wd-font-family-body values map (issue #226)
 export const MONOSPACE_THEMES: readonly Theme[] = ["terracotta"];

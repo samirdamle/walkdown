@@ -16,6 +16,7 @@
  */
 export * from './tokens.generated.js';
 import {
+  BG_IMAGES,
   COLORS,
   FONT_FAMILY_BODY_BY_THEME,
   FONT_FAMILY_CODE,
@@ -41,6 +42,10 @@ export function themeVars(theme: Theme): Record<string, string> {
     '--wd-font-family-title': FONT_FAMILY_TITLE_BY_THEME[theme],
     '--wd-font-family-code': FONT_FAMILY_CODE,
     '--wd-panel-border-width': PANEL_BORDER_WIDTHS[theme],
+    // Background image (issue #394): subtle circular radial
+    // gradient in ocean/rose/terracotta, none in light/dark.
+    // Painted over --wd-color-bg, the flat base colour.
+    '--wd-bg-image': BG_IMAGES[theme],
     '--wd-color-bg': c.bg,
     '--wd-color-panel': c.panel,
     '--wd-color-ink': c.ink,

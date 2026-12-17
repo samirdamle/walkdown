@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  BG_IMAGES,
   COLORS,
   FONT_BODY_MAX_PX,
   FONT_CODE_MIN_PX,
@@ -98,7 +99,7 @@ describe('one token source', () => {
     expect(generateTokens(json)).toBe(readFileSync(GENERATED_PATH, 'utf8'));
   });
 
-  it('the JSON and §8 agree: 32 §8 rows + 11 font/colour/border tokens = 43', () => {
+  it('the JSON and §8 agree: 32 §8 rows + 12 font/colour/border/bg-image tokens = 44', () => {
     const json = loadTokens();
     const doc = readFileSync(SECTION_8_PATH, 'utf8');
     const sec8 = doc.split('## 8.')[1].split('## 9.')[0];
@@ -118,8 +119,8 @@ describe('one token source', () => {
         .map((c) => c.trim().replace(/`/g, '').replace(/\*\*/g, ''));
       section8.set(cells[0], { min: cells[2], pref: cells[3], max: cells[4], units: cells[5], status: cells[6] });
     }
-    expect(json.token_count).toBe(43);
-    expect(json.tokens).toHaveLength(43);
+    expect(json.token_count).toBe(44);
+    expect(json.tokens).toHaveLength(44);
     const fontColour = [
       '--wd-color-accent',
       '--wd-color-bg',
@@ -132,6 +133,7 @@ describe('one token source', () => {
       '--wd-font-family-code',
       '--wd-font-family-title',
       '--wd-panel-border-width',
+      '--wd-bg-image',
     ];
     for (const t of json.tokens) {
       if (fontColour.includes(t.name)) {
@@ -326,6 +328,50 @@ describe('one token source', () => {
       // The scrollbar thumb is non-text: 3:1 against the bg.
       expect(ratio(c.thumb, c.bg), `${theme} thumb on bg`).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it('ocean/rose/terracotta carry a subtle radial gradient, AA at both outer stops (issue #394)', () => {
+    // Light and dark stay flat; the three photo themes get a
+    // circular radial gradient, lighter at centre, darker at
+    // the border, mid stop exactly the flat base colour. The
+    // stops are parsed from BG_IMAGES and every ratio
+    // recomputed — a stop edit that breaks AA or reverses the
+    // lightening fails here.
+    const luminance = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+    };
+    const ratio = (fg: string, bg: string): number => {
+      const hi = Math.max(luminance(fg), luminance(bg));
+      const lo = Math.min(luminance(fg), luminance(bg));
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    expect(BG_IMAGES.light).toBe('none');
+    expect(BG_IMAGES.dark).toBe('none');
+    for (const theme of ['ocean', 'rose', 'terracotta'] as const) {
+      const m = BG_IMAGES[theme].match(
+        /^radial-gradient\(circle at center, (#[0-9A-F]{6}) 0%, (#[0-9A-F]{6}) 55%, (#[0-9A-F]{6}) 100%\)$/,
+      );
+      expect(m, `${theme} gradient form`).not.toBeNull();
+      const [, centre, mid, edge] = m as unknown as [string, string, string, string];
+      const c = COLORS[theme];
+      expect(mid, `${theme} mid stop is the flat base`).toBe(c.bg);
+      expect(luminance(centre), `${theme} centre lighter than base`).toBeGreaterThan(luminance(c.bg));
+      expect(luminance(edge), `${theme} edge darker than base`).toBeLessThan(luminance(c.bg));
+      for (const [stopName, stop] of [['centre', centre], ['edge', edge]] as const) {
+        expect(ratio(c.ink, stop), `${theme} ink at ${stopName}`).toBeGreaterThanOrEqual(4.5);
+        expect(ratio(c.muted, stop), `${theme} muted at ${stopName}`).toBeGreaterThanOrEqual(4.5);
+        expect(ratio(c.accent, stop), `${theme} accent at ${stopName}`).toBeGreaterThanOrEqual(4.5);
+      }
+      // themeVars carries it, so the alias layer and pinned
+      // screens inherit the same gradient.
+      expect(themeVars(theme)['--wd-bg-image']).toBe(BG_IMAGES[theme]);
+    }
+    expect(themeVars('light')['--wd-bg-image']).toBe('none');
+    expect(themeVars('dark')['--wd-bg-image']).toBe('none');
   });
 
   it('the three settled palettes recompute to their recorded ratios (issues #215, #223, #226, #227)', () => {
