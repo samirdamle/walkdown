@@ -29,7 +29,7 @@ describe('computeFoldRanges (§6.13, issue #344)', () => {
   });
 
   it('does not fold delimiter lines or a later --- rule: authored structure, not plumbing', () => {
-    const source = '**** Part\n\n# One\n\n* A\n\n**\n\n- plain\n\n---\n\n***\n\n# Two\n';
+    const source = '**** Part\n\n# One\n\n:::: 2:1\n* A\n\n::: \n* B\n\n::::\n\n**\n\n- plain\n\n---\n\n***\n\n# Two\n';
     expect(ranges(source)).toEqual([]);
   });
 

@@ -181,7 +181,7 @@ function matchesScreenOrPanel(selector: string, deckClasses: string[]): boolean 
     const re = new RegExp(`\\.${safe}(?![\\w-])`);
     return subjects.some((s) => re.test(s));
   };
-  if (['wd-screen', 'wd-panel', 'wd-deck', 'wd-panels', 'wd-title', 'wd-layout-region', 'wd-layout-column', ...deckClasses].some(guardedClass)) {
+  if (['wd-screen', 'wd-panel', 'wd-deck', 'wd-panels', 'wd-title', 'wd-layout-region', 'wd-layout-column', 'wd-static-layout-region', 'wd-static-layout-column', ...deckClasses].some(guardedClass)) {
     return true;
   }
   return subjects.some((subject) => {
