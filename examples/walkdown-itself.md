@@ -369,6 +369,54 @@ Embed a local video file with:
 * Contrast on the background: ink 13.3:1, accent 6.7:1, muted 8.3:1 — all AAA.\
   [Preview terracotta](?theme=terracotta#/24/1).
 
+**** Layout
+
+# One hierarchy, by count
+
+* Four asterisks start a Section — this screen opened one, called Layout.
+* Three asterisks start a screen — the line above this title did.
+
+**
+
+- A hyphen list is not a panel.
+- It sits directly on the screen background, revealed as one step.
+
+**
+
+* An asterisk bullet is a panel, like this one.\
+  Hyphens list; asterisks present.
+
+**
+
+* Three hyphens stay a horizontal rule, as in Markdown — the line after this panel.
+
+**
+
+---
+
+**
+
+Two asterisks separate panels, so a panel can hold whole blocks.
+
+This paragraph and the one above it are one card, because no separator stands between them.
+
+***
+
+# Columns, authored
+
+:::: 2:1
+* The wide column takes two shares.\
+  Four colons and a ratio open the region; on a phone the columns stack in reading order.
+:::
+<!-- reveal: all -->
+* The narrow column takes one share.
+**
+* Its rows reveal together, because its column marker says `reveal: all`.\
+  Three colons separated the columns; four colons close the region.
+::::
+
+* Panels after a region are full width again.
+
 ```css
 /* Open Sans is this deck's default font — deck-scoped, not the
    renderer default (the renderer stays on its system stack).

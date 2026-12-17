@@ -2887,9 +2887,10 @@ A renderer conforms to this spec when, for every fixture deck:
   parse to the expected model, authored columns hold or
   stack per §7.2 rule 3, reveal units count steps per §1.3,
   and RTL decks mirror with shares bound to authored order
-  (fixture decks arrive with the implementation issues under
-  epic #371; until then this bullet is the normative target,
-  not conformance evidence);
+  (evidence: `examples/fixtures/delimiter-standard.md` and
+  the demo deck's Layout showcase, asserted by the core
+  delimiter, layout-region, reveal-unit, static, and
+  sample-deck tests under epic #371);
 - for a deck with variables, resolution follows §12: context
   encoding/validation, diagnostics, live-update state
   preservation, dynamic stylesheet behaviour, embedded

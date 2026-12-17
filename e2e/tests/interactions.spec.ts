@@ -38,7 +38,7 @@ import {
 test.describe('pill menu (desktop, mouse)', () => {
   test('the pill shows the count with a decorative up caret (issue #332)', async ({ page }) => {
     await gotoDeck(page);
-    await expect(pill(page)).toHaveText('1 / 27');
+    await expect(pill(page)).toHaveText('1 / 29');
     const caret = pill(page).locator('.wd-progress-caret');
     await expect(caret).toBeVisible();
     await expect(caret).toHaveAttribute('aria-hidden', 'true');
@@ -87,7 +87,7 @@ test.describe('pill menu (desktop, mouse)', () => {
     // Dark theme: the divider follows the theme border colour
     // and the geometry is unchanged.
     await page.goto('./?theme=dark');
-    await expect(pill(page)).toHaveText('1 / 27');
+    await expect(pill(page)).toHaveText('1 / 29');
     await pill(page).click();
     await expect(menu(page)).toBeVisible();
     await expectUniformMenu(page);
@@ -109,7 +109,7 @@ test.describe('pill menu (desktop, mouse)', () => {
     await menuItems(page).filter({ hasText: 'Themes' }).click();
 
     await expect(menu(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('24 / 27');
+    await expect(pill(page)).toHaveText('24 / 29');
     await expect(title(page)).toHaveText('Three palettes, settled');
     await expect(pill(page)).toHaveAttribute('aria-expanded', 'false');
     await expect(page).toHaveURL(/#\/24\/1$/);
@@ -134,19 +134,19 @@ test.describe('pill menu (desktop, mouse)', () => {
     await expect(title(page)).toHaveText('Next and Previous');
     // "Walking" starts at screen 8, whose first step is step 27
     // of 87 (the earlier screens hold 26 steps between them; the pill shows the screen count, so this reads 8 / 27).
-    await expect(pill(page)).toHaveText('8 / 27');
+    await expect(pill(page)).toHaveText('8 / 29');
   });
 
   test('First screen and Last screen go to the deck ends', async ({ page }) => {
     await gotoDeck(page);
     await pill(page).click();
     await menuItems(page).filter({ hasText: 'Last screen' }).click();
-    await expect(pill(page)).toHaveText('27 / 27');
-    await expect(title(page)).toHaveText('Terracotta');
+    await expect(pill(page)).toHaveText('29 / 29');
+    await expect(title(page)).toHaveText('Columns, authored');
 
     await pill(page).click();
     await menuItems(page).filter({ hasText: 'First screen' }).click();
-    await expect(pill(page)).toHaveText('1 / 27');
+    await expect(pill(page)).toHaveText('1 / 29');
     await expect(title(page)).toHaveText('Walkdown');
   });
 });
@@ -169,12 +169,12 @@ test.describe('overview grid from the pill menu (desktop, keyboard, issue #328)'
     await page.keyboard.press('Enter');
     await expect(menu(page)).toBeHidden();
     await expect(grid(page)).toBeVisible();
-    await expect(tiles(page)).toHaveCount(27);
-    await expect(pill(page)).toHaveText('1 / 27');
+    await expect(tiles(page)).toHaveCount(29);
+    await expect(pill(page)).toHaveText('1 / 29');
 
     await page.keyboard.press('Escape');
     await expect(grid(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('1 / 27');
+    await expect(pill(page)).toHaveText('1 / 29');
     await expect(title(page)).toHaveText('Walkdown');
   });
 });
@@ -230,7 +230,7 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
 
     await page.keyboard.press('Escape');
     await expect(markdown(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('1 / 27');
+    await expect(pill(page)).toHaveText('1 / 29');
     expect(await shadowActiveClass(page)).toContain('wd-screen');
 
     await page.keyboard.press('m');
@@ -465,7 +465,7 @@ test.describe('overview grid (desktop, mouse)', () => {
     await tiles(page).filter({ hasText: 'Three palettes, settled' }).click();
 
     await expect(grid(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('24 / 27');
+    await expect(pill(page)).toHaveText('24 / 29');
     await expect(title(page)).toHaveText('Three palettes, settled');
   });
 });
@@ -480,7 +480,7 @@ test.describe('help overlay (desktop)', () => {
     await help(page).locator('.wd-help-title').click();
 
     await expect(help(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('1 / 27');
+    await expect(pill(page)).toHaveText('1 / 29');
     await expect(title(page)).toHaveText('Walkdown');
   });
 });
@@ -510,7 +510,7 @@ test.describe('simulated Safari (desktop)', () => {
     await page.keyboard.press('Enter');
 
     await expect(menu(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('4 / 27');
+    await expect(pill(page)).toHaveText('4 / 29');
     await expect(title(page)).toHaveText('Bullets become panels');
   });
 });
@@ -577,7 +577,7 @@ test.describe('nav menu anchors (issue #287)', () => {
     );
     expect(stillOpen).toBe(false);
     await expect(menu(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('24 / 27');
+    await expect(pill(page)).toHaveText('24 / 29');
     await expect(title(page)).toHaveText('Three palettes, settled');
     await expect(page).toHaveURL(/#\/24\/1$/);
   });
@@ -593,7 +593,7 @@ test.describe('nav menu anchors (issue #287)', () => {
     await menuItems(page).filter({ hasText: 'Intro' }).click();
 
     await expect(menu(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('1 / 27');
+    await expect(pill(page)).toHaveText('1 / 29');
     await expect(title(page)).toHaveText('Walkdown');
   });
 
@@ -655,7 +655,7 @@ test.describe('focusout races (desktop)', () => {
 
     await expect(menu(page)).toBeHidden();
     expect(await shadowActiveClass(page)).toMatch(/wd-progress-text/);
-    await expect(pill(page)).toHaveText('1 / 27');
+    await expect(pill(page)).toHaveText('1 / 29');
     await expect(title(page)).toHaveText('Walkdown');
   });
 });
@@ -688,7 +688,7 @@ test.describe('keyboard shortcuts from any focus spot (issue #278 follow-up)', (
       return el.state;
     });
     expect(afterLeft).toEqual(before);
-    await expect(pill(page)).toHaveText('1 / 27');
+    await expect(pill(page)).toHaveText('1 / 29');
   });
 
   test('/ opens the menu from pill focus', async ({ page }) => {
@@ -705,7 +705,7 @@ test.describe('keyboard shortcuts from any focus spot (issue #278 follow-up)', (
     // Screen 17 ("Links in the text") carries panel links;
     // step 2 reveals the first link panel.
     await page.goto('./#/17/2');
-    await expect(pill(page)).toHaveText('17 / 27');
+    await expect(pill(page)).toHaveText('17 / 29');
     const link = deck(page).locator('.wd-screen a').first();
     await expect(link).toBeVisible();
     await link.focus();
@@ -799,7 +799,7 @@ test.describe('overview grid anchors (issue #290)', () => {
     );
     expect(stillOpen).toBe(false);
     await expect(grid(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('24 / 27');
+    await expect(pill(page)).toHaveText('24 / 29');
     await expect(title(page)).toHaveText('Three palettes, settled');
     await expect(page).toHaveURL(/#\/24\/1$/);
   });
@@ -816,7 +816,7 @@ test.describe('overview grid anchors (issue #290)', () => {
     await tiles(page).filter({ hasText: 'Walkdown' }).click();
 
     await expect(grid(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('1 / 27');
+    await expect(pill(page)).toHaveText('1 / 29');
     await expect(title(page)).toHaveText('Walkdown');
   });
 
@@ -874,7 +874,7 @@ test.describe('overview grid anchors (issue #290)', () => {
     await grid(page).click({ position: { x: 5, y: 5 } });
 
     await expect(grid(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('1 / 27');
+    await expect(pill(page)).toHaveText('1 / 29');
     await expect(title(page)).toHaveText('Walkdown');
   });
 
@@ -887,15 +887,15 @@ test.describe('overview grid anchors (issue #290)', () => {
     await tiles(page).last().click();
 
     await expect(grid(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('27 / 27');
-    await expect(title(page)).toHaveText('Terracotta');
+    await expect(pill(page)).toHaveText('29 / 29');
+    await expect(title(page)).toHaveText('Columns, authored');
 
     await page.keyboard.press('o');
     await expect(grid(page)).toBeVisible();
     await tiles(page).first().click();
 
     await expect(grid(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('1 / 27');
+    await expect(pill(page)).toHaveText('1 / 29');
     await expect(title(page)).toHaveText('Walkdown');
   });
 
@@ -917,7 +917,7 @@ test.describe('overview grid anchors (issue #290)', () => {
     await page.keyboard.press(' ');
 
     await expect(grid(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('8 / 27');
+    await expect(pill(page)).toHaveText('8 / 29');
   });
 
   test('Enter on a focused tile follows the anchor', async ({ page }) => {
@@ -931,7 +931,7 @@ test.describe('overview grid anchors (issue #290)', () => {
     await page.keyboard.press('Enter');
 
     await expect(grid(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('8 / 27');
+    await expect(pill(page)).toHaveText('8 / 29');
     await expect(page).toHaveURL(/#\/8\/1$/);
   });
 });
@@ -965,7 +965,7 @@ test.describe('pinned theme screens (issue #316)', () => {
   for (const central of Object.keys(palettes) as Array<keyof typeof palettes>) {
     test(`Ocean/Rose/Terracotta screens keep their themes under central ${central}`, async ({ page }) => {
       await page.goto(`./?theme=${central}#/24/1`);
-      await expect(pill(page)).toHaveText('24 / 27');
+      await expect(pill(page)).toHaveText('24 / 29');
       await expect(title(page)).toHaveText('Three palettes, settled');
       // Non-pinned screen: deck background follows the central theme.
       const deckBg = await page.evaluate(() => {
@@ -1268,7 +1268,7 @@ test.describe('hard-break blank line (issue #341)', () => {
     // Screen 2 ("What it is"), third panel: "A deck is a plain
     // Markdown file." + break + "Read it as a document…".
     await page.goto('./#/2/3');
-    await expect(pill(page)).toHaveText('2 / 27');
+    await expect(pill(page)).toHaveText('2 / 29');
     await expect(deck(page).locator('.wd-panel--current')).toContainText(
       'A deck is a plain Markdown file.',
     );
@@ -1307,7 +1307,7 @@ test.describe('table panel width (desktop, issue #355)', () => {
     test(`the shortcuts table panel spans the content width at ${width}px, nothing clipped`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('./#/10/1');
-      await expect(pill(page)).toHaveText('10 / 27');
+      await expect(pill(page)).toHaveText('10 / 29');
       const g = await tableGeometry(page);
       // The hero cap no longer applies: the panel is the whole
       // content width (within rounding), not ~40% of it.
@@ -1323,7 +1323,7 @@ test.describe('table panel width (desktop, issue #355)', () => {
   test('the wide table sample fits the full width at 1440px, no scroll (issue #358)', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('./#/10/2');
-    await expect(pill(page)).toHaveText('10 / 27');
+    await expect(pill(page)).toHaveText('10 / 29');
     const g = await page.evaluate(() => {
       const root = document.querySelector('walkdown-deck')!.shadowRoot!;
       const panelsW = (root.querySelector('.wd-panels') as HTMLElement).getBoundingClientRect().width;
