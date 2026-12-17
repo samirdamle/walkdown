@@ -17,6 +17,7 @@ import {
   STACK_SCALE_STEP,
   STACK_SHADE_STEP,
   STACK_VISIBLE_BEHIND,
+  revealUnits,
   visiblePanelIndexes,
 } from '@walkdown/core';
 import type { RevealDirection, Screen } from '@walkdown/core';
@@ -54,9 +55,22 @@ export function isStackScreen(screen: Screen): boolean {
 export function stackLevelFor(screen: Screen, stepIndex: number, panelIndex: number): number {
   const position = screen.reveal.sequence.indexOf(panelIndex);
   if (position < 0) return STACK_VISIBLE_BEHIND;
-  const revealed = position - stepIndex;
-  if (revealed < 0) return -1;
-  return Math.min(revealed, STACK_VISIBLE_BEHIND);
+  // The front card is the current panel — the last visible
+  // one. Deriving levels from the visible set (not the step
+  // count) keeps this true when a step reveals a whole
+  // column unit (§2.9): unit panels behind the front card
+  // are dismissed, hidden panels peek in sequence order.
+  if (screen.reveal.mode === 'all') {
+    return Math.max(-1, Math.min(position - stepIndex, STACK_VISIBLE_BEHIND));
+  }
+  const visible = visiblePanelIndexes(screen, stepIndex);
+  const current = visible[visible.length - 1];
+  if (panelIndex === current) return 0;
+  if (visible.includes(panelIndex)) return -1;
+  const hiddenBefore = screen.reveal.sequence
+    .slice(0, position)
+    .filter((panel) => !visible.includes(panel)).length;
+  return Math.min(hiddenBefore + 1, STACK_VISIBLE_BEHIND);
 }
 
 /** The rest transform of a pile level: lifted by the peek offset, scaled down (§4.2). The scale is rounded to two decimals, like the brightness (binary floating point would otherwise print 0.9699999999999999 for deeper levels). */
@@ -186,8 +200,26 @@ export function animateStackStep(
   // preserves zero).
   const durationMs = screen.reveal.durationMs / STACK_STEP_SPEED;
   if (durationMs <= 0) return null;
+  // A step that reveals/hides a whole column unit (§2.9)
+  // dismisses several cards at once; the one-card handoff
+  // below cannot choreograph it, so the caller renders the
+  // rest state directly. Single-panel steps on the same
+  // screen still animate: only the unit arriving (forward)
+  // or leaving (backward) in this step matters.
+  if (Math.abs(toStep - fromStep) !== 1) return null;
+  const units = revealUnits(screen);
+  const changing = units[Math.max(fromStep, toStep)];
+  if (changing === undefined || changing.panels.length > 1) return null;
   const direction = screen.reveal.direction;
   const order = screen.reveal.sequence;
+  // Front cards derive from the visible sets, not step
+  // indices: after a multi-panel unit, step and sequence
+  // positions no longer coincide.
+  const visibleFrom = visiblePanelIndexes(screen, fromStep);
+  const visibleTo = visiblePanelIndexes(screen, toStep);
+  const frontFrom = visibleFrom[visibleFrom.length - 1];
+  const frontTo = visibleTo[visibleTo.length - 1];
+  if (frontFrom === undefined || frontTo === undefined || frontFrom === frontTo) return null;
   const animations: Animation[] = [];
 
   const animate = (el: HTMLElement, frames: Keyframe[], easing: string): boolean => {
@@ -197,12 +229,37 @@ export function animateStackStep(
     return true;
   };
 
+  // Cards behind the front whose pile level changes shift
+  // between their rest levels (normally the one card behind
+  // the promoted/demoted card, 2 -> 1 forward, 1 -> 2 back).
+  const animateShifters = (exclude: number[]): void => {
+    for (const panel of order) {
+      if (exclude.includes(panel)) continue;
+      const fromLevel = stackLevelFor(screen, fromStep, panel);
+      const toLevel = stackLevelFor(screen, toStep, panel);
+      if (fromLevel < 0 || toLevel < 0 || fromLevel === toLevel) continue;
+      const shiftEl = panelEl(panelsEl, panel);
+      if (shiftEl !== null) {
+        animate(
+          shiftEl,
+          keyframes(
+            stackLevelTransform(fromLevel),
+            stackLevelTransform(toLevel),
+            stackLevelBrightness(fromLevel),
+            stackLevelBrightness(toLevel),
+            1,
+            1,
+          ),
+          'ease-in-out',
+        );
+      }
+    }
+  };
+
   if (forward) {
     // Dismiss the front card: it flies away in `direction`.
-    const dismissing = order[fromStep];
-    const promoting = order[toStep];
-    const shifting = order[toStep + 1];
-    if (dismissing === undefined || promoting === undefined) return null;
+    const dismissing = frontFrom;
+    const promoting = frontTo;
     const dismissEl = panelEl(panelsEl, dismissing);
     const promoteEl = panelEl(panelsEl, promoting);
     if (dismissEl === null || promoteEl === null) return null;
@@ -222,42 +279,24 @@ export function animateStackStep(
     ) {
       return null;
     }
+    const promoteFromLevel = Math.max(stackLevelFor(screen, fromStep, promoting), 0);
     animate(
       promoteEl,
       keyframes(
-        stackLevelTransform(1),
+        stackLevelTransform(promoteFromLevel),
         stackLevelTransform(0),
-        stackLevelBrightness(1),
+        stackLevelBrightness(promoteFromLevel),
         stackLevelBrightness(0),
         1,
         1,
       ),
       'ease-out',
     );
-    // The card behind the promoted one shifts up one level, if there is one.
-    if (shifting !== undefined) {
-      const shiftEl = panelEl(panelsEl, shifting);
-      if (shiftEl !== null) {
-        animate(
-          shiftEl,
-          keyframes(
-            stackLevelTransform(2),
-            stackLevelTransform(1),
-            stackLevelBrightness(2),
-            stackLevelBrightness(1),
-            1,
-            1,
-          ),
-          'ease-in-out',
-        );
-      }
-    }
+    animateShifters([dismissing, promoting]);
   } else {
     // Re-deal the dismissed card: it flies back in from `direction`.
-    const redealing = order[toStep];
-    const demoting = order[fromStep];
-    const shifting = order[fromStep + 1];
-    if (redealing === undefined || demoting === undefined) return null;
+    const redealing = frontTo;
+    const demoting = frontFrom;
     const redealEl = panelEl(panelsEl, redealing);
     const demoteEl = panelEl(panelsEl, demoting);
     if (redealEl === null || demoteEl === null) return null;
@@ -283,35 +322,20 @@ export function animateStackStep(
     ) {
       return null;
     }
+    const demoteToLevel = Math.max(stackLevelFor(screen, toStep, demoting), 0);
     animate(
       demoteEl,
       keyframes(
         stackLevelTransform(0),
-        stackLevelTransform(1),
+        stackLevelTransform(demoteToLevel),
         stackLevelBrightness(0),
-        stackLevelBrightness(1),
+        stackLevelBrightness(demoteToLevel),
         1,
         1,
       ),
       'ease-in-out',
     );
-    if (shifting !== undefined) {
-      const shiftEl = panelEl(panelsEl, shifting);
-      if (shiftEl !== null) {
-        animate(
-          shiftEl,
-          keyframes(
-            stackLevelTransform(1),
-            stackLevelTransform(2),
-            stackLevelBrightness(1),
-            stackLevelBrightness(2),
-            1,
-            1,
-          ),
-          'ease-in-out',
-        );
-      }
-    }
+    animateShifters([redealing, demoting]);
   }
 
   const finished = Promise.allSettled(animations.map((a) => a.finished)).then(() => undefined);

@@ -6,11 +6,71 @@
  * All transitions here are pure functions of (deck, state).
  */
 import { ZOOM_MAX_STEPS, ZOOM_MIN_STEPS, ZOOM_STEP } from './tokens.js';
-import type { Deck, Screen, WalkState } from './types.js';
+import type { Deck, RevealEffect, Screen, WalkState } from './types.js';
 
-/** Steps a screen contributes (§1.3): 1 for 'all', one per panel for 'step'. */
+/**
+ * One reveal unit (§1.3, §2.9, decision D6): the panels that
+ * arrive in a single step — one panel, or a whole layout
+ * column whose top marker says `reveal: all`. `panels` are
+ * flat panel indices in reveal-sequence order. A column
+ * marker's effect/duration ride on every unit of that column
+ * (the whole column when it is a unit, each panel otherwise);
+ * a panel's own marker still wins in the renderer (§4.1).
+ */
+export interface RevealUnit {
+  panels: number[];
+  effect?: RevealEffect;
+  durationMs?: number;
+}
+
+/**
+ * The screen's reveal units in arrival order. Units are
+ * ordered by their first panel's turn in the reveal sequence
+ * (§4.2): a column unit arrives when its first panel's turn
+ * comes, bringing the whole column with it, whatever turns
+ * its other panels held. Without a column marker every panel
+ * is its own unit and this is exactly the sequence.
+ */
+export function revealUnits(screen: Screen): RevealUnit[] {
+  const sequence = screen.reveal.sequence;
+  const position = new Map<number, number>(sequence.map((panel, i) => [panel, i]));
+  const indexOf = new Map(screen.panels.map((panel, i) => [panel, i]));
+  const grouped = new Set<number>();
+  const units: RevealUnit[] = [];
+  for (const region of screen.layout ?? []) {
+    for (const column of region.columns) {
+      const indexes = column.panels
+        .map((panel) => indexOf.get(panel))
+        .filter((i): i is number => i !== undefined);
+      const marker = {
+        ...(column.effect !== undefined ? { effect: column.effect } : {}),
+        ...(column.durationMs !== undefined ? { durationMs: column.durationMs } : {}),
+      };
+      if (column.revealAll && indexes.length > 0) {
+        for (const i of indexes) grouped.add(i);
+        units.push({
+          panels: [...indexes].sort((a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0)),
+          ...marker,
+        });
+      } else if (column.effect !== undefined || column.durationMs !== undefined) {
+        for (const i of indexes) {
+          grouped.add(i);
+          units.push({ panels: [i], ...marker });
+        }
+      }
+    }
+  }
+  for (const panel of sequence) {
+    if (!grouped.has(panel)) units.push({ panels: [panel] });
+  }
+  const turn = (unit: RevealUnit): number =>
+    Math.min(...unit.panels.map((panel) => position.get(panel) ?? Number.MAX_SAFE_INTEGER));
+  return units.sort((a, b) => turn(a) - turn(b));
+}
+
+/** Steps a screen contributes (§1.3): 1 for 'all', one per reveal unit for 'step'. */
 export function stepsForScreen(screen: Screen): number {
-  return screen.reveal.mode === 'all' ? 1 : Math.max(1, screen.panels.length);
+  return screen.reveal.mode === 'all' ? 1 : Math.max(1, revealUnits(screen).length);
 }
 
 /** Flat list of a deck's screens, sections flattened (§1.2). */
@@ -25,13 +85,16 @@ export function totalSteps(deck: Deck): number {
 
 /**
  * Which panels are visible at a step (§5): step k shows the
- * first k+1 panels in reveal sequence. For an 'all' screen
- * every panel is visible at its only step.
+ * first k+1 reveal units, in arrival order — panel-by-panel
+ * by default, a whole `reveal: all` column at once when its
+ * turn comes (§2.9). For an 'all' screen every panel is
+ * visible at its only step.
  */
 export function visiblePanelIndexes(screen: Screen, stepIndex: number): number[] {
   if (screen.reveal.mode === 'all') return screen.reveal.sequence.slice();
-  const shown = Math.min(stepIndex + 1, screen.panels.length);
-  return screen.reveal.sequence.slice(0, shown);
+  const units = revealUnits(screen);
+  const shown = Math.min(Math.max(stepIndex + 1, 0), units.length);
+  return units.slice(0, shown).flatMap((unit) => unit.panels);
 }
 
 export function isPanelVisible(screen: Screen, stepIndex: number, panelIndex: number): boolean {
