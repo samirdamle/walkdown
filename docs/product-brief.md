@@ -146,16 +146,19 @@ Rules for v0.1:
 
 - **Deck title:** the first `#` heading, or `title` in
   frontmatter. Frontmatter wins if both exist.
-- **Screen boundary:** `---` (a thematic break) starts a
-  new screen. Settled (§15.2): `---` is the delimiter.
-  This is the Marp / Slidev convention, so
-  authors already know it. A file with no `---` is a
+- **Screen boundary:** `***` starts a new screen
+  (Approach F, locked 2026-12-15, epic #371; supersedes
+  the §15.2 `---` settlement — `---` is a horizontal rule
+  again, as in Markdown). A file with no `***` is a
   one-screen deck. Headings do *not* start a new screen.
+  Sections are `**** Title`, multi-block panels are
+  separated by `**`; see spec §2.
 - **Screen title:** the first `#` / `##` heading inside
   a screen, if any. A screen may have no title.
-- **Panels:** the top-level list items (`-` / `*` / `1.`)
-  of a screen become its panels, in order. Three bullets
-  → three panels. Six bullets → six panels.
+- **Panels:** the top-level `*` list items of a screen
+  become its panels, in order. Three `*` bullets → three
+  panels. `-`/`+` lists are plain lists on the screen
+  background, not panels (Approach F, 2026-12-15).
 - **Panel content:** a list item may contain inline
   Markdown (bold, italic, code, links), and — in v0.1,
   at least — one paragraph, one image, or one code

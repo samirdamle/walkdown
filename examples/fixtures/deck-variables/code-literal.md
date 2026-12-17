@@ -11,8 +11,8 @@ variables:
 
 # Code stays literal
 
-- Inline code: `{{name}}` and `{{{name}}}`
-- Outside code resolves: {{name}}
+* Inline code: `{{name}}` and `{{{name}}}`
+* Outside code resolves: {{name}}
 
 ```markdown
 # {{name}}

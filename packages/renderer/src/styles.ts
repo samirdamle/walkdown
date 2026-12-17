@@ -350,6 +350,39 @@ export const DEFAULT_CSS = `
   flex: 0 0 auto;
 }
 
+/* --- Authored layout regions (§2.9, issue #379). The panels
+   container becomes a vertical flow: full-width panels and
+   region boxes in document order, panel gap between every
+   block. A region is a grid whose tracks are the authored
+   shares (inline --wd-region-cols, authored order); grid
+   auto-placement follows direction, so in RTL the
+   first-authored column is rightmost and its share travels
+   with it (D13) — no pinned left/right placement anywhere.
+   Each column is a flex stack of content-sized rows (D11).
+   Stacked (layout pass verdict: a column under the 260px
+   minimum, or portrait at most 1024px) the tracks collapse
+   to one and columns read in document order. --- */
+.wd-panels--authored {
+  display: flex;
+  flex-direction: column;
+}
+.wd-layout-region {
+  display: grid;
+  grid-template-columns: var(--wd-region-cols, minmax(0, 1fr));
+  gap: var(--wd-gap-panel);
+  width: 100%;
+  align-items: start;
+}
+.wd-layout-region--stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+.wd-layout-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wd-gap-panel);
+  min-width: 0;
+}
+
 /* --- Stack pile (§4.2): panels as a card deck instead of a grid. --- */
 /* The pile container is a flex column, not a grid: it grows
    (flex: 1 1 auto) to fill the screen's available height above
@@ -498,6 +531,25 @@ export const DEFAULT_CSS = `
   object-fit: cover;
   border-radius: calc(var(--wd-radius-panel) / 2);
   margin: 0 auto;
+}
+/* A plain list (Approach F, design-policies 4.7): the author
+   chose background text over a card by using a dash, plus, or
+   ordered marker. No card chrome, no panel padding, body type
+   at the fitted size, standard list indentation, full content
+   width in document order. A horizontal rule between screen
+   blocks is the same no-card treatment: a quiet divider. */
+.wd-panel--plain, .wd-panel--hr {
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+  grid-column: 1 / -1;
+}
+.wd-panel hr {
+  border: none;
+  border-top: 1px solid var(--_wd-color-border);
+  margin: 0;
 }
 /* A screen-level image renders directly on the screen (issue
    #361): no card chrome, the whole image visible and uncropped,
@@ -690,6 +742,18 @@ export const DEFAULT_CSS = `
 .wd-screen--hero .wd-panel:has(.wd-table) {
   max-width: none;
   width: 100%;
+}
+/* A lone plain list or rule is not a hero card: full width,
+   body size, no hero min-height or padding. */
+.wd-screen--hero .wd-panel--plain, .wd-screen--hero .wd-panel--hr {
+  max-width: none;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  font-size: var(--wd-font-body);
+  text-align: start;
+  display: block;
+  margin: 0;
 }
 /* A hero direct image fills the content area under the title
    (issue #361): no 720px cap, no hero min-height pushing the
@@ -1511,6 +1575,8 @@ export const DEFAULT_CSS = `
 .wd-markdown-view .wd-static-deck,
 .wd-markdown-view .wd-static-section,
 .wd-markdown-view .wd-static-screen,
+.wd-markdown-view .wd-static-layout-region,
+.wd-markdown-view .wd-static-layout-column,
 .wd-markdown-view .wd-static-panel { display: contents; }
 .wd-markdown-view .wd-static-deck-title,
 .wd-markdown-view h1,
@@ -1539,6 +1605,11 @@ export const DEFAULT_CSS = `
   margin: 0 0 0.5em;
 }
 .wd-markdown-view p { margin: 0 0 0.6em; }
+.wd-markdown-view hr {
+  border: none;
+  border-top: 1px solid var(--_wd-md-border);
+  margin: 0.6em 0;
+}
 .wd-markdown-view ul, .wd-markdown-view ol { margin: 0; padding-left: 1.25em; }
 .wd-markdown-view li { margin: 0.25em 0; }
 .wd-markdown-view li > ul, .wd-markdown-view li > ol { margin-top: 0.25em; }

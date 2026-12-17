@@ -100,7 +100,7 @@ describe('no-JS fallback (spec §7.5 rung 5, issue #246)', () => {
     expect(committed).toBe(`\n${renderStatic(deck)}\n`);
   });
 
-  it('renders the full deck linearly: 27 screens, 87 panels, no nav chrome', () => {
+  it('renders the full deck linearly: 29 screens, 98 panels, no nav chrome', () => {
     // Exactly one <noscript> block, holding the whole deck as
     // a linear document — screens as sections, panels as
     // cards. The walking deck's nav chrome (buttons, progress
@@ -108,8 +108,8 @@ describe('no-JS fallback (spec §7.5 rung 5, issue #246)', () => {
     const html = demoPage();
     expect(html.split('<noscript>').length - 1).toBe(1);
     const payload = html.slice(html.indexOf('<noscript>'), html.indexOf('</noscript>'));
-    expect(payload.split('class="wd-static-screen"').length - 1).toBe(27);
-    expect(payload.split('<article class="wd-static-panel').length - 1).toBe(87);
+    expect(payload.split('class="wd-static-screen"').length - 1).toBe(29);
+    expect(payload.split('<article class="wd-static-panel').length - 1).toBe(98);
     expect(payload).not.toContain('wd-progress');
     expect(payload).not.toContain('wd-nav');
     expect(payload).not.toContain('hidden');
@@ -189,6 +189,18 @@ describe('print stylesheet (spec §7.5 rung 5, issue #247)', () => {
     expect(block).toContain('.wd-static-panel p, .wd-static-panel li { orphans: 3; widows: 3; }');
     expect(block).not.toContain('.wd-static-screen { break-before');
     expect(block).not.toContain('.wd-static-screen { break-inside: avoid');
+  });
+
+  it('lays static layout regions out as share columns, stacking narrow (§2.9, §7.5, #381)', () => {
+    const html = demoPage();
+    expect(html).toContain(
+      '.wd-static-layout-region { display: grid; grid-template-columns: var(--wd-static-region-cols, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; align-items: start; }',
+    );
+    expect(html).toContain('.wd-static-layout-column { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }');
+    expect(html).toContain('.wd-static-layout-region { grid-template-columns: minmax(0, 1fr); }');
+    // Logical flow only: no pinned placement, so RTL mirrors.
+    expect(html).not.toContain('grid-column:');
+    expect(html).not.toContain('direction: ltr');
   });
 
   it('flattens colours to black on white and shows link URLs', () => {

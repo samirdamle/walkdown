@@ -85,8 +85,8 @@ describe('DeckFacts (facts.ts)', () => {
   const facts = new DeckFacts(deck);
 
   it('derives the flat screens and the total step count once', () => {
-    expect(facts.screens).toHaveLength(27);
-    expect(facts.totalSteps).toBe(87);
+    expect(facts.screens).toHaveLength(29);
+    expect(facts.totalSteps).toBe(97);
   });
 
   it('counts the steps before each screen', () => {
@@ -110,17 +110,17 @@ describe('DeckFacts (facts.ts)', () => {
   });
 
   it('reports progress in steps', () => {
-    expect(facts.progress({ screenIndex: 0, stepIndex: 0, zoom: 0 })).toEqual({ current: 1, total: 87 });
-    expect(facts.progress({ screenIndex: 15, stepIndex: 2, zoom: 0 })).toEqual({ current: 56, total: 87 });
-    expect(facts.progress({ screenIndex: 20, stepIndex: 1, zoom: 0 })).toEqual({ current: 69, total: 87 });
-    expect(facts.progress({ screenIndex: 21, stepIndex: 2, zoom: 0 })).toEqual({ current: 72, total: 87 });
+    expect(facts.progress({ screenIndex: 0, stepIndex: 0, zoom: 0 })).toEqual({ current: 1, total: 97 });
+    expect(facts.progress({ screenIndex: 15, stepIndex: 2, zoom: 0 })).toEqual({ current: 56, total: 97 });
+    expect(facts.progress({ screenIndex: 20, stepIndex: 1, zoom: 0 })).toEqual({ current: 69, total: 97 });
+    expect(facts.progress({ screenIndex: 21, stepIndex: 2, zoom: 0 })).toEqual({ current: 72, total: 97 });
   });
 
   it('knows the first and last steps', () => {
     expect(facts.isAtStart({ screenIndex: 0, stepIndex: 0, zoom: 0 })).toBe(true);
     expect(facts.isAtStart({ screenIndex: 0, stepIndex: 1, zoom: 0 })).toBe(false);
-    expect(facts.isAtEnd({ screenIndex: 26, stepIndex: 2, zoom: 0 })).toBe(true);
-    expect(facts.isAtEnd({ screenIndex: 26, stepIndex: 1, zoom: 0 })).toBe(false);
+    expect(facts.isAtEnd({ screenIndex: 28, stepIndex: 2, zoom: 0 })).toBe(true);
+    expect(facts.isAtEnd({ screenIndex: 28, stepIndex: 1, zoom: 0 })).toBe(false);
     // Screen 21 used to be the last screen; it is mid-deck now.
     expect(facts.isAtEnd({ screenIndex: 21, stepIndex: 2, zoom: 0 })).toBe(false);
     // Screen 20 used to be the last screen; it is mid-deck now.
@@ -161,12 +161,13 @@ describe('navMenuTargets (nav-menu.ts)', () => {
       { label: 'Customize', kind: 'section', screenIndex: 10, sectionIndex: 3 },
       { label: 'Examples', kind: 'section', screenIndex: 16, sectionIndex: 4 },
       { label: 'Themes', kind: 'section', screenIndex: 23, sectionIndex: 5 },
-      { label: 'Last screen', kind: 'last', screenIndex: 26, shortcut: 'End' },
+      { label: 'Layout', kind: 'section', screenIndex: 27, sectionIndex: 6 },
+      { label: 'Last screen', kind: 'last', screenIndex: 28, shortcut: 'End' },
     ]);
   });
 
   it('labels a Section with no title `Section N`', () => {
-    const deck = parseDeck('# A\n\n- One\n\n---\n\n# B\n\n- Two\n');
+    const deck = parseDeck('# A\n\n* One\n\n***\n\n# B\n\n* Two\n');
     const facts = new DeckFacts(deck);
     expect(navMenuTargets(deck, facts).map((t) => t.label)).toEqual([
       'First screen',
@@ -255,7 +256,7 @@ describe('PointerTracker (gestures.ts)', () => {
 
 describe('panelsHtml (render.ts)', () => {
   it('renders one .wd-panel per panel, hidden ones inert', () => {
-    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n- One\n- Two\n');
+    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n* One\n* Two\n');
     const facts = new DeckFacts(deck);
     const screen = facts.screen(0);
     expect(screen).toBeDefined();
@@ -268,8 +269,21 @@ describe('panelsHtml (render.ts)', () => {
     expect(html).toMatch(/data-panel="1"[^>]*hidden aria-hidden="true"/);
   });
 
+  it('plain lists and rules carry their no-card classes (issue #385)', () => {
+    const deck = parseDeck('# T\n\n- plain\n\n---\n\n* card\n');
+    const facts = new DeckFacts(deck);
+    const screen = facts.screen(0);
+    expect(screen).toBeDefined();
+    if (screen === undefined) return;
+    const html = panelsHtml(screen.panels, new Set([0, 1, 2]), 2);
+    expect(html).toMatch(/class="[^"]*wd-panel--plain[^"]*" data-panel="0"/);
+    expect(html).toMatch(/class="[^"]*wd-panel--hr[^"]*" data-panel="1"/);
+    expect(html).toContain('<hr>');
+    expect(html).not.toMatch(/class="[^"]*wd-panel--plain[^"]*" data-panel="2"/);
+  });
+
   it('marks exactly the current panel wd-panel--current, and no other', () => {
-    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n- One\n- Two\n- Three\n');
+    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n* One\n* Two\n* Three\n');
     const facts = new DeckFacts(deck);
     const screen = facts.screen(0);
     expect(screen).toBeDefined();
@@ -282,7 +296,7 @@ describe('panelsHtml (render.ts)', () => {
   });
 
   it('marks nothing current when no panel is visible', () => {
-    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n- One\n- Two\n');
+    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n* One\n* Two\n');
     const facts = new DeckFacts(deck);
     const screen = facts.screen(0);
     expect(screen).toBeDefined();
@@ -301,7 +315,7 @@ describe('animatePanelIn (effects.ts)', () => {
   }
 
   it('plays the screen effect with the screen duration', () => {
-    const screen = firstScreen('<!-- reveal: step; effect: slide-in; duration: 2s -->\n\n# T\n\n- One\n');
+    const screen = firstScreen('<!-- reveal: step; effect: slide-in; duration: 2s -->\n\n# T\n\n* One\n');
     const el = document.createElement('div');
     animatePanelIn(el, screen.panels[0] as Panel, screen, true);
     expect(el.classList.contains('wd-enter--slide-in-forward')).toBe(true);
@@ -309,13 +323,13 @@ describe('animatePanelIn (effects.ts)', () => {
   });
 
   it('plays the backward slide when stepping back, and a panel marker wins over the screen', () => {
-    const screen = firstScreen('<!-- reveal: step; effect: slide-in -->\n\n# T\n\n- One\n');
+    const screen = firstScreen('<!-- reveal: step; effect: slide-in -->\n\n# T\n\n* One\n');
     const back = document.createElement('div');
     animatePanelIn(back, screen.panels[0] as Panel, screen, false);
     expect(back.classList.contains('wd-enter--slide-in-backward')).toBe(true);
 
     const twoPanel = firstScreen(
-      '<!-- reveal: step -->\n\n# T\n\n- One\n\n<!-- reveal: effect: zoom-in; duration: 1s -->\n\n- Two\n',
+      '<!-- reveal: step -->\n\n# T\n\n* One\n\n<!-- reveal: effect: zoom-in; duration: 1s -->\n\n* Two\n',
     );
     const zoom = document.createElement('div');
     animatePanelIn(zoom, twoPanel.panels[1] as Panel, twoPanel, true);
@@ -328,7 +342,7 @@ describe('animatePanelIn (effects.ts)', () => {
   });
 
   it('plays nothing for effect none', () => {
-    const screen = firstScreen('<!-- reveal: step; effect: none -->\n\n# T\n\n- One\n');
+    const screen = firstScreen('<!-- reveal: step; effect: none -->\n\n# T\n\n* One\n');
     const el = document.createElement('div');
     animatePanelIn(el, screen.panels[0] as Panel, screen, true);
     expect(el.className).toBe('');
@@ -350,13 +364,13 @@ describe('animatePanelIn (effects.ts)', () => {
         }) as MediaQueryList,
     );
     // Default effect (fade-in).
-    const screen = firstScreen('<!-- reveal: step -->\n\n# T\n\n- One\n');
+    const screen = firstScreen('<!-- reveal: step -->\n\n# T\n\n* One\n');
     const el = document.createElement('div');
     animatePanelIn(el, screen.panels[0] as Panel, screen, true);
     expect(el.className).toBe('');
     expect(el.style.getPropertyValue('--wd-anim-duration')).toBe('');
     // Slide-in, forward: the early return happens before the class is picked.
-    const slide = firstScreen('<!-- reveal: step; effect: slide-in; duration: 2s -->\n\n# T\n\n- One\n');
+    const slide = firstScreen('<!-- reveal: step; effect: slide-in; duration: 2s -->\n\n# T\n\n* One\n');
     const sliding = document.createElement('div');
     animatePanelIn(sliding, slide.panels[0] as Panel, slide, true);
     expect(sliding.className).toBe('');
@@ -379,7 +393,7 @@ describe('animatePanelIn (effects.ts)', () => {
           dispatchEvent: () => false,
         }) as MediaQueryList,
     );
-    const screen = firstScreen('<!-- reveal: step -->\n\n# T\n\n- One\n');
+    const screen = firstScreen('<!-- reveal: step -->\n\n# T\n\n* One\n');
     const el = document.createElement('div');
     animatePanelIn(el, screen.panels[0] as Panel, screen, true);
     expect(el.className).toBe('');
@@ -396,31 +410,31 @@ describe('animatePanelIn (effects.ts)', () => {
 });
 
 describe('end-to-end walk-through through the split modules', () => {
-  it('walks all 87 steps, zooms, jumps from the menu, and restores a deep link', () => {
+  it('walks all 97 steps, zooms, jumps from the menu, and restores a deep link', () => {
     const el = createDeck(SAMPLE_DECK);
-    expect(el.screens).toHaveLength(27);
-    expect(el.stepsTotal).toBe(87);
-    expect(progressText(el)).toBe('1 / 27');
+    expect(el.screens).toHaveLength(29);
+    expect(el.stepsTotal).toBe(97);
+    expect(progressText(el)).toBe('1 / 29');
 
     // Walk the whole deck via Next; every step lands on its screen's count.
-    for (let step = 2; step <= 87; step++) {
+    for (let step = 2; step <= 97; step++) {
       el.next();
-      expect(progressText(el)).toBe(`${el.state.screenIndex + 1} / 27`);
+      expect(progressText(el)).toBe(`${el.state.screenIndex + 1} / 29`);
     }
-    expect(el.state.screenIndex).toBe(26);
+    expect(el.state.screenIndex).toBe(28);
     expect(el.state.stepIndex).toBe(2);
     // At the end the Start over button shows; Next is a no-op.
     const endNote = el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement;
     expect(endNote.hidden).toBe(false);
     el.next();
-    expect(progressText(el)).toBe('27 / 27');
+    expect(progressText(el)).toBe('29 / 29');
 
     // Zoom in and out; the state survives, the step does not move.
     el.zoomInStep();
     expect(el.state.zoom).toBe(1);
     el.zoomOutStep();
     expect(el.state.zoom).toBe(0);
-    expect(progressText(el)).toBe('27 / 27');
+    expect(progressText(el)).toBe('29 / 29');
 
     // The menu jumps to a Section's first screen.
     const indicator = el.shadowRoot?.querySelector('.wd-progress-text') as HTMLButtonElement;
@@ -457,13 +471,13 @@ describe('end-to-end walk-through through the split modules', () => {
 
     // Start over returns to the hero.
     el.goToStart();
-    expect(progressText(el)).toBe('1 / 27');
+    expect(progressText(el)).toBe('1 / 29');
 
     // A deep link restores on load.
     window.location.hash = '#/3/2';
     const el2 = createDeck(SAMPLE_DECK);
     expect(el2.state.screenIndex).toBe(2);
     expect(el2.state.stepIndex).toBe(1);
-    expect(progressText(el2)).toBe('3 / 27');
+    expect(progressText(el2)).toBe('3 / 29');
   });
 });

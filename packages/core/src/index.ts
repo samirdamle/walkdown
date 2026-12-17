@@ -1,5 +1,6 @@
 export { parseDeck, isEmptyDeck, parseDuration, parseColumns, parseTheme, parseAutoAdvance, parseControls } from './parser.js';
 export {
+  revealUnits,
   stepsForScreen,
   flatScreens,
   totalSteps,
@@ -17,6 +18,7 @@ export {
   zoomOut,
   zoomFactor,
 } from './model.js';
+export type { RevealUnit } from './model.js';
 export {
   computeLayout,
   charsPerLine,
@@ -141,7 +143,9 @@ export type {
   ControlsMode,
   Deck,
   DeckIdentity,
+  LayoutColumn,
   LayoutInput,
+  LayoutRegion,
   LayoutResult,
   Panel,
   PanelKind,

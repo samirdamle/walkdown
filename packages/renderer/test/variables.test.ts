@@ -13,17 +13,17 @@ variables:
     type: string
 ---
 # {{customer.name}}
-- Revenue {{revenue}}
-- [Open]({{customer.url}})
----
+* Revenue {{revenue}}
+* [Open]({{customer.url}})
+***
 <!-- reveal: step; class: {{brand.class}} -->
 # Metrics
-- Revenue is {{revenue}}
-- Owner {{customer.name}}
----
+* Revenue is {{revenue}}
+* Owner {{customer.name}}
+***
 <!-- reveal: step; class: wd-theme--terracotta -->
 # Pinned
-- Pinned {{revenue}}
+* Pinned {{revenue}}
 \`\`\`css
 .wd-screen.accent { --wd-color-accent: {{brand.accent}}; }
 \`\`\`
@@ -156,7 +156,7 @@ describe('deck variables API (§12.8)', () => {
   });
 
   it('updateVariables merges objects recursively and replaces arrays', async () => {
-    const el = createDeck('# {{customer.name}} {{customer.tags}}\n\n- {{items}}\n');
+    const el = createDeck('# {{customer.name}} {{customer.tags}}\n\n* {{items}}\n');
     el.variables = { customer: { name: 'Acme', tags: 'a' }, items: [1, 2] };
     await tick();
     el.updateVariables({ customer: { name: 'Beta' } });
@@ -304,14 +304,14 @@ describe('deck variables API (§12.8)', () => {
   });
 
   it('structure shrink clamps to the nearest previous screen and rewrites the hash', async () => {
-    const el = createDeck('# One\n\n- A {{revenue}}\n\n---\n\n{{{extra}}}\n');
-    el.variables = { revenue: 1, extra: '# Two\n\n- B\n\n---\n\n# Three\n\n- C\n' };
+    const el = createDeck('# One\n\n* A {{revenue}}\n\n***\n\n{{{extra}}}\n');
+    el.variables = { revenue: 1, extra: '# Two\n\n* B\n\n***\n\n# Three\n\n* C\n' };
     await tick();
     expect(el.screens).toHaveLength(3);
     el.jumpTo(2);
     el.zoomInStep();
     expect(window.location.hash).toBe('#/3/1');
-    el.setVariable('extra', '# Two\n\n- B\n');
+    el.setVariable('extra', '# Two\n\n* B\n');
     await tick();
     expect(el.screens).toHaveLength(2);
     expect(el.state).toEqual({ screenIndex: 1, stepIndex: 0, zoom: 1 });
@@ -370,7 +370,7 @@ describe('deck variables API (§12.8)', () => {
   it('pause latch and auto-advance countdown survive a metric update', async () => {
     vi.useFakeTimers();
     const el = createDeck(
-      '---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# A\n\n- One {{revenue}}\n- Two\n- Three\n',
+      '---\nauto-advance: 2\n---\n\n<!-- reveal: step -->\n\n# A\n\n* One {{revenue}}\n* Two\n* Three\n',
     );
     el.variables = { revenue: 1 };
     await Promise.resolve();
@@ -399,15 +399,15 @@ describe('deck variables API (§12.8)', () => {
     const el = createDeck();
     el.variables = { customer: { name: 'Kept', url: 'https://example.com' }, revenue: 5 };
     await tick();
-    el.markdown = '# {{customer.name}} again\n\n- Revenue {{revenue}}\n';
+    el.markdown = '# {{customer.name}} again\n\n* Revenue {{revenue}}\n';
     expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('Kept again');
     expect(panelsText(el)).toContain('Revenue 5');
-    el.deck = parseDeck('# Plain\n\n- No variables\n');
+    el.deck = parseDeck('# Plain\n\n* No variables\n');
     expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('Plain');
     el.setVariable('revenue', 6);
     await tick();
     expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('Plain');
-    el.markdown = '# Revenue {{revenue}}\n\n- Back\n';
+    el.markdown = '# Revenue {{revenue}}\n\n* Back\n';
     expect(screenEl(el).querySelector('.wd-title')?.textContent).toBe('Revenue 6');
   });
 
@@ -415,7 +415,7 @@ describe('deck variables API (§12.8)', () => {
     const fetchMock = vi.fn(async (url: string) => new Response(`.x { --sheet: "${url}"; }`, { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     const el = createDeck(
-      '---\nstylesheets: "{{brand.sheets}}"\n---\n# Styled {{revenue}}\n\n- One\n',
+      '---\nstylesheets: "{{brand.sheets}}"\n---\n# Styled {{revenue}}\n\n* One\n',
     );
     el.variables = { revenue: 1, brand: { sheets: ['https://example.com/a.css'] } };
     const external = el.shadowRoot?.querySelector('#wd-external') as HTMLStyleElement;
@@ -432,7 +432,7 @@ describe('deck variables API (§12.8)', () => {
 
   it('missing required value diagnoses, then clears when supplied', async () => {
     const el = createDeck(
-      '---\nvariables:\n  customer:\n    type: string\n    required: true\n---\n# Hello {{customer}}\n\n- One\n',
+      '---\nvariables:\n  customer:\n    type: string\n    required: true\n---\n# Hello {{customer}}\n\n* One\n',
     );
     const events: Array<{ diagnostics: Array<{ code: string }> }> = [];
     el.addEventListener('variables-diagnostics', (e) => events.push((e as CustomEvent).detail));
@@ -447,7 +447,7 @@ describe('deck variables API (§12.8)', () => {
   });
 
   it('decks without placeholders render identically and ignore unrelated updates', async () => {
-    const el = createDeck('# Plain\n\n- One\n- Two\n');
+    const el = createDeck('# Plain\n\n* One\n* Two\n');
     const deck = el.deck;
     el.setVariable('anything', 1);
     await tick();
@@ -458,7 +458,7 @@ describe('deck variables API (§12.8)', () => {
 });
 
 describe('structural identity live updates (§12.8/§12.10, issue #308)', () => {
-  const STRUCT = '# One\n- a\n---\n\n{{{extra}}}\n\n---\n<!-- reveal: step -->\n# Three\n- x\n- y\n';
+  const STRUCT = '# One\n* a\n***\n\n{{{extra}}}\n\n***\n<!-- reveal: step -->\n# Three\n* x\n* y\n';
   const title = (el: WalkdownDeckElement): string =>
     screenEl(el).querySelector('.wd-title')?.textContent ?? '';
   const currentPanelText = (el: WalkdownDeckElement): string =>
@@ -473,7 +473,7 @@ describe('structural identity live updates (§12.8/§12.10, issue #308)', () => 
     screenEl(el).focus();
     expect(title(el)).toBe('Three');
     expect(window.location.hash).toBe('#/2/1');
-    el.setVariable('extra', '# Two\n- inserted');
+    el.setVariable('extra', '# Two\n* inserted');
     await tick();
     expect(el.screens).toHaveLength(3);
     expect(title(el)).toBe('Three');
@@ -494,7 +494,7 @@ describe('structural identity live updates (§12.8/§12.10, issue #308)', () => 
     await tick();
     expect(title(el)).toBe('One');
     const hash = window.location.hash;
-    el.setVariable('extra', '# Two\n- inserted');
+    el.setVariable('extra', '# Two\n* inserted');
     await tick();
     expect(title(el)).toBe('One');
     expect(el.state.screenIndex).toBe(0);
@@ -505,7 +505,7 @@ describe('structural identity live updates (§12.8/§12.10, issue #308)', () => 
 
   it('removing the current screen falls back to the nearest previous surviving screen', async () => {
     const el = createDeck(STRUCT);
-    el.variables = { extra: '# Two\n- inserted' };
+    el.variables = { extra: '# Two\n* inserted' };
     await tick();
     el.jumpTo(1);
     expect(title(el)).toBe('Two');
@@ -519,8 +519,8 @@ describe('structural identity live updates (§12.8/§12.10, issue #308)', () => 
   });
 
   it('removing the first screen while on it clamps to the first surviving screen', async () => {
-    const el = createDeck('{{{extra}}}\n\n---\n# One\n- a\n---\n# Two\n- b\n');
-    el.variables = { extra: '# Zero\n- inserted\n---' };
+    const el = createDeck('{{{extra}}}\n\n***\n# One\n* a\n***\n# Two\n* b\n');
+    el.variables = { extra: '# Zero\n* inserted\n***' };
     await tick();
     // Place was preserved on One when Zero inserted before it.
     expect(title(el)).toBe('One');
@@ -533,24 +533,24 @@ describe('structural identity live updates (§12.8/§12.10, issue #308)', () => 
   });
 
   it('panel insertion/removal preserves the current panel by identity', async () => {
-    const el = createDeck('<!-- reveal: step -->\n# S\n- a\n\n{{{extra}}}\n\n- c\n');
+    const el = createDeck('<!-- reveal: step -->\n# S\n* a\n\n{{{extra}}}\n\n* c\n');
     el.variables = { extra: '' };
     await tick();
     el.next();
     expect(currentPanelText(el)).toContain('c');
     expect(el.state.stepIndex).toBe(1);
-    el.setVariable('extra', '- b');
+    el.setVariable('extra', '* b');
     await tick();
     expect(currentPanelText(el)).toContain('c');
     expect(el.state.stepIndex).toBe(2);
-    el.setVariable('extra', '- b\n- b2');
+    el.setVariable('extra', '* b\n* b2');
     await tick();
     expect(currentPanelText(el)).toContain('c');
     expect(el.state.stepIndex).toBe(3);
     // Step back onto b2, then remove it: nearest previous surviving panel (b).
     el.prev();
     expect(currentPanelText(el)).toContain('b2');
-    el.setVariable('extra', '- b');
+    el.setVariable('extra', '* b');
     await tick();
     expect(currentPanelText(el)).toContain('b');
     expect(currentPanelText(el)).not.toContain('b2');
@@ -559,7 +559,7 @@ describe('structural identity live updates (§12.8/§12.10, issue #308)', () => 
 
   it('panel focus follows its panel when a panel is inserted before it', async () => {
     const el = createDeck(
-      '# S\n- [A](https://example.com/a)\n\n{{{extra}}}\n\n- [C](https://example.com/c)\n',
+      '# S\n* [A](https://example.com/a)\n\n{{{extra}}}\n\n* [C](https://example.com/c)\n',
     );
     el.variables = { extra: '' };
     await tick();
@@ -573,7 +573,7 @@ describe('structural identity live updates (§12.8/§12.10, issue #308)', () => 
 
   it('nav menu focus follows its Section when a Section is inserted before it', async () => {
     const el = createDeck(
-      '<!-- section: Alpha -->\n# One\n- a\n---\n\n{{{extra}}}\n\n---\n<!-- section: Gamma -->\n# Three\n- z\n',
+      '<!-- section: Alpha -->\n# One\n* a\n***\n\n{{{extra}}}\n\n***\n<!-- section: Gamma -->\n# Three\n* z\n',
     );
     el.variables = { extra: '' };
     await tick();
@@ -582,7 +582,7 @@ describe('structural identity live updates (§12.8/§12.10, issue #308)', () => 
       Array.from(el.shadowRoot?.querySelectorAll('.wd-nav-menu-item') ?? []) as HTMLElement[];
     items().find((item) => item.textContent === 'Gamma')?.focus();
     expect((el.shadowRoot?.activeElement as HTMLElement)?.textContent).toBe('Gamma');
-    el.setVariable('extra', '<!-- section: Beta -->\n# Two\n- inserted');
+    el.setVariable('extra', '<!-- section: Beta -->\n# Two\n* inserted');
     await tick();
     expect((el.shadowRoot?.activeElement as HTMLElement)?.textContent).toBe('Gamma');
   });
@@ -596,7 +596,7 @@ describe('structural identity live updates (§12.8/§12.10, issue #308)', () => 
       Array.from(el.shadowRoot?.querySelectorAll('.wd-overview-tile') ?? []) as HTMLElement[];
     tiles().find((tile) => tile.textContent?.includes('Three'))?.focus();
     expect((el.shadowRoot?.activeElement as HTMLElement)?.textContent).toContain('Three');
-    el.setVariable('extra', '# Two\n- inserted');
+    el.setVariable('extra', '# Two\n* inserted');
     await tick();
     expect((el.shadowRoot?.activeElement as HTMLElement)?.textContent).toContain('Three');
     key(el, 'ArrowLeft');
@@ -605,7 +605,7 @@ describe('structural identity live updates (§12.8/§12.10, issue #308)', () => 
 
   it('last-good fragment survives an invalid update; clear and new templates do not resurrect it', async () => {
     const el = createDeck(STRUCT);
-    el.variables = { extra: '# Two\n- inserted' };
+    el.variables = { extra: '# Two\n* inserted' };
     await tick();
     el.jumpTo(1);
     expect(title(el)).toBe('Two');
@@ -617,7 +617,7 @@ describe('structural identity live updates (§12.8/§12.10, issue #308)', () => 
     el.markdown = STRUCT;
     expect(el.screens.map((screen) => screen.title)).toEqual(['One', 'Three']);
     // Clear is an intentional reset to defaults.
-    el.setVariable('extra', '# Two\n- inserted');
+    el.setVariable('extra', '# Two\n* inserted');
     await tick();
     expect(el.screens).toHaveLength(3);
     el.clearVariables();
@@ -634,7 +634,7 @@ describe('structural identity live updates (§12.8/§12.10, issue #308)', () => 
     const stepsBefore = el.stepsTotal;
     key(el, 'b');
     expect(el.blank).toBe('black');
-    el.setVariable('extra', '<!-- reveal: step -->\n# Two\n- p\n- q');
+    el.setVariable('extra', '<!-- reveal: step -->\n# Two\n* p\n* q');
     await tick();
     expect(el.blank).toBe('black');
     expect(el.state.zoom).toBe(1);

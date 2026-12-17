@@ -484,7 +484,9 @@ shrink toward its floor; only then does the layout degrade
   arrangements (spec §7.2) and keep every panel wide enough
   to read. *Superseded 2026-12-01: the "four columns is a
   question for v0.2" line above is answered — 4 is allowed as
-  an author-specified maximum, the default stays 3.*
+  an author-specified maximum, the default stays 3. The cap
+  governs only this engine grid: authored `::::` regions
+  (spec §2.9, §4.6 below) are exempt.*
 - **Portrait single column [Proposal, issue #200]:** when the
   container is portrait (height > width) and its width is at
   most 1024px (`--wd-portrait-single-col-max-width`), the
@@ -666,6 +668,70 @@ a horizontal scrollbar. If a rung cannot be met, go one rung
 down (spec §7.5). A panel whose content is taller than the
 screen is not an error — it is a scrolling screen, and the
 scroll affordance (§6.2) must say so.
+
+### 4.6 Authored columns — the `::::` layout region
+
+Spec §2.9 lets an author write columns directly (`:::: 2:1`,
+`:::` between columns; locked standard, epic #371). The
+policies that govern them are the settled ones, applied to
+authored shares instead of an engine-chosen count:
+
+- **Minimum column width [Settled range, §4.1]: 260px, measured
+  on the width the columns actually occupy** — content width
+  minus the gaps between columns, split by shares. Authored
+  columns hold only while *every* column clears the minimum;
+  a 2:1 region therefore needs roughly 780px of content width
+  plus gaps before the narrow column is readable. Below that,
+  the region stacks (below) rather than narrowing a column
+  under the minimum — the author's ratio never buys an
+  unreadable column.
+- **Stacking breakpoint [Settled]: the same two triggers as
+  the engine grid** — any column under the 260px minimum, or
+  a portrait container at most 1024px wide (§4.1). Stacked,
+  columns become ordinary panels in document order, ratios
+  are ignored, and the screen scrolls internally (§4.5).
+  There is no intermediate "fewer authored columns" rung:
+  authored layout is whole or stacked, so what the author
+  wrote is what the reader gets, or its reading order.
+- **Gaps: the panel gap (§3.2), everywhere.** The gap between
+  authored columns, between rows in a column, and between a
+  region and the full-width panels around it is the one
+  panel-gap token — no separate column gutter, so authored
+  and engine screens read as one family.
+- **Ratios are shares, not sizes.** `2:1` divides whatever
+  width exists; it never sets a pixel width, and it is
+  normalised (`4:2` = `2:1`). Rows inside a column are
+  content-sized (§4.1 panel height); there are no row shares.
+  Full-width panels above/below a region use the ordinary
+  content width.
+- **The `columns:` cap does not apply** (decision D9): it
+  governs only the engine grid (§4.2). An authored region
+  with four columns is four columns wherever they fit.
+- **Direction is logical [Settled, decision D13].** Columns
+  flow in reading direction: in a right-to-left deck the
+  first-authored column is rightmost and its share travels
+  with it. Implementation uses logical flow (`dir=rtl`),
+  never pinned left/right placement, and gaps/padding use
+  logical properties so mirroring is automatic.
+- **Type fit follows the arrangement** (spec §7.2 rule 4):
+  characters-per-line is measured at each panel's resolved
+  width — its column's share when columns hold, full width
+  when stacked — once per screen, fixed across steps, floor
+  and ceiling untouched (§2.1).
+
+### 4.7 Plain lists and horizontal rules (Approach F)
+
+Spec §2.5: a top-level `-`/`+` list is a plain list on the
+screen background — no card chrome, no panel padding, body
+type at the screen's fitted size, standard list indentation
+and markers, revealed as one unit. It occupies its document
+position in the flow like a full-width panel for spacing
+(panel gap around it) but never takes panel background,
+border, or radius; `panel-class:` does not land on it, a
+`class:` marker before it does. `---` is a horizontal rule
+as in Markdown: a quiet divider inside a panel or between
+screen blocks, themed border colour, panel-gap spacing
+around it, never a screen boundary.
 
 ## 5. Images
 

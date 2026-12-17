@@ -26,7 +26,7 @@ variables:
 
 # {{customer.name}}
 
-- Revenue is {{revenue}}.
-- Health is {{customer.health | title}}.
-- [Open the account]({{customer.url}} "Account for {{customer.name}}")
-- ![{{chart.alt}}]({{chart.src}} "{{chart.title}}")
+* Revenue is {{revenue}}.
+* Health is {{customer.health | title}}.
+* [Open the account]({{customer.url}} "Account for {{customer.name}}")
+* ![{{chart.alt}}]({{chart.src}} "{{chart.title}}")

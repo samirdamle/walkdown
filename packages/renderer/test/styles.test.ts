@@ -1335,6 +1335,8 @@ describe('Markdown mode (§6.13, issues #329, #344)', () => {
     // monospace stack, links the mode's neutral accent —
     // and the old line-projection rules are gone.
     expect(DEFAULT_CSS).toContain('.wd-markdown-view { overflow-y: auto; }');
+    expect(DEFAULT_CSS).toContain('.wd-markdown-view .wd-static-layout-region,');
+    expect(DEFAULT_CSS).toContain('.wd-markdown-view .wd-static-layout-column,');
     expect(DEFAULT_CSS).toContain('.wd-markdown-view .wd-static-panel { display: contents; }');
     expect(DEFAULT_CSS).toContain('.wd-markdown-view .wd-static-screen-title,');
     expect(DEFAULT_CSS).toContain('font-family: var(--_wd-font-family-title);');
@@ -1513,5 +1515,36 @@ describe('image zoom styles (issue #360)', () => {
     );
     expect(ruleBlock('.wd-zoom-img {')).toContain('transform-origin: 0 0;');
     expect(ruleBlock('.wd-zoom-img {')).toContain('touch-action: none;');
+  });
+});
+
+describe('plain list and rule styles (issue #385, Approach F)', () => {
+  function ruleBlock(selector: string): string {
+    const start = DEFAULT_CSS.indexOf(selector);
+    expect(start, `${selector} exists`).toBeGreaterThanOrEqual(0);
+    return DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+  }
+
+  it('plain and hr panels have no card chrome and span the grid', () => {
+    const box = ruleBlock('.wd-panel--plain, .wd-panel--hr {');
+    expect(box).toContain('background: none;');
+    expect(box).toContain('border: none;');
+    expect(box).toContain('border-radius: 0;');
+    expect(box).toContain('padding: 0;');
+    expect(box).toContain('box-shadow: none;');
+    expect(box).toContain('grid-column: 1 / -1;');
+  });
+
+  it('the rule itself is a quiet hairline', () => {
+    const box = ruleBlock('.wd-panel hr {');
+    expect(box).toContain('border-top: 1px solid var(--_wd-color-border);');
+    expect(box).toContain('margin: 0;');
+  });
+
+  it('a lone plain list is not a hero card', () => {
+    const box = ruleBlock('.wd-screen--hero .wd-panel--plain, .wd-screen--hero .wd-panel--hr {');
+    expect(box).toContain('max-width: none;');
+    expect(box).toContain('min-height: 0;');
+    expect(box).toContain('font-size: var(--wd-font-body);');
   });
 });

@@ -34,7 +34,7 @@ export default defineConfig({
   projects: [
     {
       name: 'desktop',
-      testMatch: '**/interactions.spec.ts',
+      testMatch: ['**/interactions.spec.ts', '**/layout-columns.spec.ts', '**/layout-reveal.spec.ts', '**/layout-static.spec.ts', '**/delim-showcase.spec.ts'],
       use: { viewport: { width: 1440, height: 900 } },
     },
     {

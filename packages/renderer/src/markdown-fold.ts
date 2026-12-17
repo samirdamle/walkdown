@@ -6,7 +6,9 @@
 // hide a line the parser treats as content:
 //   - frontmatter: the doc-start `---` … `---` block, exactly
 //     as `parseFrontmatter` reads it (§2.1) — a `---` later in
-//     the file is a screen delimiter, not frontmatter;
+//     the file is a horizontal rule, not frontmatter, and the
+//     `****`/`***`/`**` delimiter lines are authored structure,
+//     never folded;
 //   - HTML comments: only lines that are entirely a comment
 //     (a whole-line `<!-- … -->`, or lines inside a multi-line
 //     comment block). A comment sharing its line with content
@@ -173,7 +175,7 @@ function groupRanges(plumbing: boolean[], kind: FoldKind): FoldRange[] {
  * The plumbing ranges of a source, sorted by start line:
  * frontmatter, whole-line HTML comments, and the trailing
  * CSS fence. Content lines — bullets, headings, fenced code
- * blocks, `{{…}}` placeholders, screen delimiters — are
+ * blocks, `{{…}}` placeholders, delimiter lines — are
  * never in a range.
  */
 export function computeFoldRanges(source: string): FoldRange[] {

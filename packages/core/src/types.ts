@@ -15,7 +15,7 @@ export type RevealDirection = 'left' | 'right' | 'up' | 'down';
 export type Theme = 'light' | 'dark' | 'ocean' | 'rose' | 'terracotta';
 /** How the bottom nav bar behaves (issue #169, §6.5): `auto` hides it by default and shows it on pointer activity; `always` keeps today's behaviour (visible, auto-hide after idle on desktop, never on touch). */
 export type ControlsMode = 'auto' | 'always';
-export type PanelKind = 'text' | 'image' | 'code' | 'quote' | 'video' | 'table';
+export type PanelKind = 'text' | 'image' | 'code' | 'quote' | 'video' | 'table' | 'hr';
 
 /**
  * A screen background (issue #166, §4.2): the `background:` value
@@ -44,7 +44,16 @@ export interface Reveal {
 }
 
 /** One block of content inside a panel (spec §2.5). */
-export type BlockType = 'paragraph' | 'list' | 'code' | 'image' | 'quote' | 'heading' | 'video' | 'table';
+export type BlockType =
+  | 'paragraph'
+  | 'list'
+  | 'code'
+  | 'image'
+  | 'quote'
+  | 'heading'
+  | 'video'
+  | 'table'
+  | 'hr';
 
 export interface Block {
   type: BlockType;
@@ -87,14 +96,71 @@ export interface Panel {
    * whose only content is an image (that stays a card).
    */
   directImage?: boolean;
+  /**
+   * A plain list (Approach F, §2.5): a top-level `-`/`+`/ordered
+   * list rendered directly on the screen background — no card
+   * chrome, one reveal unit in document order. Only `*` bullet
+   * items are card panels. Absent for every card panel; a plain
+   * list grouped into a `**` multi-block panel is content of
+   * that card and does not carry this flag.
+   */
+  plainList?: boolean;
   /** Plain text of the whole panel, for layout estimation. */
   text: string;
+}
+
+/**
+ * One authored column of a layout region (spec §2.9, issue
+ * #378): its panels (rows, content-sized) in document order —
+ * the same Panel objects as in the screen's flat `panels` —
+ * plus the column-top marker, when present.
+ */
+export interface LayoutColumn {
+  panels: Panel[];
+  /**
+   * `<!-- reveal: all -->` at the top of the column (§4.1,
+   * decision D6): the whole column is a single reveal unit,
+   * one step (see `revealUnits`). Absent = panel-by-panel.
+   */
+  revealAll?: boolean;
+  /** The column marker's own enter animation, for the unit's arrival (§4.1). Absent = inherit the screen's. */
+  effect?: RevealEffect;
+  /** The column marker's own enter duration, ms (clamped 0–2000). Absent = the screen's. */
+  durationMs?: number;
+}
+
+/**
+ * An authored layout region (spec §2.9, issue #378): the
+ * panels between a `:::: ratio` fence and its closing `::::`,
+ * grouped into columns by `:::` separators. One level only
+ * (D4); a screen may carry several regions, and panels outside
+ * any region are full-width (D10). The flat `Screen.panels`
+ * list stays document order — reveal, `sequence`, and steps
+ * address panels by it; `layout` only groups them.
+ */
+export interface LayoutRegion {
+  /**
+   * One share per column, in authored order (§2.9, D5/D13):
+   * relative widths — `2:1`, `4:2`, and `66:33` are the same
+   * layout. Absent ratio = equal shares; a share-count
+   * mismatch is normalised at parse time (missing = 1, extra
+   * ignored), so `shares.length === columns.length` always.
+   */
+  shares: number[];
+  columns: LayoutColumn[];
 }
 
 export interface Screen {
   /** First `#` / `##` heading, if any; removed from the panel flow (§2.3). */
   title?: string;
   panels: Panel[];
+  /**
+   * Authored layout regions (§2.9), in document order. Absent
+   * = the engine grid decides arrangement. When present,
+   * authored columns win over the `columns:` cap (D9) — the
+   * cap governs only the engine grid.
+   */
+  layout?: LayoutRegion[];
   /** Fully resolved reveal settings (§4.3). */
   reveal: Reveal;
   /** Class names from the reveal marker's `class:` (§4.2). */
@@ -304,11 +370,23 @@ export interface LayoutInput {
    * average clips. Default 0 (no headings on the screen).
    */
   longestHeadingWordLength?: number;
+  /**
+   * Authored layout regions (§2.9, issue #379): shares and
+   * columns as flat panel indexes, in authored order. When
+   * present (and the screen is not a stack pile), the authored
+   * columns govern arrangement and the font-fit — the
+   * `columns:` cap does not apply (D9); a region stacks in
+   * document order when any column would fall below the
+   * 260px minimum or the container is portrait ≤1024px.
+   */
+  authoredRegions?: { shares: number[]; columns: number[][] }[];
 }
 
 /** Output of the layout engine: CSS variables + column count (§7.2). */
 export interface LayoutResult {
   columns: number;
+  /** Per authored region (§2.9): true when it stacks in document order at this container size. Absent without authored regions. */
+  authoredStacked?: boolean[];
   /**
    * Computed body type size in px, after clamp and zoom — the
    * measurement pass's starting size (§7.4). The renderer

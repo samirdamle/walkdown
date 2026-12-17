@@ -112,10 +112,10 @@ describe('deck variables compiler fixtures (spec §12.14, core level)', () => {
 
 describe('no-placeholder regression (spec §12.12)', () => {
   it.each([
-    '# Plain\n\n- One {name}\n- Two\n',
-    '---\ntitle: Plain\ntheme: ocean\nstylesheets:\n  - ./theme.css\n---\n\n<!-- reveal: step; class: hero -->\n\n# Plain\n\n- [Open](https://example.com)\n\n```css\n.hero { color: red; }\n```\n',
-    '<!-- section: Alpha; class: dark -->\n\n# One\n\n- A\n\n---\n\n<!-- video: https://youtu.be/dQw4w9WgXcQ -->\n',
-    '- Inline `{{name}}` code\n\n```md\n{{name}}\n```\n',
+    '# Plain\n\n* One {name}\n* Two\n',
+    '---\ntitle: Plain\ntheme: ocean\nstylesheets:\n  - ./theme.css\n---\n\n<!-- reveal: step; class: hero -->\n\n# Plain\n\n* [Open](https://example.com)\n\n```css\n.hero { color: red; }\n```\n',
+    '<!-- section: Alpha; class: dark -->\n\n# One\n\n* A\n\n***\n\n<!-- video: https://youtu.be/dQw4w9WgXcQ -->\n',
+    '* Inline `{{name}}` code\n\n```md\n{{name}}\n```\n',
   ])('compileDeck deep-equals parseDeck without active placeholders', (markdown) => {
     expect(compileDeck(markdown).deck).toEqual(parseDeck(markdown));
   });
@@ -131,7 +131,7 @@ variables:
 
 # Plain
 
-- One
+* One
 `;
     expect(compileDeck(markdown).deck).toEqual(parseDeck(markdown));
   });
@@ -139,8 +139,8 @@ variables:
 
 describe('text-context injection (spec §12.4)', () => {
   it('a text value cannot create structure, links, HTML, markers, or screens', () => {
-    const evil = '**bold** [x](javascript:alert(1)) <script>alert(1)</script>\n\n---\n\n# Injected\n\n- Panel\n<!-- reveal: all -->';
-    const result = compileDeck('# {{title}}\n\n- Value: {{value}}\n', { title: evil, value: evil });
+    const evil = '**bold** [x](javascript:alert(1)) <script>alert(1)</script>\n\n***\n\n# Injected\n\n* Panel\n<!-- reveal: all -->';
+    const result = compileDeck('# {{title}}\n\n* Value: {{value}}\n', { title: evil, value: evil });
     const screens = flatScreens(result.deck);
     expect(screens).toHaveLength(1);
     expect(screens[0]?.title).toBe(evil);
@@ -166,7 +166,7 @@ author: "{{name}}"
 
 # Screen
 
-- One
+* One
 `,
       { name: evil },
     );
@@ -181,7 +181,7 @@ author: "{{name}}"
 
   it('sentinel-shaped values are data, not substitution tokens', () => {
     const value = '\uE000wdvar0\uE001 and \uE000wdvar1\uE001';
-    const result = compileDeck('- {{a}}\n- {{b}}\n', { a: value, b: 'B' });
+    const result = compileDeck('* {{a}}\n* {{b}}\n', { a: value, b: 'B' });
     expect(panelTexts(result)).toEqual([value, 'B']);
   });
 });
@@ -190,7 +190,7 @@ describe('URL, alt, and title contexts', () => {
   it.each(['javascript:alert(1)', 'data:text/html,<script>1</script>', 'vbscript:x', '//evil.example/x', 'file:///etc/passwd'])(
     'whole link URL %s is dropped to # with a diagnostic',
     (url) => {
-      const result = compileDeck('- [Open]({{url}})\n', { url });
+      const result = compileDeck('* [Open]({{url}})\n', { url });
       const html = flatScreens(result.deck)[0]!.panels[0]!.blocks[0]!.html;
       expect(html).toContain('<a href="#">Open</a>');
       expect(codes(result)).toContain('invalid-url-value');
@@ -198,7 +198,7 @@ describe('URL, alt, and title contexts', () => {
   );
 
   it('partial URL values are percent-encoded as one segment', () => {
-    const result = compileDeck('- [Open](https://example.com/{{id}}/view)\n', {
+    const result = compileDeck('* [Open](https://example.com/{{id}}/view)\n', {
       id: 'a/b?x=1&y=2#frag (1)',
     });
     const html = flatScreens(result.deck)[0]!.panels[0]!.blocks[0]!.html;
@@ -206,7 +206,7 @@ describe('URL, alt, and title contexts', () => {
   });
 
   it('image destination validates scheme; alt/title cannot break out', () => {
-    const result = compileDeck('- ![{{alt}}]({{src}} "{{title}}")\n', {
+    const result = compileDeck('* ![{{alt}}]({{src}} "{{title}}")\n', {
       alt: 'x](javascript:alert(1)) " onload="alert(1)',
       src: 'javascript:alert(1)',
       title: 't" onmouseover="alert(1)',
@@ -222,7 +222,7 @@ describe('URL, alt, and title contexts', () => {
   it('video URL resolves to an embed; unsafe values degrade without break-out', () => {
     const good = compileDeck('<!-- video: {{url}} -->\n', { url: 'https://youtu.be/dQw4w9WgXcQ' });
     expect(flatScreens(good.deck)[0]?.panels[0]?.kind).toBe('video');
-    const evil = compileDeck('<!-- video: {{url}} -->\n\n- After\n', {
+    const evil = compileDeck('<!-- video: {{url}} -->\n\n* After\n', {
       url: 'javascript:alert(1) --> <script>alert(1)</script>',
     });
     const html = flatScreens(evil.deck)[0]!.panels.flatMap((p) => p.blocks.map((b) => b.html)).join('\n');
@@ -249,8 +249,8 @@ defaults:
 
 # T
 
-- One
-- Two
+* One
+* Two
 `,
       {
         theme: 'rose',
@@ -281,7 +281,7 @@ columns: "{{columns}}"
 
 # T
 
-- One
+* One
 `,
       { theme: 'ocean\nstylesheets:\n  - https://evil.example/x.css', columns: '2; hacked' },
     );
@@ -292,18 +292,18 @@ columns: "{{columns}}"
   });
 
   it('stylesheet lists: string, array, inline list, block item, partial; order preserved', () => {
-    const whole = compileDeck('---\nstylesheets: "{{sheets}}"\n---\n\n# T\n\n- One\n', {
+    const whole = compileDeck('---\nstylesheets: "{{sheets}}"\n---\n\n# T\n\n* One\n', {
       sheets: ['./a.css', 'https://cdn.example.com/b.css'],
     });
     expect(whole.deck.stylesheets).toEqual(['./a.css', 'https://cdn.example.com/b.css']);
-    const single = compileDeck('---\nstylesheets: "{{sheet}}"\n---\n\n# T\n\n- One\n', { sheet: './one.css' });
+    const single = compileDeck('---\nstylesheets: "{{sheet}}"\n---\n\n# T\n\n* One\n', { sheet: './one.css' });
     expect(single.deck.stylesheets).toEqual(['./one.css']);
-    const inline = compileDeck('---\nstylesheets: [./a.css, "{{sheet}}", ./c.css]\n---\n\n# T\n\n- One\n', {
+    const inline = compileDeck('---\nstylesheets: [./a.css, "{{sheet}}", ./c.css]\n---\n\n# T\n\n* One\n', {
       sheet: './b.css',
     });
     expect(inline.deck.stylesheets).toEqual(['./a.css', './b.css', './c.css']);
     const block = compileDeck(
-      '---\nstylesheets:\n  - ./a.css\n  - "{{sheets}}"\n  - ./{{name}}.css\n---\n\n# T\n\n- One\n',
+      '---\nstylesheets:\n  - ./a.css\n  - "{{sheets}}"\n  - ./{{name}}.css\n---\n\n# T\n\n* One\n',
       { sheets: ['./b.css', './c.css'], name: 'brand' },
     );
     expect(block.deck.stylesheets).toEqual(['./a.css', './b.css', './c.css', './brand.css']);
@@ -312,7 +312,7 @@ columns: "{{columns}}"
   it.each(['http://evil.example/x.css', '//evil.example/x.css', 'data:text/css,body{}', 'blob:https://x/y'])(
     'variable stylesheet %s is dropped with a diagnostic',
     (sheet) => {
-      const result = compileDeck('---\nstylesheets: "{{sheets}}"\n---\n\n# T\n\n- One\n', {
+      const result = compileDeck('---\nstylesheets: "{{sheets}}"\n---\n\n# T\n\n* One\n', {
         sheets: ['./ok.css', sheet],
       });
       expect(result.deck.stylesheets).toEqual(['./ok.css']);
@@ -330,8 +330,8 @@ describe('marker contexts', () => {
 
 # T
 
-- One <!-- class: {{ownClass}} -->
-- Two
+* One <!-- class: {{ownClass}} -->
+* Two
 `,
       {
         sectionClass: 'acme',
@@ -359,7 +359,7 @@ describe('marker contexts', () => {
 
   it('marker injection cannot add parameters or break the comment', () => {
     const result = compileDeck(
-      '<!-- reveal: step; class: {{cls}}; effect: {{effect}}; background: {{bg}} -->\n\n# T\n\n- One\n',
+      '<!-- reveal: step; class: {{cls}}; effect: {{effect}}; background: {{bg}} -->\n\n# T\n\n* One\n',
       {
         cls: 'ok; background: https://evil.example/x.jpg --> <script>1</script>',
         effect: 'fade-in; duration: 1ms -->',
@@ -378,7 +378,7 @@ describe('marker contexts', () => {
 });
 
 describe('CSS contexts', () => {
-  const deckWithCss = (css: string): string => `# T\n\n- One\n\n\`\`\`css\n${css}\n\`\`\`\n`;
+  const deckWithCss = (css: string): string => `# T\n\n* One\n\n\`\`\`css\n${css}\n\`\`\`\n`;
 
   it('valid selector/value/fragment/string/comment placeholders resolve', () => {
     const result = compileDeck(
@@ -455,8 +455,8 @@ describe('CSS contexts', () => {
 
 describe('Markdown fragments', () => {
   it('inline fragment cannot create panels/screens; raw HTML and unsafe links stay safe', () => {
-    const result = compileDeck('- Before {{{frag}}} after\n', {
-      frag: '# Heading\n\n- Panel\n\n---\n\n<script>alert(1)</script> [x](javascript:alert(1))',
+    const result = compileDeck('* Before {{{frag}}} after\n', {
+      frag: '# Heading\n\n* Panel\n\n***\n\n<script>alert(1)</script> [x](javascript:alert(1))',
     });
     expect(flatScreens(result.deck)).toHaveLength(1);
     expect(flatScreens(result.deck)[0]?.panels).toHaveLength(1);
@@ -466,8 +466,8 @@ describe('Markdown fragments', () => {
   });
 
   it('block fragment markers and sections are honoured where legal', () => {
-    const result = compileDeck('# Start\n\n- One\n\n---\n\n{{{frag}}}\n', {
-      frag: '<!-- section: Embedded -->\n\n# Embedded\n\n- Panel',
+    const result = compileDeck('# Start\n\n* One\n\n***\n\n{{{frag}}}\n', {
+      frag: '<!-- section: Embedded -->\n\n# Embedded\n\n* Panel',
     });
     expect(result.deck.sections.map((s) => s.title)).toEqual([undefined, 'Embedded']);
     expect(flatScreens(result.deck).map((s) => s.title)).toEqual(['Start', 'Embedded']);
@@ -487,7 +487,7 @@ describe('Markdown fragments', () => {
       c: 'z'.repeat(90_000),
     });
     expect(codes(huge)).toContain('fragment-too-large');
-    const nonString = compileDeck('- {{{frag}}}\n', { frag: 42 });
+    const nonString = compileDeck('* {{{frag}}}\n', { frag: 42 });
     expect(codes(nonString)).toContain('invalid-fragment-value');
     expect(panelTexts(nonString)).toEqual(['']);
   });
@@ -504,8 +504,8 @@ variables:
     type: string
 ---
 
-- {{name}}
-- {{missing | default:"Guest"}}
+* {{name}}
+* {{missing | default:"Guest"}}
 `;
     const result = compileDeck(
       markdown,
@@ -526,8 +526,8 @@ variables:
     default: 1234.5
 ---
 
-- {{revenue}}
-- {{revenue | number:0}}
+* {{revenue}}
+* {{revenue | number:0}}
 `;
     const result = compileDeck(markdown, {}, { locale: 'de-DE' });
     expect(panelTexts(result)[0]).toContain('1.234,50');
@@ -548,9 +548,9 @@ variables:
     pattern: "^[A-Z]+$"
 ---
 
-- {{revenue}}
-- {{themeName}}
-- {{code}}
+* {{revenue}}
+* {{themeName}}
+* {{code}}
 `;
     const result = compileDeck(markdown, { revenue: -1, themeName: 'evil', code: 'lower' });
     expect(panelTexts(result)).toEqual(['', '', '']);
@@ -560,7 +560,7 @@ variables:
   });
 
   it('malformed, reserved, unknown-formatter, and unclosed placeholders never throw or blank', () => {
-    const result = compileDeck('- {{#if x}}yes{{/if}}\n- {{name | nope}}\n- {{ }}\n- Tail {{name\n\n---\n\n# After\n\n- Still here\n', {
+    const result = compileDeck('* {{#if x}}yes{{/if}}\n* {{name | nope}}\n* {{ }}\n* Tail {{name\n\n***\n\n# After\n\n* Still here\n', {
       name: 'Acme',
     });
     expect(flatScreens(result.deck).map((s) => s.title)).toEqual([undefined, 'After']);
@@ -571,7 +571,7 @@ variables:
   });
 
   it('diagnostics carry path, context, and source; dependencies are exact', () => {
-    const result = compileDeck('# {{customer.name}}\n\n- [Open]({{customer.url}})\n', {});
+    const result = compileDeck('# {{customer.name}}\n\n* [Open]({{customer.url}})\n', {});
     const missing = result.diagnostics.filter((d) => d.code === 'missing-variable');
     expect(missing.map((d) => [d.path, d.context, d.source?.line])).toEqual([
       ['customer.name', 'heading', 1],
@@ -581,7 +581,7 @@ variables:
   });
 
   it('resolveDeck reuses one template for many snapshots deterministically', () => {
-    const template = parseDeckTemplate('- Hello {{name}}\n');
+    const template = parseDeckTemplate('* Hello {{name}}\n');
     const first = resolveDeck(template, { name: 'A' });
     const second = resolveDeck(template, { name: 'B' });
     const again = resolveDeck(template, { name: 'A' });
@@ -598,7 +598,7 @@ variables:
     cyclic.self = cyclic;
     values.cyclic = cyclic;
     values.fn = () => 'pwned';
-    const result = compileDeck('- {{name}}\n- {{evil}}\n- {{cyclic}}\n- {{fn}}\n', values as Record<string, DeckVariableValue>);
+    const result = compileDeck('* {{name}}\n* {{evil}}\n* {{cyclic}}\n* {{fn}}\n', values as Record<string, DeckVariableValue>);
     expect(panelTexts(result)[0]).toBe('Acme');
     expect(panelTexts(result).join('\n')).not.toContain('pwned');
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();

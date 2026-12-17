@@ -42,9 +42,9 @@ const STACK_DECK = `<!-- reveal: step; effect: stack; direction: left -->
 
 # Pile
 
-- One
-- Two
-- Three
+* One
+* Two
+* Three
 `;
 
 function stackScreen(markdown: string): Screen {
@@ -107,14 +107,14 @@ describe('stackLevelFor (stack.ts)', () => {
 
 # Long pile
 
-- One
-- Two
-- Three
-- Four
-- Five
-- Six
-- Seven
-- Eight
+* One
+* Two
+* Three
+* Four
+* Five
+* Six
+* Seven
+* Eight
 `);
     expect([0, 1, 2, 3, 4, 5, 6, 7].map((i) => stackLevelFor(screen, 0, i))).toEqual([0, 1, 2, 2, 2, 2, 2, 2]);
     expect([0, 1, 2, 3, 4, 5, 6, 7].map((i) => stackLevelFor(screen, 3, i))).toEqual([-1, -1, -1, 0, 1, 2, 2, 2]);
@@ -125,9 +125,9 @@ describe('stackLevelFor (stack.ts)', () => {
 
 # Ordered pile
 
-- One
-- Two
-- Three
+* One
+* Two
+* Three
 `);
     // Sequence order is panel 3, then 1, then 2: panel 3 (index 2)
     // is on top at step 0, panel 1 (index 0) behind it.
@@ -139,7 +139,7 @@ describe('stackLevelFor (stack.ts)', () => {
 describe('stack pile geometry (stack.ts)', () => {
   it('isStackScreen is true only for the stack effect', () => {
     expect(isStackScreen(stackScreen(STACK_DECK))).toBe(true);
-    expect(isStackScreen(stackScreen(`<!-- reveal: step; effect: fade-in -->\n\n# Plain\n\n- One\n`))).toBe(false);
+    expect(isStackScreen(stackScreen(`<!-- reveal: step; effect: fade-in -->\n\n# Plain\n\n* One\n`))).toBe(false);
   });
 
   it('a level is lifted by the peek offset and scaled down', () => {
@@ -196,6 +196,80 @@ describe('stack pile geometry (stack.ts)', () => {
     host.innerHTML = stackPanelsHtml(screen, 0);
     // jsdom has no Element.animate: nothing to animate with.
     expect(animateStackStep(host, screen, 0, 1, true)).toBeNull();
+  });
+
+  it('stackLevelFor floors dismissed cards at -1 in all mode', () => {
+    const screen = stackScreen(`<!-- reveal: all; effect: stack -->\n\n# Pile\n\n* One\n* Two\n* Three\n`);
+    expect([0, 1, 2].map((i) => stackLevelFor(screen, 2, i))).toEqual([-1, -1, 0]);
+    expect(stackLevelFor(screen, 5, 0)).toBe(-1);
+  });
+
+  // Panels 0,1 single; 2,3 a reveal:all column unit; 4,5,6 single.
+  // Units/steps: 0:[0] 1:[1] 2:[2,3] 3:[4] 4:[5] 5:[6].
+  const UNIT_STACK_DECK = [
+    '<!-- reveal: step; effect: stack; direction: left -->',
+    '',
+    '# Pile',
+    '',
+    '* Before one',
+    '* Before two',
+    '',
+    '::::',
+    '<!-- reveal: all -->',
+    '* Unit top',
+    '',
+    '**',
+    '',
+    '* Unit bottom',
+    ':::',
+    '* Right',
+    '::::',
+    '',
+    '* After',
+    '* Last',
+  ].join('\n');
+
+  function stubAnimate(): number[] {
+    const animated: number[] = [];
+    window.Element.prototype.animate = function (this: HTMLElement) {
+      animated.push(Number(this.dataset.panel));
+      return { finished: Promise.resolve(), cancel: () => undefined } as unknown as Animation;
+    };
+    return animated;
+  }
+
+  it('animateStackStep still animates single-panel steps around a reveal:all unit', () => {
+    const screen = stackScreen(UNIT_STACK_DECK);
+    const animated = stubAnimate();
+    const host = document.createElement('div');
+
+    // Forward before the unit: dismiss 0, promote 1, shift 2.
+    host.innerHTML = stackPanelsHtml(screen, 0);
+    expect(animateStackStep(host, screen, 0, 1, true)).not.toBeNull();
+    expect(animated).toEqual([0, 1, 2]);
+
+    // Forward after the unit: front card is 4 (not sequence[3]=3);
+    // dismiss 4, promote 5, shift 6.
+    animated.length = 0;
+    host.innerHTML = stackPanelsHtml(screen, 3);
+    expect(animateStackStep(host, screen, 3, 4, true)).not.toBeNull();
+    expect(animated).toEqual([4, 5, 6]);
+
+    // Backward after the unit: re-deal 4, demote 5, shift 6.
+    animated.length = 0;
+    host.innerHTML = stackPanelsHtml(screen, 4);
+    expect(animateStackStep(host, screen, 4, 3, false)).not.toBeNull();
+    expect(animated).toEqual([4, 5, 6]);
+  });
+
+  it('animateStackStep returns null only for steps arriving/leaving a multi-panel unit', () => {
+    const screen = stackScreen(UNIT_STACK_DECK);
+    stubAnimate();
+    const host = document.createElement('div');
+    host.innerHTML = stackPanelsHtml(screen, 1);
+    expect(animateStackStep(host, screen, 1, 2, true)).toBeNull();
+    host.innerHTML = stackPanelsHtml(screen, 2);
+    expect(animateStackStep(host, screen, 2, 1, false)).toBeNull();
   });
 });
 
@@ -271,13 +345,13 @@ describe('stack pile through the element', () => {
   it('each direction variant lands on the container', () => {
     for (const direction of ['right', 'up', 'down'] as const) {
       document.body.innerHTML = '';
-      const el = createDeck(`<!-- reveal: step; effect: stack; direction: ${direction} -->\n\n# Pile\n\n- One\n- Two\n`);
+      const el = createDeck(`<!-- reveal: step; effect: stack; direction: ${direction} -->\n\n# Pile\n\n* One\n* Two\n`);
       expect(panelsContainer(el).dataset.stackDirection).toBe(direction);
     }
   });
 
   it('a non-stack screen has no pile class or direction', () => {
-    const el = createDeck(`<!-- reveal: step; effect: fade-in -->\n\n# Plain\n\n- One\n- Two\n`);
+    const el = createDeck(`<!-- reveal: step; effect: fade-in -->\n\n# Plain\n\n* One\n* Two\n`);
     expect(panelsContainer(el).classList.contains('wd-panels--stack')).toBe(false);
     expect(panelsContainer(el).dataset.stackDirection).toBeUndefined();
   });
@@ -319,10 +393,10 @@ describe('stack pile through the element', () => {
     expect(panelsContainer(el).classList.contains('wd-panels--stack')).toBe(true);
     expect(panelsContainer(el).dataset.stackDirection).toBe('left');
     expect(pile(el)).toHaveLength(3);
-    expect(progressText(el)).toBe('3 / 27');
+    expect(progressText(el)).toBe('3 / 29');
     el.next();
     expect(levels(el)).toEqual([-1, 0, 1]);
-    expect(progressText(el)).toBe('3 / 27');
+    expect(progressText(el)).toBe('3 / 29');
   });
 });
 
@@ -475,7 +549,7 @@ describe('stack WAAPI choreography (stubbed)', () => {
 
   it('dismisses upward when the direction is up', async () => {
     const calls = stubWaapi();
-    const el = createDeck(`<!-- reveal: step; effect: stack; direction: up -->\n\n# Pile\n\n- One\n- Two\n`);
+    const el = createDeck(`<!-- reveal: step; effect: stack; direction: up -->\n\n# Pile\n\n* One\n* Two\n`);
     el.next();
     expect(calls).toHaveLength(2);
     expect(calls[0]?.keyframes[1]?.transform).toBe('translateY(-130%) rotate(-6deg)');
@@ -532,7 +606,7 @@ describe('stack WAAPI choreography (stubbed)', () => {
     // Halving preserves zero: duration 0 / 2 is still 0, so
     // the step jumps with no choreography at all.
     const calls = stubWaapi();
-    const el = createDeck(`<!-- reveal: step; effect: stack; duration: 0ms -->\n\n# Pile\n\n- One\n- Two\n`);
+    const el = createDeck(`<!-- reveal: step; effect: stack; duration: 0ms -->\n\n# Pile\n\n* One\n* Two\n`);
     el.next();
     expect(calls).toHaveLength(0);
     expect(levels(el)).toEqual([-1, 0]);

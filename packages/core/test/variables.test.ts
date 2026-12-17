@@ -52,10 +52,10 @@ variables:
 
 # Heading {{heading.name}}
 
-- Text {{body.name}}
-- [Open {{link.label}}]({{link.url}} "Title {{link.title}}")
-- ![{{image.alt}}]({{image.src}} "{{image.title}}")
-- Inline code \`{{code.inline}}\`
+* Text {{body.name}}
+* [Open {{link.label}}]({{link.url}} "Title {{link.title}}")
+* ![{{image.alt}}]({{image.src}} "{{image.title}}")
+* Inline code \`{{code.inline}}\`
 
 \`\`\`markdown
 {{code.fenced}}
@@ -102,7 +102,7 @@ variables:
   });
 
   it('reports source ranges with 1-based line and column', () => {
-    const markdown = '# Title\n\n- Hello {{customer.name}}\n';
+    const markdown = '# Title\n\n* Hello {{customer.name}}\n';
     const placeholder = parseDeckTemplate(markdown).placeholders[0];
     expect(placeholder?.source.line).toBe(3);
     expect(placeholder?.source.column).toBe(9);
@@ -217,8 +217,8 @@ variables:
     default: |
       ## Welcome {{customer.name}}
 
-      - One
-      - Two
+      * One
+      * Two
   folded:
     type: string
     default: >
@@ -252,7 +252,7 @@ variables:
       default: 1250000,
     });
     expect(template.declarations.brandTheme?.values).toEqual(['light', 'dark', 'ocean']);
-    expect(template.declarations.intro?.default).toBe('## Welcome {{customer.name}}\n\n- One\n- Two\n');
+    expect(template.declarations.intro?.default).toBe('## Welcome {{customer.name}}\n\n* One\n* Two\n');
     expect(template.declarations.folded?.default).toBe('one two\n');
     expect(template.declarations.emptyList?.default).toEqual([]);
     expect(template.dependencies).toEqual([]);
@@ -549,8 +549,8 @@ stylesheets:
 
 # Plain
 
-- One {name}
-- Two
+* One {name}
+* Two
 `);
     expect(deck.title).toBe('Plain');
     expect(deck.theme).toBe('ocean');

@@ -26,7 +26,7 @@ export const markdownExit = (page: Page) => deck(page).locator('.wd-markdown-exi
 /** Load the demo and wait for the deck to render (pill "1 / 27"). */
 export async function gotoDeck(page: Page): Promise<void> {
   await page.goto('./');
-  await expect(pill(page)).toHaveText('1 / 27');
+  await expect(pill(page)).toHaveText('1 / 29');
   await expect(title(page)).toHaveText('Walkdown');
 }
 
@@ -183,5 +183,5 @@ export async function expectUniformMenu(page: Page): Promise<MenuMetrics> {
  */
 export async function focusDeck(page: Page): Promise<void> {
   await screen(page).click({ position: { x: 100, y: 200 } });
-  await expect(pill(page)).toHaveText('1 / 27');
+  await expect(pill(page)).toHaveText('1 / 29');
 }

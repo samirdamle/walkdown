@@ -79,7 +79,7 @@ A stylesheet that cannot be fetched (404, offline, blocked) is skipped with a co
 
 ### 2.4 Style one screen, or one panel
 
-Markers carry classes. A screen marker's `class:` lands on that screen; `panel-class:` lands on every panel of the screen; a panel's own `class:` lands on exactly that panel; a Section's `class:` is carried by each of its screens.
+Markers carry classes. A screen marker's `class:` lands on that screen; `panel-class:` lands on every panel of the screen; a panel's own `class:` lands on exactly that panel; a Section's `class:` is carried by each of its screens. (A Section can also be opened with the `**** Results; class: showcase` separator — spec §2.4; the comment form below remains supported.)
 
 ```markdown
 <!-- section: Results; class: showcase -->
@@ -88,9 +88,9 @@ Markers carry classes. A screen marker's `class:` lands on that screen; `panel-c
 
 <!-- reveal: step; panel-class: dimmed -->
 
-- Revenue up
+* Revenue up
 <!-- class: highlight -->
-- The number that matters
+* The number that matters
 ```
 
 ```css

@@ -27,7 +27,7 @@ test.describe('pill menu (mobile, touch, 390px)', () => {
     await menuItems(page).filter({ hasText: 'Themes' }).tap();
 
     await expect(menu(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('24 / 27');
+    await expect(pill(page)).toHaveText('24 / 29');
     await expect(title(page)).toHaveText('Three palettes, settled');
     await expect(page).toHaveURL(/#\/24\/1$/);
   });
@@ -36,12 +36,12 @@ test.describe('pill menu (mobile, touch, 390px)', () => {
     await gotoDeck(page);
     await pill(page).tap();
     await menuItems(page).filter({ hasText: 'Last screen' }).tap();
-    await expect(pill(page)).toHaveText('27 / 27');
-    await expect(title(page)).toHaveText('Terracotta');
+    await expect(pill(page)).toHaveText('29 / 29');
+    await expect(title(page)).toHaveText('Columns, authored');
 
     await pill(page).tap();
     await menuItems(page).filter({ hasText: 'First screen' }).tap();
-    await expect(pill(page)).toHaveText('1 / 27');
+    await expect(pill(page)).toHaveText('1 / 29');
     await expect(title(page)).toHaveText('Walkdown');
   });
 
@@ -82,14 +82,14 @@ test.describe('pill menu (mobile, touch, 390px)', () => {
 
     await expect(menu(page)).toBeHidden();
     await expect(grid(page)).toBeVisible();
-    await expect(tiles(page)).toHaveCount(27);
+    await expect(tiles(page)).toHaveCount(29);
     // Opening the grid does not move the walk.
-    await expect(pill(page)).toHaveText('1 / 27');
+    await expect(pill(page)).toHaveText('1 / 29');
 
     await tiles(page).nth(23).tap();
 
     await expect(grid(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('24 / 27');
+    await expect(pill(page)).toHaveText('24 / 29');
     await expect(title(page)).toHaveText('Three palettes, settled');
     await expect(page).toHaveURL(/#\/24\/1$/);
   });
@@ -101,7 +101,7 @@ test.describe('Markdown mode (mobile, touch, issue #329)', () => {
     // Start mid-deck, so "same place" is provable.
     await pill(page).tap();
     await menuItems(page).filter({ hasText: 'Themes' }).tap();
-    await expect(pill(page)).toHaveText('24 / 27');
+    await expect(pill(page)).toHaveText('24 / 29');
     await expect(title(page)).toHaveText('Three palettes, settled');
 
     await pill(page).tap();
@@ -132,7 +132,7 @@ test.describe('Markdown mode (mobile, touch, issue #329)', () => {
     await markdownExit(page).tap();
 
     await expect(markdown(page)).toBeHidden();
-    await expect(pill(page)).toHaveText('24 / 27');
+    await expect(pill(page)).toHaveText('24 / 29');
     await expect(title(page)).toHaveText('Three palettes, edited');
     await expect(page).toHaveURL(/#\/24\/1$/);
   });
@@ -206,7 +206,7 @@ test.describe('tables (mobile, touch, 390px, issue #338)', () => {
 
   test('the demo shortcuts screen renders a semantic table with a caption', async ({ page }) => {
     await page.goto('./#/10/1');
-    await expect(pill(page)).toHaveText('10 / 27');
+    await expect(pill(page)).toHaveText('10 / 29');
     await expect(title(page)).toHaveText('Shortcuts at a glance');
     // Two tables since issue #358: the original shortcuts
     // table, then the wide sample revealed at step 2.
@@ -240,11 +240,11 @@ test.describe('tables (mobile, touch, 390px, issue #338)', () => {
 
   test('a tap on the table does not navigate; a tap beside it does', async ({ page }) => {
     await page.goto('./#/10/1');
-    await expect(pill(page)).toHaveText('10 / 27');
+    await expect(pill(page)).toHaveText('10 / 29');
     const box = await table(page).first().boundingBox();
     expect(box).not.toBeNull();
     await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
-    await expect(pill(page)).toHaveText('10 / 27');
+    await expect(pill(page)).toHaveText('10 / 29');
     await expect(page).toHaveURL(/#\/10\/1$/);
     // Tap the screen above the table (the title area): that is
     // a plain tap, and it advances one step — to the wide
@@ -253,12 +253,12 @@ test.describe('tables (mobile, touch, 390px, issue #338)', () => {
     expect(screenBox).not.toBeNull();
     await page.touchscreen.tap(screenBox!.x + screenBox!.width * 0.8, screenBox!.y + 30);
     await expect(page).toHaveURL(/#\/10\/2$/);
-    await expect(pill(page)).toHaveText('10 / 27');
+    await expect(pill(page)).toHaveText('10 / 29');
   });
 
   test('the wide table sample is ~2x the panel and drag-scrolls sideways (issue #358)', async ({ page }) => {
     await page.goto('./#/10/2');
-    await expect(pill(page)).toHaveText('10 / 27');
+    await expect(pill(page)).toHaveText('10 / 29');
     const wide = table(page).nth(1);
     await expect(wide).toBeVisible();
     await expect(tableEl(page).nth(1).locator('thead th')).toHaveCount(7);
@@ -281,7 +281,7 @@ test.describe('tables (mobile, touch, 390px, issue #338)', () => {
     await page.mouse.up();
     expect(await wide.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
     await expect(page).toHaveURL(/#\/10\/2$/);
-    await expect(pill(page)).toHaveText('10 / 27');
+    await expect(pill(page)).toHaveText('10 / 29');
     // A tap on the wide table does not navigate either.
     await page.touchscreen.tap(cx, cy);
     await expect(page).toHaveURL(/#\/10\/2$/);
@@ -356,7 +356,7 @@ test.describe('hard-break blank line (issue #341)', () => {
     // sentence may wrap — the helper measures across the
     // lines either side of the break.
     await page.goto('./#/2/3');
-    await expect(pill(page)).toHaveText('2 / 27');
+    await expect(pill(page)).toHaveText('2 / 29');
     await expect(deck(page).locator('.wd-panel--current')).toContainText(
       'A deck is a plain Markdown file.',
     );
@@ -403,7 +403,7 @@ test.describe('image zoom (issue #360)', () => {
     await gotoDeck(page);
     await page.evaluate((md) => {
       (document.querySelector('walkdown-deck') as { markdown: string }).markdown = md;
-    }, `# T\n\n![Alt](${IMG})\n\n---\n\n# Two\n\n- Next\n`);
+    }, `# T\n\n![Alt](${IMG})\n\n***\n\n# Two\n\n* Next\n`);
     await expect(pill(page)).toHaveText('1 / 2');
     const img = deck(page).locator('.wd-panel img');
     await img.tap();

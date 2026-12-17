@@ -428,6 +428,9 @@ export function plainText(markdown: string): string {
   // text survives — the `|` and `-` in it are stripped by the
   // character pass below.
   out = out.replace(/^[ \t]*\|[ \t:|-]*\|?[ \t]*$/gm, ' ');
+  // List markers are not text either (plain lists carry theirs
+  // in the block Markdown, §2.5): strip a leading marker per line.
+  out = out.replace(/^[ \t]*(?:[-+*]|\d+[.)])[ \t]+/gm, ' ');
   // Images strip to their alt text, with the source scanned the same
   // balanced-paren way as renderInline (issue #126) — otherwise a
   // paren image leaves a phantom `)` in the estimated text. Spaces are
@@ -568,15 +571,30 @@ function renderItemContent(lines: string[]): string {
   return out;
 }
 
+/**
+ * A list marker's family: the bullet character, or the ordered
+ * delimiter (`1.` vs `1)`). A marker change starts a new list
+ * (spec §2.5, Q10) — `-` then `*` is two blocks, never one.
+ */
+function markerFamily(text: string): string | undefined {
+  const m = /^(?:([-+*])|(\d+)([.)]))\s+/.exec(text);
+  if (m === null) return undefined;
+  return m[1] !== undefined ? m[1] : `ordered${m[3] ?? '.'}`;
+}
+
 function renderList(lines: Line[], start: number, baseIndent: number): { html: string; next: number } {
-  let html = '<ul>';
+  const first = lines[start];
+  const family = first === undefined ? undefined : markerFamily(first.text);
+  const ordered = family !== undefined && family.startsWith('ordered');
+  const startNumber = ordered ? Number(/^(\d+)/.exec(first?.text ?? '')?.[1] ?? '1') : 1;
+  let html = ordered ? `<ol${startNumber !== 1 ? ` start="${startNumber}"` : ''}>` : '<ul>';
   let i = start;
   while (i < lines.length) {
     const line = lines[i];
     if (line === undefined || line.text.trim() === '') break;
     if (line.indent < baseIndent) break;
     const marker = LIST_MARKER.exec(line.text);
-    if (line.indent === baseIndent && marker) {
+    if (line.indent === baseIndent && marker && markerFamily(line.text) === family) {
       // One top-level item: its text plus any deeper / continuation lines.
       const itemLines: string[] = [line.text.slice(marker[0].length)];
       let j = i + 1;
@@ -603,8 +621,17 @@ function renderList(lines: Line[], start: number, baseIndent: number): { html: s
           const trimmed = l.replace(/^\s+/, '');
           return { indent: l.length - trimmed.length, text: trimmed };
         });
-        const nested = renderList(nestedLines, 0, 0);
-        html += nested.html;
+        // Successive nested lists (a marker change inside the
+        // item) each render; nested kinds keep the parent's
+        // panel/plain kind at parse time (§2.5), rendering is
+        // ordinary Markdown either way.
+        let at = 0;
+        while (at < nestedLines.length) {
+          const nested = renderList(nestedLines, at, nestedLines[at]?.indent ?? 0);
+          if (nested.next === at) break;
+          html += nested.html;
+          at = nested.next;
+        }
       }
       html += '</li>';
       i = j;
@@ -612,7 +639,7 @@ function renderList(lines: Line[], start: number, baseIndent: number): { html: s
       break;
     }
   }
-  html += '</ul>';
+  html += ordered ? '</ol>' : '</ul>';
   return { html, next: i };
 }
 
@@ -688,9 +715,22 @@ export function renderBlocks(markdown: string, tableCaption?: string): string {
         span.push(next);
         j++;
       }
-      const { html } = renderList(toLines(span.flatMap((b) => b.lines).join('\n')), 0, baseIndent);
-      out.push(html);
+      const listLines = toLines(span.flatMap((b) => b.lines).join('\n'));
+      let at = 0;
+      while (at < listLines.length) {
+        const rendered = renderList(listLines, at, listLines[at]?.indent ?? baseIndent);
+        if (rendered.next === at) break;
+        out.push(rendered.html);
+        at = rendered.next;
+      }
       i = j;
+      continue;
+    }
+    if (block.type === 'thematic-break') {
+      // A horizontal rule (spec §2.2): `---` is Markdown's rule
+      // again, never a screen boundary.
+      out.push('<hr>');
+      i++;
       continue;
     }
     if (block.type === 'table') {
@@ -718,7 +758,15 @@ export function renderBlocks(markdown: string, tableCaption?: string): string {
         next.type === 'text' ||
         next.type === 'comment' ||
         next.type === 'image' ||
-        next.type === 'thematic-break' ||
+        // Structural symbols inside panel content are literal
+        // text (§2.4–§2.5): the parser claims them only at
+        // screen level, so a renderer meeting one here — in a
+        // bullet, a quote, a merged list — renders it as written.
+        next.type === 'section-rule' ||
+        next.type === 'screen-separator' ||
+        next.type === 'panel-separator' ||
+        next.type === 'layout-fence' ||
+        next.type === 'column-separator' ||
         (next.type === 'fence' && !next.strictOpen)
       ) {
         for (const line of next.lines) para.push(stripIndent(line));

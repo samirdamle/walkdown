@@ -30,7 +30,7 @@ If the subset proves too small, revisit: `marked` or
 ## What it implements
 
 - `src/parser.ts` — `parseDeck(text): Deck` (spec §2–§4):
-  frontmatter defaults, `---` screen delimiter, `section:`
+  frontmatter defaults, `****`/`***`/`**` delimiters, `section:`
   markers, reveal markers (`;` separates properties, `,` only
   inside a `sequence` value), the behaviour cascade (§4.3,
   resolved at parse time), trailing ` ```css ` inline stylesheet.

@@ -1122,7 +1122,7 @@ function inlineFragmentText(fragment: string): string {
         .replace(/^\s*[-*+]\s+/, '')
         .replace(/^\s*\d+[.)]\s+/, '')
         .replace(/^\s*>\s?/, '')
-        .replace(/^\s*---\s*$/, ''),
+        .replace(/^\s*(?:\*{2,4}|---)\s*$/, ''),
     )
     .join(' ')
     .replace(/\s+/g, ' ')
@@ -1136,7 +1136,11 @@ function isBlockSplice(source: string, lines: SourceLine[], ph: PlaceholderRef):
   const prev = lines[index - 1]?.text.trim() ?? '';
   const next = lines[index + 1]?.text.trim() ?? '';
   const boundary = (text: string): boolean =>
-    text === '' || text === '---' || (text.startsWith('<!--') && text.endsWith('-->'));
+    text === '' ||
+    text === '**' ||
+    text === '***' ||
+    /^\*\*\*\*(\s+.*)?$/.test(text) ||
+    (text.startsWith('<!--') && text.endsWith('-->'));
   return boundary(prev) && boundary(next);
 }
 
@@ -1204,7 +1208,7 @@ function resolveFragment(
   state.expandedFragmentLength += fragmentRaw.length;
   state.fragments[key] = fragmentRaw;
   // Scan/resolve nested placeholders against the same values.
-  // The leading newline keeps a fragment-leading --- a screen
+  // The leading newline keeps a fragment-leading *** a screen
   // delimiter (not frontmatter); the trailing comment keeps a
   // fragment css fence displayed code (not the deck stylesheet).
   const nestedSource = `\n${fragmentRaw}\n\n<!-- wd-fragment-end -->\n`;

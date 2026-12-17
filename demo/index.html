@@ -44,8 +44,20 @@
     .wd-static-screen { margin: 0 0 2rem; }
     .wd-static-screen-title { font-size: 1.5rem; margin: 0 0 1rem; }
     .wd-static-panel { border: 1px solid #ddd; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
+    /* Authored layout regions (§2.9, §7.5): columns at their
+       authored shares, logical grid flow so an RTL deck
+       mirrors with the first-authored column on the right.
+       Below the width two readable columns need, they stack
+       in document order. */
+    .wd-static-layout-region { display: grid; grid-template-columns: var(--wd-static-region-cols, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; align-items: start; }
+    .wd-static-layout-column { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+    .wd-static-layout-column .wd-static-panel { margin: 0; }
+    @media (max-width: 600px) {
+      .wd-static-layout-region { grid-template-columns: minmax(0, 1fr); }
+    }
     .wd-static-panel img, .wd-static-panel video, .wd-static-panel iframe { max-width: 100%; }
-    .wd-static-panel--direct { border: none; border-radius: 0; padding: 0; }
+    .wd-static-panel--direct, .wd-static-panel--plain, .wd-static-panel--hr { border: none; border-radius: 0; padding: 0; }
+    .wd-static-panel hr { border: none; border-top: 1px solid #ddd; margin: 0; }
     .wd-direct-image { margin: 0; }
     .wd-direct-image img { width: 100%; }
     .wd-direct-image figcaption { margin-top: .5em; font-size: .875em; color: #555; text-align: center; }
@@ -144,7 +156,7 @@
 <section class="wd-static-screen" data-screen="2">
 <h2 class="wd-static-screen-title">Screens, not slides</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>A screen is one unit of the walk.<br><br>Walkdown calls them screens because they are not fixed slides.</p></article>
-<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Three dashes on their own line start a new screen.<br><br>Headings do not.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Three asterisks on their own line start a new screen.<br><br>Headings do not.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>A screen holds panels.<br><br>Panels are the cards you see, and the walk reveals them one step at a time.</p></article>
 </section>
 </section>
@@ -248,22 +260,22 @@ effect: fade-in
 
 # Hello
 
-- One bullet is one panel.
-- The walk reveals them one step at a time.
+* One bullet is one panel.
+* The walk reveals them one step at a time.
 
----
+***
 
 # One more screen
 
 &lt;!-- reveal: effect: slide-in; duration: 1s --&gt;
 
-- Three dashes start a new screen.
-- Headings do not.</code></pre></article>
+* Three asterisks start a new screen.
+* Headings do not.</code></pre></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>That is the smallest deck that still shows how it works.<br><br>Order, nesting, and per-panel effects are variations on it — this deck walks through them a few screens back.</p></article>
 </section>
 <section class="wd-static-screen" data-screen="15">
 <h2 class="wd-static-screen-title">Your first deck</h2>
-<article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Write a Markdown file.<br><br>Split it with three dashes.<br><br>Put a bullet on each idea.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Write a Markdown file.<br><br>Split it with three asterisks.<br><br>Put a bullet on each idea.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Walk it.<br><br>Then change one thing, and walk it again.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>That is Walkdown.<br><br>Markdown in, a presentation that walks.</p></article>
 </section>
@@ -336,6 +348,32 @@ effect: fade-in
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Background <code>#3A2413</code>, panels <code>#4A2C16</code>, ink <code>#FFF3E0</code> — a dark orange-brown background with a light cream font.<br><br>This theme speaks in monospace — body and title both render in the monospace stack, the only theme that does.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Muted <code>#D8BFA6</code>, border <code>#6B4A2E</code>, accent <code>#E8A06B</code> light terracotta.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Contrast on the background: ink 13.3:1, accent 6.7:1, muted 8.3:1 — all AAA.<br><br><a href="?theme=terracotta#/24/1">Preview terracotta</a>.</p></article>
+</section>
+</section>
+<section class="wd-static-section" data-section="6">
+<p class="wd-static-section-title">Layout</p>
+<section class="wd-static-screen" data-screen="27">
+<h2 class="wd-static-screen-title">One hierarchy, by count</h2>
+<article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Four asterisks start a Section — this screen opened one, called Layout.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Three asterisks start a screen — the line above this title did.</p></article>
+<article class="wd-static-panel wd-static-panel--text wd-static-panel--plain" data-panel="2"><ul><li>A hyphen list is not a panel.</li><li>It sits directly on the screen background, revealed as one step.</li></ul></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="3"><p>An asterisk bullet is a panel, like this one.<br><br>Hyphens list; asterisks present.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="4"><p>Three hyphens stay a horizontal rule, as in Markdown — the line after this panel.</p></article>
+<article class="wd-static-panel wd-static-panel--hr" data-panel="5"><hr></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="6"><p>Two asterisks separate panels, so a panel can hold whole blocks.</p><p>This paragraph and the one above it are one card, because no separator stands between them.</p></article>
+</section>
+<section class="wd-static-screen" data-screen="28">
+<h2 class="wd-static-screen-title">Columns, authored</h2>
+<div class="wd-static-layout-region" data-region="0" style="--wd-static-region-cols: minmax(0, 2fr) minmax(0, 1fr)">
+<div class="wd-static-layout-column" data-column="0">
+<article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>The wide column takes two shares.<br><br>Four colons and a ratio open the region; on a phone the columns stack in reading order.</p></article>
+</div>
+<div class="wd-static-layout-column" data-column="1">
+<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>The narrow column takes one share.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Its rows reveal together, because its column marker says <code>reveal: all</code>.<br><br>Three colons separated the columns; four colons close the region.</p></article>
+</div>
+</div>
+<article class="wd-static-panel wd-static-panel--text" data-panel="3"><p>Panels after a region are full width again.</p></article>
 </section>
 </section>
 </div>

@@ -29,6 +29,7 @@ function renderStaticPanel(panel: Panel, index: number): string {
     'wd-static-panel',
     `wd-static-panel--${panel.kind}`,
     ...(panel.directImage ? ['wd-static-panel--direct'] : []),
+    ...(panel.plainList ? ['wd-static-panel--plain'] : []),
     ...panel.classNames,
   ].join(' ');
   const inner = panel.blocks.map((b) => b.html).join('');
@@ -38,8 +39,46 @@ function renderStaticPanel(panel: Panel, index: number): string {
 function renderStaticScreen(screen: Screen, index: number): string {
   const title =
     screen.title !== undefined ? `<h2 class="wd-static-screen-title">${escapeHtml(screen.title)}</h2>` : '';
-  const panels = screen.panels.map((panel, i) => renderStaticPanel(panel, i)).join('\n');
-  return `<section class="wd-static-screen" data-screen="${index}">\n${title}\n${panels}\n</section>`;
+  // Authored layout regions (§2.9, §7.5): the same grouping
+  // the walking deck renders — region and column wrappers in
+  // authored order, share tracks on the region — so the
+  // linear document keeps the columns and their ratios, and
+  // its reading order (DOM order, RTL included via logical
+  // grid flow in the host stylesheet) is columns in authored
+  // order, rows within. Full-width panels interleave in
+  // document order. A screen with no region renders exactly
+  // as before: flat panels, no wrappers.
+  const indexOf = new Map(screen.panels.map((panel, i) => [panel, i]));
+  const regionOf = new Map<number, number>();
+  (screen.layout ?? []).forEach((region, r) => {
+    for (const column of region.columns) {
+      for (const panel of column.panels) regionOf.set(indexOf.get(panel)!, r);
+    }
+  });
+  const parts: string[] = [];
+  const emitted = new Set<number>();
+  for (let i = 0; i < screen.panels.length; i++) {
+    const r = regionOf.get(i);
+    if (r === undefined) {
+      parts.push(renderStaticPanel(screen.panels[i]!, i));
+    } else if (!emitted.has(r)) {
+      emitted.add(r);
+      const region = screen.layout![r]!;
+      const tracks = region.shares.map((share) => `minmax(0, ${share}fr)`).join(' ');
+      const columns = region.columns
+        .map(
+          (column, c) =>
+            `<div class="wd-static-layout-column" data-column="${c}">\n${column.panels
+              .map((panel) => renderStaticPanel(panel, indexOf.get(panel)!))
+              .join('\n')}\n</div>`,
+        )
+        .join('\n');
+      parts.push(
+        `<div class="wd-static-layout-region" data-region="${r}" style="--wd-static-region-cols: ${tracks}">\n${columns}\n</div>`,
+      );
+    }
+  }
+  return `<section class="wd-static-screen" data-screen="${index}">\n${title}\n${parts.join('\n')}\n</section>`;
 }
 
 function renderStaticSection(section: Section, sectionIndex: number, firstScreen: number): string {
