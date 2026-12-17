@@ -6225,6 +6225,27 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     expect(el.markdownEditMode).toBe('view');
   });
 
+  it('preview keeps region reading order, wrappers flattened (§6.13, #381)', () => {
+    const source =
+      '**** Part\n\n# Offer\n\n* Before\n\n:::: 2:1\n* Left one\n\n**\n\n- plain left\n\n:::\n* Right one\n\n::::\n\n* After\n';
+    const el = createDeck(source);
+    indicator(el).click();
+    (menuItems(el)[0] as HTMLButtonElement).click();
+    expect(el.markdownEditMode).toBe('view');
+    const view = markdownView(el);
+    expect(view.querySelector('.wd-static-layout-region')).not.toBeNull();
+    expect(view.querySelectorAll('.wd-static-layout-column')).toHaveLength(2);
+    const text = view.textContent ?? '';
+    const order = ['Part', 'Before', 'Left one', 'plain left', 'Right one', 'After'].map((t) =>
+      text.indexOf(t),
+    );
+    expect(order.every((pos) => pos >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // Delimiter lines are structure, not preview content.
+    expect(text).not.toContain('::::');
+    expect(text).not.toContain(':::');
+  });
+
   // A deck with every fold kind: doc-start frontmatter,
   // a whole-line reveal marker, a multi-line comment
   // block, and a trailing CSS fence.

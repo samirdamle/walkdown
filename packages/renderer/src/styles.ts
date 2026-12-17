@@ -1575,6 +1575,8 @@ export const DEFAULT_CSS = `
 .wd-markdown-view .wd-static-deck,
 .wd-markdown-view .wd-static-section,
 .wd-markdown-view .wd-static-screen,
+.wd-markdown-view .wd-static-layout-region,
+.wd-markdown-view .wd-static-layout-column,
 .wd-markdown-view .wd-static-panel { display: contents; }
 .wd-markdown-view .wd-static-deck-title,
 .wd-markdown-view h1,

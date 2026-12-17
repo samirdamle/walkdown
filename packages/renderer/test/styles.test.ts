@@ -1335,6 +1335,8 @@ describe('Markdown mode (§6.13, issues #329, #344)', () => {
     // monospace stack, links the mode's neutral accent —
     // and the old line-projection rules are gone.
     expect(DEFAULT_CSS).toContain('.wd-markdown-view { overflow-y: auto; }');
+    expect(DEFAULT_CSS).toContain('.wd-markdown-view .wd-static-layout-region,');
+    expect(DEFAULT_CSS).toContain('.wd-markdown-view .wd-static-layout-column,');
     expect(DEFAULT_CSS).toContain('.wd-markdown-view .wd-static-panel { display: contents; }');
     expect(DEFAULT_CSS).toContain('.wd-markdown-view .wd-static-screen-title,');
     expect(DEFAULT_CSS).toContain('font-family: var(--_wd-font-family-title);');

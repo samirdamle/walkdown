@@ -191,6 +191,18 @@ describe('print stylesheet (spec §7.5 rung 5, issue #247)', () => {
     expect(block).not.toContain('.wd-static-screen { break-inside: avoid');
   });
 
+  it('lays static layout regions out as share columns, stacking narrow (§2.9, §7.5, #381)', () => {
+    const html = demoPage();
+    expect(html).toContain(
+      '.wd-static-layout-region { display: grid; grid-template-columns: var(--wd-static-region-cols, minmax(0, 1fr)); gap: 1rem; margin: 1rem 0; align-items: start; }',
+    );
+    expect(html).toContain('.wd-static-layout-column { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }');
+    expect(html).toContain('.wd-static-layout-region { grid-template-columns: minmax(0, 1fr); }');
+    // Logical flow only: no pinned placement, so RTL mirrors.
+    expect(html).not.toContain('grid-column:');
+    expect(html).not.toContain('direction: ltr');
+  });
+
   it('flattens colours to black on white and shows link URLs', () => {
     // Print-safe values: the static document's greys and
     // borders go black/white — the theme colours never reach

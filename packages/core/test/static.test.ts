@@ -131,3 +131,84 @@ describe('renderStatic direct image (issue #361)', () => {
     expect(html.split('wd-static-panel--direct')).toHaveLength(2);
   });
 });
+
+describe('renderStatic layout regions (§2.9, §7.5, issue #381)', () => {
+  const REGION_DECK = [
+    '**** Part',
+    '',
+    '# Offer',
+    '',
+    '* Before',
+    '',
+    ':::: 2:1',
+    '* Left one',
+    '',
+    '**',
+    '',
+    '- plain left',
+    '',
+    ':::',
+    '<!-- reveal: all -->',
+    '',
+    '* Right one',
+    '',
+    '**',
+    '',
+    '---',
+    '',
+    '::::',
+    '',
+    '* After',
+    '',
+  ].join('\n');
+
+  it('wraps regions and columns at authored shares, full-width panels interleaved', () => {
+    const html = renderStatic(parseDeck(REGION_DECK));
+    expect(html).toContain('<p class="wd-static-section-title">Part</p>');
+    expect(html).toContain(
+      '<div class="wd-static-layout-region" data-region="0" style="--wd-static-region-cols: minmax(0, 2fr) minmax(0, 1fr)">',
+    );
+    expect(count(html, 'class="wd-static-layout-column"')).toBe(2);
+    expect(html).toContain('data-column="0"');
+    expect(html).toContain('data-column="1"');
+    // Reading order is document order: before, left column
+    // rows, right column rows, after — nothing dropped,
+    // panel indices flat and sequential.
+    const order = ['Before', 'Left one', 'plain left', 'Right one', 'After'].map((t) =>
+      html.indexOf(t),
+    );
+    expect(order.every((pos) => pos >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect([...html.matchAll(/data-panel="(\d+)"/g)].map((m) => m[1])).toEqual([
+      '0',
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+    ]);
+    // Plain list and HR keep their static classes inside a column.
+    expect(html).toContain('wd-static-panel--plain');
+    expect(html).toContain('wd-static-panel--hr');
+    expect(html).toContain('<hr');
+    // Reveal-all column: every panel still renders, none hidden.
+    expect(html).not.toContain('hidden');
+  });
+
+  it('equal shares when no ratio, and multiple regions keep their own tracks', () => {
+    const html = renderStatic(
+      parseDeck('# A\n\n::::\n* L\n\n:::\n* R\n\n::::\n\n* Mid\n\n:::: 1:3\n* L2\n\n:::\n* R2\n\n::::\n'),
+    );
+    expect(html).toContain('--wd-static-region-cols: minmax(0, 1fr) minmax(0, 1fr)');
+    expect(html).toContain('--wd-static-region-cols: minmax(0, 1fr) minmax(0, 3fr)');
+    expect(html).toContain('data-region="1"');
+    const order = ['>L<', '>R<', 'Mid', 'L2', 'R2'].map((t) => html.indexOf(t));
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('a screen with no region renders flat, no wrappers (demo identical)', () => {
+    const html = renderStatic(parseDeck(SAMPLE_DECK));
+    expect(html).not.toContain('wd-static-layout');
+    expect(count(html, '<article class="wd-static-panel')).toBe(87);
+  });
+});
