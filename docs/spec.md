@@ -268,8 +268,14 @@ stylesheets:
   (issue #226); `terracotta` is a dark-scheme palette — a dark
   orange-brown background with a light cream font in monospace
   (body and title both render in the monospace stack, issue
-  #226). All three are PROPOSAL: Samir has not settled them. Each theme is a token
-  set (background / panel / ink / muted / border / accent,
+  #226). All three are PROPOSAL: Samir has not settled them. Their
+  backgrounds are not flat: each carries a very subtle circular
+  radial gradient (`--wd-bg-image`, issue #394) — lighter at the
+  centre, darker towards the border, smooth multi-stop — painted
+  over the flat `--wd-color-bg` base colour; `light` and `dark`
+  stay flat (`none`). Pinned per-screen theme classes (§11.3)
+  carry the same gradient from the same token map. Each theme is a token
+  set (background / background image / panel / ink / muted / border / accent,
   plus its font stacks and its panel border width) from
   `policies/design-tokens.json`; the generator fails loudly if
   any colour token lacks a value for any listed theme, and the
@@ -279,7 +285,10 @@ stylesheets:
   and on background, muted on background — computed from the
   token values, not asserted as strings (the test recomputes
   the WCAG ratios): ocean 8.0 / 5.1 ink / accent on bg,
-  rose 9.4 / 6.1, terracotta 13.3 / 6.7. A `theme:` value that is
+  rose 9.4 / 6.1, terracotta 13.3 / 6.7. The gradient stops keep
+  AA too: ink / muted / accent at the centre and edge stops are
+  ocean 8.9/5.9/5.7 and 7.5/5.0/4.8, rose 10.6/5.6/6.8 and
+  8.5/4.5/5.5, terracotta 10.5/6.5/5.3 and 14.9/9.3/7.5. A `theme:` value that is
   not a built-in name MUST be ignored (the default `light`
   applies) and MUST NOT be an error (§3.3). A theme composes
   with `class:` overrides (§11.3): a class still wins over the

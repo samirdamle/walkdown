@@ -72,7 +72,7 @@
       "settled_source": "Samir's eye verdict on the live demo (2026-12-05): good for now, will update later"
     }
   ],
-  "token_count": 43,
+  "token_count": 44,
   "tokens": [
     {
       "enforcement": [
@@ -695,6 +695,31 @@
         "ocean": "#A9DCD8",
         "rose": "#FCEEF1",
         "terracotta": "#3A2413"
+      }
+    },
+    {
+      "enforcement": [
+        "css-var",
+        "fixture-screenshot"
+      ],
+      "max": null,
+      "min": null,
+      "name": "--wd-bg-image",
+      "notes": "Deck background image, per theme (issue #394, Samir 2026-12-17): ocean/rose/terracotta carry a very subtle circular radial gradient, lighter at centre, darker at the border, smooth multi-stop; light/dark stay flat (none). Stops are the flat --wd-color-bg shifted in HSL lightness (centre +6 points, edge -3 to -3.5 points, gentler at the edge so muted text stays AA at the darkest stop). Painted over --wd-color-bg, which remains the flat base colour for contrast, the scroll-cue fade, and forced-colors/print fallback. Authors override with --wd-bg-image: none (flat) or their own image; overriding --wd-color-bg alone does not recolour the gradient.",
+      "preferred": null,
+      "property": "Deck background image",
+      "settled_date": "2026-12-17",
+      "settled_source": "Samir directed subtle radial gradients for ocean/rose/terracotta 2026-12-17 (issue #394, Q1-Q4 defaults)",
+      "status": "settled",
+      "units": [
+        "css-image"
+      ],
+      "values": {
+        "dark": "none",
+        "light": "none",
+        "ocean": "radial-gradient(circle at center, #BFE5E2 0%, #A9DCD8 55%, #9CD7D2 100%)",
+        "rose": "radial-gradient(circle at center, #FFFFFF 0%, #FCEEF1 55%, #FAE1E6 100%)",
+        "terracotta": "radial-gradient(circle at center, #51321B 0%, #3A2413 55%, #2D1C0F 100%)"
       }
     },
     {

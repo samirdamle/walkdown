@@ -34,7 +34,7 @@
  *   `--wd-code-max-height`, `--wd-safe-area`) are recorded in TOKEN_META
  *   only — listed in NO_NUMERIC_CONSTANT below, with the reason.
  * - Per-theme string tokens (`--wd-font-family-body/title`,
- *   `--wd-panel-border-width`) carry a `values` map: the generator
+ *   `--wd-panel-border-width`, `--wd-bg-image`) carry a `values` map: the generator
  *   emits one `Record<Theme, string>` per token and fails loudly if
  *   any theme is missing from the map. The font maps also decide
  *   MONOSPACE_THEMES — the themes whose body font is the monospace
@@ -330,6 +330,27 @@ function derive(tokens, jsonThemes) {
       type: 'Record<Theme, string>',
       value: `{\n${themeRecordLines(values)}\n}`,
       comment: `--wd-panel-border-width (proposal; per-theme values — 2px in rose, 1px elsewhere)`,
+      proposal: t.status === 'proposal',
+    });
+  }
+  // Per-theme background image (issue #394): a subtle circular
+  // radial gradient in ocean/rose/terracotta, none (flat) in
+  // light/dark. A string record — the code consumes it as a CSS
+  // background-image, never as arithmetic. Only none or a
+  // radial-gradient is expressible; anything else fails loudly.
+  {
+    const t = get('--wd-bg-image');
+    const values = perThemeValues('--wd-bg-image');
+    for (const theme of themes) {
+      if (!/^(none|radial-gradient\(circle at center, #[0-9A-Fa-f]{6} 0%, #[0-9A-Fa-f]{6} 55%, #[0-9A-Fa-f]{6} 100%\))$/.test(values[theme.name])) {
+        throw new Error(`--wd-bg-image: value for "${theme.name}" ${JSON.stringify(values[theme.name])} is not none or the settled radial-gradient form`);
+      }
+    }
+    out.push({
+      name: 'BG_IMAGES',
+      type: 'Record<Theme, string>',
+      value: `{\n${themeRecordLines(values)}\n}`,
+      comment: `--wd-bg-image (settled; per-theme values — subtle radial gradient in ocean/rose/terracotta, none in light/dark, issue #394)`,
       proposal: t.status === 'proposal',
     });
   }

@@ -432,6 +432,26 @@ describe('theme vars in a stylesheet layer (issue #75)', () => {
     }
   });
 
+  it('ocean/rose/terracotta paint the radial gradient over the flat base (issue #394)', () => {
+    // The alias fallback carries the gradient for the three
+    // photo themes and none for light/dark; deck, overview and
+    // help paint background-image from the alias over the flat
+    // base colour, so forced-colors/print keep the base.
+    for (const theme of ['ocean', 'rose', 'terracotta'] as const) {
+      expect(themeVarsCss(theme)).toContain(
+        `--_wd-bg-image: var(--wd-bg-image, radial-gradient(circle at center,`,
+      );
+    }
+    expect(themeVarsCss('light')).toContain('--_wd-bg-image: var(--wd-bg-image, none);');
+    expect(themeVarsCss('dark')).toContain('--_wd-bg-image: var(--wd-bg-image, none);');
+    for (const selector of ['.wd-deck {', '.wd-overview {', '.wd-help {']) {
+      const start = DEFAULT_CSS.indexOf(selector);
+      const block = DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
+      expect(block, selector).toContain('background-color: var(--_wd-color-bg);');
+      expect(block, selector).toContain('background-image: var(--_wd-bg-image);');
+    }
+  });
+
   it('the default stylesheet reads only the private aliases for theme vars', () => {
     // The one exception: the dark-panel alias redefinition (issue
     // #111) DEFINES the aliases, so it reads the public vars with
@@ -1182,7 +1202,8 @@ describe('shortcut help (§6.12, issue #173)', () => {
     expect(help).toContain('z-index: 7;');
     expect(help).toContain('overflow-y: auto;');
     expect(help).toContain('overscroll-behavior: contain;');
-    expect(help).toContain('background: var(--_wd-color-bg);');
+    expect(help).toContain('background-color: var(--_wd-color-bg);');
+    expect(help).toContain('background-image: var(--_wd-bg-image);');
     expect(DEFAULT_CSS).toContain('.wd-help[hidden] { display: none; }');
     // The title reads one step larger than the rows, centred;
     // the list is a centred column, 32em at most.
@@ -1260,7 +1281,8 @@ describe('built-in per-screen theme classes (issue #316)', () => {
       }
       // Direct paint: the deck background lives on .wd-deck, so
       // the screen needs its own background/color/font/scheme.
-      expect(block).toContain('background: var(--_wd-color-bg);');
+      expect(block).toContain('background-color: var(--_wd-color-bg);');
+      expect(block).toContain('background-image: var(--_wd-bg-image);');
       expect(block).toContain('color: var(--_wd-color-ink);');
       expect(block).toContain('font-family: var(--_wd-font-family-body);');
       expect(block).toContain(`color-scheme: ${THEME_SCHEMES[theme]};`);
