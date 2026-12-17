@@ -119,9 +119,8 @@ export interface LayoutColumn {
   panels: Panel[];
   /**
    * `<!-- reveal: all -->` at the top of the column (§4.1,
-   * decision D6): the whole column is a single reveal unit.
-   * Parsed and modelled here; step derivation lands with the
-   * reveal issue. Absent = panel-by-panel.
+   * decision D6): the whole column is a single reveal unit,
+   * one step (see `revealUnits`). Absent = panel-by-panel.
    */
   revealAll?: boolean;
   /** The column marker's own enter animation, for the unit's arrival (§4.1). Absent = inherit the screen's. */

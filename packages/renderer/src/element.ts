@@ -64,7 +64,9 @@ import {
   resolveDeck,
   screenThemeFromClasses,
   prevState,
+  revealUnits,
   startState,
+  stepsForScreen,
   stateFromHash,
   THEMES,
   THEME_SCHEMES,
@@ -1022,7 +1024,10 @@ export class WalkdownDeckElement extends HTMLElement {
     const screenIndex = nextScreenIndex ?? clamped.screenIndex;
     const nextFacts = new DeckFacts(resolved.deck);
     const nextScreenModel = nextFacts.screen(screenIndex);
-    let stepIndex = Math.min(prevState.stepIndex, Math.max(0, (nextScreenModel?.reveal.sequence.length ?? 1) - 1));
+    let stepIndex = Math.min(
+      prevState.stepIndex,
+      Math.max(0, (nextScreenModel !== undefined ? stepsForScreen(nextScreenModel) : 1) - 1),
+    );
     if (sameScreen && prevScreen !== undefined && nextScreenModel !== undefined && prevScreenIdentity !== undefined) {
       if (nextScreenModel.reveal.mode === 'all') {
         stepIndex = 0;
@@ -1038,9 +1043,14 @@ export class WalkdownDeckElement extends HTMLElement {
           if (panelId === undefined) continue;
           const panelIndex = nextPanelIds.indexOf(panelId);
           if (panelIndex === -1) continue;
-          const sequenceIndex = nextScreenModel.reveal.sequence.indexOf(panelIndex);
-          if (sequenceIndex !== -1) {
-            stepIndex = sequenceIndex;
+          // The step that reveals this panel is its reveal
+          // unit's index (§2.9) — a column unit's panels share
+          // one step.
+          const unitIndex = revealUnits(nextScreenModel).findIndex((unit) =>
+            unit.panels.includes(panelIndex),
+          );
+          if (unitIndex !== -1) {
+            stepIndex = unitIndex;
             break;
           }
         }
@@ -2399,9 +2409,15 @@ export class WalkdownDeckElement extends HTMLElement {
     // screen also never scrolls on a step: the pile does not
     // move vertically.
     if (!isStack && opts.animate && !opts.jump && !screenChanged) {
-      const newly = [...visible].find((i) => !prevVisible.includes(i));
-      if (newly !== undefined) {
-        const el = this.panelsEl.querySelector(`[data-panel="${newly}"]`);
+      // The arriving reveal unit (§2.9): one panel, or a whole
+      // `reveal: all` column at once. Every newly visible panel
+      // animates with its unit's column effect/duration; the
+      // scroll follows the unit's first panel (§7.4).
+      const newly = [...visible].filter((i) => !prevVisible.includes(i));
+      const unit = revealUnits(screen)[this._state.stepIndex];
+      const first = newly[0];
+      if (first !== undefined) {
+        const el = this.panelsEl.querySelector(`[data-panel="${first}"]`);
         if (el instanceof HTMLElement) {
           // Measure before the enter animation starts: the
           // animation moves the panel with a transform, which
@@ -2410,7 +2426,12 @@ export class WalkdownDeckElement extends HTMLElement {
           // block: 'nearest' }) (§7.4).
           const rect = panelContentRect(this.screenEl, el);
           const forward = this._state.stepIndex > (prev?.stepIndex ?? -1);
-          animatePanelIn(el, screen.panels[newly] as Panel, screen, forward);
+          for (const i of newly) {
+            const panelEl = this.panelsEl.querySelector(`[data-panel="${i}"]`);
+            if (panelEl instanceof HTMLElement) {
+              animatePanelIn(panelEl, screen.panels[i] as Panel, screen, forward, unit);
+            }
+          }
           scrollPanelIntoView(
             this.screenEl,
             rect,
@@ -2419,13 +2440,15 @@ export class WalkdownDeckElement extends HTMLElement {
         }
       }
     } else if (!isStack && opts.animate && !opts.jump && screenChanged) {
-      // First panel of a newly entered screen reveals with its own effect (§8).
-      const first = screen.reveal.sequence[0];
-      if (first !== undefined) {
-        const el = this.panelsEl.querySelector(`[data-panel="${first}"]`);
+      // First reveal unit of a newly entered screen reveals
+      // with its own effect (§8) — a whole column when the
+      // first unit is one (§2.9).
+      const unit = revealUnits(screen)[this._state.stepIndex];
+      const forward = this._state.screenIndex > (prev?.screenIndex ?? 0);
+      for (const i of unit?.panels ?? []) {
+        const el = this.panelsEl.querySelector(`[data-panel="${i}"]`);
         if (el instanceof HTMLElement) {
-          const forward = this._state.screenIndex > (prev?.screenIndex ?? 0);
-          animatePanelIn(el, screen.panels[first] as Panel, screen, forward);
+          animatePanelIn(el, screen.panels[i] as Panel, screen, forward, unit);
         }
       }
     }

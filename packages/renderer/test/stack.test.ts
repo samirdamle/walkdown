@@ -197,6 +197,80 @@ describe('stack pile geometry (stack.ts)', () => {
     // jsdom has no Element.animate: nothing to animate with.
     expect(animateStackStep(host, screen, 0, 1, true)).toBeNull();
   });
+
+  it('stackLevelFor floors dismissed cards at -1 in all mode', () => {
+    const screen = stackScreen(`<!-- reveal: all; effect: stack -->\n\n# Pile\n\n* One\n* Two\n* Three\n`);
+    expect([0, 1, 2].map((i) => stackLevelFor(screen, 2, i))).toEqual([-1, -1, 0]);
+    expect(stackLevelFor(screen, 5, 0)).toBe(-1);
+  });
+
+  // Panels 0,1 single; 2,3 a reveal:all column unit; 4,5,6 single.
+  // Units/steps: 0:[0] 1:[1] 2:[2,3] 3:[4] 4:[5] 5:[6].
+  const UNIT_STACK_DECK = [
+    '<!-- reveal: step; effect: stack; direction: left -->',
+    '',
+    '# Pile',
+    '',
+    '* Before one',
+    '* Before two',
+    '',
+    '::::',
+    '<!-- reveal: all -->',
+    '* Unit top',
+    '',
+    '**',
+    '',
+    '* Unit bottom',
+    ':::',
+    '* Right',
+    '::::',
+    '',
+    '* After',
+    '* Last',
+  ].join('\n');
+
+  function stubAnimate(): number[] {
+    const animated: number[] = [];
+    window.Element.prototype.animate = function (this: HTMLElement) {
+      animated.push(Number(this.dataset.panel));
+      return { finished: Promise.resolve(), cancel: () => undefined } as unknown as Animation;
+    };
+    return animated;
+  }
+
+  it('animateStackStep still animates single-panel steps around a reveal:all unit', () => {
+    const screen = stackScreen(UNIT_STACK_DECK);
+    const animated = stubAnimate();
+    const host = document.createElement('div');
+
+    // Forward before the unit: dismiss 0, promote 1, shift 2.
+    host.innerHTML = stackPanelsHtml(screen, 0);
+    expect(animateStackStep(host, screen, 0, 1, true)).not.toBeNull();
+    expect(animated).toEqual([0, 1, 2]);
+
+    // Forward after the unit: front card is 4 (not sequence[3]=3);
+    // dismiss 4, promote 5, shift 6.
+    animated.length = 0;
+    host.innerHTML = stackPanelsHtml(screen, 3);
+    expect(animateStackStep(host, screen, 3, 4, true)).not.toBeNull();
+    expect(animated).toEqual([4, 5, 6]);
+
+    // Backward after the unit: re-deal 4, demote 5, shift 6.
+    animated.length = 0;
+    host.innerHTML = stackPanelsHtml(screen, 4);
+    expect(animateStackStep(host, screen, 4, 3, false)).not.toBeNull();
+    expect(animated).toEqual([4, 5, 6]);
+  });
+
+  it('animateStackStep returns null only for steps arriving/leaving a multi-panel unit', () => {
+    const screen = stackScreen(UNIT_STACK_DECK);
+    stubAnimate();
+    const host = document.createElement('div');
+    host.innerHTML = stackPanelsHtml(screen, 1);
+    expect(animateStackStep(host, screen, 1, 2, true)).toBeNull();
+    host.innerHTML = stackPanelsHtml(screen, 2);
+    expect(animateStackStep(host, screen, 2, 1, false)).toBeNull();
+  });
 });
 
 describe('stack pile through the element', () => {
