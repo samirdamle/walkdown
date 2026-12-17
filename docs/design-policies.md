@@ -1020,8 +1020,11 @@ each carries one value per theme, and the values live in
 The font-family tokens are the same kind of exception —
 each carries one stack per theme (Inter everywhere except
 terracotta, which renders in the monospace stack, issue
-#226) — and so is `--wd-panel-border-width` (1px everywhere,
-2px in rose, issue #226): per-theme values live in the JSON,
+#226) — and so are `--wd-panel-border-width` (1px everywhere,
+2px in rose, issue #226) and `--wd-bg-image` (a very subtle
+circular radial gradient, lighter at centre and darker at the
+border, in ocean/rose/terracotta; `none` — flat — in
+light/dark, issue #394): per-theme values live in the JSON,
 not as §8 rows. The theme list is `light` and `dark`
 (settled) plus `ocean`, `rose` and `terracotta` — **Settled
 2026-12-05** (issues #164, #223, #226, #227; settled by

@@ -2582,7 +2582,11 @@ export class WalkdownDeckElement extends HTMLElement {
     const image = cs.backgroundImage ?? '';
     if (image !== '' && image !== 'none') {
       this.deckEl.style.backgroundImage = image;
-      this.deckEl.style.backgroundSize = 'cover';
+      // A gradient (a pinned ocean/rose/terracotta screen, issue
+      // #394) already fills the box: cover would rescale its
+      // stops and misalign deck and screen during the fade. Only
+      // a raster image background takes cover.
+      this.deckEl.style.backgroundSize = image.includes('gradient(') ? '' : 'cover';
       this.deckEl.style.backgroundPosition = 'center';
       this.deckEl.style.backgroundRepeat = 'no-repeat';
       this.deckEl.style.backgroundColor = '';

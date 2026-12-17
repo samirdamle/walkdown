@@ -14,7 +14,7 @@ A deck's look comes from three layers, applied in order, most deck-specific last
 
 Two ideas make the system work:
 
-- **Variables first.** A theme is a set of CSS variables (`--wd-color-*`, `--wd-font-family-*`, `--wd-panel-border-width`). Set them on `.wd-deck` and the whole deck follows — no `!important`, no specificity fights. This is the stable surface; a custom theme is mostly eleven variable values.
+- **Variables first.** A theme is a set of CSS variables (`--wd-color-*`, `--wd-font-family-*`, `--wd-panel-border-width`). Set them on `.wd-deck` and the whole deck follows — no `!important`, no specificity fights. This is the stable surface; a custom theme is mostly twelve variable values.
 - **Classes second.** The renderer assigns namespaced classes (`wd-panel`, `wd-screen`, …) to everything it draws. Your CSS can target them for anything variables don't cover. You can also put your own classes on sections, screens, and panels with `class:` / `panel-class:` markers.
 
 All deck CSS lives inside the deck's Shadow DOM. It cannot leak onto the host page, and host-page CSS cannot leak into the deck — except theme variables, which a page may deliberately set on an ancestor of the `<walkdown-deck>` element. Deck CSS is presentation only: it must not hide panels or change the step count, and the renderer guards that (see §7).
@@ -103,11 +103,12 @@ The screen's `panel-class:` comes first in the class list, the panel's own `clas
 
 ## 3. Theme variables
 
-These eleven variables are the theming surface. Set them on `.wd-deck` for the whole deck, or on a screen or a panel for a local theme (the variables re-resolve per element, so a screen subtree follows its screen's values — the demo deck's showcase screen works this way).
+These twelve variables are the theming surface. Set them on `.wd-deck` for the whole deck, or on a screen or a panel for a local theme (the variables re-resolve per element, so a screen subtree follows its screen's values — the demo deck's showcase screen works this way).
 
 | Variable | Controls |
 | --- | --- |
-| `--wd-color-bg` | Deck background |
+| `--wd-color-bg` | Deck background (flat base colour) |
+| `--wd-bg-image` | Deck background image, painted over the base colour — a subtle radial gradient in ocean/rose/terracotta, `none` in light/dark. Set `none` for a flat background; overriding `--wd-color-bg` alone does not recolour the gradient |
 | `--wd-color-panel` | Panel background |
 | `--wd-color-ink` | Primary text |
 | `--wd-color-muted` | Secondary text |
@@ -240,7 +241,7 @@ With JavaScript off, the deck renders as a linear document with `wd-static-` cla
 
 ## 6. Beyond the theme: design tokens
 
-The eleven theme variables sit inside a 43-token design system (`policies/design-tokens.json`). The other tokens govern type sizes, spacing, radii, layout limits, and stack behaviour. Some are CSS variables; others are values the layout engine computes with. Each token is **settled** (a decision; the structured form must match it) or **proposal** (a number that may change).
+The twelve theme variables sit inside a 44-token design system (`policies/design-tokens.json`). The other tokens govern type sizes, spacing, radii, layout limits, and stack behaviour. Some are CSS variables; others are values the layout engine computes with. Each token is **settled** (a decision; the structured form must match it) or **proposal** (a number that may change).
 
 What this means for you:
 
@@ -267,7 +268,7 @@ Cascade notes:
 
 ## 8. Best practices
 
-- **Variables first, classes second.** A theme that is eleven variable values survives renderer updates; a theme built on overriding internal structure does not. Reach for classes only for what variables cannot express.
+- **Variables first, classes second.** A theme that is twelve variable values survives renderer updates; a theme built on overriding internal structure does not. Reach for classes only for what variables cannot express.
 - **Keep the contrast contract** (§3): ink/muted/accent ≥ 4.5:1 on background *and* panel, thumb ≥ 3:1. Start from the built-in whose scheme matches yours.
 - **One accent.** The system has a single accent colour by design. A second accent fights the progress bar, links, and highlights.
 - **Reserve the `wd-` prefix.** It is the renderer's namespace. Your classes are yours; never name one `wd-*`.

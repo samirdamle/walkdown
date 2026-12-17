@@ -137,7 +137,8 @@ export function screenThemeCss(): string {
     const cls = themeClassName(theme);
     return [
       `.wd-screen.${cls} {`,
-      '  background: var(--_wd-color-bg);',
+      '  background-color: var(--_wd-color-bg);',
+      '  background-image: var(--_wd-bg-image);',
       '  color: var(--_wd-color-ink);',
       '  font-family: var(--_wd-font-family-body);',
       `  color-scheme: ${THEME_SCHEMES[theme]};`,
@@ -174,7 +175,8 @@ export const DEFAULT_CSS = `
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--_wd-color-bg);
+  background-color: var(--_wd-color-bg);
+  background-image: var(--_wd-bg-image);
   color: var(--_wd-color-ink);
   font-family: var(--_wd-font-family-body);
   font-size: var(--wd-font-body);
@@ -1295,7 +1297,8 @@ export const DEFAULT_CSS = `
   z-index: 6;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--_wd-color-bg);
+  background-color: var(--_wd-color-bg);
+  background-image: var(--_wd-bg-image);
   padding: var(--wd-space-screen-y) var(--wd-space-screen-x);
 }
 .wd-overview[hidden] { display: none; }
@@ -1373,7 +1376,8 @@ export const DEFAULT_CSS = `
   z-index: 7;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--_wd-color-bg);
+  background-color: var(--_wd-color-bg);
+  background-image: var(--_wd-bg-image);
   padding: var(--wd-space-screen-y) var(--wd-space-screen-x);
 }
 .wd-help[hidden] { display: none; }
