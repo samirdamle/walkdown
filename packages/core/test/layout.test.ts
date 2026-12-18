@@ -1887,14 +1887,13 @@ describe('monospace fit (issue #226)', () => {
     // (code at 0.85× has effective advance ~0.85 × 0.6em).
     expect(AVG_CHAR_WIDTH_EM).toBe(0.5);
     expect(MONO_CHAR_WIDTH_EM).toBe(0.6);
-    expect(themeAvgCharWidthEm('terracotta')).toBe(0.6);
-    for (const theme of ['light', 'dark', 'ocean', 'rose'] as const) {
+    for (const theme of ['light', 'dark', 'ocean', 'rose', 'terracotta'] as const) {
       expect(themeAvgCharWidthEm(theme)).toBe(0.5);
     }
     // The width follows MONOSPACE_THEMES, not a hard-coded
     // theme name: a theme joins the monospace list by adopting
     // the monospace stack (pinned in tokens.test.ts).
-    expect(walkdown.MONOSPACE_THEMES).toEqual(['terracotta']);
+    expect(walkdown.MONOSPACE_THEMES).toEqual([]);
   });
 
   it('charsPerLine counts fewer characters per line in monospace', () => {

@@ -185,8 +185,9 @@ looks wrong, the formula is wrong — say so in review.
 chooses the largest size, 14px floor to 80px ceiling, whose
 estimated screen height fits the container (line-height 1.55,
 average glyph 0.5em wide — 0.6em for a monospace-body theme
-(issue #226): terracotta renders body text in the monospace
-stack, and a monospace advance is 0.6em — column count
+(none currently: Merriweather/Inter in every theme, issue
+#397; the mechanism remains for a future monospace theme) —
+column count
 from the panel total). The fit applies no line-length cap:
 characters-per-line is whatever the content width inside
 the panel padding holds at the fitted size — the 60ch in
@@ -1018,13 +1019,13 @@ each carries one value per theme, and the values live in
 `policies/design-tokens.json` (source of truth) and
 `policies/README.md` (the palette, with contrast ratios).
 The font-family tokens are the same kind of exception —
-each carries one stack per theme (Inter everywhere except
-terracotta, which renders in the monospace stack, issue
-#226) — and so are `--wd-panel-border-width` (1px everywhere,
-2px in rose, issue #226) and `--wd-bg-image` (a very subtle
-circular radial gradient, lighter at centre and darker at the
-border, in ocean/rose/terracotta; `none` — flat — in
-light/dark, issue #394): per-theme values live in the JSON,
+each carries one stack per theme (Merriweather headings,
+Inter body, every theme, issue #397) — and so are `--wd-panel-border-width` (1px everywhere,
+2px in rose, issue #226) and `--wd-bg-image` (a circular radial
+gradient, very light at centre and clearly darker at the
+border, painted on deck and every screen, in
+Ocean/Rose/Terracotta; `none` — flat — in light/dark,
+issues #394/#397): per-theme values live in the JSON,
 not as §8 rows. The theme list is `light` and `dark`
 (settled) plus `ocean`, `rose` and `terracotta` — **Settled
 2026-12-05** (issues #164, #223, #226, #227; settled by

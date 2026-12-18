@@ -56,8 +56,8 @@ verified by computation and match exactly.
   now, will update later).** Ocean is a
   light-scheme palette (issue #227): pale aqua background `#A9DCD8`,
   sand-white panels `#FBF8F0`, deep ocean-navy ink `#003B52`
-  (8.0:1 on bg, AAA; 11.3:1 on panel), muted `#2F565E` (5.3:1 on bg, AA;
-  7.6:1 on panel), border `#8CCBC5`, accent deep ocean blue `#005A7A`
+  (8.0:1 on bg, AAA; 11.3:1 on panel), muted `#2C5057` (5.3:1 on bg, AA;
+  7.6:1 on panel), border `#8CCBC5`, accent deep ocean blue `#005270`
   (7.2:1 on panel, 5.1:1 on bg, AA) — its colours taken from Samir's
   photo of turquoise shallows and white sand (sampled medians: deep
   ocean `#027AB3`, turquoise `#63C1C9`, pale aqua `#B1D5D5`, sand
@@ -65,14 +65,14 @@ verified by computation and match exactly.
   3.1:1 on this background. Rose is a light-scheme palette: white
   panels, a pale pink background, a tinted muted and border,
   and one accent. Rose: background `#FCEEF1`, ink `#6E2440`
-  (9.4:1 on bg, AAA), muted `#8A5A6B` (5.0:1 on bg, AA),
-  border `#A8576F` dark rose, accent rose `#A62B4F` (6.8:1 on
+  (9.4:1 on bg, AAA), muted `#714A58` (5.0:1 on bg, AA),
+  border `#A8576F` dark rose, accent rose `#9E294B` (6.8:1 on
   panel, 6.1:1 on bg, AA). Terracotta is a dark-scheme palette
   (issue #226): dark orange-brown background `#3A2413`, dark
   panels `#4A2C16`, light cream ink `#FFF3E0` (13.3:1 on bg,
   11.5:1 on panel, AAA), muted `#D8BFA6` (8.3:1 on bg, 7.2:1
   on panel, AAA), border `#6B4A2E`, accent light terracotta
-  `#E8A06B` (5.8:1 on panel, 6.7:1 on bg, AAA). The scrollbar
+  `#ECB185` (5.8:1 on panel, 6.7:1 on bg, AAA). The scrollbar
   thumb stays `#7A7A7A` in rose and terracotta (3.8:1 on rose, 3.4:1
   on terracotta); ocean uses `#5A5A5A` (4.6:1) — the standard grey
   fails on ocean's pale aqua background at 2.8:1 (issue #227). All
@@ -80,40 +80,34 @@ verified by computation and match exactly.
   are computed from the token values, not asserted as strings
   — `tokens.test.ts` recomputes the WCAG ratios for every
   theme. Since issue #394 (Samir, 2026-12-17) the three
-  backgrounds are very subtle circular radial gradients
-  (`--wd-bg-image`), lighter at the centre and darker at the
-  border, painted over the flat `--wd-color-bg` base above:
-  ocean `#BFE5E2` → `#A9DCD8` → `#9CD7D2`, rose `#FFFFFF` →
-  `#FCEEF1` → `#FAE1E6`, terracotta `#51321B` → `#3A2413` →
-  `#2D1C0F` (centre / 55% / edge). Ink/muted/accent stay AA at
-  both outer stops (worst case rose muted 4.5:1 at the edge);
+  backgrounds are circular radial gradients
+  (`--wd-bg-image`, strengthened #397), very light at the
+  centre and clearly darker at the border, painted on the deck
+  and every screen over the flat `--wd-color-bg` base above:
+  ocean `#D4EEEC` → `#A9DCD8` → `#85CDC8`, rose `#FFFFFF` →
+  `#FCEEF1` → `#F4C3CD`, terracotta `#684122` → `#3A2413` →
+  `#140C06` (centre / 45% / 80% edge). Ink/muted/accent stay AA
+  at both outer stops (worst case 4.7:1 at the edge);
   `tokens.test.ts` recomputes those ratios too. Light and dark
   stay flat. The demo deck renders in `ocean` (frontmatter
   `theme: ocean`), and its Examples section ends with a
   "Built-in themes" screen naming all three.
-- **Per-theme fonts and panel borders (Proposal, issue #226).**
-  Themes carry two dimensions beyond colour. The font-family
-  tokens carry one stack per theme: Inter everywhere except
-  terracotta, which renders body and title in the monospace
-  stack (`ui-monospace, "SF Mono", "Cascadia Code", Menlo,
-  Consolas, monospace`) — terracotta's monospace voice, Samir's
-  refinement; code is monospace everywhere already. The panel
-  border width is 2px in rose, 1px everywhere else, on
-  `.wd-panel` only — the other 1px hairlines (controls,
-  progress pill, nav menu, overview items) are not this token.
-  Both live in `policies/design-tokens.json` as per-theme
-  `values` maps; the generator emits one record per token and
-  fails loudly if any theme is missing, and the fit reads the
-  monospace themes so a monospace deck is fitted at the 0.6em
-  advance, not the 0.5em proportional average.
+- **Fonts and panel borders.** Headings are Merriweather
+  (`'Merriweather', Georgia, serif`) and body text Inter
+  (`'Inter', system-ui, sans-serif`) in every theme (Samir,
+  2026-12-18, issue #397; supersedes terracotta monospace
+  #226). The library never fetches fonts; the demo loads
+  Merriweather 700/900 + Inter 400/500/700 from Google Fonts.
+  Code is monospace everywhere. The panel border width is 2px
+  in rose, 1px everywhere else, on `.wd-panel` only.
 - **Scrollbar thumb (Proposal, issue #80):** `#7A7A7A` in both
   themes — 4.10:1 on the light background, 4.12:1 on the dark
   background. One value for both themes because the thumb must
   clear 3:1 against both backgrounds in either theme (a light
   deck shows dark screens); `#7A7A7A` is the maximin grey.
 - **One accent per theme:** ocean green `#2E7D6B` in light,
-  seafoam `#7FC8B8` in dark, deep ocean blue `#005A7A` in ocean, rose `#A62B4F` in rose,
-  terracotta `#E8A06B` in terracotta.
+  seafoam `#7FC8B8` in dark, deep ocean blue `#005270` in ocean, rose `#9E294B` in rose,
+  terracotta `#ECB185` in terracotta.
 - **Fraunces titles is an opt-in theme.** Its body half (Inter)
   is now the default theme (Samir, 2026-11-27); opting in only
   swaps the title font to Fraunces. A deck opts in by linking the

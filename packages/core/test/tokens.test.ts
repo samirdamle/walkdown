@@ -177,12 +177,8 @@ describe('one token source', () => {
     // 1424d88, before generation. If a token changes on
     // purpose, update the JSON, regenerate, and update this
     // table in the same PR — a change here must be deliberate.
-    expect(FONT_FAMILY_BODY).toBe(
-      'Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-    );
-    expect(FONT_FAMILY_TITLE).toBe(
-      'Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
-    );
+    expect(FONT_FAMILY_BODY).toBe("'Inter', system-ui, sans-serif");
+    expect(FONT_FAMILY_TITLE).toBe("'Merriweather', Georgia, serif");
     expect(FONT_FAMILY_CODE).toBe('ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace');
     expect(COLORS).toEqual({
       light: { bg: '#FAFAF7', panel: '#FFFFFF', ink: '#1B1B18', muted: '#5C5C57', border: '#E5E5DF', accent: '#2E7D6B', thumb: '#7A7A7A' },
@@ -193,9 +189,9 @@ describe('one token source', () => {
       // rose, a dark terracotta — white panels except terracotta,
       // each with its own ink, a tinted muted and border, and one
       // accent each.
-      ocean: { bg: '#A9DCD8', panel: '#FBF8F0', ink: '#003B52', muted: '#2F565E', border: '#8CCBC5', accent: '#005A7A', thumb: '#5A5A5A' },
-      rose: { bg: '#FCEEF1', panel: '#FFFFFF', ink: '#6E2440', muted: '#8A5A6B', border: '#A8576F', accent: '#A62B4F', thumb: '#7A7A7A' },
-      terracotta: { bg: '#3A2413', panel: '#4A2C16', ink: '#FFF3E0', muted: '#D8BFA6', border: '#6B4A2E', accent: '#E8A06B', thumb: '#7A7A7A' },
+      ocean: { bg: '#A9DCD8', panel: '#FBF8F0', ink: '#003B52', muted: '#2C5057', border: '#8CCBC5', accent: '#005270', thumb: '#5A5A5A' },
+      rose: { bg: '#FCEEF1', panel: '#FFFFFF', ink: '#6E2440', muted: '#714A58', border: '#A8576F', accent: '#9E294B', thumb: '#7A7A7A' },
+      terracotta: { bg: '#3A2413', panel: '#4A2C16', ink: '#FFF3E0', muted: '#D8BFA6', border: '#6B4A2E', accent: '#ECB185', thumb: '#7A7A7A' },
     });
     expect(FONT_FLOOR_PX).toBe(14);
     expect(ZOOM_STEP).toBe(1.1);
@@ -330,7 +326,7 @@ describe('one token source', () => {
     }
   });
 
-  it('ocean/rose/terracotta carry a subtle radial gradient, AA at both outer stops (issue #394)', () => {
+  it('ocean/rose/terracotta carry a radial gradient, AA at both outer stops (issue #394)', () => {
     // Light and dark stay flat; the three photo themes get a
     // circular radial gradient, lighter at centre, darker at
     // the border, mid stop exactly the flat base colour. The
@@ -353,7 +349,7 @@ describe('one token source', () => {
     expect(BG_IMAGES.dark).toBe('none');
     for (const theme of ['ocean', 'rose', 'terracotta'] as const) {
       const m = BG_IMAGES[theme].match(
-        /^radial-gradient\(circle at center, (#[0-9A-F]{6}) 0%, (#[0-9A-F]{6}) 55%, (#[0-9A-F]{6}) 100%\)$/,
+        /^radial-gradient\(circle at center, (#[0-9A-F]{6}) 0%, (#[0-9A-F]{6}) 45%, (#[0-9A-F]{6}) 80%\)$/,
       );
       expect(m, `${theme} gradient form`).not.toBeNull();
       const [, centre, mid, edge] = m as unknown as [string, string, string, string];
@@ -399,9 +395,9 @@ describe('one token source', () => {
       return (hi + 0.05) / (lo + 0.05);
     };
     const expected: Record<string, { ink: number; accent: number; muted: number }> = {
-      ocean: { ink: 8.0, accent: 5.1, muted: 5.3 },
-      rose: { ink: 9.4, accent: 6.1, muted: 5.0 },
-      terracotta: { ink: 13.3, accent: 6.7, muted: 8.3 },
+      ocean: { ink: 8.0, accent: 5.7, muted: 5.8 },
+      rose: { ink: 9.4, accent: 6.5, muted: 6.6 },
+      terracotta: { ink: 13.3, accent: 7.8, muted: 8.3 },
     };
     for (const theme of ['ocean', 'rose', 'terracotta']) {
       const c = COLORS[theme];
@@ -421,35 +417,35 @@ describe('one token source', () => {
     // without its entry here fails this test. The `preferred`
     // stays the default (Inter); these records are what the
     // theme layer emits.
-    const inter = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+    const inter = "'Inter', system-ui, sans-serif";
+    const merriweather = "'Merriweather', Georgia, serif";
     const mono = 'ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace';
     expect(FONT_FAMILY_BODY).toBe(inter);
-    expect(FONT_FAMILY_TITLE).toBe(inter);
+    expect(FONT_FAMILY_TITLE).toBe(merriweather);
     expect(FONT_FAMILY_CODE).toBe(mono);
     expect(Object.keys(FONT_FAMILY_BODY_BY_THEME)).toEqual([...THEMES]);
     expect(Object.keys(FONT_FAMILY_TITLE_BY_THEME)).toEqual([...THEMES]);
     expect(Object.keys(PANEL_BORDER_WIDTHS)).toEqual([...THEMES]);
     for (const theme of THEMES) {
-      // Inter everywhere except terracotta — the only theme
-      // with a monospace voice — for body AND title.
-      const expectedFont = theme === 'terracotta' ? mono : inter;
-      expect(FONT_FAMILY_BODY_BY_THEME[theme], `${theme} body font`).toBe(expectedFont);
-      expect(FONT_FAMILY_TITLE_BY_THEME[theme], `${theme} title font`).toBe(expectedFont);
+      // Merriweather headings, Inter body, every theme
+      // (Samir, 2026-12-18, issue #397).
+      expect(FONT_FAMILY_BODY_BY_THEME[theme], `${theme} body font`).toBe(inter);
+      expect(FONT_FAMILY_TITLE_BY_THEME[theme], `${theme} title font`).toBe(merriweather);
       // 1px everywhere, 2px in rose — panel borders only.
       expect(PANEL_BORDER_WIDTHS[theme], `${theme} panel border`).toBe(theme === 'rose' ? '2px' : '1px');
     }
     // MONOSPACE_THEMES is derived from the body-font map, not
     // hand-written: the theme that adopts the monospace stack
     // joins this list on regeneration.
-    expect(MONOSPACE_THEMES).toEqual(['terracotta']);
+    expect(MONOSPACE_THEMES).toEqual([]);
     expect(MONOSPACE_THEMES.every((t) => FONT_FAMILY_BODY_BY_THEME[t] === mono)).toBe(true);
     // themeVars() emits the per-theme font and border width
     // alongside the colours — the theme layer's aliases come
     // from this record, so a missing entry here is a missing
     // alias in the deck.
     const terracottaVars = themeVars('terracotta');
-    expect(terracottaVars['--wd-font-family-body']).toBe(mono);
-    expect(terracottaVars['--wd-font-family-title']).toBe(mono);
+    expect(terracottaVars['--wd-font-family-body']).toBe(inter);
+    expect(terracottaVars['--wd-font-family-title']).toBe(merriweather);
     expect(terracottaVars['--wd-font-family-code']).toBe(mono);
     expect(terracottaVars['--wd-panel-border-width']).toBe('1px');
     expect(terracottaVars['--wd-color-bg']).toBe('#3A2413');

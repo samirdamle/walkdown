@@ -46,7 +46,7 @@ describe('demo page', () => {
     expect(demoPage()).toContain('<walkdown-deck src="../examples/walkdown-itself.md" document-title>');
   });
 
-  it('loads Inter for the default theme (issue #112)', () => {
+  it('loads Merriweather + Inter for every theme (issue #397)', () => {
     // The default theme font is a webfont, so the host page
     // loads it: document-level @font-face rules apply inside
     // the shadow DOM, and the renderer itself never fetches
@@ -56,7 +56,7 @@ describe('demo page', () => {
     // but it would be a copy to drift.
     const html = demoPage();
     expect(html).toContain(
-      '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">',
+      '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Merriweather:wght@700;900&display=swap" rel="stylesheet">',
     );
     expect(html.split('family=Inter').length - 1).toBe(1);
     expect(html).toContain('<link rel="preconnect" href="https://fonts.googleapis.com">');

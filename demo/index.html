@@ -12,7 +12,7 @@
        canvas and root scrollbars to match, and avoids a flash of
        un-themed content (§11.2, issue #85). -->
   <meta name="color-scheme" content="light dark">
-  <!-- Inter is the default theme font (400 body/UI, 700 headings;
+  <!-- Merriweather headings (700/900) and Inter body (400/500/700) are the theme fonts in every theme (issue #397);
        issue #112): the host page loads it, because document-level
        @font-face rules apply inside the shadow DOM and the
        renderer itself never fetches fonts. display=swap keeps
@@ -21,7 +21,7 @@
        is the alternative to this link. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Merriweather:wght@700;900&display=swap" rel="stylesheet">
   <title>Walkdown — demo</title>
   <style>
     html, body { height: 100%; margin: 0; }
@@ -38,11 +38,11 @@
        panels as cards. Plain styling on purpose: this is the
        degradation rung, not the walk. */
     .wd-static-deck { max-width: 720px; margin: 0 auto; padding: 2rem 1rem 4rem; line-height: 1.55; font-family: Inter, system-ui, sans-serif; }
-    .wd-static-deck-title { font-size: 2rem; margin: 0 0 1rem; }
+    .wd-static-deck-title { font-family: Merriweather, Georgia, serif; font-size: 2rem; margin: 0 0 1rem; }
     .wd-static-section { margin: 2.5rem 0; }
     .wd-static-section-title { font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #555; margin: 0 0 1rem; }
     .wd-static-screen { margin: 0 0 2rem; }
-    .wd-static-screen-title { font-size: 1.5rem; margin: 0 0 1rem; }
+    .wd-static-screen-title { font-family: Merriweather, Georgia, serif; font-size: 1.5rem; margin: 0 0 1rem; }
     .wd-static-panel { border: 1px solid #ddd; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
     /* Authored layout regions (§2.9, §7.5): columns at their
        authored shares, logical grid flow so an RTL deck
@@ -334,20 +334,20 @@ effect: fade-in
 <section class="wd-static-screen" data-screen="24">
 <h2 class="wd-static-screen-title">Ocean</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Background <code>#A9DCD8</code>, panels <code>#FBF8F0</code>, ink <code>#003B52</code> — this deck's theme, the palette the demo opens in: pale aqua shallows and white sand, with a deep ocean-navy font — the colours of Samir's photo.</p></article>
-<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Muted <code>#2F565E</code>, border <code>#8CCBC5</code>, accent <code>#005A7A</code> deep ocean blue (the photo's vivid <code>#027AB3</code> was too light to read here at 3.1:1, so the accent is that blue darkened).</p></article>
-<article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Contrast on the background: ink 8.0:1, accent 5.1:1, muted 5.3:1 — all AA.<br><br><a href="?theme=ocean#/24/1">Preview ocean</a>.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Muted <code>#2C5057</code>, border <code>#8CCBC5</code>, accent <code>#005270</code> deep ocean blue (the photo's vivid <code>#027AB3</code> was too light to read here at 3.1:1, so the accent is that blue darkened).</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Contrast on the background: ink 8.0:1, accent 5.7:1, muted 5.8:1 — all AA.<br><br><a href="?theme=ocean#/24/1">Preview ocean</a>.</p></article>
 </section>
 <section class="wd-static-screen" data-screen="25">
 <h2 class="wd-static-screen-title">Rose</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Background <code>#FCEEF1</code>, panels <code>#FFFFFF</code>, ink <code>#6E2440</code> — a light pink background with a dark rose font.</p></article>
-<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Muted <code>#8A5A6B</code>, border <code>#A8576F</code> dark rose, accent <code>#A62B4F</code> rose.<br><br>Panel borders are 2px here, not 1px — the only theme with thicker borders; every other hairline in the deck stays 1px.</p></article>
-<article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Contrast on the background: ink 9.4:1, accent 6.1:1, muted 5.0:1 — all AA.<br><br><a href="?theme=rose#/24/1">Preview rose</a>.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Muted <code>#714A58</code>, border <code>#A8576F</code> dark rose, accent <code>#9E294B</code> rose.<br><br>Panel borders are 2px here, not 1px — the only theme with thicker borders; every other hairline in the deck stays 1px.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Contrast on the background: ink 9.4:1, accent 6.5:1, muted 6.6:1 — all AA.<br><br><a href="?theme=rose#/24/1">Preview rose</a>.</p></article>
 </section>
 <section class="wd-static-screen" data-screen="26">
 <h2 class="wd-static-screen-title">Terracotta</h2>
-<article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Background <code>#3A2413</code>, panels <code>#4A2C16</code>, ink <code>#FFF3E0</code> — a dark orange-brown background with a light cream font.<br><br>This theme speaks in monospace — body and title both render in the monospace stack, the only theme that does.</p></article>
-<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Muted <code>#D8BFA6</code>, border <code>#6B4A2E</code>, accent <code>#E8A06B</code> light terracotta.</p></article>
-<article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Contrast on the background: ink 13.3:1, accent 6.7:1, muted 8.3:1 — all AAA.<br><br><a href="?theme=terracotta#/24/1">Preview terracotta</a>.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Background <code>#3A2413</code>, panels <code>#4A2C16</code>, ink <code>#FFF3E0</code> — a dark orange-brown background with a light cream font.<br><br>Headings are Merriweather and body text Inter here, as in every theme.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Muted <code>#D8BFA6</code>, border <code>#6B4A2E</code>, accent <code>#ECB185</code> light terracotta.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Contrast on the background: ink 13.3:1, accent 7.8:1, muted 8.3:1 — all AAA.<br><br><a href="?theme=terracotta#/24/1">Preview terracotta</a>.</p></article>
 </section>
 </section>
 <section class="wd-static-section" data-section="6">

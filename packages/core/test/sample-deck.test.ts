@@ -183,7 +183,7 @@ describe('examples/walkdown-itself.md', () => {
     // No `controls:` in the deck: the demo runs on the default.
     expect(deck.controls).toBe('auto');
     expect(deck.stylesheets).toEqual([
-      'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;700&display=swap',
+      'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Merriweather:wght@700;900&display=swap',
       './walkdown-theme.css',
     ]);
     // Screen 2 has no marker: deck defaults apply (step, fade-in, 500ms).
@@ -365,23 +365,15 @@ describe('examples/walkdown-itself.md', () => {
     expect(deck.styles).not.toContain('#2E7D6B');
   });
 
-  it('the deck stylesheet left-aligns the hero and sets Open Sans on .wd-deck', () => {
+  it('the deck stylesheet left-aligns the hero; fonts come from theme tokens (issue #397)', () => {
     expect(deck.styles).toContain('.hero');
     expect(deck.styles).toContain('text-align: left;');
     expect(deck.styles).not.toContain('text-align: center;');
-    // Open Sans overrides the theme vars on .wd-deck itself,
-    // with !important — the theme vars live in the renderer's
-    // #wd-theme layer as aliases reading the public vars
-    // (issue #75), so a public-var value set here wins over
-    // the theme default, and the !important keeps the deck
-    // font ahead of any other font rule in this block.
-    // Scoped off terracotta (issue #226): terracotta's voice
-    // is monospace, and the deck's Open Sans would mask the
-    // theme's font — under terracotta the rule does not apply.
-    expect(deck.styles).toContain(':host(:not([theme="terracotta"])) .wd-deck');
-    expect(deck.styles).toContain("--wd-font-family-body: 'Open Sans'");
-    expect(deck.styles).toContain("--wd-font-family-title: 'Open Sans'");
-    expect(deck.styles).toContain('!important');
+    // No deck font override: Merriweather headings and Inter
+    // body are the theme-token defaults in every theme; the
+    // deck only loads the families via frontmatter.
+    expect(deck.styles).not.toContain('Open Sans');
+    expect(deck.styles).not.toContain(".wd-deck {\n  --wd-font-family-body");
   });
 
   it('the Examples section adds seven screens, and only the showcase one carries a screen class (issue #155)', () => {
@@ -514,18 +506,18 @@ describe('examples/walkdown-itself.md', () => {
     // again, from Samir's photo.
     const [ocean, rose, terracotta] = [screens[24], screens[25], screens[26]];
     expect(ocean?.panels[0]?.blocks[0]?.html).toContain('<code>#A9DCD8</code>');
-    expect(ocean?.panels[1]?.blocks[0]?.html).toContain('<code>#005A7A</code>');
-    expect(ocean?.panels[2]?.text).toContain('ink 8.0:1, accent 5.1:1, muted 5.3:1');
+    expect(ocean?.panels[1]?.blocks[0]?.html).toContain('<code>#005270</code>');
+    expect(ocean?.panels[2]?.text).toContain('ink 8.0:1, accent 5.7:1, muted 5.8:1');
     expect(ocean?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=ocean${deepLink}">Preview ocean</a>`);
     expect(rose?.panels[0]?.blocks[0]?.html).toContain('<code>#FCEEF1</code>');
-    expect(rose?.panels[1]?.blocks[0]?.html).toContain('<code>#A62B4F</code>');
+    expect(rose?.panels[1]?.blocks[0]?.html).toContain('<code>#9E294B</code>');
     expect(rose?.panels[1]?.text).toContain('2px');
-    expect(rose?.panels[2]?.text).toContain('ink 9.4:1, accent 6.1:1, muted 5.0:1');
+    expect(rose?.panels[2]?.text).toContain('ink 9.4:1, accent 6.5:1, muted 6.6:1');
     expect(rose?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=rose${deepLink}">Preview rose</a>`);
     expect(terracotta?.panels[0]?.blocks[0]?.html).toContain('<code>#3A2413</code>');
-    expect(terracotta?.panels[0]?.text).toContain('monospace');
-    expect(terracotta?.panels[1]?.blocks[0]?.html).toContain('<code>#E8A06B</code>');
-    expect(terracotta?.panels[2]?.text).toContain('ink 13.3:1, accent 6.7:1, muted 8.3:1');
+    expect(terracotta?.panels[0]?.text).toContain('Merriweather');
+    expect(terracotta?.panels[1]?.blocks[0]?.html).toContain('<code>#ECB185</code>');
+    expect(terracotta?.panels[2]?.text).toContain('ink 13.3:1, accent 7.8:1, muted 8.3:1');
     expect(terracotta?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=terracotta${deepLink}">Preview terracotta</a>`);
     // Issue #316: each palette screen is pinned to its own
     // theme with a built-in theme class, reveal behaviour
@@ -539,10 +531,9 @@ describe('examples/walkdown-itself.md', () => {
     }
     expect(intro?.panels[2]?.text).toContain('keep their themes whatever the central theme is');
     expect(intro?.panels[2]?.text).not.toContain('whole deck re-paints');
-    // The deck CSS keeps the pinned Ocean/Rose screens in the
-    // deck's Open Sans voice under a central terracotta theme.
-    expect(deck.styles).toContain('.wd-screen.wd-theme--ocean');
-    expect(deck.styles).toContain('.wd-screen.wd-theme--rose');
+    // No deck font override for pinned screens: Merriweather/
+    // Inter are the token defaults in every theme (#397).
+    expect(deck.styles).not.toContain('.wd-screen.wd-theme--ocean');
     // The section documents the palettes; it does not change
     // the deck's own theme — the deck still opens in ocean.
     expect(deck.theme).toBe('ocean');
