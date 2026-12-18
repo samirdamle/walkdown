@@ -7,9 +7,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { gotoDeck, pill } from './helpers';
 
 const EXPECTED: Record<string, { centre: string; base: string; edge: string }> = {
-  ocean: { centre: 'rgb(191, 229, 226)', base: 'rgb(169, 220, 216)', edge: 'rgb(156, 215, 210)' },
-  rose: { centre: 'rgb(255, 255, 255)', base: 'rgb(252, 238, 241)', edge: 'rgb(250, 225, 230)' },
-  terracotta: { centre: 'rgb(81, 50, 27)', base: 'rgb(58, 36, 19)', edge: 'rgb(45, 28, 15)' },
+  ocean: { centre: 'rgb(212, 238, 236)', base: 'rgb(169, 220, 216)', edge: 'rgb(133, 205, 200)' },
+  rose: { centre: 'rgb(255, 255, 255)', base: 'rgb(252, 238, 241)', edge: 'rgb(244, 195, 205)' },
+  terracotta: { centre: 'rgb(104, 65, 34)', base: 'rgb(58, 36, 19)', edge: 'rgb(20, 12, 6)' },
 };
 
 const bgOf = (page: Page, sel: string) =>
@@ -40,8 +40,8 @@ test.describe('theme gradient backgrounds (issue #394)', () => {
         expect(deck.color, `${theme} base colour`).toBe(stops.base);
         expect(deck.image, `${theme} gradient`).toContain('radial-gradient(circle');
         expect(deck.image).toContain(`${stops.centre} 0%`);
-        expect(deck.image).toContain(`${stops.base} 55%`);
-        expect(deck.image).toContain(`${stops.edge} 100%`);
+        expect(deck.image).toContain(`${stops.base} 45%`);
+        expect(deck.image).toContain(`${stops.edge} 80%`);
         expect(luminance(stops.centre)).toBeGreaterThan(luminance(stops.base));
         expect(luminance(stops.edge)).toBeLessThan(luminance(stops.base));
       }
@@ -75,8 +75,34 @@ test.describe('theme gradient backgrounds (issue #394)', () => {
       expect(screenBg.image, `${theme} pinned gradient`).toContain(
         `radial-gradient(circle, ${stops.centre} 0%`,
       );
-      expect(screenBg.image).toContain(`${stops.edge} 100%`);
+      expect(screenBg.image).toContain(`${stops.edge} 80%`);
     }
     await gotoDeck(page);
+  });
+
+  test('every ocean screen paints the gradient, centre lighter than corner (issue #397)', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('./');
+    await expect(pill(page)).toHaveText('1 / 29');
+    for (const n of [2, 5, 10, 25, 28]) {
+      await page.evaluate((screenNo) => { window.location.hash = `#/${screenNo}/1`; }, n);
+      await page.waitForTimeout(500);
+      const screenBg = await bgOf(page, '.wd-screen');
+      expect(screenBg.image, `screen ${n} gradient`).toContain('radial-gradient(circle');
+      const shot = await page.screenshot();
+      const pixels = await page.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width; canvas.height = img.height;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(img, 0, 0);
+        const at = (x: number, y: number) => Array.from(ctx.getImageData(x, y, 1, 1).data.slice(0, 3));
+        return { centreTop: at(Math.floor(img.width / 2), 8), corner: at(4, 4) };
+      }, shot.toString('base64'));
+      const sum = (rgb: number[]) => rgb.reduce((a, b) => a + b, 0);
+      expect(sum(pixels.centreTop), `screen ${n} centre lighter than corner`).toBeGreaterThan(sum(pixels.corner) + 30);
+    }
   });
 });

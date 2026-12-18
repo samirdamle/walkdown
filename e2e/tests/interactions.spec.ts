@@ -952,14 +952,14 @@ test.describe('pinned theme screens (issue #316)', () => {
   const palettes = {
     light: { bg: '#FAFAF7', panel: '#FFFFFF', ink: '#1B1B18', muted: '#5C5C57', border: '#E5E5DF', accent: '#2E7D6B' },
     dark: { bg: '#18181C', panel: '#202024', ink: '#F5F5F0', muted: '#A9A9A0', border: '#2E2E33', accent: '#7FC8B8' },
-    ocean: { bg: '#A9DCD8', panel: '#FBF8F0', ink: '#003B52', muted: '#2F565E', border: '#8CCBC5', accent: '#005A7A' },
-    rose: { bg: '#FCEEF1', panel: '#FFFFFF', ink: '#6E2440', muted: '#8A5A6B', border: '#A8576F', accent: '#A62B4F' },
-    terracotta: { bg: '#3A2413', panel: '#4A2C16', ink: '#FFF3E0', muted: '#D8BFA6', border: '#6B4A2E', accent: '#E8A06B' },
+    ocean: { bg: '#A9DCD8', panel: '#FBF8F0', ink: '#003B52', muted: '#2C5057', border: '#8CCBC5', accent: '#005270' },
+    rose: { bg: '#FCEEF1', panel: '#FFFFFF', ink: '#6E2440', muted: '#714A58', border: '#A8576F', accent: '#9E294B' },
+    terracotta: { bg: '#3A2413', panel: '#4A2C16', ink: '#FFF3E0', muted: '#D8BFA6', border: '#6B4A2E', accent: '#ECB185' },
   } as const;
   const pinned = [
-    { screen: 25, name: 'Ocean', theme: 'ocean', scheme: 'light', borderWidth: '1px', font: 'Open Sans' },
-    { screen: 26, name: 'Rose', theme: 'rose', scheme: 'light', borderWidth: '2px', font: 'Open Sans' },
-    { screen: 27, name: 'Terracotta', theme: 'terracotta', scheme: 'dark', borderWidth: '1px', font: 'monospace' },
+    { screen: 25, name: 'Ocean', theme: 'ocean', scheme: 'light', borderWidth: '1px', font: 'Inter' },
+    { screen: 26, name: 'Rose', theme: 'rose', scheme: 'light', borderWidth: '2px', font: 'Inter' },
+    { screen: 27, name: 'Terracotta', theme: 'terracotta', scheme: 'dark', borderWidth: '1px', font: 'Inter' },
   ] as const;
 
   for (const central of Object.keys(palettes) as Array<keyof typeof palettes>) {
@@ -1009,10 +1009,9 @@ test.describe('pinned theme screens (issue #316)', () => {
         expect(got.labelColor).toBe(rgb(want.muted));
         expect(got.linkColor).toBe(rgb(want.accent));
         expect(got.colorScheme).toBe(pin.scheme);
-        // Ocean/Rose keep the demo Open Sans voice (author CSS
-        // overriding the generated rule); Terracotta stays mono.
+        // Inter body, Merriweather headings, every theme (#397).
         expect(got.screenFont).toContain(pin.font);
-        expect(got.titleFont).toContain(pin.font);
+        expect(got.titleFont).toContain('Merriweather');
         // Chrome outside the screen stays on the central theme.
         expect(got.nextBg).toBe(rgb(palettes[central].panel));
       }

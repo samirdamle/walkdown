@@ -66,8 +66,8 @@ export const TOKEN_META = {
   "--wd-stack-shade-step": { property: "Stack brightness loss per level", status: "proposal", min: null, preferred: "0.07", max: null, units: "unitless", settledDate: null, settledSource: null },
   "--wd-stack-visible-behind": { property: "Stack cards visible behind the front card", status: "proposal", min: null, preferred: "2", max: null, units: "count", settledDate: null, settledSource: null },
   "--wd-safe-area": { property: "Safe-area padding", status: "proposal", min: "env(safe-area-inset-*)", preferred: "max(policy, safe-area)", max: null, units: "px", settledDate: null, settledSource: null },
-  "--wd-font-family-body": { property: "Body / UI font stack", status: "settled", min: null, preferred: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif", max: null, units: "font-stack", settledDate: "2026-11-27", settledSource: "Samir's decision 2026-11-27 (Inter as the default font; supersedes the 2026-11-25 system-stacks default)" },
-  "--wd-font-family-title": { property: "Title font stack", status: "settled", min: null, preferred: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif", max: null, units: "font-stack", settledDate: "2026-11-27", settledSource: "Samir's decision 2026-11-27 (Inter Bold for headings; supersedes the 2026-11-25 Georgia default — the Bold weight comes from the stylesheet, font-weight: 700 on .wd-title and the browser default on panel headings)" },
+  "--wd-font-family-body": { property: "Body / UI font stack", status: "settled", min: null, preferred: "'Inter', system-ui, sans-serif", max: null, units: "font-stack", settledDate: "2026-12-18", settledSource: "Samir defaults 2026-12-18 (Inter body, Merriweather headings, all themes)" },
+  "--wd-font-family-title": { property: "Title font stack", status: "settled", min: null, preferred: "'Merriweather', Georgia, serif", max: null, units: "font-stack", settledDate: "2026-12-18", settledSource: "Samir defaults 2026-12-18 (Inter body, Merriweather headings, all themes)" },
   "--wd-font-family-code": { property: "Code font stack", status: "settled", min: null, preferred: "ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace", max: null, units: "font-stack", settledDate: "2026-11-25", settledSource: "Samir adopted Neo's palette recommendation 2026-11-25 (system stacks, no webfont download)" },
   "--wd-color-bg": { property: "Deck background", status: "settled", min: null, preferred: null, max: null, units: "hex", settledDate: "2026-11-25", settledSource: "Samir adopted Neo's palette recommendation 2026-11-25" },
   "--wd-bg-image": { property: "Deck background image", status: "settled", min: null, preferred: null, max: null, units: "css-image", settledDate: "2026-12-17", settledSource: "Samir directed subtle radial gradients for ocean/rose/terracotta 2026-12-17 (issue #394, Q1-Q4 defaults)" },
@@ -109,26 +109,26 @@ export const PROPOSAL_TOKENS: readonly string[] = [
 
 /** Named constants derived from the tokens (see the derivation table in scripts/generate-tokens.mjs). */
 // --wd-font-family-body (settled; preferred)
-export const FONT_FAMILY_BODY = "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif";
+export const FONT_FAMILY_BODY = "'Inter', system-ui, sans-serif";
 // --wd-font-family-title (settled; preferred)
-export const FONT_FAMILY_TITLE = "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif";
+export const FONT_FAMILY_TITLE = "'Merriweather', Georgia, serif";
 // --wd-font-family-code (settled; preferred)
 export const FONT_FAMILY_CODE = "ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace";
 // --wd-font-family-body (settled; per-theme values — the theme layer emits these, not the preferred)
 export const FONT_FAMILY_BODY_BY_THEME: Record<Theme, string> = {
-  light: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-  dark: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-  ocean: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-  rose: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-  terracotta: "ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace",
+  light: "'Inter', system-ui, sans-serif",
+  dark: "'Inter', system-ui, sans-serif",
+  ocean: "'Inter', system-ui, sans-serif",
+  rose: "'Inter', system-ui, sans-serif",
+  terracotta: "'Inter', system-ui, sans-serif",
 };
 // --wd-font-family-title (settled; per-theme values — the theme layer emits these, not the preferred)
 export const FONT_FAMILY_TITLE_BY_THEME: Record<Theme, string> = {
-  light: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-  dark: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-  ocean: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-  rose: "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-  terracotta: "ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace",
+  light: "'Merriweather', Georgia, serif",
+  dark: "'Merriweather', Georgia, serif",
+  ocean: "'Merriweather', Georgia, serif",
+  rose: "'Merriweather', Georgia, serif",
+  terracotta: "'Merriweather', Georgia, serif",
 };
 // PROPOSAL — --wd-panel-border-width (proposal; per-theme values — 2px in rose, 1px elsewhere)
 export const PANEL_BORDER_WIDTHS: Record<Theme, string> = {
@@ -138,16 +138,16 @@ export const PANEL_BORDER_WIDTHS: Record<Theme, string> = {
   rose: "2px",
   terracotta: "1px",
 };
-// --wd-bg-image (settled; per-theme values — subtle radial gradient in ocean/rose/terracotta, none in light/dark, issue #394)
+// --wd-bg-image (settled; per-theme values — radial gradient in ocean/rose/terracotta, none in light/dark, issues #394/#397)
 export const BG_IMAGES: Record<Theme, string> = {
   light: "none",
   dark: "none",
-  ocean: "radial-gradient(circle at center, #BFE5E2 0%, #A9DCD8 55%, #9CD7D2 100%)",
-  rose: "radial-gradient(circle at center, #FFFFFF 0%, #FCEEF1 55%, #FAE1E6 100%)",
-  terracotta: "radial-gradient(circle at center, #51321B 0%, #3A2413 55%, #2D1C0F 100%)",
+  ocean: "radial-gradient(circle at center, #D4EEEC 0%, #A9DCD8 45%, #85CDC8 80%)",
+  rose: "radial-gradient(circle at center, #FFFFFF 0%, #FCEEF1 45%, #F4C3CD 80%)",
+  terracotta: "radial-gradient(circle at center, #684122 0%, #3A2413 45%, #140C06 80%)",
 };
 // PROPOSAL — Themes whose body font family is the monospace (code) stack — derived from the --wd-font-family-body values map (issue #226)
-export const MONOSPACE_THEMES: readonly Theme[] = ["terracotta"];
+export const MONOSPACE_THEMES: readonly Theme[] = [];
 // --wd-color-* (one entry per theme in design-tokens.json 'themes'; contrast ratios in the JSON; Proposal entries marked PROPOSAL)
 export const COLORS: Record<Theme, ColorSet> = {
   light: {
@@ -172,18 +172,18 @@ export const COLORS: Record<Theme, ColorSet> = {
     bg: "#A9DCD8",
     panel: "#FBF8F0",
     ink: "#003B52", // 8.0:1 on bg — AAA
-    muted: "#2F565E", // 5.3:1 on bg — AA
+    muted: "#2C5057", // 5.8:1 on bg — AA
     border: "#8CCBC5",
-    accent: "#005A7A", // 5.1:1 on bg — AA
+    accent: "#005270", // 5.7:1 on bg — AA
     thumb: "#5A5A5A", // 4.6:1 on bg — non-text ≥3:1; PROPOSAL
   },
   rose: {
     bg: "#FCEEF1",
     panel: "#FFFFFF",
     ink: "#6E2440", // 9.4:1 on bg — AAA
-    muted: "#8A5A6B", // 5.0:1 on bg — AA
+    muted: "#714A58", // 6.6:1 on bg — AA
     border: "#A8576F",
-    accent: "#A62B4F", // 6.1:1 on bg — AA
+    accent: "#9E294B", // 6.5:1 on bg — AA
     thumb: "#7A7A7A", // 3.8:1 on bg — non-text ≥3:1; PROPOSAL
   },
   terracotta: {
@@ -192,7 +192,7 @@ export const COLORS: Record<Theme, ColorSet> = {
     ink: "#FFF3E0", // 13.3:1 on bg — AAA
     muted: "#D8BFA6", // 8.3:1 on bg — AAA
     border: "#6B4A2E",
-    accent: "#E8A06B", // 6.7:1 on bg — AAA
+    accent: "#ECB185", // 7.8:1 on bg — AAA
     thumb: "#7A7A7A", // 3.4:1 on bg — non-text ≥3:1; PROPOSAL
   },
 };

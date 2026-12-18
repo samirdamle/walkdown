@@ -7,7 +7,7 @@ defaults:
   effect: fade-in
   duration: 500ms
 stylesheets:
-  - "https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;700&display=swap"
+  - "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Merriweather:wght@700;900&display=swap"
   - ./walkdown-theme.css
 ---
 
@@ -341,8 +341,8 @@ Embed a local video file with:
 # Ocean
 
 * Background `#A9DCD8`, panels `#FBF8F0`, ink `#003B52` — this deck's theme, the palette the demo opens in: pale aqua shallows and white sand, with a deep ocean-navy font — the colours of Samir's photo.
-* Muted `#2F565E`, border `#8CCBC5`, accent `#005A7A` deep ocean blue (the photo's vivid `#027AB3` was too light to read here at 3.1:1, so the accent is that blue darkened).
-* Contrast on the background: ink 8.0:1, accent 5.1:1, muted 5.3:1 — all AA.\
+* Muted `#2C5057`, border `#8CCBC5`, accent `#005270` deep ocean blue (the photo's vivid `#027AB3` was too light to read here at 3.1:1, so the accent is that blue darkened).
+* Contrast on the background: ink 8.0:1, accent 5.7:1, muted 5.8:1 — all AA.\
   [Preview ocean](?theme=ocean#/24/1).
 
 ***
@@ -352,9 +352,9 @@ Embed a local video file with:
 # Rose
 
 * Background `#FCEEF1`, panels `#FFFFFF`, ink `#6E2440` — a light pink background with a dark rose font.
-* Muted `#8A5A6B`, border `#A8576F` dark rose, accent `#A62B4F` rose.\
+* Muted `#714A58`, border `#A8576F` dark rose, accent `#9E294B` rose.\
   Panel borders are 2px here, not 1px — the only theme with thicker borders; every other hairline in the deck stays 1px.
-* Contrast on the background: ink 9.4:1, accent 6.1:1, muted 5.0:1 — all AA.\
+* Contrast on the background: ink 9.4:1, accent 6.5:1, muted 6.6:1 — all AA.\
   [Preview rose](?theme=rose#/24/1).
 
 ***
@@ -364,9 +364,9 @@ Embed a local video file with:
 # Terracotta
 
 * Background `#3A2413`, panels `#4A2C16`, ink `#FFF3E0` — a dark orange-brown background with a light cream font.\
-  This theme speaks in monospace — body and title both render in the monospace stack, the only theme that does.
-* Muted `#D8BFA6`, border `#6B4A2E`, accent `#E8A06B` light terracotta.
-* Contrast on the background: ink 13.3:1, accent 6.7:1, muted 8.3:1 — all AAA.\
+  Headings are Merriweather and body text Inter here, as in every theme.
+* Muted `#D8BFA6`, border `#6B4A2E`, accent `#ECB185` light terracotta.
+* Contrast on the background: ink 13.3:1, accent 7.8:1, muted 8.3:1 — all AAA.\
   [Preview terracotta](?theme=terracotta#/24/1).
 
 **** Layout
@@ -418,42 +418,7 @@ This paragraph and the one above it are one card, because no separator stands be
 * Panels after a region are full width again.
 
 ```css
-/* Open Sans is this deck's default font — deck-scoped, not the
-   renderer default (the renderer stays on its system stack).
-   The font itself loads from the Google Fonts URL in
-   frontmatter; if it cannot load, the stack below falls back
-   to the system stack and the deck still renders.
-   The theme vars live in the renderer's #wd-theme layer as
-   aliases reading the public vars with the theme value as
-   fallback (issue #75) — so a public-var value set here wins
-   over the theme default without !important; the !important
-   stays so this deck font also beats any other font rule in
-   this block. The rule is scoped off terracotta (issue
-   #226): terracotta's voice is monospace, and the deck's
-   Open Sans would mask the theme's font — under terracotta
-   the rule does not apply and the theme's monospace stack
-   shows. The host's `theme` attribute carries the preview
-   theme too (`?theme=` sets it on the element), so the
-   scoping works for the preview links as well. */
-:host(:not([theme="terracotta"])) .wd-deck {
-  --wd-font-family-body: 'Open Sans', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
-  --wd-font-family-title: 'Open Sans', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
-}
-
-/* The pinned Ocean and Rose screens (issue #316) keep this
-   deck's Open Sans voice even under a central terracotta
-   theme, where the rule above is scoped off and the built-in
-   theme class would otherwise give them the Inter stack.
-   Equal specificity, later layer: this deck rule wins over
-   the renderer's generated theme-class rule. The pinned
-   Terracotta screen needs no rule here: its theme class sets
-   the monospace stack on the screen itself, which beats the
-   Open Sans value inherited from .wd-deck above. */
-.wd-screen.wd-theme--ocean,
-.wd-screen.wd-theme--rose {
-  --wd-font-family-body: 'Open Sans', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --wd-font-family-title: 'Open Sans', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-}
+/* Fonts come from the theme tokens (Merriweather headings, Inter body, every theme); the deck only loads the families via frontmatter stylesheets. */
 
 .hero {
   text-align: left;

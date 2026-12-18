@@ -108,7 +108,7 @@ These twelve variables are the theming surface. Set them on `.wd-deck` for the w
 | Variable | Controls |
 | --- | --- |
 | `--wd-color-bg` | Deck background (flat base colour) |
-| `--wd-bg-image` | Deck background image, painted over the base colour — a subtle radial gradient in ocean/rose/terracotta, `none` in light/dark. Set `none` for a flat background; overriding `--wd-color-bg` alone does not recolour the gradient |
+| `--wd-bg-image` | Deck background image, painted over the base colour — a radial gradient (very light centre, darker border) in ocean/rose/terracotta, `none` in light/dark. Set `none` for a flat background; overriding `--wd-color-bg` alone does not recolour the gradient |
 | `--wd-color-panel` | Panel background |
 | `--wd-color-ink` | Primary text |
 | `--wd-color-muted` | Secondary text |
@@ -126,11 +126,11 @@ The built-in values (from `policies/design-tokens.json`, the single source of tr
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | light | light | `#FAFAF7` | `#FFFFFF` | `#1B1B18` | `#5C5C57` | `#E5E5DF` | `#2E7D6B` | `#7A7A7A` | 1px |
 | dark | dark | `#18181C` | `#202024` | `#F5F5F0` | `#A9A9A0` | `#2E2E33` | `#7FC8B8` | `#7A7A7A` | 1px |
-| ocean | light | `#A9DCD8` | `#FBF8F0` | `#003B52` | `#2F565E` | `#8CCBC5` | `#005A7A` | `#5A5A5A` | 1px |
-| rose | light | `#FCEEF1` | `#FFFFFF` | `#6E2440` | `#8A5A6B` | `#A8576F` | `#A62B4F` | `#7A7A7A` | 2px |
-| terracotta | dark | `#3A2413` | `#4A2C16` | `#FFF3E0` | `#D8BFA6` | `#6B4A2E` | `#E8A06B` | `#7A7A7A` | 1px |
+| ocean | light | `#A9DCD8` | `#FBF8F0` | `#003B52` | `#2C5057` | `#8CCBC5` | `#005270` | `#5A5A5A` | 1px |
+| rose | light | `#FCEEF1` | `#FFFFFF` | `#6E2440` | `#714A58` | `#A8576F` | `#9E294B` | `#7A7A7A` | 2px |
+| terracotta | dark | `#3A2413` | `#4A2C16` | `#FFF3E0` | `#D8BFA6` | `#6B4A2E` | `#ECB185` | `#7A7A7A` | 1px |
 
-Fonts: body and title are the Inter stack (`Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`) in every theme except terracotta, whose body and title both use the monospace stack (`ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace`) — terracotta's voice *is* monospace. Code uses the monospace stack in every theme.
+Fonts: headings are Merriweather (`'Merriweather', Georgia, serif`) and body text Inter (`'Inter', system-ui, sans-serif`) in every theme. The library never fetches fonts — load them in your page/deck (the demo loads Merriweather 700/900 + Inter 400/500/700 from Google Fonts) or the Georgia/system-ui fallbacks apply. Code uses the monospace stack in every theme.
 
 **The contrast contract.** Every built-in palette passes WCAG AA on the pairs that matter, and your theme must too: ink, muted, and accent at least **4.5:1** against both the background and the panel; the scrollbar thumb at least **3:1** (non-text). For reference, ink-on-background in the built-ins runs 8.0:1 (ocean) to 16.5:1 (light), accent 4.7:1 to 9.2:1. Check your palette before you ship it — a projector washes out contrast further.
 
@@ -235,7 +235,7 @@ With JavaScript off, the deck renders as a linear document with `wd-static-` cla
 - **`class:`** on a Section marker is carried by every screen in the Section; on a screen marker, by that screen; on a panel, by that panel only. **`panel-class:`** on a screen marker lands on every panel of the screen. Order: Section classes, then screen class; `panel-class:` first, then the panel's own class.
 - **Backgrounds:** a screen marker's `background:` paints a colour or an image behind the panels (`background: #0B2545`, `background: ./images/cover.svg`). Under a dark-scheme theme, a hero screen's *image* background is not painted (it would fight the light ink); colour backgrounds always paint, and image backgrounds on non-hero screens always paint.
 - **Hero screens** are single-panel screens: they carry `.wd-screen--hero` automatically and centre the title/panel box. You do not opt in with a class — a one-panel screen *is* a hero. (The demo deck's `.hero` is an author class for its cover alignment, unrelated to the renderer's hero state.)
-- **Per-screen themes, built-in:** put a theme class on the screen — `<!-- reveal: step; class: wd-theme--ocean -->` — and that screen keeps the ocean theme (colours, fonts, panel border width, `color-scheme`) whatever the deck's central theme is. All five exist: `wd-theme--light`, `wd-theme--dark`, `wd-theme--ocean`, `wd-theme--rose`, `wd-theme--terracotta`. Chrome outside the screen stays on the central theme. Your own CSS can still override a pinned screen with an equal-specificity rule (`.wd-screen.wd-theme--ocean { --wd-color-panel: …; }`) — deck CSS loads after the renderer defaults. If a screen carries several theme classes, the one latest in theme order (light, dark, ocean, rose, terracotta) wins. Font fitting follows the pinned theme too, so a terracotta screen in an ocean deck fits at monospace metrics. The demo deck's Ocean/Rose/Terracotta screens are pinned this way.
+- **Per-screen themes, built-in:** put a theme class on the screen — `<!-- reveal: step; class: wd-theme--ocean -->` — and that screen keeps the ocean theme (colours, fonts, panel border width, `color-scheme`) whatever the deck's central theme is. All five exist: `wd-theme--light`, `wd-theme--dark`, `wd-theme--ocean`, `wd-theme--rose`, `wd-theme--terracotta`. Chrome outside the screen stays on the central theme. Your own CSS can still override a pinned screen with an equal-specificity rule (`.wd-screen.wd-theme--ocean { --wd-color-panel: …; }`) — deck CSS loads after the renderer defaults. If a screen carries several theme classes, the one latest in theme order (light, dark, ocean, rose, terracotta) wins. Font fitting follows the pinned theme too. The demo deck's Ocean/Rose/Terracotta screens are pinned this way.
 - **Per-screen themes, custom:** set theme variables on your own screen class (`.wd-screen.showcase { --wd-color-panel: …; }`) and the screen subtree follows. The deck background lives on `.wd-deck`, not the screen, so a screen that wants its own background needs a direct `background:` rule as well — see the demo deck's showcase screen.
 - **Dynamic styling (deck variables):** theme, stylesheet list, marker classes/backgrounds, and CSS values/selectors/fragments can all come from variables — `theme: "{{brand.theme}}"`, `class: {{brand.class}}`, `--wd-color-accent: {{brand.accent}}` in the trailing CSS block. Values are validated per context and the resulting CSS is sanitised exactly like authored CSS (§7); a variable-supplied stylesheet is sanitised too and cannot hide screens or panels. See [`docs/deck-variables.md`](deck-variables.md) and `examples/dynamic-deck.md`.
 
@@ -263,7 +263,7 @@ Deck CSS is presentation only, and the renderer enforces it statically before in
 
 Cascade notes:
 - Inline block beats external stylesheet beats renderer defaults, on equal specificity. Theme variables set anywhere in your layers win over the theme without `!important` (the renderer's theme layer reads your value with the theme value as fallback).
-- Scoping by the host's theme works: `:host(:not([theme="terracotta"])) .wd-deck { … }` applies except under terracotta — the demo deck uses this to keep its deck font from masking terracotta's monospace voice.
+- Scoping by the host's theme works: `:host(:not([theme="terracotta"])) .wd-deck { … }` applies except under terracotta.
 - Your selectors only see inside the deck. `.wd-panel h2` works; `body`, `header`, or anything outside the deck does not exist for your CSS.
 
 ## 8. Best practices
@@ -330,7 +330,7 @@ Cascade notes:
 - **My CSS did nothing.** The block must be the *last* block in the file and fenced with ` ```css `. Anywhere else it renders as a code block. Also check the console — the sanitiser may have dropped the rule (§7).
 - **My theme name was ignored.** Unknown names fall back to `light` silently. The five names are `light`, `dark`, `ocean`, `rose`, `terracotta`.
 - **My external stylesheet didn't load.** Remote URLs must be `https` (`http` is ignored); relative paths resolve against the deck's URL. Failure degrades with a console warning, never an error screen.
-- **My font didn't change.** Name the family in `--wd-font-family-body`/`--wd-font-family-title` *and* load it via `stylesheets:`. Under terracotta, body/title are monospace by design — scope your font rule with `:host(:not([theme="terracotta"]))` if you want terracotta to keep its voice, or override deliberately.
+- **My font didn't change.** Name the family in `--wd-font-family-body`/`--wd-font-family-title` *and* load it via `stylesheets:`. The defaults are Merriweather headings / Inter body in every theme.
 - **My variable didn't win.** Set it on `.wd-deck` (or the screen/panel for a local theme). You do not need `!important` against the theme layer. If you set a *layout* variable (`--wd-font-body`, …), the renderer overwrites it every layout pass (§6) — that is by design.
 - **My panel disappeared.** It didn't — hiding declarations on panel selectors are dropped (§7). If a panel looks wrong, check the console for the dropped rule.
 
