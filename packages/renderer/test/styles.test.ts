@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { COLORS, HEADING_FONT_FACTORS, HERO_FONT_FACTOR, SHADOW_BLUR_MAX_PX, SHADOW_BLUR_MIN_PX, SHADOW_BLUR_PX, SHADOW_BLUR_VW, VIDEO_ASPECT_RATIO, bottomReservePx, computeLayout, controlsHeightFallbackPx, controlSizePx, longestHeadingWordLength, longestWordLength, NAV_MENU_MAX_HEIGHT_CSS, parseDeck, SPACE_MIN_PX, THEMES, THEME_SCHEMES, themeClassName, themeVars } from '@walkdown/core';
+import { parseDeck, THEMES, themeVars } from '@walkdown/core';
+import { HEADING_FONT_FACTORS, HERO_FONT_FACTOR, VIDEO_ASPECT_RATIO, bottomReservePx, computeLayout, controlsHeightFallbackPx, controlSizePx, longestHeadingWordLength, longestWordLength } from '@walkdown/core/layout';
+import { COLORS, NAV_MENU_MAX_HEIGHT_CSS, SHADOW_BLUR_MAX_PX, SHADOW_BLUR_MIN_PX, SHADOW_BLUR_PX, SHADOW_BLUR_VW, SPACE_MIN_PX, THEME_SCHEMES, themeClassName } from '@walkdown/core/theme';
 import type { Theme } from '@walkdown/core';
 import { DEFAULT_CSS, screenThemeCss, themeVarsCss } from '../src/styles.js';
 
@@ -412,7 +414,7 @@ describe('theme vars in a stylesheet layer (issue #75)', () => {
     const palettes = {
       ocean: { bg: '#A9DCD8', accent: '#005270', scheme: 'light' },
       rose: { bg: '#FCEEF1', accent: '#9E294B', scheme: 'light' },
-      terracotta: { bg: '#3A2413', accent: '#ECB185', scheme: 'dark' },
+      terracotta: { bg: '#4B200C', accent: '#ECB185', scheme: 'dark' },
     } as const;
     for (const [theme, { bg, accent, scheme }] of Object.entries(palettes)) {
       const css = themeVarsCss(theme as Theme);

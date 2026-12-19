@@ -191,7 +191,7 @@ describe('one token source', () => {
       // accent each.
       ocean: { bg: '#A9DCD8', panel: '#FBF8F0', ink: '#003B52', muted: '#2C5057', border: '#8CCBC5', accent: '#005270', thumb: '#5A5A5A' },
       rose: { bg: '#FCEEF1', panel: '#FFFFFF', ink: '#6E2440', muted: '#714A58', border: '#A8576F', accent: '#9E294B', thumb: '#7A7A7A' },
-      terracotta: { bg: '#3A2413', panel: '#4A2C16', ink: '#FFF3E0', muted: '#D8BFA6', border: '#6B4A2E', accent: '#ECB185', thumb: '#7A7A7A' },
+      terracotta: { bg: '#4B200C', panel: '#5B2B15', ink: '#FFF3E0', muted: '#D8BFA6', border: '#864527', accent: '#ECB185', thumb: '#7A7A7A' },
     });
     expect(FONT_FLOOR_PX).toBe(14);
     expect(ZOOM_STEP).toBe(1.1);
@@ -368,6 +368,24 @@ describe('one token source', () => {
     }
     expect(themeVars('light')['--wd-bg-image']).toBe('none');
     expect(themeVars('dark')['--wd-bg-image']).toBe('none');
+    // Issue #400: terracotta is orange, not brown — every
+    // background-family colour sits at hue 18-22deg (the old
+    // palette was ~26deg), darker orange at the edge.
+    const hue = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      if (max === min) return 0;
+      const d = max - min;
+      const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return ((h * 60) + 360) % 360;
+    };
+    const terra = COLORS.terracotta;
+    const terraStops = BG_IMAGES.terracotta.match(/#[0-9A-F]{6}/g) ?? [];
+    for (const hex of [terra.bg, terra.panel, terra.border, ...terraStops]) {
+      expect(hue(hex), `terracotta ${hex} hue`).toBeGreaterThanOrEqual(18);
+      expect(hue(hex), `terracotta ${hex} hue`).toBeLessThanOrEqual(22);
+    }
   });
 
   it('the three settled palettes recompute to their recorded ratios (issues #215, #223, #226, #227)', () => {
@@ -397,7 +415,7 @@ describe('one token source', () => {
     const expected: Record<string, { ink: number; accent: number; muted: number }> = {
       ocean: { ink: 8.0, accent: 5.7, muted: 5.8 },
       rose: { ink: 9.4, accent: 6.5, muted: 6.6 },
-      terracotta: { ink: 13.3, accent: 7.8, muted: 8.3 },
+      terracotta: { ink: 12.7, accent: 7.4, muted: 7.9 },
     };
     for (const theme of ['ocean', 'rose', 'terracotta']) {
       const c = COLORS[theme];
@@ -448,7 +466,7 @@ describe('one token source', () => {
     expect(terracottaVars['--wd-font-family-title']).toBe(merriweather);
     expect(terracottaVars['--wd-font-family-code']).toBe(mono);
     expect(terracottaVars['--wd-panel-border-width']).toBe('1px');
-    expect(terracottaVars['--wd-color-bg']).toBe('#3A2413');
+    expect(terracottaVars['--wd-color-bg']).toBe('#4B200C');
     const roseVars = themeVars('rose');
     expect(roseVars['--wd-font-family-body']).toBe(inter);
     expect(roseVars['--wd-panel-border-width']).toBe('2px');

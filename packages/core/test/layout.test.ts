@@ -23,7 +23,7 @@ import {
   titleFactor,
   videoHeightPx,
 } from '../src/layout.js';
-import * as walkdown from '../src/index.js';
+import * as walkdown from '../src/advanced/theme.js';
 import { flatScreens } from '../src/model.js';
 import { parseDeck } from '../src/parser.js';
 import { fallbackReservePx } from '../src/reserve.js';
@@ -1654,7 +1654,7 @@ describe('line length (§2.3, issue #211)', () => {
     ).toBeCloseTo(expected, 0);
   });
 
-  it('the four line-length constants are exported from the package index', () => {
+  it('the four line-length constants are exported from the theme entry', () => {
     expect(walkdown.LINE_LENGTH_MIN_CH).toBe(45);
     expect(walkdown.LINE_LENGTH_IDEAL_CH).toBe(60);
     expect(walkdown.LINE_LENGTH_MAX_CH).toBe(75);
@@ -1864,7 +1864,7 @@ describe('scaling audit (§4.1/§5, issue #213)', () => {
     expect(clampPx(8, (1 * 1200) / 100 + 4, 44)).toBe(16);
   });
 
-  it('the shadow-blur and raised-cap constants are exported from the package index', () => {
+  it('the shadow-blur and raised-cap constants are exported from the theme entry', () => {
     expect([
       walkdown.SHADOW_BLUR_MIN_PX,
       walkdown.SHADOW_BLUR_VW,

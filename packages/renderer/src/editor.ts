@@ -21,17 +21,16 @@
  * diagnostics never carry secret values.
  */
 
+import { isSecretVariablePath, redactSecretVariableValues } from '@walkdown/core/export';
+import type { RedactedVariableValues } from '@walkdown/core/export';
 import {
-  isSecretVariablePath,
   parseVariablePath,
-  redactSecretVariableValues,
   resolveVariablePath,
   validateVariableValue,
   validateDeckVariableValue,
-} from '@walkdown/core';
+} from '@walkdown/core/variables';
 import type {
   DeckTemplate,
-  RedactedVariableValues,
   DeckVariableValue,
   VariableDeclaration,
   VariableDiagnostic,

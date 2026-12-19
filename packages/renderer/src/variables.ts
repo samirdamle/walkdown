@@ -10,8 +10,9 @@
  * secret-looking value cannot leak through either channel.
  */
 
-import { effectiveDeckVariableValues } from '@walkdown/core';
-import type { DeckVariableValue, VariableDiagnostic, VariablePathSegment } from '@walkdown/core';
+import { effectiveDeckVariableValues } from '@walkdown/core/variables';
+import type { DeckVariableValue, VariableDiagnostic } from '@walkdown/core';
+import type { VariablePathSegment } from '@walkdown/core/variables';
 
 export type VariableValues = Record<string, DeckVariableValue>;
 

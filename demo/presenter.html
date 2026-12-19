@@ -63,6 +63,11 @@
     {
       "imports": {
         "@walkdown/core": "../packages/core/dist/index.js",
+        "@walkdown/core/layout": "../packages/core/dist/advanced/layout.js",
+        "@walkdown/core/variables": "../packages/core/dist/advanced/variables.js",
+        "@walkdown/core/export": "../packages/core/dist/advanced/export.js",
+        "@walkdown/core/theme": "../packages/core/dist/advanced/theme.js",
+        "@walkdown/core/markdown": "../packages/core/dist/advanced/markdown.js",
         "@walkdown/renderer": "../packages/renderer/dist/index.js"
       }
     }
@@ -93,7 +98,7 @@
   </main>
   <div class="wd-presenter-waiting" hidden><p>Waiting for a deck window to open this presenter view.</p></div>
   <script type="module">
-    import { renderBlocks } from '@walkdown/core';
+    import { renderBlocks } from '@walkdown/core/markdown';
     import { formatElapsed, presenterPreviewHtml } from '@walkdown/renderer';
     import '@walkdown/renderer';
 

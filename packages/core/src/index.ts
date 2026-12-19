@@ -1,4 +1,9 @@
-export { parseDeck, isEmptyDeck, parseDuration, parseColumns, parseTheme, parseAutoAdvance, parseControls } from './parser.js';
+/**
+ * @walkdown/core — stable root entry (docs/api-surface.md).
+ * Advanced surfaces live on subpaths: /layout, /variables,
+ * /export, /markdown, /theme. Everything else is internal.
+ */
+export { parseDeck, isEmptyDeck } from './parser.js';
 export {
   revealUnits,
   stepsForScreen,
@@ -19,125 +24,12 @@ export {
   zoomFactor,
 } from './model.js';
 export type { RevealUnit } from './model.js';
-export {
-  computeLayout,
-  charsPerLine,
-  codeSizePx,
-  columnCount,
-  titleFactor,
-  clampPx,
-  spaceUnitPx,
-  fitFontSize,
-  estimateScreenHeight,
-  fontScaleFactor,
-  longestWordLength,
-  longestHeadingWordLength,
-  HEADING_FONT_FACTORS,
-  BOLD_CHAR_WIDTH_EM,
-  AVG_CHAR_WIDTH_EM,
-  MONO_CHAR_WIDTH_EM,
-  themeAvgCharWidthEm,
-  videoHeightPx,
-  VIDEO_ASPECT_RATIO,
-  HERO_FONT_FACTOR,
-  FONT_BODY_MAX_PX,
-} from './layout.js';
-export { bottomReservePx, CONTROLS_HEIGHT_FALLBACK_PX, controlsHeightFallbackPx, controlSizePx, fallbackReservePx } from './reserve.js';
-export { renderInline, renderBlocks, plainText, isSafeLinkUrl, HARD_BREAK_HTML, countHardBreaks } from './markdown.js';
 export { renderStatic } from './static.js';
-export {
-  exportDeckSnapshot,
-  exportResolvedDeck,
-  isSecretVariablePath,
-  redactSecretVariableValues,
-  DeckExportError,
-  WALKDOWN_VERSION,
-} from './export.js';
-export type {
-  DeckExport,
-  DeckExportManifest,
-  DeckExportManifestValues,
-  DeckExportOptions,
-  RedactedVariableValues,
-} from './export.js';
-export { classifyVideoUrl, videoEmbedHtml } from './video.js';
-export type { VideoEmbed } from './video.js';
-export { parseBackground } from './background.js';
-export {
-  parseDeckTemplate,
-  parseVariablePath,
-  resolveVariablePath,
-  parseVariableFormatters,
-  formatVariableValue,
-  validateDeckVariableValue,
-  validateVariableValue,
-  validateVariableValues,
-  effectiveDeckVariableValues,
-  VARIABLE_MAX_DEPTH,
-  VARIABLE_MAX_NODES,
-  VARIABLE_MAX_STRING_LENGTH,
-  VARIABLE_MAX_ARRAY_LENGTH,
-  VARIABLE_MAX_OBJECT_KEYS,
-  VARIABLE_MAX_PATTERN_LENGTH,
-} from './variables.js';
-export type {
-  DeckTemplate,
-  DeckVariableValue,
-  EffectiveVariableValues,
-  ParsedVariablePath,
-  PlaceholderContext,
-  PlaceholderKind,
-  PlaceholderRef,
-  VariableDeclaration,
-  VariableDiagnostic,
-  VariableDiagnosticSeverity,
-  VariableFormatResult,
-  VariableFormatter,
-  VariablePathResolution,
-  VariablePathSegment,
-  VariableResolveOptions,
-  VariableSourceRange,
-  VariableType,
-} from './variables.js';
-export {
-  resolveDeck,
-  compileDeck,
-  VARIABLE_MAX_FRAGMENT_DEPTH,
-  VARIABLE_MAX_EXPANDED_FRAGMENT_LENGTH,
-} from './compile.js';
+export { parseDeckTemplate } from './variables.js';
+export type { DeckTemplate, DeckVariableValue, VariableDeclaration, VariableDiagnostic } from './variables.js';
+export { resolveDeck, compileDeck } from './compile.js';
 export type { ResolvedDeck, ResolveDeckOptions } from './compile.js';
-export {
-  themeVars,
-  themeClassName,
-  screenThemeFromClasses,
-  COLORS,
-  THEMES,
-  THEME_SCHEMES,
-  PROPOSAL_THEMES,
-  FONT_FAMILY_BODY_BY_THEME,
-  FONT_FAMILY_TITLE_BY_THEME,
-  PANEL_BORDER_WIDTHS,
-  BG_IMAGES,
-  MONOSPACE_THEMES,
-  FONT_FLOOR_PX,
-  LINE_LENGTH_MIN_CH,
-  LINE_LENGTH_IDEAL_CH,
-  LINE_LENGTH_MAX_CH,
-  LINE_LENGTH_PANEL_MIN_CH,
-  ZOOM_STEP,
-  ZOOM_MIN_STEPS,
-  ZOOM_MAX_STEPS,
-  NAV_MENU_MAX_HEIGHT_CSS,
-  SHADOW_BLUR_MAX_PX,
-  SHADOW_BLUR_MIN_PX,
-  SHADOW_BLUR_PX,
-  SHADOW_BLUR_VW,
-  SPACE_MIN_PX,
-  STACK_OFFSET_PX,
-  STACK_SCALE_STEP,
-  STACK_SHADE_STEP,
-  STACK_VISIBLE_BEHIND,
-} from './tokens.js';
+export { THEMES, themeVars } from './tokens.js';
 export type {
   Block,
   BlockType,

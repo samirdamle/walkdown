@@ -118,6 +118,11 @@
     {
       "imports": {
         "@walkdown/core": "../packages/core/dist/index.js",
+        "@walkdown/core/layout": "../packages/core/dist/advanced/layout.js",
+        "@walkdown/core/variables": "../packages/core/dist/advanced/variables.js",
+        "@walkdown/core/export": "../packages/core/dist/advanced/export.js",
+        "@walkdown/core/markdown": "../packages/core/dist/advanced/markdown.js",
+        "@walkdown/core/theme": "../packages/core/dist/advanced/theme.js",
         "@walkdown/renderer": "../packages/renderer/dist/index.js"
       }
     }
@@ -314,7 +319,7 @@ effect: fade-in
 <h2 class="wd-static-screen-title">Built in themes</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p><code>theme: ocean</code> — this deck: a pale aqua background with a deep ocean-navy font, the colours of Samir's photo — turquoise shallows and white sand.<br><br>The theme you are looking at.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="1"><p><code>theme: rose</code> — a light pink background with a dark rose font.<br><br>White panels, a different mood.</p></article>
-<article class="wd-static-panel wd-static-panel--text" data-panel="2"><p><code>theme: terracotta</code> — a pale peach background with a brown font and a terracotta accent.<br><br>One frontmatter line picks the whole palette; a <code>class:</code> on a screen still wins over the theme, like the showcase screen before this one.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="2"><p><code>theme: terracotta</code> — a dark terracotta-orange background with a cream font and a light terracotta accent.<br><br>One frontmatter line picks the whole palette; a <code>class:</code> on a screen still wins over the theme, like the showcase screen before this one.</p></article>
 </section>
 <section class="wd-static-screen" data-screen="22">
 <h2 class="wd-static-screen-title">One panel, standing out</h2>
@@ -329,7 +334,7 @@ effect: fade-in
 <h2 class="wd-static-screen-title">Three palettes, settled</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p><code>light</code> and <code>dark</code> are settled — the palettes this deck has used since November.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="1"><p><code>ocean</code>, <code>rose</code> and <code>terracotta</code> are settled as of 2026-12-05: a light ocean (from Samir's photo), a light rose, a dark terracotta — and future updates may change them.</p></article>
-<article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Preview them live: <a href="?theme=ocean#/24/1">ocean</a>, <a href="?theme=rose#/24/1">rose</a>, <a href="?theme=terracotta#/24/1">terracotta</a> — one tap each changes the deck's central theme, and each preview lands back here on this section.<br><br>The next three screens are pinned to their own palettes with <code>wd-theme--ocean</code>, <code>wd-theme--rose</code>, and <code>wd-theme--terracotta</code> classes, so they keep their themes whatever the central theme is (the cover keeps its own background under light themes; under a dark theme it goes dark with the deck).</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Preview them live: <a href="?theme=ocean#/24/1">ocean</a>, <a href="?theme=rose#/24/1">rose</a>, <a href="?theme=terracotta#/24/1">terracotta</a> — one tap each changes the deck's central theme, and each preview lands back here on this section.<br><br>The next three screens are pinned to their own palettes with <code>wd-theme--ocean</code>, <code>wd-theme--rose</code>, and <code>wd-theme--terracotta</code> classes, so they keep their themes whatever the central theme is (the cover wears the deck theme like every other screen).</p></article>
 </section>
 <section class="wd-static-screen" data-screen="24">
 <h2 class="wd-static-screen-title">Ocean</h2>
@@ -345,9 +350,9 @@ effect: fade-in
 </section>
 <section class="wd-static-screen" data-screen="26">
 <h2 class="wd-static-screen-title">Terracotta</h2>
-<article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Background <code>#3A2413</code>, panels <code>#4A2C16</code>, ink <code>#FFF3E0</code> — a dark orange-brown background with a light cream font.<br><br>Headings are Merriweather and body text Inter here, as in every theme.</p></article>
-<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Muted <code>#D8BFA6</code>, border <code>#6B4A2E</code>, accent <code>#ECB185</code> light terracotta.</p></article>
-<article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Contrast on the background: ink 13.3:1, accent 7.8:1, muted 8.3:1 — all AAA.<br><br><a href="?theme=terracotta#/24/1">Preview terracotta</a>.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Background <code>#4B200C</code>, panels <code>#5B2B15</code>, ink <code>#FFF3E0</code> — a dark terracotta-orange background with a light cream font.<br><br>Headings are Merriweather and body text Inter here, as in every theme.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Muted <code>#D8BFA6</code>, border <code>#864527</code>, accent <code>#ECB185</code> light terracotta.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Contrast on the background: ink 12.7:1, accent 7.4:1, muted 7.9:1 — all AAA.<br><br><a href="?theme=terracotta#/24/1">Preview terracotta</a>.</p></article>
 </section>
 </section>
 <section class="wd-static-section" data-section="6">

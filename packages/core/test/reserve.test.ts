@@ -6,7 +6,7 @@ import {
   controlSizePx,
   fallbackReservePx,
   spaceUnitPx,
-} from '../src/index.js';
+} from '../src/advanced/layout.js';
 
 /**
  * The bottom-reserve formula lives in reserve.ts and is

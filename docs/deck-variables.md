@@ -121,7 +121,7 @@ Static, HTML, and print/PDF export resolve the template once
 against a value snapshot and render the resolved deck:
 
 ```ts
-import { exportDeckSnapshot, DeckExportError } from '@walkdown/core';
+import { exportDeckSnapshot, DeckExportError } from '@walkdown/core/export';
 
 const { html, manifest } = exportDeckSnapshot(markdown, values, {
   strict: true,
