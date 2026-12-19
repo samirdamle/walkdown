@@ -8,9 +8,9 @@ import { SHORTCUTS, shortcutKeys } from '../src/shortcuts.js';
 /** Read the renderer source. Same fallback as the fixture() in element.test.ts. */
 function readElementSource(): string {
   try {
-    return readFileSync(fileURLToPath(new URL('../src/element.ts', import.meta.url)), 'utf8');
+    return readFileSync(fileURLToPath(new URL('../src/input.ts', import.meta.url)), 'utf8');
   } catch {
-    return readFileSync(resolve(process.cwd(), 'src/element.ts'), 'utf8');
+    return readFileSync(resolve(process.cwd(), 'src/input.ts'), 'utf8');
   }
 }
 
@@ -27,7 +27,7 @@ function readElementSource(): string {
  */
 function handledKeys(): Set<string> {
   const src = readElementSource();
-  const start = src.indexOf('private _onKeyDown');
+  const start = src.indexOf('_onKeyDown =');
   expect(start).toBeGreaterThanOrEqual(0);
   const end = src.indexOf('\n  };', start);
   expect(end).toBeGreaterThan(start);

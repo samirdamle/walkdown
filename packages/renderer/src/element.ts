@@ -89,7 +89,7 @@ import type {
 } from '@walkdown/core';
 import { animatePanelIn } from './effects.js';
 import { DeckFacts } from './facts.js';
-import { PointerTracker, isInteractiveTarget } from './gestures.js';
+import { IDLE_HIDE_MS, InputController } from './input.js';
 import { ShortcutHelp } from './help.js';
 import { ImageZoom } from './image-zoom.js';
 import { LayoutController } from './layout.js';
@@ -119,8 +119,6 @@ import {
 } from './variables.js';
 import type { VariableValues } from './variables.js';
 
-const IDLE_HIDE_MS = 2500;
-const SCROLL_STEP_FRACTION = 0.4;
 /** Markdown-mode edit debounce (§6.13): typing coalesces into one live apply. */
 const MARKDOWN_EDIT_DEBOUNCE_MS = 300;
 
@@ -278,18 +276,9 @@ export class WalkdownDeckElement extends HTMLElement {
   /** Pending debounced Markdown-mode edit (§6.13), null when none is waiting to apply. */
   private _pendingMarkdownText: string | null = null;
   private _markdownEditTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Swipe/tap state machine (`gestures.ts`). */
-  private _tracker = new PointerTracker();
-  /**
-   * Horizontal drag inside a table (issue #338): the wrapper and
-   * the pointer's start, so a drag scrolls the table instead of
-   * advancing the deck. The screen's `pan-y` touch-action leaves
-   * no native horizontal pan, so the move handler moves
-   * `scrollLeft` by hand. Cleared on pointerup / pointercancel.
-   */
-  private _tableDrag: { el: HTMLElement; startX: number; startScrollLeft: number } | null = null;
+  /** Deck input controller (`input.ts`, issue #407). */
+  private _input!: InputController;
   private _resizeObserver: ResizeObserver | null = null;
-  private _idleTimer: ReturnType<typeof setTimeout> | null = null;
   /**
    * Auto-advance (§6.8, issue #167): the countdown to the next
    * step, and the resume timer that re-arms it after user
@@ -362,6 +351,7 @@ export class WalkdownDeckElement extends HTMLElement {
 
   constructor() {
     super();
+    const self = this;
     // The shadow root delegates focus (§6.1, issue #81): the host
     // stays a tab stop (tabIndex = 0 in connectedCallback), but
     // focusing it — Tab, click, or focus() — moves focus to the
@@ -442,9 +432,9 @@ export class WalkdownDeckElement extends HTMLElement {
         // (§6.11): the menu owns the keys while open, and a
         // jump must not start under it.
         this._clearPendingJump();
-        this._armIdleTimer();
+        this._input.armIdleTimer();
       },
-      onClose: () => this._armIdleTimer(),
+      onClose: () => this._input.armIdleTimer(),
     });
     this._overview = new OverviewGrid(
       this.overviewEl,
@@ -452,8 +442,8 @@ export class WalkdownDeckElement extends HTMLElement {
       this.deckEl,
       this.screenEl,
       {
-        onOpen: () => this._armIdleTimer(),
-        onClose: () => this._armIdleTimer(),
+        onOpen: () => this._input.armIdleTimer(),
+        onClose: () => this._input.armIdleTimer(),
       },
     );
     // The help list is built once here, from the shortcut
@@ -465,8 +455,8 @@ export class WalkdownDeckElement extends HTMLElement {
       this.deckEl,
       this.screenEl,
       {
-        onOpen: () => this._armIdleTimer(),
-        onClose: () => this._armIdleTimer(),
+        onOpen: () => this._input.armIdleTimer(),
+        onClose: () => this._input.armIdleTimer(),
       },
     );
     this._imageZoom = new ImageZoom(
@@ -477,10 +467,10 @@ export class WalkdownDeckElement extends HTMLElement {
         onOpen: () => {
           this._clearPendingJump();
           this._clearAutoAdvanceTimers();
-          this._armIdleTimer();
+          this._input.armIdleTimer();
         },
         onClose: () => {
-          this._armIdleTimer();
+          this._input.armIdleTimer();
           this._armAutoAdvance();
         },
         canOpen: () =>
@@ -502,8 +492,8 @@ export class WalkdownDeckElement extends HTMLElement {
       this.deckEl,
       this.screenEl,
       {
-        onOpen: () => this._armIdleTimer(),
-        onClose: () => this._armIdleTimer(),
+        onOpen: () => this._input.armIdleTimer(),
+        onClose: () => this._input.armIdleTimer(),
         // The preview is the static render of the current
         // resolved deck (§6.13 Preview) — null when there
         // is no deck, or the deck has no screens, so the
@@ -515,6 +505,79 @@ export class WalkdownDeckElement extends HTMLElement {
         onEnterView: () => this._flushMarkdownEdit(),
       },
     );
+    this._input = new InputController({
+      get deckEl() {
+        return self.deckEl;
+      },
+      get screenEl() {
+        return self.screenEl;
+      },
+      get controlsAlways() {
+        return self._controlsAlways;
+      },
+      get deck() {
+        return self._deck;
+      },
+      get blank() {
+        return self._blank;
+      },
+      get state() {
+        return self._state;
+      },
+      get markdownText() {
+        return self._markdownText;
+      },
+      get pendingJump() {
+        return self._pendingJump;
+      },
+      set pendingJump(value: string | null) {
+        self._pendingJump = value;
+      },
+      get navMenu() {
+        return self._navMenu;
+      },
+      get overview() {
+        return self._overview;
+      },
+      get help() {
+        return self._help;
+      },
+      get markdownMode() {
+        return self._markdownMode;
+      },
+      get imageZoom() {
+        return self._imageZoom;
+      },
+      get presenterChannel() {
+        return self._presenterChannel;
+      },
+      get presenterOwnsDeck() {
+        return self._presenterOwnsDeck;
+      },
+      containerWidth: () => this._layout.measureContainer().width,
+      next: () => this.next(),
+      prev: () => this.prev(),
+      goToStart: () => this.goToStart(),
+      goToEnd: () => this.goToEnd(),
+      zoomInStep: () => this.zoomInStep(),
+      zoomOutStep: () => this.zoomOutStep(),
+      setBlank: (next) => this._setBlank(next),
+      setOverview: (open) => this._setOverview(open),
+      setHelp: (open) => this._setHelp(open),
+      setMarkdownMode: (open) => this._setMarkdownMode(open),
+      clearPointerDownSuppression: () => this._clearPointerDownSuppression(),
+      pauseAutoAdvance: () => this._pauseAutoAdvance(),
+      armAutoAdvance: () => this._armAutoAdvance(),
+      clearAutoAdvanceTimers: () => this._clearAutoAdvanceTimers(),
+      autoAdvanceConfigured: () => this._autoAdvanceConfigured(),
+      toggleAutoAdvance: () => this._onAutoAdvanceToggle(),
+      updateJumpIndicator: () => this._updateJumpIndicator(),
+      clearPendingJump: () => this._clearPendingJump(),
+      jumpToPending: () => this._jumpToPending(),
+      updateScrollCue: () => this._updateScrollCue(),
+      currentHash: () => this._currentHash(),
+      applyState: (next, opts) => this._applyState(next, opts),
+    });
   }
 
   // --- Public API -------------------------------------------------------
@@ -880,7 +943,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this._applyLayout();
     this._updateScrollCue();
     this._armAutoAdvance();
-    this._applyInitialIdleState();
+    this._input.applyInitialIdleState();
   }
 
   // --- Deck variables engine (§12.8) -----------------------------------
@@ -1862,16 +1925,7 @@ export class WalkdownDeckElement extends HTMLElement {
 
   connectedCallback(): void {
     this.tabIndex = 0;
-    this.addEventListener('keydown', this._onKeyDown);
-    this.addEventListener('focusin', this._onFocusIn);
-    this.screenEl.addEventListener('scroll', this._onScroll);
-    this.screenEl.addEventListener('pointerdown', this._onPointerDown);
-    this.screenEl.addEventListener('pointermove', this._onPointerMove);
-    this.screenEl.addEventListener('pointerup', this._onPointerUp);
-    this.screenEl.addEventListener('pointercancel', this._onPointerUp);
-    this.addEventListener('pointermove', this._onHostPointerMove);
-    this.prevBtn.addEventListener('click', this._onPrevClick);
-    this.nextBtn.addEventListener('click', this._onNextClick);
+    this._input.attach(this, this.prevBtn, this.nextBtn, this.restartBtn);
     this.autoAdvanceBtn.addEventListener('click', this._onAutoAdvanceToggle);
     this.progressTextEl.addEventListener('click', this._onProgressClick);
     this.navMenuEl.addEventListener('click', this._onNavMenuClick);
@@ -1882,7 +1936,6 @@ export class WalkdownDeckElement extends HTMLElement {
     this.markdownEditorEl.addEventListener('input', this._onMarkdownInput);
     this.markdownExitBtn.addEventListener('click', this._onMarkdownExitClick);
     this.blankEl.addEventListener('click', this._onBlankClick);
-    this.restartBtn.addEventListener('click', this._onRestartClick);
     document.addEventListener('pointerdown', this._onDocumentPointerDown);
     document.addEventListener('focusin', this._onDocumentFocusIn);
     // The shadow root's own focusout is the overlays' real exit
@@ -1897,9 +1950,6 @@ export class WalkdownDeckElement extends HTMLElement {
     this.shadow.addEventListener('pointerup', this._onShadowPointerUp);
     this.shadow.addEventListener('pointercancel', this._onShadowPointerUp);
     this.shadow.addEventListener('click', this._onShadowClick);
-    document.addEventListener('visibilitychange', this._onVisibilityChange);
-    this.screenEl.addEventListener('wheel', this._onWheel, { passive: true });
-    window.addEventListener('hashchange', this._onHashChange);
     if (typeof ResizeObserver !== 'undefined') {
       this._resizeObserver = new ResizeObserver(() => this._applyLayout());
       this._resizeObserver.observe(this);
@@ -1920,7 +1970,7 @@ export class WalkdownDeckElement extends HTMLElement {
         if (this.isConnected) this._applyLayout();
       });
     }
-    this._applyInitialIdleState();
+    this._input.applyInitialIdleState();
     if (this._deck !== null) {
       this._render({ animate: false });
       this._applyLayout();
@@ -1933,16 +1983,7 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   disconnectedCallback(): void {
-    this.removeEventListener('keydown', this._onKeyDown);
-    this.removeEventListener('focusin', this._onFocusIn);
-    this.screenEl.removeEventListener('scroll', this._onScroll);
-    this.screenEl.removeEventListener('pointerdown', this._onPointerDown);
-    this.screenEl.removeEventListener('pointermove', this._onPointerMove);
-    this.screenEl.removeEventListener('pointerup', this._onPointerUp);
-    this.screenEl.removeEventListener('pointercancel', this._onPointerUp);
-    this.removeEventListener('pointermove', this._onHostPointerMove);
-    this.prevBtn.removeEventListener('click', this._onPrevClick);
-    this.nextBtn.removeEventListener('click', this._onNextClick);
+    this._input.detach(this, this.prevBtn, this.nextBtn, this.restartBtn);
     this.autoAdvanceBtn.removeEventListener('click', this._onAutoAdvanceToggle);
     this.progressTextEl.removeEventListener('click', this._onProgressClick);
     this.navMenuEl.removeEventListener('click', this._onNavMenuClick);
@@ -1955,7 +1996,6 @@ export class WalkdownDeckElement extends HTMLElement {
     this._markdownMode.destroy();
     this._discardPendingMarkdownEdit();
     this.blankEl.removeEventListener('click', this._onBlankClick);
-    this.restartBtn.removeEventListener('click', this._onRestartClick);
     document.removeEventListener('pointerdown', this._onDocumentPointerDown);
     document.removeEventListener('focusin', this._onDocumentFocusIn);
     this.shadow.removeEventListener('focusout', this._onShadowFocusOut);
@@ -1964,12 +2004,8 @@ export class WalkdownDeckElement extends HTMLElement {
     this.shadow.removeEventListener('pointercancel', this._onShadowPointerUp);
     this.shadow.removeEventListener('click', this._onShadowClick);
     this._clearPointerDownSuppression();
-    document.removeEventListener('visibilitychange', this._onVisibilityChange);
-    this.screenEl.removeEventListener('wheel', this._onWheel);
-    window.removeEventListener('hashchange', this._onHashChange);
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
-    if (this._idleTimer !== null) clearTimeout(this._idleTimer);
     // A disconnected element must not advance anything (§6.8):
     // the timers die with the connection.
     this._clearAutoAdvanceTimers();
@@ -2818,706 +2854,4 @@ export class WalkdownDeckElement extends HTMLElement {
     }
   }
 
-  // --- Input ------------------------------------------------------------
-
-  /**
-   * Whether the real target of a key event is a native interactive
-   * element. `e.target` is retargeted to the host inside shadow DOM, so
-   * the real target is resolved from `e.composedPath()[0]` (§6.1,
-   * issue #73). Space must activate a focused control, not walk the deck.
-   * This delegates to the shared selector in gestures.ts — the tap
-   * guard and the key guard must agree (issue #181): a `<video>` is
-   * interactive for both, so Space on a focused video toggles play.
-   */
-  private _isInteractiveTarget(target: EventTarget | null): boolean {
-    return isInteractiveTarget(target);
-  }
-
-  /**
-   * Whether the real target of a key event is a text-input
-   * element: `input`, `textarea`, `select`, or a
-   * contenteditable element. Only these need the keystroke
-   * itself. `/` has no native behaviour on a button or a
-   * link, so the menu opens from those — the `/` guard is
-   * narrowed to this helper instead of the shared
-   * interactive selector, which the tap guard still depends
-   * on (gestures.ts must not change).
-   */
-  private _isTextInputTarget(target: EventTarget | null): boolean {
-    if (!(target instanceof Element)) return false;
-    return target.closest('input, textarea, select, [contenteditable]') !== null;
-  }
-
-  private _onKeyDown = (e: KeyboardEvent): void => {
-    // A keypress ends any tap's suppression window (issue
-    // #278): the keydown runs before the focusout it causes,
-    // so clearing here makes a Tab-out deterministic — a Tab
-    // pressed while a disarm is pending still closes the
-    // overlay, instead of depending on timer ordering.
-    this._clearPointerDownSuppression();
-    // Only Tab re-arms the idle timer (§6.5, issue #169): a
-    // keyboard user tabbing through an idle deck brings the
-    // controls back (issue #77). Navigation keys (arrows,
-    // Space, PageUp/Down, Home/End, +/-) walk the deck without
-    // showing the bar — the deck stays clean while presenting —
-    // and keys the switch ignores do not re-arm either. The
-    // re-arm stays first so the controls are back before any
-    // focus the key causes lands.
-    if (e.key === 'Tab') this._armIdleTimer();
-    // A key is user activity (§6.8): it pauses the countdown —
-    // the navigation it performs (if any) re-arms it from the
-    // new state, so this pause only matters for keys that do
-    // not navigate (Tab, a scroll key, a dead key).
-    this._pauseAutoAdvance();
-    // While blanked (§6.9, issue #170) the deck is covered: the
-    // only keys that do anything are the blank keys themselves,
-    // Escape, the navigation keys and Tab — and none of them
-    // navigates. A navigation key dismisses the blank and does
-    // NOT move: the first press un-blanks only, a second press
-    // walks. Tab un-blanks and moves focus normally.
-    // Everything else (zoom, presenter, menu) is swallowed
-    // while blanked: opening a menu under the overlay would be
-    // invisible, and zooming an invisible deck is meaningless.
-    // While the image zoom lightbox is open (issue #360), it
-    // owns the keys: Escape closes, +/- zoom, arrows pan (or
-    // close at fit), Tab cycles its controls, everything else
-    // is swallowed — no deck shortcut fires underneath.
-    if (this._imageZoom.isOpen) {
-      this._imageZoom.handleKeyDown(e);
-      return;
-    }
-    if (this._blank !== null) {
-      if (e.key === 'b' || e.key === 'B' || e.key === 'w' || e.key === 'W') {
-        // Same key dismisses, the other key switches colour —
-        // B toggles black, W toggles white. Scoped to
-        // non-interactive targets (issue #73): B/W must type in
-        // an input, not blank or un-blank.
-        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
-          const colour = e.key.toLowerCase() === 'b' ? 'black' : 'white';
-          this._setBlank(this._blank === colour ? null : colour);
-        }
-        return;
-      }
-      if (
-        e.key === 'Escape' ||
-        e.key === 'ArrowRight' ||
-        e.key === 'ArrowLeft' ||
-        e.key === 'ArrowUp' ||
-        e.key === 'ArrowDown' ||
-        e.key === ' ' ||
-        e.key === 'PageDown' ||
-        e.key === 'PageUp' ||
-        e.key === 'Home' ||
-        e.key === 'End'
-      ) {
-        // A resume keypress must not also navigate (§6.9):
-        // preventDefault (Space would otherwise activate a
-        // focused control on keyup) and un-blank only.
-        e.preventDefault();
-        this._setBlank(null);
-        return;
-      }
-      if (e.key === 'Tab') {
-        // Un-blank and let Tab move focus normally: the Tab
-        // re-arm above already ran, and the switch below has
-        // no Tab case, so returning here still lets the
-        // default Tab action proceed.
-        this._setBlank(null);
-        return;
-      }
-      return;
-    }
-    // While the overview grid is open (§6.10, issue #171),
-    // the deck's navigation keys belong to the grid (the
-    // menu's pattern, §6.6): Escape and O close it; B/W close
-    // it and blank; arrows, Home/End, PageUp/PageDown, Enter
-    // and Space are the grid's own navigation — the grid's
-    // keydown listener on the overview element handles them
-    // when focus is on a tile and stops the event, but a key
-    // pressed with focus outside the grid (e.g. on the screen
-    // region) would otherwise reach this handler and walk
-    // the deck. Route those keys to the grid here instead.
-    // Tab inside the grid closes it on the keydown (issue
-    // #290); Tab with focus outside the grid leaves it open
-    // — the same trade-off as the menu (§6.6, issue #287):
-    // no focus-based close exists to catch it. The resume
-    // keys' default action is prevented here only when they
-    // cannot navigate the grid (no candidate) — the grid's
-    // handler prevents its own keys, so a prevented key never
-    // walks twice.
-    if (this._overview.isOpen) {
-      if (e.key === 'Escape' || e.key === 'o' || e.key === 'O') {
-        e.preventDefault();
-        this._setOverview(false);
-        return;
-      }
-      if (e.key === 'b' || e.key === 'B' || e.key === 'w' || e.key === 'W') {
-        // Close the grid AND blank (§6.10): the presenter
-        // wants the deck hidden, not a grid hidden under a
-        // blank. Scoped to non-interactive targets (issue
-        // #73), like B/W themselves. _setBlank closes the
-        // grid first; the colour is the key's.
-        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
-          this._setBlank(e.key.toLowerCase() === 'b' ? 'black' : 'white');
-        }
-        return;
-      }
-      if (
-        e.key === 'ArrowRight' ||
-        e.key === 'ArrowLeft' ||
-        e.key === 'ArrowUp' ||
-        e.key === 'ArrowDown' ||
-        e.key === 'Home' ||
-        e.key === 'End' ||
-        e.key === 'PageUp' ||
-        e.key === 'PageDown' ||
-        e.key === ' ' ||
-        e.key === 'Enter'
-      ) {
-        // The grid's handler decides: a move or a jump
-        // consumes the key; no candidate leaves it alone
-        // (the grid scrolls natively instead). The grid's
-        // own listener already handled keys with focus on a
-        // tile — this is the focus-outside path.
-        this._overview.handleKeyDown(e);
-        return;
-      }
-      if (e.key === 'Tab') {
-        // Let Tab move focus normally. Tab pressed inside the
-        // grid already closed it on the keydown (issue #290);
-        // Tab with focus outside the grid leaves it open.
-        return;
-      }
-      // Everything else is swallowed: zoom, presenter, menu,
-      // `/` — opening a menu under the grid would be
-      // invisible, and the grid owns the deck's keys while
-      // it is open. `/` is prevented here so Firefox's
-      // quick-find never opens under the grid.
-      e.preventDefault();
-      return;
-    }
-    // While the shortcut help is open (§6.12, issue #173),
-    // the help owns the keys (the overview's pattern, §6.10):
-    // Escape and `?` close it; B/W close it AND blank (the
-    // #171 rule); Tab leaves and the focusout handler closes
-    // it; everything else is swallowed, so no arrow walks
-    // the deck while the presenter reads the list — and the
-    // list itself is static text, so there is nothing else
-    // to do in it. B/W are scoped to non-interactive
-    // targets (issue #73), like B/W themselves.
-    if (this._help.isOpen) {
-      if (e.key === 'Escape' || e.key === '?') {
-        e.preventDefault();
-        this._setHelp(false);
-        return;
-      }
-      if (e.key === 'b' || e.key === 'B' || e.key === 'w' || e.key === 'W') {
-        // Close the help AND blank (§6.12): the presenter
-        // wants the deck hidden, not a list hidden under a
-        // blank — the same rule as the overview above.
-        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
-          this._setBlank(e.key.toLowerCase() === 'b' ? 'black' : 'white');
-        }
-        return;
-      }
-      if (e.key === 'Tab') {
-        // Let Tab move focus normally; the focusout handler
-        // closes the help as focus leaves it.
-        return;
-      }
-      e.preventDefault();
-      return;
-    }
-    // While Markdown mode is open (§6.13, issue #329), the
-    // editor owns the keys: typing never triggers a deck
-    // shortcut — arrows move the caret, `/` and digits and
-    // `M` type, Home/End are the line's. Only Escape (exit,
-    // flushing the pending edit) and `M` outside the editor
-    // (on the Walkdown button, say) leave the mode; Tab
-    // moves focus natively. Everything else returns here
-    // untouched — no preventDefault, so the textarea's
-    // native behaviour runs exactly as typed.
-    if (this._markdownMode.isOpen) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        this._setMarkdownMode(false);
-        return;
-      }
-      if (
-        (e.key === 'm' || e.key === 'M') &&
-        !this._isTextInputTarget(e.composedPath()[0] ?? null)
-      ) {
-        e.preventDefault();
-        this._setMarkdownMode(false);
-        return;
-      }
-      return;
-    }
-    // While the navigation menu is open, ArrowUp/ArrowDown/Home/End belong
-    // to the menu (§6.6, issue #72): the menu's own keydown handler moves
-    // between items and stops the event, but a key pressed with focus
-    // outside the menu element — e.g. on the indicator — would otherwise
-    // reach this handler and scroll the screen or jump the deck. Route
-    // the key to the menu instead: its handler already lands on the
-    // first item (ArrowDown/Home) or the last (ArrowUp/End) when focus
-    // is not on an item, so the keys work from any focus spot while
-    // the menu is open instead of dying as dead keys.
-    if (
-      this._navMenu.isOpen &&
-      (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Home' || e.key === 'End')
-    ) {
-      this._navMenu.handleKeyDown(e);
-      return;
-    }
-    // Digits are swallowed while the menu is open (§6.11):
-    // the menu owns the keys while open, and a jump must not
-    // start under it. Opening the menu clears a pending
-    // number (onOpen), so none can be live here either.
-    if (this._navMenu.isOpen && /^[0-9]$/.test(e.key)) {
-      return;
-    }
-    // Jump by number (§6.11, issue #172): digits accumulate a
-    // screen number (1-based, like the pill); Enter jumps to
-    // that screen's first step; Escape or any other key
-    // cancels. A cancelling key behaves normally — an arrow
-    // navigates, B blanks, O opens the overview — unlike the
-    // blank screen (§6.9), where a resume key dismisses
-    // WITHOUT navigating: the pending number is a prefix, not
-    // a mode, so the key that cancels it is the key the
-    // presenter meant. The blank and overview branches above
-    // already swallowed digits while blanked or grid-open, so
-    // a digit reaching here starts (or extends) a jump.
-    if (this._pendingJump !== null) {
-      if (e.key === 'Enter') {
-        // Enter confirms on keydown (the accessibility
-        // guide's rule for keyboard handlers, §5) — and the
-        // deck's own pattern: every walk key is handled on
-        // keydown. Scoped to non-interactive targets (issue
-        // #73, like Space): on a control, Enter activates the
-        // control instead — the pending number stays, and
-        // Escape cancels it.
-        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
-          e.preventDefault();
-          this._jumpToPending();
-        }
-        return;
-      }
-      if (e.key === 'Escape') {
-        // Cancel without jumping. The menu cannot be open
-        // while a number is pending (opening it clears the
-        // pending number), so the switch's Escape case loses
-        // nothing by being skipped here.
-        this._clearPendingJump();
-        return;
-      }
-      if (/^[0-9]$/.test(e.key)) {
-        // More digits extend the number — scoped to
-        // non-interactive targets (issue #73): digits typed
-        // on a control are the control's keystrokes, not a
-        // jump, and leave the pending number alone. A digit
-        // with a modifier (Ctrl+1 switches browser tabs) is
-        // the browser's key, not the deck's: it neither
-        // extends nor cancels the pending number.
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
-        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
-          this._pendingJump += e.key;
-          this._updateJumpIndicator();
-        }
-        return;
-      }
-      this._clearPendingJump();
-      // Fall through to the switch: the key behaves normally.
-    } else if (/^[0-9]$/.test(e.key)) {
-      // A digit with no pending number starts one — scoped to
-      // non-interactive targets (issue #73, like Space):
-      // digits typed in an input must not start a jump. A
-      // digit with a modifier is the browser's key (Ctrl+1
-      // switches tabs) and starts nothing. With no deck
-      // there is nothing to jump to.
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
-        this._pendingJump = e.key;
-        this._updateJumpIndicator();
-      }
-      return;
-    }
-    switch (e.key) {
-      case 'ArrowRight':
-        e.preventDefault();
-        this.next();
-        break;
-      case 'ArrowLeft':
-        e.preventDefault();
-        this.prev();
-        break;
-      case 'ArrowDown':
-        e.preventDefault();
-        this.screenEl.scrollBy({ top: this.screenEl.clientHeight * SCROLL_STEP_FRACTION });
-        break;
-      case 'ArrowUp':
-        e.preventDefault();
-        this.screenEl.scrollBy({ top: -this.screenEl.clientHeight * SCROLL_STEP_FRACTION });
-        break;
-      case ' ':
-        // Space activates a focused control (§6.1, issue #73): it only
-        // walks the deck when the target is the screen region or the
-        // host itself. `preventDefault()` on Space keydown would suppress
-        // the control's native keyup activation, so an interactive target
-        // is left alone — no preventDefault, no next().
-        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
-          e.preventDefault();
-          this.next();
-        }
-        break;
-      case 'PageDown':
-        e.preventDefault();
-        this.next();
-        break;
-      case 'PageUp':
-        e.preventDefault();
-        this.prev();
-        break;
-      case 'Home':
-        e.preventDefault();
-        this.goToStart();
-        break;
-      case 'End':
-        e.preventDefault();
-        this.goToEnd();
-        break;
-      case 'Escape':
-        // Escape closes the navigation menu (§6.6) and returns
-        // focus to the indicator; otherwise it is not a walk key.
-        if (this._navMenu.isOpen) {
-          e.preventDefault();
-          this._navMenu.close();
-        }
-        break;
-      case '+':
-      case '=':
-      case 'Add':
-        e.preventDefault();
-        this.zoomInStep();
-        break;
-      case '-':
-      case '_':
-      case 'Subtract':
-        e.preventDefault();
-        this.zoomOutStep();
-        break;
-      case 'p':
-      case 'P':
-        // P pauses/resumes auto-advance (§6.8, issue #190):
-        // the same latched pause the Pause/Resume button
-        // toggles — the button's label and icon stay in sync
-        // through `_onAutoAdvanceToggle`. Scoped to
-        // non-interactive targets (issue #73), like Space and
-        // `p` before it: `p` must type in an input, not pause.
-        // A no-op when the deck does not configure
-        // auto-advance, under reduced motion (auto-advance is
-        // already off there), or on a joined presenter window
-        // (it never runs auto-advance and its control is
-        // hidden). While blanked, or with the overview or
-        // help open, P never reaches here — those branches
-        // swallow it — so the bar stays hidden and the blank
-        // keeps owning the pause (§6.9).
-        if (!this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
-          if (
-            this._autoAdvanceConfigured() &&
-            !prefersReducedMotion() &&
-            (this._presenterChannel === null || this._presenterOwnsDeck)
-          ) {
-            this._onAutoAdvanceToggle();
-          }
-        }
-        break;
-      case '/':
-        // `/` opens the section menu (§6.6, issue #169): only
-        // a text-input target keeps the keystroke — `/` must
-        // type in an input, not open the menu. On a button, a
-        // link, or any other control `/` has no native
-        // behaviour, so the menu opens from any focus spot
-        // (issue #278 follow-up). preventDefault also stops
-        // Firefox's quick-find, which `/` opens otherwise.
-        // Opening from a hidden bar shows it (the menu-open
-        // rule, §6.5); closing returns it to idle (onClose
-        // re-arms).
-        if (!this._isTextInputTarget(e.composedPath()[0] ?? null)) {
-          e.preventDefault();
-          this._navMenu.open();
-        }
-        break;
-      case 'o':
-      case 'O':
-        // Overview grid (§6.10, issue #171): like Space and
-        // `p`, only when the target is not interactive — `o`
-        // must type in an input, not open the grid. With no
-        // deck there is nothing to overview.
-        if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
-          this._setOverview(true);
-        }
-        break;
-      case 'm':
-      case 'M':
-        // Markdown mode (§6.13, issue #329): like Space and
-        // `o`, only when the target is not interactive — `m`
-        // must type in an input, not enter the mode. With no
-        // deck and no Markdown source there is nothing to
-        // edit; a deck edited down to empty keeps its source,
-        // so `M` still re-enters to repair it. `M` while
-        // blanked, grid-open, or help-open is swallowed by
-        // those branches above, and `M` inside the mode is
-        // the markdown branch's exit — reaching here means
-        // the deck itself has the keys.
-        if (
-          (this._deck !== null || this._markdownText !== '') &&
-          !this._isInteractiveTarget(e.composedPath()[0] ?? null)
-        ) {
-          this._setMarkdownMode(true);
-        }
-        break;
-      case '?':
-        // Shortcut help (§6.12, issue #173): like Space and
-        // `p`, only when the target is not interactive — `?`
-        // must type in an input, not open the help. `e.key`
-        // is `?` for Shift+/ on US layouts; `/` without
-        // Shift opens the menu (the case above). With no
-        // deck there is nothing to help with. Opening closes
-        // the menu and the overview first (one overlay at a
-        // time, §6.12); `?` while blanked or grid-open is
-        // swallowed by those branches above, so reaching
-        // here means no overlay owns the keys.
-        if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
-          this._setHelp(true);
-        }
-        break;
-      case 'b':
-      case 'B':
-        // Blank to black (§6.9, issue #170): like Space and
-        // `p`, only when the target is not interactive — `b`
-        // must type in an input, not blank the screen. With
-        // no deck there is nothing to blank.
-        if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
-          this._setBlank('black');
-        }
-        break;
-      case 'w':
-      case 'W':
-        // Blank to white (§6.9): same rule as B.
-        if (this._deck !== null && !this._isInteractiveTarget(e.composedPath()[0] ?? null)) {
-          this._setBlank('white');
-        }
-        break;
-      default:
-        return;
-    }
-  };
-
-  /** Focus entering the deck re-arms the idle timer (§6.5,
-      issue #77): Tab, a click, or assistive tech moving focus
-      into the deck brings the controls back. `focusin` bubbles
-      and is composed, so focus landing on any shadow-DOM
-      descendant — a control, a panel link, the screen region —
-      reaches the host. */
-  private _onFocusIn = (): void => {
-    this._armIdleTimer();
-    // Focus entering the deck is user activity (§6.8): pause
-    // the countdown, resume after the idle interval.
-    this._pauseAutoAdvance();
-  };
-
-  private _onScroll = (): void => {
-    this._updateScrollCue();
-  };
-
-  /**
-   * A wheel turn is user activity (§6.8) — a scroll inside the
-   * screen pauses the countdown, resuming after the idle
-   * interval. The listener is passive: the scroll itself must
-   * never be blocked. Programmatic scrolls (a reveal, a jump)
-   * do not fire this — only a real wheel turn pauses.
-   */
-  private _onWheel = (): void => {
-    this._pauseAutoAdvance();
-  };
-
-  /**
-   * A hidden tab pauses the countdown (§6.8): throttled
-   * timers would fire late anyway, and a kiosk display that
-   * is not visible must not walk on its own. Becoming visible
-   * again re-arms with a fresh delay from the current screen.
-   */
-  private _onVisibilityChange = (): void => {
-    try {
-      if (document.hidden) {
-        this._clearAutoAdvanceTimers();
-        return;
-      }
-    } catch {
-      // No document: proceed.
-    }
-    this._armAutoAdvance();
-  };
-
-  private _onPrevClick = (): void => {
-    this.prev();
-  };
-
-  private _onNextClick = (): void => {
-    this.next();
-  };
-
-  /** Start over: back to the first step of the first screen, same as Start (§6.2). */
-  private _onRestartClick = (): void => {
-    this.goToStart();
-  };
-
-  private _onHostPointerMove = (): void => {
-    this._armIdleTimer();
-    // Pointer movement is user activity (§6.8): pause the
-    // countdown, resume after the idle interval. Moving the
-    // mouse constantly keeps sliding the resume window — the
-    // kiosk only advances once the reader has stopped.
-    this._pauseAutoAdvance();
-  };
-
-  /**
-   * The deck's starting idle state (§6.5, issue #169), from
-   * the frontmatter mode: under `auto` (the default) the deck
-   * starts idle — the bar is hidden from the first paint, on
-   * desktop and touch. Under `controls: always` it starts
-   * visible, today's behaviour. Called on connect and on every
-   * deck load (a new deck is a new presentation). The deck
-   * class carries the mode so the coarse-pointer exemption in
-   * the stylesheet is mode-scoped, not global.
-   */
-  private _applyInitialIdleState(): void {
-    this.deckEl.classList.toggle('wd-deck--controls-always', this._controlsAlways);
-    if (this._controlsAlways) {
-      this._armIdleTimer();
-    } else {
-      if (this._idleTimer !== null) {
-        clearTimeout(this._idleTimer);
-        this._idleTimer = null;
-      }
-      this.deckEl.classList.add('wd-deck--idle');
-    }
-  }
-
-  /** Whether the primary pointer is coarse (touch) — guarded for environments without matchMedia. */
-  private _isCoarsePointer(): boolean {
-    try {
-      return window.matchMedia('(pointer: coarse)').matches;
-    } catch {
-      return false;
-    }
-  }
-
-  /** Controls auto-hide on idle (§6.5); under `auto` the timer runs on all pointers, touch included. */
-  private _armIdleTimer(): void {
-    if (this._idleTimer !== null) clearTimeout(this._idleTimer);
-    // Showing or hiding the controls re-runs NO layout (issue
-    // #203): auto-hide only changes opacity and visibility,
-    // never height, so the bottom reserve (§7.2) — and with it
-    // the fit — is identical either way. The old code re-checked
-    // the fit on both transitions, and any input that differed
-    // between passes moved the fitted size and the panels
-    // jumped. The fit is re-checked where layout can actually
-    // change: resize, webfont load, screen change, zoom change.
-    // If the reserve ever becomes visibility-dependent, the
-    // re-check comes back with it.
-    this.deckEl.classList.remove('wd-deck--idle');
-    // `controls: always` keeps today's behaviour: on touch the
-    // bar never auto-hides — there is no hover to bring it
-    // back. Under `auto` (the default) there is no touch
-    // exemption either: the pill is the reveal path on touch
-    // (issue #201), so the timer runs on all pointers.
-    if (this._controlsAlways && this._isCoarsePointer()) return;
-    this._idleTimer = setTimeout(() => {
-      this._idleTimer = null;
-      // The menu open is not idle (§6.6): the user is reading
-      // the menu, and the cursor must stay visible over it — so
-      // the deck never idles while the menu is open. Closing
-      // the menu re-arms (onClose), so idle still arrives after
-      // the interval.
-      if (this._navMenu.isOpen) return;
-      // The overview open is not idle either (§6.10): the user
-      // is picking a screen, and the cursor must stay visible
-      // over the grid. Closing the grid re-arms (onClose).
-      if (this._overview.isOpen) return;
-      // Markdown mode is not idle (§6.13): the user is
-      // editing, and the cursor must stay visible over the
-      // editor. Closing the mode re-arms (onClose).
-      if (this._markdownMode.isOpen) return;
-      // Image zoom open is not idle either (issue #360): the
-      // cursor must stay visible over the lightbox.
-      if (this._imageZoom.isOpen) return;
-      // No layout re-check on hide either (issue #203): see above.
-      this.deckEl.classList.add('wd-deck--idle');
-    }, IDLE_HIDE_MS);
-  }
-
-  private _onPointerDown = (e: PointerEvent): void => {
-    // A press does NOT show the bar (§6.5, issue #201): a tap
-    // navigates, and the bar stays hidden while presenting —
-    // the pill is the reveal path (tap it to open the menu and
-    // bring the bar back). The tap still navigates (read in
-    // `_onPointerUp`).
-    // A press is user activity (§6.8): pause the countdown.
-    // A tap that navigates re-arms it from the new state via
-    // `_applyState`; a press that only drags or selects
-    // resumes after the idle interval.
-    this._pauseAutoAdvance();
-    this._tracker.down(e.clientX, e.clientY, e.target);
-    // A press inside a table starts a table drag (issue #338):
-    // the wrapper scrolls under the pointer instead of the deck
-    // advancing. A vertical drag still scrolls the screen
-    // natively — the browser takes it over and fires
-    // pointercancel, which clears this through _onPointerUp.
-    const table =
-      e.target instanceof Element ? (e.target.closest('.wd-table') as HTMLElement | null) : null;
-    this._tableDrag =
-      table === null ? null : { el: table, startX: e.clientX, startScrollLeft: table.scrollLeft };
-  };
-
-  private _onPointerMove = (e: PointerEvent): void => {
-    if (this._tableDrag !== null) {
-      this._tableDrag.el.scrollLeft = this._tableDrag.startScrollLeft - (e.clientX - this._tableDrag.startX);
-      return;
-    }
-    const outcome = this._tracker.move(e.clientX, e.clientY, this._layout.measureContainer().width);
-    if (outcome === 'next') this.next();
-    else if (outcome === 'prev') this.prev();
-  };
-
-  private _onPointerUp = (e: PointerEvent): void => {
-    this._tableDrag = null;
-    const tap = this._tracker.up(e.clientX, e.clientY);
-    if (!tap.hadStart) return;
-    // A tap on the screen while the menu is open only dismisses
-    // the menu (§6.6) — it must not also navigate.
-    if (this._navMenu.isOpen) {
-      this._navMenu.close();
-      return;
-    }
-    if (tap.tapX === null) return;
-    // A click that selects text does nothing (§6.3).
-    try {
-      if (window.getSelection()?.toString() !== '') return;
-    } catch {
-      // No selection API: proceed.
-    }
-    const rect = this.screenEl.getBoundingClientRect();
-    const midX = rect.left + rect.width / 2;
-    if (tap.tapX >= midX) this.next();
-    else this.prev();
-  };
-
-  private _onHashChange = (): void => {
-    if (this._deck === null) return;
-    const next = stateFromHash(this._deck, this._currentHash(), this._state.zoom);
-    if (next.screenIndex !== this._state.screenIndex || next.stepIndex !== this._state.stepIndex) {
-      this._applyState(next, { animate: false, jump: true });
-    }
-  };
 }
