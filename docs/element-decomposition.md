@@ -8,10 +8,9 @@ e2e-gated, in this order:
 
 1. **Input** — keyboard, pointer/touch, wheel, focus, idle timer,
    hash routing.
-2. **Chrome** — controls bar, progress, menu/overview/help wiring
-   (this PR).
+2. **Chrome** — controls bar, progress, menu/overview/help wiring.
 3. **MarkdownMode** — mode state and edit flush (surface already in
-   `markdown.ts`).
+   `markdown.ts`) (this PR).
 4. **Variables** — template/host/adapter layers and flush.
 5. **DeckSession** — deck/state/apply/render orchestration, with an
    explicit renderer mode machine (candidate 7).
@@ -67,3 +66,26 @@ It reads live deck facts/state only as `sync` arguments and
 performs effects only through `ChromeHost`. The auto-advance
 countdown timers, pending-jump digits, and Markdown mode stay on
 the element until their steps, reached through the host.
+
+## Step 3: MarkdownMode seam
+
+`markdown-mode.ts` exports `MarkdownModeController` and its
+`MarkdownModeHost` interface. The controller owns: the
+`MarkdownMode` surface instance (`markdown.ts` — View/Edit, Code
+On/Off, Dark/Light, the folding editor, the preview), the pending
+debounced edit and its timer, entry/exit precedence (close the
+menu, clear the pending jump and the auto-advance countdown on
+entry; flush, close, re-arm on exit), the editor `input` and
+Walkdown-button listeners (`attach`/`detach`, with `destroy` and
+pending-edit discard on detach), and the load-time close
+(discard + close without focus return).
+
+It reads the current source, theme scheme, and preview HTML and
+performs effects only through `MarkdownModeHost`. Applying an
+edit — recompiling the template against host/adapter/update
+values and dispatching `markdown-change` — stays on the element
+until Variables/DeckSession, reached through the host. The
+surface is constructed in the element constructor and the
+controller's `input` listener attaches in `connectedCallback`,
+preserving the registration order the folded-buffer reconcile
+depends on.
