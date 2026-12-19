@@ -7,8 +7,9 @@ state and handlers. The architecture scan (2026-12-19, candidate
 e2e-gated, in this order:
 
 1. **Input** — keyboard, pointer/touch, wheel, focus, idle timer,
-   hash routing (this PR).
-2. **Chrome** — controls bar, progress, menu/overview/help wiring.
+   hash routing.
+2. **Chrome** — controls bar, progress, menu/overview/help wiring
+   (this PR).
 3. **MarkdownMode** — mode state and edit flush (surface already in
    `markdown.ts`).
 4. **Variables** — template/host/adapter layers and flush.
@@ -48,3 +49,21 @@ Overlay-internal handlers (menu/overview/help/markdown/blank
 clicks, document/shadow focus and pointer suppression) stay on the
 element for the Chrome step: they are overlay lifecycle, not deck
 input.
+
+## Step 2: Chrome seam
+
+`chrome.ts` exports `ChromeController` and its `ChromeHost`
+interface. The controller owns: the controls bar (prev/next,
+progress pill, scroll cue, auto-advance pause latch and button),
+the end note and restart button, the jump indicator, the blank
+overlay and blank state, the `NavMenu` / `OverviewGrid` /
+`ShortcutHelp` instances and their open/close precedence, the
+#278 pointer-down suppression state, and every chrome listener
+registration (`attach`/`detach`): auto-advance/progress/menu/
+overview/help/blank clicks and keys, document pointer/focus,
+shadow focusout/pointer/click.
+
+It reads live deck facts/state only as `sync` arguments and
+performs effects only through `ChromeHost`. The auto-advance
+countdown timers, pending-jump digits, and Markdown mode stay on
+the element until their steps, reached through the host.
