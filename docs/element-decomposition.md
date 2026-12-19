@@ -10,8 +10,8 @@ e2e-gated, in this order:
    hash routing.
 2. **Chrome** — controls bar, progress, menu/overview/help wiring.
 3. **MarkdownMode** — mode state and edit flush (surface already in
-   `markdown.ts`) (this PR).
-4. **Variables** — template/host/adapter layers and flush.
+   `markdown.ts`).
+4. **Variables** — template/host/adapter layers and flush (this PR).
 5. **DeckSession** — deck/state/apply/render orchestration, with an
    explicit renderer mode machine (candidate 7).
 
@@ -89,3 +89,25 @@ surface is constructed in the element constructor and the
 controller's `input` listener attaches in `connectedCallback`,
 preserving the registration order the folded-buffer reconcile
 depends on.
+
+## Step 4: Variables seam
+
+`variables-controller.ts` exports `VariablesController` and its
+`VariablesHost` interface. The controller owns: the scanned
+template and last resolution (dependencies, identity, last-good
+fragments), the host/update/adapter value layers and adapter
+callbacks, input/resolve/stylesheet diagnostics and their
+reporting, the coalesced microtask flush (dependency-aware
+re-resolve, changed-paths-only `variables-change`, secret
+redaction unchanged), template compile for Markdown loads and
+Markdown-mode edits, the `variables` attribute JSON form, and
+the dynamic stylesheet manager with its applied-styles
+signature (`applyDeckStyles`).
+
+It reads whether a deck is loaded and performs effects only
+through `VariablesHost`: applying a resolved deck over the live
+presentation (DeckSession, step 5), dispatching the element's
+events, marking styles loaded, and re-running layout after a
+stylesheet swap. The element's public variables API delegates
+verbatim; the detail/options types are re-exported from the
+element so the public surface is unchanged.
