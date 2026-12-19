@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { parseDeck, renderStatic } from '@walkdown/core';
+import { compileDeck, renderStatic } from '@walkdown/core';
 
 /**
  * Read the demo page. Under the jsdom environment import.meta.url
@@ -96,11 +96,13 @@ describe('no-JS fallback (spec §7.5 rung 5, issue #246)', () => {
     expect(html).toContain(begin);
     expect(html).toContain(end);
     const committed = html.slice(html.indexOf(begin) + begin.length, html.indexOf(end));
-    const deck = parseDeck(repoFile('examples/walkdown-itself.md'));
+    // Compiled, matching build-noscript.mjs: variables resolve
+    // from frontmatter defaults (issue #411).
+    const deck = compileDeck(repoFile('examples/walkdown-itself.md')).deck;
     expect(committed).toBe(`\n${renderStatic(deck)}\n`);
   });
 
-  it('renders the full deck linearly: 29 screens, 98 panels, no nav chrome', () => {
+  it('renders the full deck linearly: 31 screens, 105 panels, no nav chrome', () => {
     // Exactly one <noscript> block, holding the whole deck as
     // a linear document — screens as sections, panels as
     // cards. The walking deck's nav chrome (buttons, progress
@@ -108,8 +110,9 @@ describe('no-JS fallback (spec §7.5 rung 5, issue #246)', () => {
     const html = demoPage();
     expect(html.split('<noscript>').length - 1).toBe(1);
     const payload = html.slice(html.indexOf('<noscript>'), html.indexOf('</noscript>'));
-    expect(payload.split('class="wd-static-screen"').length - 1).toBe(29);
-    expect(payload.split('<article class="wd-static-panel').length - 1).toBe(98);
+    expect(payload.split('class="wd-static-screen"').length - 1).toBe(31);
+    expect(payload.split('<article class="wd-static-panel').length - 1).toBe(105);
+    expect(payload).toContain('Hello, reader');
     expect(payload).not.toContain('wd-progress');
     expect(payload).not.toContain('wd-nav');
     expect(payload).not.toContain('hidden');

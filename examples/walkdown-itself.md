@@ -9,6 +9,18 @@ defaults:
 stylesheets:
   - "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Merriweather:wght@700;900&display=swap"
   - ./walkdown-theme.css
+variables:
+  audience:
+    type: string
+    label: Audience
+    default: reader
+  highlight:
+    type: markdown
+    label: Highlight
+    default: |
+      * This panel arrived from a Markdown variable.\
+        Triple braces embed whole blocks, not just words.
+      * Swap the value and this panel changes with it — no deck edit needed.
 ---
 
 <!-- section: Intro -->
@@ -416,6 +428,25 @@ This paragraph and the one above it are one card, because no separator stands be
 ::::
 
 * Panels after a region are full width again.
+
+**** Variables
+
+# One deck, many audiences
+
+* Hello, {{audience}} — that word came from a variable.\
+  It is declared in this deck's frontmatter, with a default, so the deck renders with no host code.
+* Double braces insert a value: the source says `{{audience}}` in code, where it stays literal, and \{{audience}} escaped stays literal too.
+* Change the value and the same deck re-renders in place — your screen, step, and zoom stay put.\
+  A host page can set it live, or you can edit the default in Markdown mode (M) and watch this screen follow.
+
+***
+
+# Markdown, embedded
+
+{{{highlight}}}
+
+* Values are data, never code: a value cannot create screens, links, or HTML unless it is declared as Markdown, like the block above.
+* The full guide is `docs/deck-variables.md`, and `examples/dynamic-deck.md` is a deck built entirely from variables.
 
 ```css
 /* Fonts come from the theme tokens (Merriweather headings, Inter body, every theme); the deck only loads the families via frontmatter stylesheets. */

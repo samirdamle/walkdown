@@ -3,8 +3,8 @@ import { expect, type Page } from '@playwright/test';
 // Shared locators and waits for the interaction suite. Every
 // selector pierces the deck's open shadow root — Playwright does
 // that for plain CSS selectors, so no shadow-piercing syntax is
-// needed. The demo deck is examples/walkdown-itself.md: 27
-// screens, 87 steps, pill "1 / 27" on load.
+// needed. The demo deck is examples/walkdown-itself.md: 31
+// screens, 104 steps, pill "1 / 31" on load.
 
 export const deck = (page: Page) => page.locator('walkdown-deck');
 export const pill = (page: Page) => deck(page).locator('.wd-progress-text');
@@ -23,10 +23,10 @@ export const markdownCodeBtn = (page: Page) => deck(page).locator('.wd-markdown-
 export const markdownSchemeBtn = (page: Page) => deck(page).locator('.wd-markdown-scheme');
 export const markdownExit = (page: Page) => deck(page).locator('.wd-markdown-exit');
 
-/** Load the demo and wait for the deck to render (pill "1 / 27"). */
+/** Load the demo and wait for the deck to render (pill "1 / 31"). */
 export async function gotoDeck(page: Page): Promise<void> {
   await page.goto('./');
-  await expect(pill(page)).toHaveText('1 / 29');
+  await expect(pill(page)).toHaveText('1 / 31');
   await expect(title(page)).toHaveText('Walkdown');
 }
 
@@ -183,5 +183,5 @@ export async function expectUniformMenu(page: Page): Promise<MenuMetrics> {
  */
 export async function focusDeck(page: Page): Promise<void> {
   await screen(page).click({ position: { x: 100, y: 200 } });
-  await expect(pill(page)).toHaveText('1 / 29');
+  await expect(pill(page)).toHaveText('1 / 31');
 }

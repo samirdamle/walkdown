@@ -381,6 +381,22 @@ effect: fade-in
 <article class="wd-static-panel wd-static-panel--text" data-panel="3"><p>Panels after a region are full width again.</p></article>
 </section>
 </section>
+<section class="wd-static-section" data-section="7">
+<p class="wd-static-section-title">Variables</p>
+<section class="wd-static-screen" data-screen="29">
+<h2 class="wd-static-screen-title">One deck, many audiences</h2>
+<article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Hello, reader — that word came from a variable.<br><br>It is declared in this deck's frontmatter, with a default, so the deck renders with no host code.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Double braces insert a value: the source says <code>{{audience}}</code> in code, where it stays literal, and {{audience}} escaped stays literal too.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Change the value and the same deck re-renders in place — your screen, step, and zoom stay put.<br><br>A host page can set it live, or you can edit the default in Markdown mode (M) and watch this screen follow.</p></article>
+</section>
+<section class="wd-static-screen" data-screen="30">
+<h2 class="wd-static-screen-title">Markdown, embedded</h2>
+<article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>This panel arrived from a Markdown variable.<br><br>Triple braces embed whole blocks, not just words.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Swap the value and this panel changes with it — no deck edit needed.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Values are data, never code: a value cannot create screens, links, or HTML unless it is declared as Markdown, like the block above.</p></article>
+<article class="wd-static-panel wd-static-panel--text" data-panel="3"><p>The full guide is <code>docs/deck-variables.md</code>, and <code>examples/dynamic-deck.md</code> is a deck built entirely from variables.</p></article>
+</section>
+</section>
 </div>
 <!-- wd-static-end -->
   </noscript>
