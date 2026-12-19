@@ -44,7 +44,8 @@
  * The element is the orchestrator; each job lives in its own
  * module: `facts.ts` (derived deck facts), `nav-menu.ts` (the
  * §6.6 menu), `overview.ts` (the §6.10 overview grid),
- * `markdown.ts` (the §6.13 Markdown mode),
+ * `markdown-mode.ts` (the §6.13 Markdown mode controller),
+ * `input.ts` / `chrome.ts` (the #407 controllers),
  * `layout.ts` (layout + the font-fit measurement pass),
  * `gestures.ts` (swipe/tap), `effects.ts` (enter
  * animations), `scroll.ts` (reveal auto-scroll), `render.ts`
@@ -93,7 +94,7 @@ import { IDLE_HIDE_MS, InputController } from './input.js';
 import { ChromeController } from './chrome.js';
 import { ImageZoom } from './image-zoom.js';
 import { LayoutController } from './layout.js';
-import { MarkdownMode } from './markdown.js';
+import { MarkdownModeController } from './markdown-mode.js';
 import { PresenterChannel, newPresenterChannelId, presenterPageUrl } from './presenter.js';
 import type { PresenterMessage } from './presenter.js';
 import { screenPanelsHtml } from './render.js';
@@ -116,9 +117,6 @@ import {
   variableDiagnosticsEqual,
 } from './variables.js';
 import type { VariableValues } from './variables.js';
-
-/** Markdown-mode edit debounce (§6.13): typing coalesces into one live apply. */
-const MARKDOWN_EDIT_DEBOUNCE_MS = 300;
 
 /** Focus inside the panels, recorded before a rebuild so it can be restored after it (§5, issue #79). */
 interface SavedPanelsFocus {
@@ -182,13 +180,8 @@ export class WalkdownDeckElement extends HTMLElement {
   private panelsEl!: HTMLDivElement;
   private titleEl!: HTMLHeadingElement;
   private sectionEl!: HTMLDivElement;
-  /** The Markdown mode surface (`markdown.ts`). */
-  private markdownEl!: HTMLDivElement;
   /** The image zoom lightbox (`image-zoom.ts`, issue #360). */
   private zoomEl!: HTMLDivElement;
-  private markdownViewEl!: HTMLDivElement;
-  private markdownEditorEl!: HTMLTextAreaElement;
-  private markdownExitBtn!: HTMLButtonElement;
   private emptyEl!: HTMLDivElement;
   private themeStyleEl!: HTMLStyleElement;
   private externalStyleEl!: HTMLStyleElement;
@@ -212,13 +205,10 @@ export class WalkdownDeckElement extends HTMLElement {
   private _layout!: LayoutController;
   /** Deck chrome controller (`chrome.ts`, issue #407). */
   private _chrome!: ChromeController;
-  /** Markdown mode (`markdown.ts`, §6.13). */
-  private _markdownMode!: MarkdownMode;
+  /** Markdown mode controller (`markdown-mode.ts`, §6.13, issue #407). */
+  private _markdown!: MarkdownModeController;
   /** Image zoom lightbox (`image-zoom.ts`, issue #360). */
   private _imageZoom!: ImageZoom;
-  /** Pending debounced Markdown-mode edit (§6.13), null when none is waiting to apply. */
-  private _pendingMarkdownText: string | null = null;
-  private _markdownEditTimer: ReturnType<typeof setTimeout> | null = null;
   /** Deck input controller (`input.ts`, issue #407). */
   private _input!: InputController;
   private _resizeObserver: ResizeObserver | null = null;
@@ -329,11 +319,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this.titleEl = this.shadow.querySelector('.wd-title') as HTMLHeadingElement;
     this.panelsEl = this.shadow.querySelector('.wd-panels') as HTMLDivElement;
     this.emptyEl = this.shadow.querySelector('.wd-empty') as HTMLDivElement;
-    this.markdownEl = this.shadow.querySelector('.wd-markdown') as HTMLDivElement;
     this.zoomEl = this.shadow.querySelector('.wd-zoom') as HTMLDivElement;
-    this.markdownViewEl = this.shadow.querySelector('.wd-markdown-view') as HTMLDivElement;
-    this.markdownEditorEl = this.shadow.querySelector('.wd-markdown-editor') as HTMLTextAreaElement;
-    this.markdownExitBtn = this.shadow.querySelector('.wd-markdown-exit') as HTMLButtonElement;
     this.themeStyleEl = this.shadow.querySelector('#wd-theme') as HTMLStyleElement;
     this.externalStyleEl = this.shadow.querySelector('#wd-external') as HTMLStyleElement;
     this.inlineStyleEl = this.shadow.querySelector('#wd-inline') as HTMLStyleElement;
@@ -346,7 +332,7 @@ export class WalkdownDeckElement extends HTMLElement {
       clearPendingJump: () => this._clearPendingJump(),
       clearAutoAdvanceTimers: () => this._clearAutoAdvanceTimers(),
       armAutoAdvance: () => this._armAutoAdvance(),
-      setMarkdownMode: (open) => this._setMarkdownMode(open),
+      setMarkdownMode: (open) => this._markdown.setOpen(open),
       autoAdvanceConfigured: () => this._autoAdvanceConfigured(),
       presenterMayRunAutoAdvance: () =>
         this._presenterChannel === null || this._presenterOwnsDeck,
@@ -378,33 +364,29 @@ export class WalkdownDeckElement extends HTMLElement {
           this._chrome.blank === null &&
           !this._chrome.overview.isOpen &&
           !this._chrome.help.isOpen &&
-          !this._markdownMode.isOpen &&
+          !this._markdown.isOpen &&
           !this._chrome.navMenu.isOpen,
       },
     );
-    this._markdownMode = new MarkdownMode(
-      this.markdownEl,
-      this.markdownViewEl,
-      this.markdownEditorEl,
-      this.shadow.querySelector('.wd-markdown-mode') as HTMLButtonElement,
-      this.shadow.querySelector('.wd-markdown-code') as HTMLButtonElement,
-      this.shadow.querySelector('.wd-markdown-scheme') as HTMLButtonElement,
-      this.deckEl,
-      this.screenEl,
-      {
-        onOpen: () => this._input.armIdleTimer(),
-        onClose: () => this._input.armIdleTimer(),
-        // The preview is the static render of the current
-        // resolved deck (§6.13 Preview) — null when there
-        // is no deck, or the deck has no screens, so the
-        // mode keeps its last good preview instead of
-        // blanking. Entering View flushes any pending edit
-        // first, so the preview shows the latest buffer.
-        getPreviewHtml: () =>
-          this._deck === null || isEmptyDeck(this._deck) ? null : renderStatic(this._deck),
-        onEnterView: () => this._flushMarkdownEdit(),
+    this._markdown = new MarkdownModeController(this.shadow, this.deckEl, this.screenEl, {
+      armIdleTimer: () => this._input.armIdleTimer(),
+      markdownText: () => this._markdownText,
+      themeScheme: () => THEME_SCHEMES[this.theme],
+      // The preview is the static render of the current
+      // resolved deck (§6.13 Preview) — null when there
+      // is no deck, or the deck has no screens, so the
+      // mode keeps its last good preview instead of
+      // blanking.
+      getPreviewHtml: () =>
+        this._deck === null || isEmptyDeck(this._deck) ? null : renderStatic(this._deck),
+      closeNavMenuIfOpen: () => {
+        if (this._chrome.navMenu.isOpen) this._chrome.navMenu.close();
       },
-    );
+      clearPendingJump: () => this._clearPendingJump(),
+      clearAutoAdvanceTimers: () => this._clearAutoAdvanceTimers(),
+      armAutoAdvance: () => this._armAutoAdvance(),
+      applyMarkdownEdit: (text) => this._applyMarkdownEdit(text),
+    });
     this._input = new InputController({
       get deckEl() {
         return self.deckEl;
@@ -443,7 +425,7 @@ export class WalkdownDeckElement extends HTMLElement {
         return self._chrome.help;
       },
       get markdownMode() {
-        return self._markdownMode;
+        return self._markdown.surface;
       },
       get imageZoom() {
         return self._imageZoom;
@@ -464,7 +446,7 @@ export class WalkdownDeckElement extends HTMLElement {
       setBlank: (next) => this._chrome.setBlank(next),
       setOverview: (open) => this._chrome.setOverview(open),
       setHelp: (open) => this._chrome.setHelp(open),
-      setMarkdownMode: (open) => this._setMarkdownMode(open),
+      setMarkdownMode: (open) => this._markdown.setOpen(open),
       clearPointerDownSuppression: () => this._chrome.clearPointerDownSuppression(),
       pauseAutoAdvance: () => this._pauseAutoAdvance(),
       armAutoAdvance: () => this._armAutoAdvance(),
@@ -737,22 +719,22 @@ export class WalkdownDeckElement extends HTMLElement {
 
   /** Whether Markdown mode (§6.13, issue #329) is open — the editable raw-source surface. */
   get markdownMode(): boolean {
-    return this._markdownMode.isOpen;
+    return this._markdown.isOpen;
   }
 
   /** Markdown mode's View / Edit state (§6.13, issue #344) — `'view'` (read-only) or `'edit'`. */
   get markdownEditMode(): 'view' | 'edit' {
-    return this._markdownMode.mode;
+    return this._markdown.mode;
   }
 
   /** Whether Walkdown Code (plumbing) is shown in Markdown mode (§6.13, issue #344). */
   get markdownCodeVisible(): boolean {
-    return this._markdownMode.codeVisible;
+    return this._markdown.codeVisible;
   }
 
   /** Markdown mode's neutral scheme (§6.13, issue #344) — `'light'` or `'dark'`. */
   get markdownScheme(): 'light' | 'dark' {
-    return this._markdownMode.scheme;
+    return this._markdown.scheme;
   }
 
   /** Total steps in the deck (the progress indicator counts these, §1.3). */
@@ -800,8 +782,8 @@ export class WalkdownDeckElement extends HTMLElement {
     // text over the new presentation. Edit applies never
     // come through here — they use _applyResolvedDeck — so
     // live editing is unaffected.
-    this._discardPendingMarkdownEdit();
-    if (this._markdownMode.isOpen) this._markdownMode.close(false);
+    this._markdown.discardPendingEdit();
+    this._markdown.closeForLoad();
     if (this._imageZoom.isOpen) this._imageZoom.close(false);
     this._deck = deck;
     this._facts = deck === null ? null : new DeckFacts(deck);
@@ -1112,7 +1094,7 @@ export class WalkdownDeckElement extends HTMLElement {
     // (§6.13 Preview): an edit or a variable change while
     // the mode sits in View re-renders it. In Edit, or
     // with the mode closed, refreshPreview is a no-op.
-    this._markdownMode.refreshPreview();
+    this._markdown.refreshPreview();
   }
   /**
    * Override the measured container size (CSS px). Normally the
@@ -1200,7 +1182,7 @@ export class WalkdownDeckElement extends HTMLElement {
     // Markdown mode open (§6.13): the presenter is editing
     // the source, and the deck must not advance underneath
     // the editor — the same gate again.
-    if (this._markdownMode.isOpen) return undefined;
+    if (this._markdown.isOpen) return undefined;
     // Image zoom open (issue #360): the deck must not advance
     // underneath a presenter inspecting an image.
     if (this._imageZoom.isOpen) return undefined;
@@ -1281,76 +1263,6 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   // --- Markdown mode (§6.13, issue #329) --------------------------------
-
-  /**
-   * Enter or exit Markdown mode. Entering closes the menu
-   * first (one surface at a time — the blanking precedent,
-   * §6.9), clears a pending jump number (digits typed in
-   * the editor are text, §6.11), and clears the
-   * auto-advance countdown at once (the deck must not
-   * advance underneath the editor — the gate in
-   * `_autoAdvanceDelayMs` also keeps the resume timer from
-   * firing while open). The editor shows the current
-   * template source, placeholders intact. Exiting flushes
-   * any pending debounced edit first, so the presentation
-   * the user returns to already carries it, then re-arms
-   * auto-advance with a fresh delay. A no-op when the state
-   * does not change.
-   */
-  private _setMarkdownMode(open: boolean): void {
-    if (open === this._markdownMode.isOpen) return;
-    if (open) {
-      if (this._chrome.navMenu.isOpen) this._chrome.navMenu.close();
-      this._clearPendingJump();
-      this._clearAutoAdvanceTimers();
-      this._markdownMode.open(this._markdownText, THEME_SCHEMES[this.theme]);
-    } else {
-      this._flushMarkdownEdit();
-      this._markdownMode.close();
-      this._armAutoAdvance();
-    }
-  }
-
-  /** The Walkdown button (§6.13): the always-visible way back to the presentation. */
-  private _onMarkdownExitClick = (): void => {
-    this._setMarkdownMode(false);
-  };
-
-  /**
-   * An edit in the editor (§6.13): record the text and
-   * debounce the apply, so a burst of typing coalesces
-   * into one re-resolve. The pending text is flushed early
-   * on exit, and discarded if the host loads a new deck.
-   */
-  private _onMarkdownInput = (): void => {
-    this._pendingMarkdownText = this._markdownMode.text;
-    if (this._markdownEditTimer !== null) clearTimeout(this._markdownEditTimer);
-    this._markdownEditTimer = setTimeout(() => {
-      this._markdownEditTimer = null;
-      this._flushMarkdownEdit();
-    }, MARKDOWN_EDIT_DEBOUNCE_MS);
-  };
-
-  /** Apply a pending edit now, if it actually changes the source. */
-  private _flushMarkdownEdit(): void {
-    if (this._markdownEditTimer !== null) {
-      clearTimeout(this._markdownEditTimer);
-      this._markdownEditTimer = null;
-    }
-    const text = this._pendingMarkdownText;
-    this._pendingMarkdownText = null;
-    if (text === null || text === this._markdownText) return;
-    this._applyMarkdownEdit(text);
-  }
-
-  /** Drop a pending edit without applying it (host load, disconnect). */
-  private _discardPendingMarkdownEdit(): void {
-    if (this._markdownEditTimer !== null) {
-      clearTimeout(this._markdownEditTimer);
-      this._markdownEditTimer = null;
-    }
-    this._pendingMarkdownText = null;
-  }
 
   /**
    * Apply edited source live (§6.13): recompile as a
@@ -1631,8 +1543,7 @@ export class WalkdownDeckElement extends HTMLElement {
     this.tabIndex = 0;
     this._input.attach(this, this._chrome.prevBtn, this._chrome.nextBtn, this._chrome.restartBtn);
     this._chrome.attach(this.shadow);
-    this.markdownEditorEl.addEventListener('input', this._onMarkdownInput);
-    this.markdownExitBtn.addEventListener('click', this._onMarkdownExitClick);
+    this._markdown.attach();
     if (typeof ResizeObserver !== 'undefined') {
       this._resizeObserver = new ResizeObserver(() => this._applyLayout());
       this._resizeObserver.observe(this);
@@ -1667,10 +1578,7 @@ export class WalkdownDeckElement extends HTMLElement {
 
   disconnectedCallback(): void {
     this._input.detach(this, this._chrome.prevBtn, this._chrome.nextBtn, this._chrome.restartBtn);
-    this.markdownEditorEl.removeEventListener('input', this._onMarkdownInput);
-    this.markdownExitBtn.removeEventListener('click', this._onMarkdownExitClick);
-    this._markdownMode.destroy();
-    this._discardPendingMarkdownEdit();
+    this._markdown.detach();
     this._chrome.detach(this.shadow);
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
@@ -1725,8 +1633,8 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   private _showEmpty(message: string): void {
-    this._discardPendingMarkdownEdit();
-    if (this._markdownMode.isOpen) this._markdownMode.close(false);
+    this._markdown.discardPendingEdit();
+    this._markdown.closeForLoad();
     this._deck = null;
     this._facts = null;
     const p = this.emptyEl.querySelector('p');
