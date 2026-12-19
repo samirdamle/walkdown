@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseDeck } from '../src/parser.js';
+import { compileDeck } from '../src/compile.js';
 import { flatScreens, totalSteps } from '../src/model.js';
 
 /**
@@ -10,23 +10,26 @@ import { flatScreens, totalSteps } from '../src/model.js';
 const SAMPLE_DECK = readFileSync(new URL('../../../examples/walkdown-itself.md', import.meta.url), 'utf8');
 
 describe('examples/walkdown-itself.md', () => {
-  const deck = parseDeck(SAMPLE_DECK);
+  // Compiled, not just parsed: the Variables section (issue
+  // #411) resolves from its frontmatter defaults, exactly as
+  // the demo renders it.
+  const deck = compileDeck(SAMPLE_DECK).deck;
   const screens = flatScreens(deck);
 
-  it('parses to 29 screens in 7 Sections', () => {
-    expect(screens).toHaveLength(29);
-    expect(deck.sections.map((s) => s.title)).toEqual(['Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes', 'Layout']);
-    expect(deck.sections.map((s) => s.screens.length)).toEqual([3, 4, 3, 6, 7, 4, 2]);
+  it('parses to 31 screens in 8 Sections', () => {
+    expect(screens).toHaveLength(31);
+    expect(deck.sections.map((s) => s.title)).toEqual(['Intro', 'How it works', 'Walking', 'Customize', 'Examples', 'Themes', 'Layout', 'Variables']);
+    expect(deck.sections.map((s) => s.screens.length)).toEqual([3, 4, 3, 6, 7, 4, 2, 2]);
   });
 
-  it('parses to 98 panels and 97 steps', () => {
+  it('parses to 105 panels and 104 steps', () => {
     const panelCount = screens.reduce((sum, s) => sum + s.panels.length, 0);
-    expect(panelCount).toBe(98);
-    expect(totalSteps(deck)).toBe(97);
+    expect(panelCount).toBe(105);
+    expect(totalSteps(deck)).toBe(104);
   });
 
   it('showcases each delimiter symbol once in the Layout section (issue #382, D12)', () => {
-    const [symbols, columns] = screens.slice(27);
+    const [symbols, columns] = screens.slice(27, 29);
     expect(deck.sections[6]?.title).toBe('Layout');
     // **** section + *** screen + * panels, then - plain list,
     // --- rule, and a **-separated multi-block panel.
@@ -49,6 +52,27 @@ describe('examples/walkdown-itself.md', () => {
     expect(columns?.panels).toHaveLength(4);
   });
 
+  it('showcases deck variables resolved from defaults (issue #411)', () => {
+    const [values, embedded] = screens.slice(29);
+    expect(deck.sections[7]?.title).toBe('Variables');
+    // {{audience}} resolved from the frontmatter default;
+    // the code span and the escaped form stay literal.
+    expect(values?.panels[0]?.text).toContain('Hello, reader');
+    expect(values?.panels[1]?.blocks[0]?.html).toContain('<code>{{audience}}</code>');
+    expect(values?.panels[1]?.text).toContain('{{audience}} escaped stays literal');
+    expect(values?.panels[2]?.text).toContain('Markdown mode (M)');
+    // {{{highlight}}} embedded two panels from the declared
+    // Markdown default, ahead of the two authored panels.
+    expect(embedded?.panels).toHaveLength(4);
+    expect(embedded?.panels[0]?.text).toContain('arrived from a Markdown variable');
+    expect(embedded?.panels[1]?.text).toContain('Swap the value');
+    // No unresolved placeholder reaches the reader: the only
+    // braces left are the literal code/escaped samples above.
+    const allText = screens.map((s) => s.panels.map((panel) => panel.text).join(' ')).join(' ');
+    expect(allText).not.toContain('{{{');
+    expect(allText).not.toContain('Hello, {{');
+  });
+
   it('the shortcuts screen carries a second, wide table sample (issue #358)', () => {
     const screen = screens[9];
     expect(screen?.title).toBe('Shortcuts at a glance');
@@ -69,7 +93,7 @@ describe('examples/walkdown-itself.md', () => {
   it('every multi-sentence panel renders one sentence per line (issue #336)', () => {
     // The deck uses the backslash hard break (§3.2): each
     // sentence after the first starts on a new line in the same
-    // panel — 49 breaks in all, and the totals above are
+    // panel — 52 breaks in all, and the totals above are
     // unchanged, so no sentence became a panel of its own.
     // Each break renders as `<br><br>` (issue #341): a line
     // break plus one blank line — so the count below counts
@@ -80,8 +104,8 @@ describe('examples/walkdown-itself.md', () => {
         0,
       ),
     );
-    expect(breaks).toEqual([0, 1, 3, 2, 0, 0, 7, 3, 3, 0, 3, 2, 3, 2, 2, 4, 0, 0, 0, 2, 0, 3, 0, 1, 1, 2, 2, 1, 2]);
-    expect(breaks.reduce((a, b) => a + b, 0)).toBe(49);
+    expect(breaks).toEqual([0, 1, 3, 2, 0, 0, 7, 3, 3, 0, 3, 2, 3, 2, 2, 4, 0, 0, 0, 2, 0, 3, 0, 1, 1, 2, 2, 1, 2, 2, 1]);
+    expect(breaks.reduce((a, b) => a + b, 0)).toBe(52);
     // Spot checks: a two-sentence panel, a three-sentence one
     // on the long screen, and a break inside a link-heavy panel.
     expect(screens[1]?.panels[2]?.blocks[0]?.html).toBe(
@@ -107,15 +131,15 @@ describe('examples/walkdown-itself.md', () => {
     expect(screens[0]?.notes).toBe(
       'Welcome the room: this deck explains Walkdown itself. The whole deck is one Markdown file — this screen is its first line.',
     );
-    expect(screens.slice(1).map((s) => s.notes)).toEqual(Array(28).fill(undefined));
+    expect(screens.slice(1).map((s) => s.notes)).toEqual(Array(30).fill(undefined));
   });
 
   it('no screen carries a background override — the cover wears the Ocean theme like every other screen (issue #400)', () => {
-    expect(screens.map((s) => s.background)).toEqual(Array(29).fill(undefined));
+    expect(screens.map((s) => s.background)).toEqual(Array(31).fill(undefined));
   });
 
   it('has the right panel counts per screen', () => {
-    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 2, 3, 3, 4, 4, 3, 3, 3, 3, 2, 3, 2, 3, 3, 3, 3, 3, 3, 7, 4]);
+    expect(screens.map((s) => s.panels.length)).toEqual([1, 3, 3, 6, 3, 2, 8, 3, 5, 2, 3, 3, 4, 4, 3, 3, 3, 3, 2, 3, 2, 3, 3, 3, 3, 3, 3, 7, 4, 3, 4]);
   });
 
   it('has the right screen titles', () => {
@@ -149,6 +173,8 @@ describe('examples/walkdown-itself.md', () => {
       'Terracotta',
       'One hierarchy, by count',
       'Columns, authored',
+      'One deck, many audiences',
+      'Markdown, embedded',
     ]);
   });
 

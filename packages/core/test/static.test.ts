@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseDeck } from '../src/parser.js';
+import { compileDeck } from '../src/compile.js';
 import { renderStatic } from '../src/static.js';
 
 /**
@@ -15,10 +16,14 @@ function count(html: string, needle: string): number {
 }
 
 describe('renderStatic', () => {
-  it('renders the demo deck as 29 sections and 98 panels, all visible', () => {
-    const html = renderStatic(parseDeck(SAMPLE_DECK));
-    expect(count(html, 'class="wd-static-screen"')).toBe(29);
-    expect(count(html, '<article class="wd-static-panel')).toBe(98);
+  it('renders the demo deck as 31 screens and 105 panels, all visible', () => {
+    // Compiled: the Variables section resolves from its
+    // frontmatter defaults (issue #411), as in the demo.
+    const html = renderStatic(compileDeck(SAMPLE_DECK).deck);
+    expect(count(html, 'class="wd-static-screen"')).toBe(31);
+    expect(count(html, '<article class="wd-static-panel')).toBe(105);
+    expect(html).toContain('Hello, reader');
+    expect(html).not.toContain('{{{highlight}}}');
     // No stepping without JS: nothing is hidden, nothing is
     // aria-hidden — every panel renders, on every screen.
     expect(html).not.toContain('hidden');
@@ -26,7 +31,7 @@ describe('renderStatic', () => {
   });
 
   it('puts the deck title in the only h1 and each screen title in an h2', () => {
-    const html = renderStatic(parseDeck(SAMPLE_DECK));
+    const html = renderStatic(compileDeck(SAMPLE_DECK).deck);
     expect(html).toContain('<h1 class="wd-static-deck-title">Walkdown</h1>');
     expect(count(html, '<h1')).toBe(1);
     expect(html).toContain('<h2 class="wd-static-screen-title">Walkdown</h2>');
@@ -34,11 +39,11 @@ describe('renderStatic', () => {
     expect(html).toContain('<p class="wd-static-section-title">Themes</p>');
   });
 
-  it('numbers screens flat across Sections (data-screen 0–28)', () => {
-    const html = renderStatic(parseDeck(SAMPLE_DECK));
+  it('numbers screens flat across Sections (data-screen 0–30)', () => {
+    const html = renderStatic(compileDeck(SAMPLE_DECK).deck);
     expect(html).toContain('data-screen="0"');
-    expect(html).toContain('data-screen="28"');
-    expect(html).not.toContain('data-screen="29"');
+    expect(html).toContain('data-screen="30"');
+    expect(html).not.toContain('data-screen="31"');
   });
 
   it('labels named Sections and leaves the unnamed one bare', () => {
@@ -57,7 +62,7 @@ describe('renderStatic', () => {
   it('never renders speaker notes (issue #162, §4.4)', () => {
     // The hero screen's notes are the only notes in the demo
     // deck — they must not appear anywhere in the document.
-    const html = renderStatic(parseDeck(SAMPLE_DECK));
+    const html = renderStatic(compileDeck(SAMPLE_DECK).deck);
     expect(html).not.toContain('Welcome the room');
     expect(html).not.toContain('this screen is its first line');
   });
@@ -66,7 +71,7 @@ describe('renderStatic', () => {
     // The hero's background image is the cover's decoration;
     // the linear document carries the title and the panel, not
     // the image behind them.
-    const html = renderStatic(parseDeck(SAMPLE_DECK));
+    const html = renderStatic(compileDeck(SAMPLE_DECK).deck);
     expect(html).not.toContain('title-bg.svg');
   });
 
@@ -207,8 +212,8 @@ describe('renderStatic layout regions (§2.9, §7.5, issue #381)', () => {
   });
 
   it('the demo showcase region wraps once, other screens flat', () => {
-    const html = renderStatic(parseDeck(SAMPLE_DECK));
+    const html = renderStatic(compileDeck(SAMPLE_DECK).deck);
     expect(count(html, 'wd-static-layout-region')).toBe(1);
-    expect(count(html, '<article class="wd-static-panel')).toBe(98);
+    expect(count(html, '<article class="wd-static-panel')).toBe(105);
   });
 });

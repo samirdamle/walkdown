@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseDeck } from '@walkdown/core';
+import { compileDeck, parseDeck } from '@walkdown/core';
 import type { Panel } from '@walkdown/core';
 import '../src/index.js';
 import { animatePanelIn } from '../src/effects.js';
@@ -81,12 +81,13 @@ describe('swipe threshold (§6.4, provisional) — moved from core', () => {
 });
 
 describe('DeckFacts (facts.ts)', () => {
-  const deck = parseDeck(SAMPLE_DECK);
+  // Compiled: Variables defaults resolve (issue #411).
+  const deck = compileDeck(SAMPLE_DECK).deck;
   const facts = new DeckFacts(deck);
 
   it('derives the flat screens and the total step count once', () => {
-    expect(facts.screens).toHaveLength(29);
-    expect(facts.totalSteps).toBe(97);
+    expect(facts.screens).toHaveLength(31);
+    expect(facts.totalSteps).toBe(104);
   });
 
   it('counts the steps before each screen', () => {
@@ -110,17 +111,17 @@ describe('DeckFacts (facts.ts)', () => {
   });
 
   it('reports progress in steps', () => {
-    expect(facts.progress({ screenIndex: 0, stepIndex: 0, zoom: 0 })).toEqual({ current: 1, total: 97 });
-    expect(facts.progress({ screenIndex: 15, stepIndex: 2, zoom: 0 })).toEqual({ current: 56, total: 97 });
-    expect(facts.progress({ screenIndex: 20, stepIndex: 1, zoom: 0 })).toEqual({ current: 69, total: 97 });
-    expect(facts.progress({ screenIndex: 21, stepIndex: 2, zoom: 0 })).toEqual({ current: 72, total: 97 });
+    expect(facts.progress({ screenIndex: 0, stepIndex: 0, zoom: 0 })).toEqual({ current: 1, total: 104 });
+    expect(facts.progress({ screenIndex: 15, stepIndex: 2, zoom: 0 })).toEqual({ current: 56, total: 104 });
+    expect(facts.progress({ screenIndex: 20, stepIndex: 1, zoom: 0 })).toEqual({ current: 69, total: 104 });
+    expect(facts.progress({ screenIndex: 21, stepIndex: 2, zoom: 0 })).toEqual({ current: 72, total: 104 });
   });
 
   it('knows the first and last steps', () => {
     expect(facts.isAtStart({ screenIndex: 0, stepIndex: 0, zoom: 0 })).toBe(true);
     expect(facts.isAtStart({ screenIndex: 0, stepIndex: 1, zoom: 0 })).toBe(false);
-    expect(facts.isAtEnd({ screenIndex: 28, stepIndex: 2, zoom: 0 })).toBe(true);
-    expect(facts.isAtEnd({ screenIndex: 28, stepIndex: 1, zoom: 0 })).toBe(false);
+    expect(facts.isAtEnd({ screenIndex: 30, stepIndex: 3, zoom: 0 })).toBe(true);
+    expect(facts.isAtEnd({ screenIndex: 30, stepIndex: 2, zoom: 0 })).toBe(false);
     // Screen 21 used to be the last screen; it is mid-deck now.
     expect(facts.isAtEnd({ screenIndex: 21, stepIndex: 2, zoom: 0 })).toBe(false);
     // Screen 20 used to be the last screen; it is mid-deck now.
@@ -151,7 +152,7 @@ describe('DeckFacts (facts.ts)', () => {
 
 describe('navMenuTargets (nav-menu.ts)', () => {
   it('lists First, every Section by name, Last — in deck order', () => {
-    const deck = parseDeck(SAMPLE_DECK);
+    const deck = compileDeck(SAMPLE_DECK).deck;
     const facts = new DeckFacts(deck);
     expect(navMenuTargets(deck, facts)).toEqual([
       { label: 'First screen', kind: 'first', screenIndex: 0, shortcut: 'Home' },
@@ -162,7 +163,8 @@ describe('navMenuTargets (nav-menu.ts)', () => {
       { label: 'Examples', kind: 'section', screenIndex: 16, sectionIndex: 4 },
       { label: 'Themes', kind: 'section', screenIndex: 23, sectionIndex: 5 },
       { label: 'Layout', kind: 'section', screenIndex: 27, sectionIndex: 6 },
-      { label: 'Last screen', kind: 'last', screenIndex: 28, shortcut: 'End' },
+      { label: 'Variables', kind: 'section', screenIndex: 29, sectionIndex: 7 },
+      { label: 'Last screen', kind: 'last', screenIndex: 30, shortcut: 'End' },
     ]);
   });
 
@@ -410,31 +412,31 @@ describe('animatePanelIn (effects.ts)', () => {
 });
 
 describe('end-to-end walk-through through the split modules', () => {
-  it('walks all 97 steps, zooms, jumps from the menu, and restores a deep link', () => {
+  it('walks all 104 steps, zooms, jumps from the menu, and restores a deep link', () => {
     const el = createDeck(SAMPLE_DECK);
-    expect(el.screens).toHaveLength(29);
-    expect(el.stepsTotal).toBe(97);
-    expect(progressText(el)).toBe('1 / 29');
+    expect(el.screens).toHaveLength(31);
+    expect(el.stepsTotal).toBe(104);
+    expect(progressText(el)).toBe('1 / 31');
 
     // Walk the whole deck via Next; every step lands on its screen's count.
-    for (let step = 2; step <= 97; step++) {
+    for (let step = 2; step <= 104; step++) {
       el.next();
-      expect(progressText(el)).toBe(`${el.state.screenIndex + 1} / 29`);
+      expect(progressText(el)).toBe(`${el.state.screenIndex + 1} / 31`);
     }
-    expect(el.state.screenIndex).toBe(28);
-    expect(el.state.stepIndex).toBe(2);
+    expect(el.state.screenIndex).toBe(30);
+    expect(el.state.stepIndex).toBe(3);
     // At the end the Start over button shows; Next is a no-op.
     const endNote = el.shadowRoot?.querySelector('.wd-end-note') as HTMLElement;
     expect(endNote.hidden).toBe(false);
     el.next();
-    expect(progressText(el)).toBe('29 / 29');
+    expect(progressText(el)).toBe('31 / 31');
 
     // Zoom in and out; the state survives, the step does not move.
     el.zoomInStep();
     expect(el.state.zoom).toBe(1);
     el.zoomOutStep();
     expect(el.state.zoom).toBe(0);
-    expect(progressText(el)).toBe('29 / 29');
+    expect(progressText(el)).toBe('31 / 31');
 
     // The menu jumps to a Section's first screen.
     const indicator = el.shadowRoot?.querySelector('.wd-progress-text') as HTMLButtonElement;
@@ -471,13 +473,13 @@ describe('end-to-end walk-through through the split modules', () => {
 
     // Start over returns to the hero.
     el.goToStart();
-    expect(progressText(el)).toBe('1 / 29');
+    expect(progressText(el)).toBe('1 / 31');
 
     // A deep link restores on load.
     window.location.hash = '#/3/2';
     const el2 = createDeck(SAMPLE_DECK);
     expect(el2.state.screenIndex).toBe(2);
     expect(el2.state.stepIndex).toBe(1);
-    expect(progressText(el2)).toBe('3 / 29');
+    expect(progressText(el2)).toBe('3 / 31');
   });
 });

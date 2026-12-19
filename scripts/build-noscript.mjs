@@ -2,7 +2,9 @@
 /**
  * Build-time static render for the demo page (issue #246, spec
  * §7.5 rung 5): renders examples/walkdown-itself.md to a linear
- * document with core's `renderStatic` and embeds it in
+ * document with core's `renderStatic` (compiled first, so the
+ * Variables section resolves from its defaults, issue #411)
+ * and embeds it in
  * demo/index.html inside `<noscript>`, between the
  * `wd-static-begin` / `wd-static-end` markers — so the same URL
  * is a readable document with JS off.
@@ -44,7 +46,7 @@ async function freshPayload() {
     console.error('build-noscript: packages/core/dist is missing — run `npm run build` first.');
     process.exit(1);
   }
-  const deck = core.parseDeck(readFileSync(DECK_PATH, 'utf8'));
+  const deck = core.compileDeck(readFileSync(DECK_PATH, 'utf8')).deck;
   return `\n${core.renderStatic(deck)}\n`;
 }
 
