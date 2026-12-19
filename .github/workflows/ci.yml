@@ -19,16 +19,20 @@ permissions:
 
 jobs:
   gate:
-    name: Unit gate (tests, typecheck, build, tokens, noscript)
+    name: Unit gate (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20', '22']
     steps:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Set up Node 20
+      - name: Set up Node ${{ matrix.node }}
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: ${{ matrix.node }}
           cache: npm
 
       - name: Install dependencies
@@ -48,6 +52,12 @@ jobs:
 
       - name: Unit tests
         run: npm run test:ci
+
+      - name: Size + perf budgets
+        run: npm run budgets && npm run test:budgets
+
+      - name: Package checks (publint + attw, ESM-only)
+        run: npm run pack:check
 
   e2e:
     name: Interaction suite (Playwright, real Chromium)
