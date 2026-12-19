@@ -6,17 +6,17 @@
     "fixture-screenshot": "A human-eye check at 360 / 768 / 1440 px against the fixture decks (spec \u00a79). Tests prove correctness; screenshots prove the product.",
     "layout-engine-check": "The layout engine (spec \u00a77.2) computes the value and MUST assert it before emitting variables.",
     "validator-rule": "A static check over the parsed model and the deck's CSS.",
-    "design-note": "Readability guidance for authors at reading size; not enforced by the engine — the fitted line length is an output of the content-fit, and the layout-engine check (spec §7.2 rule 9) pins what it actually is. Issue #211."
+    "design-note": "Readability guidance for authors at reading size; not enforced by the engine \u2014 the fitted line length is an output of the content-fit, and the layout-engine check (spec \u00a77.2 rule 9) pins what it actually is. Issue #211."
   },
   "issue": 13,
   "notes": [
     "\u00a78 is described as 25 tokens in tracking (issues #9/#11, PRs #10/#12), but its table actually contains 27 rows. This file includes all 27; nothing was dropped to match the count. Samir's call if the count matters.",
-    "Font-family and colour tokens are SETTLED (Samir adopted Neo's palette recommendation 2026-11-25). System font stacks only \u2014 no webfont download for the default theme. All six text contrast ratios were verified by computation against the stated backgrounds and match exactly. Light muted (#5C5C57) is AA and secondary-text only. Exception: --wd-color-thumb (issue #80) is Proposal — Samir has not settled the value.",
+    "Font-family and colour tokens are SETTLED (Samir adopted Neo's palette recommendation 2026-11-25). System font stacks only \u2014 no webfont download for the default theme. All six text contrast ratios were verified by computation against the stated backgrounds and match exactly. Light muted (#5C5C57) is AA and secondary-text only. Exception: --wd-color-thumb (issue #80) is Proposal \u2014 Samir has not settled the value.",
     "Settled \u00a79 decisions that are not \u00a78 tokens (root font size 16px; fluid layout as the primary mechanism; centre-crop for images in v0.1) are recorded in design-policies.md \u00a79, not as tokens here. If \u00a78 gains tokens for them, this file gains matching entries.",
     "Formulas are written in vw/vh for the full-screen case; the renderer MUST use container query units (cqw/cqh) when the deck is embedded in a page, card or iframe (design-policies \u00a70, spec \u00a77.2). Read vw as 1% of container width and vh as 1% of container height throughout.",
     "A dash (\u2014) in \u00a78 means the bound does not apply; it is null here.",
     "The 'title factor' and 'count factor' in the font preferred formulas are defined in design-policies \u00a72 (panel-count factors 1.00 / 0.92 / 0.84 / 0.78, gentler title factors). The layout engine applies them before clamping.",
-    "Built-in themes (issues #164, #223, #226, #227): `ocean`, `rose`, `terracotta` are Proposal themes — their palettes are proposed, not settled by Samir. Ocean went dark and forest became rose in the #223 rework (Samir's verdict: ocean and forest differed too little); sunset was renamed terracotta; terracotta went dark and monospaced in the #226 rework (Samir's refinement); ocean was re-derived from Samir's photo of turquoise shallows and white sand in the #227 rework and went light again (issue #227). Every text ratio below was verified by computation (a WCAG contrast function cross-checked against the six recorded light/dark ratios, which it reproduces exactly): ink 8.0/9.4/13.3:1 on bg (AAA), muted 5.3/5.0/8.3:1 (AA/AA/AAA), accent 5.1/6.1/6.7:1 (AA/AA/AAA), thumb 4.6/3.8/3.4:1 (non-text \u22653:1). The `themes` array is the theme list: the generator emits one COLORS entry per theme, in that order, and fails loudly if any colour token lacks a value for any listed theme."
+    "Built-in themes (issues #164, #223, #226, #227): `ocean`, `rose`, `terracotta` are Proposal themes \u2014 their palettes are proposed, not settled by Samir. Ocean went dark and forest became rose in the #223 rework (Samir's verdict: ocean and forest differed too little); sunset was renamed terracotta; terracotta went dark and monospaced in the #226 rework (Samir's refinement); ocean was re-derived from Samir's photo of turquoise shallows and white sand in the #227 rework and went light again (issue #227). Every text ratio below was verified by computation (a WCAG contrast function cross-checked against the six recorded light/dark ratios, which it reproduces exactly): ink 8.0/9.4/13.3:1 on bg (AAA), muted 5.8/6.6/8.3:1 (AA/AA/AAA), accent 5.7/6.5/7.8:1 (AA/AA/AAA), thumb 4.6/3.8/3.4:1 (non-text \u22653:1). The `themes` array is the theme list: the generator emits one COLORS entry per theme, in that order, and fails loudly if any colour token lacks a value for any listed theme."
   ],
   "opt_in_themes": [
     {
@@ -49,7 +49,7 @@
     },
     {
       "name": "ocean",
-      "notes": "Settled theme (issues #164, #223, #227; settled 2026-12-05, issue #215). Pale aqua background, sand-white panels, deep ocean-navy ink, deep ocean-blue accent — reworked 2026-12-05 (issue #227): Samir's photo of turquoise shallows and white sand; ocean went light again, its colours taken from the photo (sampled medians: deep ocean #027AB3, turquoise shallows #63C1C9, pale aqua #B1D5D5, sand #E5D8CF). The demo deck's theme.",
+      "notes": "Settled theme (issues #164, #223, #227; settled 2026-12-05, issue #215). Pale aqua background, sand-white panels, deep ocean-navy ink, deep ocean-blue accent \u2014 reworked 2026-12-05 (issue #227): Samir's photo of turquoise shallows and white sand; ocean went light again, its colours taken from the photo (sampled medians: deep ocean #027AB3, turquoise shallows #63C1C9, pale aqua #B1D5D5, sand #E5D8CF). The demo deck's theme.",
       "scheme": "light",
       "status": "settled",
       "settled_date": "2026-12-05",
@@ -117,7 +117,7 @@
       "max": null,
       "min": "14px",
       "name": "--wd-font-code",
-      "preferred": "×0.85",
+      "preferred": "\u00d70.85",
       "property": "Panel code size",
       "settled_date": null,
       "settled_source": null,
@@ -215,7 +215,7 @@
       "max": null,
       "min": "30ch",
       "name": "--wd-line-length-panel",
-      "notes": "Holds ≥30ch at the 14px floor only up to 850px wide; above that the fluid panel padding erodes it (29ch at 905px, 28 at 1200px, 26 at 1440px, 23 at 1920px) — accepted behaviour (issue #221, 2026-12-05). The width-aware minimum was rejected: it would drop columns on wide screens and put a font-size↔column-width feedback loop in the layout engine.",
+      "notes": "Holds \u226530ch at the 14px floor only up to 850px wide; above that the fluid panel padding erodes it (29ch at 905px, 28 at 1200px, 26 at 1440px, 23 at 1920px) \u2014 accepted behaviour (issue #221, 2026-12-05). The width-aware minimum was rejected: it would drop columns on wide screens and put a font-size\u2194column-width feedback loop in the layout engine.",
       "preferred": null,
       "property": "Line length, multi-column panel",
       "settled_date": "2026-11-25",
@@ -616,21 +616,21 @@
       "max": null,
       "min": null,
       "name": "--wd-font-family-body",
-      "notes": "Per-theme font (issue #226): Inter everywhere except terracotta, which renders in the monospace stack \u2014 Samir's refinement gave terracotta a monospace voice. The `preferred` is the default (Inter); the `values` map is what the theme layer emits.",
-      "preferred": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+      "notes": "Inter body in every theme (Samir, 2026-12-18, issue #397): 'Inter', system-ui, sans-serif. The library never fetches fonts; hosts/decks load Inter or fall back to system-ui. Supersedes terracotta monospace voice (#226).",
+      "preferred": "'Inter', system-ui, sans-serif",
       "property": "Body / UI font stack",
-      "settled_date": "2026-11-27",
-      "settled_source": "Samir's decision 2026-11-27 (Inter as the default font; supersedes the 2026-11-25 system-stacks default)",
+      "settled_date": "2026-12-18",
+      "settled_source": "Samir defaults 2026-12-18 (Inter body, Merriweather headings, all themes)",
       "status": "settled",
       "units": [
         "font-stack"
       ],
       "values": {
-        "dark": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-        "light": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-        "ocean": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-        "rose": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-        "terracotta": "ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace"
+        "dark": "'Inter', system-ui, sans-serif",
+        "light": "'Inter', system-ui, sans-serif",
+        "ocean": "'Inter', system-ui, sans-serif",
+        "rose": "'Inter', system-ui, sans-serif",
+        "terracotta": "'Inter', system-ui, sans-serif"
       }
     },
     {
@@ -640,21 +640,21 @@
       "max": null,
       "min": null,
       "name": "--wd-font-family-title",
-      "notes": "Per-theme font (issue #226): Inter everywhere except terracotta, which renders in the monospace stack \u2014 Samir's refinement gave terracotta a monospace voice. The `preferred` is the default (Inter); the `values` map is what the theme layer emits.",
-      "preferred": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+      "notes": "Merriweather headings in every theme (Samir, 2026-12-18, issue #397): 'Merriweather', Georgia, serif. The library never fetches fonts; hosts/decks load Merriweather (700/900) or fall back to Georgia.",
+      "preferred": "'Merriweather', Georgia, serif",
       "property": "Title font stack",
-      "settled_date": "2026-11-27",
-      "settled_source": "Samir's decision 2026-11-27 (Inter Bold for headings; supersedes the 2026-11-25 Georgia default — the Bold weight comes from the stylesheet, font-weight: 700 on .wd-title and the browser default on panel headings)",
+      "settled_date": "2026-12-18",
+      "settled_source": "Samir defaults 2026-12-18 (Inter body, Merriweather headings, all themes)",
       "status": "settled",
       "units": [
         "font-stack"
       ],
       "values": {
-        "dark": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-        "light": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-        "ocean": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-        "rose": "Inter, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
-        "terracotta": "ui-monospace, \"SF Mono\", \"Cascadia Code\", Menlo, Consolas, monospace"
+        "dark": "'Merriweather', Georgia, serif",
+        "light": "'Merriweather', Georgia, serif",
+        "ocean": "'Merriweather', Georgia, serif",
+        "rose": "'Merriweather', Georgia, serif",
+        "terracotta": "'Merriweather', Georgia, serif"
       }
     },
     {
@@ -705,7 +705,7 @@
       "max": null,
       "min": null,
       "name": "--wd-bg-image",
-      "notes": "Deck background image, per theme (issue #394, Samir 2026-12-17): ocean/rose/terracotta carry a very subtle circular radial gradient, lighter at centre, darker at the border, smooth multi-stop; light/dark stay flat (none). Stops are the flat --wd-color-bg shifted in HSL lightness (centre +6 points, edge -3 to -3.5 points, gentler at the edge so muted text stays AA at the darkest stop). Painted over --wd-color-bg, which remains the flat base colour for contrast, the scroll-cue fade, and forced-colors/print fallback. Authors override with --wd-bg-image: none (flat) or their own image; overriding --wd-color-bg alone does not recolour the gradient.",
+      "notes": "Deck background image, per theme (issue #394, Samir 2026-12-17): ocean/rose/terracotta carry a circular radial gradient, very light at centre, clearly darker at the border, smooth multi-stop; light/dark stay flat (none). Stops are the flat --wd-color-bg shifted in HSL lightness (centre +12 points, edge -10 points, edge stop at 80% so borders reach it; muted/accent inks darkened in #397 so text stays AA at both outer stops). Painted on the deck and on every screen element (issue #397). Painted over --wd-color-bg, which remains the flat base colour for contrast, the scroll-cue fade, and forced-colors/print fallback. Authors override with --wd-bg-image: none (flat) or their own image; overriding --wd-color-bg alone does not recolour the gradient.",
       "preferred": null,
       "property": "Deck background image",
       "settled_date": "2026-12-17",
@@ -717,9 +717,9 @@
       "values": {
         "dark": "none",
         "light": "none",
-        "ocean": "radial-gradient(circle at center, #BFE5E2 0%, #A9DCD8 55%, #9CD7D2 100%)",
-        "rose": "radial-gradient(circle at center, #FFFFFF 0%, #FCEEF1 55%, #FAE1E6 100%)",
-        "terracotta": "radial-gradient(circle at center, #51321B 0%, #3A2413 55%, #2D1C0F 100%)"
+        "ocean": "radial-gradient(circle at center, #D4EEEC 0%, #A9DCD8 45%, #85CDC8 80%)",
+        "rose": "radial-gradient(circle at center, #FFFFFF 0%, #FCEEF1 45%, #F4C3CD 80%)",
+        "terracotta": "radial-gradient(circle at center, #684122 0%, #3A2413 45%, #140C06 80%)"
       }
     },
     {
@@ -811,12 +811,12 @@
         },
         "ocean": {
           "against": "--wd-color-bg",
-          "ratio": "5.3:1",
+          "ratio": "5.8:1",
           "wcag": "AA"
         },
         "rose": {
           "against": "--wd-color-bg",
-          "ratio": "5.0:1",
+          "ratio": "6.6:1",
           "wcag": "AA"
         },
         "terracotta": {
@@ -845,8 +845,8 @@
       "values": {
         "dark": "#A9A9A0",
         "light": "#5C5C57",
-        "ocean": "#2F565E",
-        "rose": "#8A5A6B",
+        "ocean": "#2C5057",
+        "rose": "#714A58",
         "terracotta": "#D8BFA6"
       }
     },
@@ -912,17 +912,17 @@
         },
         "ocean": {
           "against": "--wd-color-bg",
-          "ratio": "5.1:1",
+          "ratio": "5.7:1",
           "wcag": "AA"
         },
         "rose": {
           "against": "--wd-color-bg",
-          "ratio": "6.1:1",
+          "ratio": "6.5:1",
           "wcag": "AA"
         },
         "terracotta": {
           "against": "--wd-color-bg",
-          "ratio": "6.7:1",
+          "ratio": "7.8:1",
           "wcag": "AAA"
         }
       },
@@ -933,7 +933,7 @@
       "max": null,
       "min": null,
       "name": "--wd-color-accent",
-      "notes": "One accent per theme: ocean green #2E7D6B in light, seafoam #7FC8B8 in dark, deep ocean blue #005A7A in ocean, rose #A62B4F in rose, terracotta #E8A06B in terracotta. Each theme's accent is its single accent colour.",
+      "notes": "One accent per theme: ocean green #2E7D6B in light, seafoam #7FC8B8 in dark, deep ocean blue #005270 in ocean, rose #9E294B in rose, terracotta #ECB185 in terracotta. Each theme's accent is its single accent colour.",
       "preferred": null,
       "property": "Accent (one accent only)",
       "settled_date": "2026-11-26",
@@ -945,9 +945,9 @@
       "values": {
         "dark": "#7FC8B8",
         "light": "#2E7D6B",
-        "ocean": "#005A7A",
-        "rose": "#A62B4F",
-        "terracotta": "#E8A06B"
+        "ocean": "#005270",
+        "rose": "#9E294B",
+        "terracotta": "#ECB185"
       }
     },
     {
@@ -955,27 +955,27 @@
         "dark": {
           "against": "--wd-color-bg",
           "ratio": "4.1:1",
-          "wcag": "non-text ≥3:1"
+          "wcag": "non-text \u22653:1"
         },
         "light": {
           "against": "--wd-color-bg",
           "ratio": "4.1:1",
-          "wcag": "non-text ≥3:1"
+          "wcag": "non-text \u22653:1"
         },
         "ocean": {
           "against": "--wd-color-bg",
           "ratio": "4.6:1",
-          "wcag": "non-text ≥3:1"
+          "wcag": "non-text \u22653:1"
         },
         "rose": {
           "against": "--wd-color-bg",
           "ratio": "3.8:1",
-          "wcag": "non-text ≥3:1"
+          "wcag": "non-text \u22653:1"
         },
         "terracotta": {
           "against": "--wd-color-bg",
           "ratio": "3.4:1",
-          "wcag": "non-text ≥3:1"
+          "wcag": "non-text \u22653:1"
         }
       },
       "enforcement": [
@@ -984,7 +984,7 @@
       "max": null,
       "min": null,
       "name": "--wd-color-thumb",
-      "notes": "Scrollbar thumb (issue #80, F9). Same mid-grey in both themes: the thumb must clear 3:1 against BOTH backgrounds in either theme — a light deck shows dark screens (deck .dark background #18181C) as well as light ones — and #7A7A7A is the maximin: 4.10:1 on the light background, 4.12:1 on the dark background. The issue's suggested color-mix (ink 40% over transparent) was rejected: 2.48:1 on light, and 1.01:1 on a dark screen in a light deck (a regression from today's 14.0:1). Rose and terracotta reuse #7A7A7A (3.8:1 on rose, 3.4:1 on terracotta); ocean uses #5A5A5A (4.6:1) — the standard grey fails on ocean’s pale aqua background at 2.8:1 (issue #227). All clear 3:1.",
+      "notes": "Scrollbar thumb (issue #80, F9). Same mid-grey in both themes: the thumb must clear 3:1 against BOTH backgrounds in either theme \u2014 a light deck shows dark screens (deck .dark background #18181C) as well as light ones \u2014 and #7A7A7A is the maximin: 4.10:1 on the light background, 4.12:1 on the dark background. The issue's suggested color-mix (ink 40% over transparent) was rejected: 2.48:1 on light, and 1.01:1 on a dark screen in a light deck (a regression from today's 14.0:1). Rose and terracotta reuse #7A7A7A (3.8:1 on rose, 3.4:1 on terracotta); ocean uses #5A5A5A (4.6:1) \u2014 the standard grey fails on ocean\u2019s pale aqua background at 2.8:1 (issue #227). All clear 3:1.",
       "preferred": null,
       "property": "Scrollbar thumb",
       "settled_date": null,

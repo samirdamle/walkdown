@@ -380,18 +380,19 @@ describe('theme vars in a stylesheet layer (issue #75)', () => {
     // terracotta (monospace, body AND title); the code stack
     // is the same monospace stack in every theme; the border
     // width is 2px in rose, 1px everywhere else.
-    const inter = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+    const inter = "'Inter', system-ui, sans-serif";
+    const merriweather = "'Merriweather', Georgia, serif";
     const mono = 'ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace';
     for (const theme of ['light', 'dark', 'ocean', 'rose'] as const) {
       const css = themeVarsCss(theme);
       expect(css).toContain(`--_wd-font-family-body: var(--wd-font-family-body, ${inter});`);
-      expect(css).toContain(`--_wd-font-family-title: var(--wd-font-family-title, ${inter});`);
+      expect(css).toContain(`--_wd-font-family-title: var(--wd-font-family-title, ${merriweather});`);
       expect(css).toContain(`--_wd-font-family-code: var(--wd-font-family-code, ${mono});`);
       expect(css).toContain(`--_wd-panel-border-width: var(--wd-panel-border-width, ${theme === 'rose' ? '2px' : '1px'});`);
     }
     const terracotta = themeVarsCss('terracotta');
-    expect(terracotta).toContain(`--_wd-font-family-body: var(--wd-font-family-body, ${mono});`);
-    expect(terracotta).toContain(`--_wd-font-family-title: var(--wd-font-family-title, ${mono});`);
+    expect(terracotta).toContain(`--_wd-font-family-body: var(--wd-font-family-body, ${inter});`);
+    expect(terracotta).toContain(`--_wd-font-family-title: var(--wd-font-family-title, ${merriweather});`);
     expect(terracotta).toContain(`--_wd-font-family-code: var(--wd-font-family-code, ${mono});`);
     expect(terracotta).toContain('--_wd-panel-border-width: var(--wd-panel-border-width, 1px);');
     // The other 1px hairlines are NOT this token: controls,
@@ -409,9 +410,9 @@ describe('theme vars in a stylesheet layer (issue #75)', () => {
     // match the scheme, not the name. The fallbacks are the
     // theme's own palette.
     const palettes = {
-      ocean: { bg: '#A9DCD8', accent: '#005A7A', scheme: 'light' },
-      rose: { bg: '#FCEEF1', accent: '#A62B4F', scheme: 'light' },
-      terracotta: { bg: '#3A2413', accent: '#E8A06B', scheme: 'dark' },
+      ocean: { bg: '#A9DCD8', accent: '#005270', scheme: 'light' },
+      rose: { bg: '#FCEEF1', accent: '#9E294B', scheme: 'light' },
+      terracotta: { bg: '#3A2413', accent: '#ECB185', scheme: 'dark' },
     } as const;
     for (const [theme, { bg, accent, scheme }] of Object.entries(palettes)) {
       const css = themeVarsCss(theme as Theme);
@@ -444,7 +445,7 @@ describe('theme vars in a stylesheet layer (issue #75)', () => {
     }
     expect(themeVarsCss('light')).toContain('--_wd-bg-image: var(--wd-bg-image, none);');
     expect(themeVarsCss('dark')).toContain('--_wd-bg-image: var(--wd-bg-image, none);');
-    for (const selector of ['.wd-deck {', '.wd-overview {', '.wd-help {']) {
+    for (const selector of ['.wd-deck {', '.wd-screen {', '.wd-overview {', '.wd-help {']) {
       const start = DEFAULT_CSS.indexOf(selector);
       const block = DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
       expect(block, selector).toContain('background-color: var(--_wd-color-bg);');

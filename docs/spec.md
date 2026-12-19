@@ -266,13 +266,16 @@ stylesheets:
   photo of turquoise shallows and white sand (issue #227) —
   and `rose` is a light-scheme palette with 2px panel borders
   (issue #226); `terracotta` is a dark-scheme palette — a dark
-  orange-brown background with a light cream font in monospace
-  (body and title both render in the monospace stack, issue
-  #226). All three are PROPOSAL: Samir has not settled them. Their
-  backgrounds are not flat: each carries a very subtle circular
-  radial gradient (`--wd-bg-image`, issue #394) — lighter at the
-  centre, darker towards the border, smooth multi-stop — painted
-  over the flat `--wd-color-bg` base colour; `light` and `dark`
+  orange-brown background with a light cream font. Headings
+  are Merriweather and body text Inter in every theme (issue
+  #397; the library never fetches fonts — hosts load them or
+  the Georgia/system-ui fallbacks apply). All three are PROPOSAL: Samir has not settled them. Their
+  backgrounds are not flat: each carries a circular radial
+  gradient (`--wd-bg-image`, issues #394/#397) — very light at
+  the centre, clearly darker towards the border (centre +12,
+  edge −10 HSL lightness, edge stop at 80%), smooth multi-stop —
+  painted on the deck and on every screen element over the flat
+  `--wd-color-bg` base colour; `light` and `dark`
   stay flat (`none`). Pinned per-screen theme classes (§11.3)
   carry the same gradient from the same token map. Each theme is a token
   set (background / background image / panel / ink / muted / border / accent,
@@ -284,11 +287,11 @@ stylesheets:
   passes AA on the pairs that matter — ink and accent on panel
   and on background, muted on background — computed from the
   token values, not asserted as strings (the test recomputes
-  the WCAG ratios): ocean 8.0 / 5.1 ink / accent on bg,
-  rose 9.4 / 6.1, terracotta 13.3 / 6.7. The gradient stops keep
+  the WCAG ratios): ocean 8.0 / 5.7 ink / accent on bg,
+  rose 9.4 / 6.5, terracotta 13.3 / 7.8. The gradient stops keep
   AA too: ink / muted / accent at the centre and edge stops are
-  ocean 8.9/5.9/5.7 and 7.5/5.0/4.8, rose 10.6/5.6/6.8 and
-  8.5/4.5/5.5, terracotta 10.5/6.5/5.3 and 14.9/9.3/7.5. A `theme:` value that is
+  ocean 9.9/7.2/7.1 and 6.6/4.8/4.7, rose 10.6/7.4/7.3 and
+  6.8/4.8/4.7, terracotta 8.1/5.0/4.7 and 17.6/11.0/10.3. A `theme:` value that is
   not a built-in name MUST be ignored (the default `light`
   applies) and MUST NOT be an error (§3.3). A theme composes
   with `class:` overrides (§11.3): a class still wins over the

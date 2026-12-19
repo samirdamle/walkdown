@@ -250,6 +250,14 @@ export const DEFAULT_CSS = `
   /* No bottom padding: the bottom clearance lives in the
      ::after spacer below, not in padding. */
   padding: var(--wd-space-screen-y) var(--wd-space-screen-x) 0;
+  /* Every screen paints the theme background itself (issue
+     #397): the deck gradient alone read as flat on later
+     screens, so the screen element carries the same flat base
+     plus gradient image. Pinned theme classes and author
+     screen classes override by specificity or layer order;
+     an authored screen background paints inline over both. */
+  background-color: var(--_wd-color-bg);
+  background-image: var(--_wd-bg-image);
   display: flex;
   flex-direction: column;
   scrollbar-width: thin;
