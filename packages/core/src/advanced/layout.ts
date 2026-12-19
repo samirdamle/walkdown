@@ -1,0 +1,25 @@
+/** Advanced: layout engine + reserve helpers (docs/api-surface.md). */
+export {
+  computeLayout,
+  charsPerLine,
+  codeSizePx,
+  columnCount,
+  titleFactor,
+  clampPx,
+  spaceUnitPx,
+  fitFontSize,
+  estimateScreenHeight,
+  fontScaleFactor,
+  longestWordLength,
+  longestHeadingWordLength,
+  HEADING_FONT_FACTORS,
+  BOLD_CHAR_WIDTH_EM,
+  AVG_CHAR_WIDTH_EM,
+  MONO_CHAR_WIDTH_EM,
+  themeAvgCharWidthEm,
+  videoHeightPx,
+  VIDEO_ASPECT_RATIO,
+  HERO_FONT_FACTOR,
+  FONT_BODY_MAX_PX,
+} from '../layout.js';
+export { bottomReservePx, CONTROLS_HEIGHT_FALLBACK_PX, controlsHeightFallbackPx, controlSizePx, fallbackReservePx } from '../reserve.js';

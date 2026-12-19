@@ -18,7 +18,10 @@
     "pack:check": "for p in core renderer react; do (cd packages/$p && npx publint && npx attw --pack . --profile esm-only) || exit 1; done",
     "changeset": "changeset",
     "version-packages": "changeset version",
-    "release": "changeset publish"
+    "release": "changeset publish",
+    "api:check": "node scripts/check-api.mjs",
+    "api:update": "node scripts/check-api.mjs --update",
+    "test:api": "node --test scripts/check-api.test.mjs"
   },
   "version": "0.1.0",
   "workspaces": [

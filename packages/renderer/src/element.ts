@@ -59,23 +59,21 @@ import {
   jumpToScreen,
   nextState,
   parseDeckTemplate,
-  parseVariablePath,
   renderStatic,
   resolveDeck,
-  screenThemeFromClasses,
   prevState,
   revealUnits,
   startState,
   stepsForScreen,
   stateFromHash,
   THEMES,
-  THEME_SCHEMES,
-  themeAvgCharWidthEm,
-  validateDeckVariableValue,
   visiblePanelIndexes,
   zoomIn,
   zoomOut,
 } from '@walkdown/core';
+import { themeAvgCharWidthEm } from '@walkdown/core/layout';
+import { screenThemeFromClasses, THEME_SCHEMES } from '@walkdown/core/theme';
+import { parseVariablePath, validateDeckVariableValue } from '@walkdown/core/variables';
 import type {
   Deck,
   DeckIdentity,

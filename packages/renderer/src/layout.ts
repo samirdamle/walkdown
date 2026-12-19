@@ -7,7 +7,9 @@
  * only tells it the current facts and state; the fitted
  * body size lives here, never in the element.
  */
-import { AVG_CHAR_WIDTH_EM, bottomReservePx, codeSizePx, computeLayout, controlsHeightFallbackPx, countHardBreaks, estimateScreenHeight, FONT_FLOOR_PX, fontScaleFactor, longestHeadingWordLength, longestWordLength } from '@walkdown/core';
+import { AVG_CHAR_WIDTH_EM, bottomReservePx, codeSizePx, computeLayout, controlsHeightFallbackPx, estimateScreenHeight, fontScaleFactor, longestHeadingWordLength, longestWordLength } from '@walkdown/core/layout';
+import { countHardBreaks } from '@walkdown/core/markdown';
+import { FONT_FLOOR_PX } from '@walkdown/core/theme';
 import type { LayoutResult, WalkState } from '@walkdown/core';
 import type { DeckFacts } from './facts.js';
 import { isStackScreen } from './stack.js';

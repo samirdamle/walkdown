@@ -7,7 +7,8 @@ dependencies. The renderer consumes this package; it never
 re-parses or re-resolves defaults.
 
 ```ts
-import { parseDeck, totalSteps, nextState, computeLayout } from '@walkdown/core';
+import { parseDeck, totalSteps, nextState } from '@walkdown/core';
+import { computeLayout } from '@walkdown/core/layout';
 
 const deck = parseDeck(markdownText);
 totalSteps(deck); // steps, not screens — the progress indicator counts these

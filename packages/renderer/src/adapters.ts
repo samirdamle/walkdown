@@ -17,7 +17,7 @@ import {
   resolveVariablePath,
   validateDeckVariableValue,
   validateVariableValue,
-} from '@walkdown/core';
+} from '@walkdown/core/variables';
 import type {
   DeckVariableValue,
   VariableDeclaration,

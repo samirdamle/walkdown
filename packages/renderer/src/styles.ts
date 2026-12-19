@@ -58,7 +58,7 @@ import {
   THEME_SCHEMES,
   themeClassName,
   themeVars,
-} from '@walkdown/core';
+} from '@walkdown/core/theme';
 import type { Theme } from '@walkdown/core';
 import { STACK_DISMISS_DISTANCE, STACK_DISMISS_ROTATE_DEG } from './stack.js';
 
