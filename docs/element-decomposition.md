@@ -111,3 +111,30 @@ events, marking styles loaded, and re-running layout after a
 stylesheet swap. The element's public variables API delegates
 verbatim; the detail/options types are re-exported from the
 element so the public surface is unchanged.
+
+## Step 5: DeckSession seam (final)
+
+`session.ts` exports `DeckSession`, its `SessionHost`
+interface, and the explicit renderer mode machine
+(candidate 7): `RendererMode`, `MODE_PRECEDENCE`,
+`activeMode`, `MODE_TRANSITIONS`, `canTransition`. The
+session owns: deck, facts, walk state, deck URL, controls
+mode, markdown text, presentation start, pending jump,
+the auto-advance countdown/resume timers and delay gates,
+and the presenter window/channel/ownership. Rendering
+(panel markup, backgrounds, stack choreography, focus
+save/restore) stays on the element, which is now the thin
+composition root: shadow DOM, controller construction and
+wiring, public API delegation, and render.
+
+Mode precedence is markdown > zoom > help > overview >
+menu > blank > presenting; overlays open only from
+presenting (markdown may replace the menu, closing it on
+entry) and close back to presenting. Auto-advance gates on
+the open-surface flags directly (blank/overview/help/
+markdown/zoom), so a blank under an open menu still gates,
+exactly as before; the menu alone never gated.
+
+Programme total: `element.ts` 3,523 → final count in the
+step-5 PR. All five controllers are internal modules; the
+public API snapshot is unchanged.
