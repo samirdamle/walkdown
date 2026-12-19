@@ -9,7 +9,7 @@ import { gotoDeck, pill } from './helpers';
 const EXPECTED: Record<string, { centre: string; base: string; edge: string }> = {
   ocean: { centre: 'rgb(212, 238, 236)', base: 'rgb(169, 220, 216)', edge: 'rgb(133, 205, 200)' },
   rose: { centre: 'rgb(255, 255, 255)', base: 'rgb(252, 238, 241)', edge: 'rgb(244, 195, 205)' },
-  terracotta: { centre: 'rgb(104, 65, 34)', base: 'rgb(58, 36, 19)', edge: 'rgb(20, 12, 6)' },
+  terracotta: { centre: 'rgb(127, 54, 21)', base: 'rgb(75, 32, 12)', edge: 'rgb(31, 13, 5)' },
 };
 
 const bgOf = (page: Page, sel: string) =>
@@ -84,7 +84,8 @@ test.describe('theme gradient backgrounds (issue #394)', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('./');
     await expect(pill(page)).toHaveText('1 / 29');
-    for (const n of [2, 5, 10, 25, 28]) {
+    const corners = new Map<number, number[]>();
+    for (const n of [1, 2, 5, 10, 25, 28]) {
       await page.evaluate((screenNo) => { window.location.hash = `#/${screenNo}/1`; }, n);
       await page.waitForTimeout(500);
       const screenBg = await bgOf(page, '.wd-screen');
@@ -103,6 +104,11 @@ test.describe('theme gradient backgrounds (issue #394)', () => {
       }, shot.toString('base64'));
       const sum = (rgb: number[]) => rgb.reduce((a, b) => a + b, 0);
       expect(sum(pixels.centreTop), `screen ${n} centre lighter than corner`).toBeGreaterThan(sum(pixels.corner) + 30);
+      corners.set(n, pixels.corner);
     }
+    // Issue #400: the home screen wears the same Ocean gradient
+    // as every other Ocean screen — corner pixels identical.
+    expect(corners.get(1), 'home corner = ocean corner').toEqual(corners.get(2));
+    expect(corners.get(1)).toEqual([133, 205, 200]);
   });
 });

@@ -128,7 +128,7 @@ The built-in values (from `policies/design-tokens.json`, the single source of tr
 | dark | dark | `#18181C` | `#202024` | `#F5F5F0` | `#A9A9A0` | `#2E2E33` | `#7FC8B8` | `#7A7A7A` | 1px |
 | ocean | light | `#A9DCD8` | `#FBF8F0` | `#003B52` | `#2C5057` | `#8CCBC5` | `#005270` | `#5A5A5A` | 1px |
 | rose | light | `#FCEEF1` | `#FFFFFF` | `#6E2440` | `#714A58` | `#A8576F` | `#9E294B` | `#7A7A7A` | 2px |
-| terracotta | dark | `#3A2413` | `#4A2C16` | `#FFF3E0` | `#D8BFA6` | `#6B4A2E` | `#ECB185` | `#7A7A7A` | 1px |
+| terracotta | dark | `#4B200C` | `#5B2B15` | `#FFF3E0` | `#D8BFA6` | `#864527` | `#ECB185` | `#7A7A7A` | 1px |
 
 Fonts: headings are Merriweather (`'Merriweather', Georgia, serif`) and body text Inter (`'Inter', system-ui, sans-serif`) in every theme. The library never fetches fonts — load them in your page/deck (the demo loads Merriweather 700/900 + Inter 400/500/700 from Google Fonts) or the Georgia/system-ui fallbacks apply. Code uses the monospace stack in every theme.
 

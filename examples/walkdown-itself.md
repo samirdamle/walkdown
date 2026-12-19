@@ -13,7 +13,7 @@ stylesheets:
 
 <!-- section: Intro -->
 
-<!-- reveal: all; class: hero; background: ./images/title-bg.svg -->
+<!-- reveal: all; class: hero -->
 
 <!-- notes: Welcome the room: this deck explains Walkdown itself. The whole deck is one Markdown file — this screen is its first line. -->
 
@@ -310,7 +310,7 @@ Embed a local video file with:
   The theme you are looking at.
 * `theme: rose` — a light pink background with a dark rose font.\
   White panels, a different mood.
-* `theme: terracotta` — a pale peach background with a brown font and a terracotta accent.\
+* `theme: terracotta` — a dark terracotta-orange background with a cream font and a light terracotta accent.\
   One frontmatter line picks the whole palette; a `class:` on a screen still wins over the theme, like the showcase screen before this one.
 
 ***
@@ -332,7 +332,7 @@ Embed a local video file with:
 * `light` and `dark` are settled — the palettes this deck has used since November.
 * `ocean`, `rose` and `terracotta` are settled as of 2026-12-05: a light ocean (from Samir's photo), a light rose, a dark terracotta — and future updates may change them.
 * Preview them live: [ocean](?theme=ocean#/24/1), [rose](?theme=rose#/24/1), [terracotta](?theme=terracotta#/24/1) — one tap each changes the deck's central theme, and each preview lands back here on this section.\
-  The next three screens are pinned to their own palettes with `wd-theme--ocean`, `wd-theme--rose`, and `wd-theme--terracotta` classes, so they keep their themes whatever the central theme is (the cover keeps its own background under light themes; under a dark theme it goes dark with the deck).
+  The next three screens are pinned to their own palettes with `wd-theme--ocean`, `wd-theme--rose`, and `wd-theme--terracotta` classes, so they keep their themes whatever the central theme is (the cover wears the deck theme like every other screen).
 
 ***
 
@@ -363,10 +363,10 @@ Embed a local video file with:
 
 # Terracotta
 
-* Background `#3A2413`, panels `#4A2C16`, ink `#FFF3E0` — a dark orange-brown background with a light cream font.\
+* Background `#4B200C`, panels `#5B2B15`, ink `#FFF3E0` — a dark terracotta-orange background with a light cream font.\
   Headings are Merriweather and body text Inter here, as in every theme.
-* Muted `#D8BFA6`, border `#6B4A2E`, accent `#ECB185` light terracotta.
-* Contrast on the background: ink 13.3:1, accent 7.8:1, muted 8.3:1 — all AAA.\
+* Muted `#D8BFA6`, border `#864527`, accent `#ECB185` light terracotta.
+* Contrast on the background: ink 12.7:1, accent 7.4:1, muted 7.9:1 — all AAA.\
   [Preview terracotta](?theme=terracotta#/24/1).
 
 **** Layout

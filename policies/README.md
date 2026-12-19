@@ -68,12 +68,13 @@ verified by computation and match exactly.
   (9.4:1 on bg, AAA), muted `#714A58` (5.0:1 on bg, AA),
   border `#A8576F` dark rose, accent rose `#9E294B` (6.8:1 on
   panel, 6.1:1 on bg, AA). Terracotta is a dark-scheme palette
-  (issue #226): dark orange-brown background `#3A2413`, dark
-  panels `#4A2C16`, light cream ink `#FFF3E0` (13.3:1 on bg,
-  11.5:1 on panel, AAA), muted `#D8BFA6` (8.3:1 on bg, 7.2:1
-  on panel, AAA), border `#6B4A2E`, accent light terracotta
-  `#ECB185` (5.8:1 on panel, 6.7:1 on bg, AAA). The scrollbar
-  thumb stays `#7A7A7A` in rose and terracotta (3.8:1 on rose, 3.4:1
+  (issue #226, hue shifted orange #400): dark terracotta-orange
+  background `#4B200C` (hue 19deg), dark orange panels `#5B2B15`,
+  light cream ink `#FFF3E0` (12.7:1 on bg, 10.6:1 on panel, AAA),
+  muted `#D8BFA6` (7.9:1 on bg, 6.6:1 on panel, AAA), border
+  `#864527`, accent light terracotta `#ECB185` (6.2:1 on panel,
+  7.4:1 on bg, AAA). The scrollbar
+  thumb stays `#7A7A7A` in rose and terracotta (3.8:1 on rose, 3.2:1
   on terracotta); ocean uses `#5A5A5A` (4.6:1) — the standard grey
   fails on ocean's pale aqua background at 2.8:1 (issue #227). All
   clear the non-text 3:1 bar. The ratios
@@ -85,8 +86,8 @@ verified by computation and match exactly.
   centre and clearly darker at the border, painted on the deck
   and every screen over the flat `--wd-color-bg` base above:
   ocean `#D4EEEC` → `#A9DCD8` → `#85CDC8`, rose `#FFFFFF` →
-  `#FCEEF1` → `#F4C3CD`, terracotta `#684122` → `#3A2413` →
-  `#140C06` (centre / 45% / 80% edge). Ink/muted/accent stay AA
+  `#FCEEF1` → `#F4C3CD`, terracotta `#7F3615` → `#4B200C` →
+  `#1F0D05` (centre / 45% / 80% edge). Ink/muted/accent stay AA
   at both outer stops (worst case 4.7:1 at the edge);
   `tokens.test.ts` recomputes those ratios too. Light and dark
   stay flat. The demo deck renders in `ocean` (frontmatter

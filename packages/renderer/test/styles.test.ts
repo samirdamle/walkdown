@@ -412,7 +412,7 @@ describe('theme vars in a stylesheet layer (issue #75)', () => {
     const palettes = {
       ocean: { bg: '#A9DCD8', accent: '#005270', scheme: 'light' },
       rose: { bg: '#FCEEF1', accent: '#9E294B', scheme: 'light' },
-      terracotta: { bg: '#3A2413', accent: '#ECB185', scheme: 'dark' },
+      terracotta: { bg: '#4B200C', accent: '#ECB185', scheme: 'dark' },
     } as const;
     for (const [theme, { bg, accent, scheme }] of Object.entries(palettes)) {
       const css = themeVarsCss(theme as Theme);

@@ -144,7 +144,7 @@ export const BG_IMAGES: Record<Theme, string> = {
   dark: "none",
   ocean: "radial-gradient(circle at center, #D4EEEC 0%, #A9DCD8 45%, #85CDC8 80%)",
   rose: "radial-gradient(circle at center, #FFFFFF 0%, #FCEEF1 45%, #F4C3CD 80%)",
-  terracotta: "radial-gradient(circle at center, #684122 0%, #3A2413 45%, #140C06 80%)",
+  terracotta: "radial-gradient(circle at center, #7F3615 0%, #4B200C 45%, #1F0D05 80%)",
 };
 // PROPOSAL — Themes whose body font family is the monospace (code) stack — derived from the --wd-font-family-body values map (issue #226)
 export const MONOSPACE_THEMES: readonly Theme[] = [];
@@ -187,11 +187,11 @@ export const COLORS: Record<Theme, ColorSet> = {
     thumb: "#7A7A7A", // 3.8:1 on bg — non-text ≥3:1; PROPOSAL
   },
   terracotta: {
-    bg: "#3A2413",
-    panel: "#4A2C16",
+    bg: "#4B200C",
+    panel: "#5B2B15",
     ink: "#FFF3E0", // 13.3:1 on bg — AAA
     muted: "#D8BFA6", // 8.3:1 on bg — AAA
-    border: "#6B4A2E",
+    border: "#864527",
     accent: "#ECB185", // 7.8:1 on bg — AAA
     thumb: "#7A7A7A", // 3.4:1 on bg — non-text ≥3:1; PROPOSAL
   },

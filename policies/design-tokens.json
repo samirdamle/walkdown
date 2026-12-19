@@ -65,7 +65,7 @@
     },
     {
       "name": "terracotta",
-      "notes": "Settled theme (issues #164, #223, #226; settled 2026-12-05, issue #215). Renamed from sunset (issue #223): dark orange-brown background, dark panels, light cream ink, monospace voice, terracotta accent \u2014 reworked 2026-12-05 (issue #226): Samir's refinement made terracotta dark with a monospace font.",
+      "notes": "Settled theme (issues #164, #223, #226; settled 2026-12-05, issue #215). Renamed from sunset (issue #223): dark terracotta-orange background (hue ~19deg, issue #400: more orange than brown, darker shade of orange like actual terracotta), dark orange panels, light cream ink, terracotta accent \u2014 reworked 2026-12-05 (issue #226) dark; hue shifted orange 2026-12-18 (issue #400).",
       "scheme": "dark",
       "status": "settled",
       "settled_date": "2026-12-05",
@@ -694,7 +694,7 @@
         "light": "#FAFAF7",
         "ocean": "#A9DCD8",
         "rose": "#FCEEF1",
-        "terracotta": "#3A2413"
+        "terracotta": "#4B200C"
       }
     },
     {
@@ -719,7 +719,7 @@
         "light": "none",
         "ocean": "radial-gradient(circle at center, #D4EEEC 0%, #A9DCD8 45%, #85CDC8 80%)",
         "rose": "radial-gradient(circle at center, #FFFFFF 0%, #FCEEF1 45%, #F4C3CD 80%)",
-        "terracotta": "radial-gradient(circle at center, #684122 0%, #3A2413 45%, #140C06 80%)"
+        "terracotta": "radial-gradient(circle at center, #7F3615 0%, #4B200C 45%, #1F0D05 80%)"
       }
     },
     {
@@ -743,7 +743,7 @@
         "light": "#FFFFFF",
         "ocean": "#FBF8F0",
         "rose": "#FFFFFF",
-        "terracotta": "#4A2C16"
+        "terracotta": "#5B2B15"
       }
     },
     {
@@ -871,7 +871,7 @@
         "light": "#E5E5DF",
         "ocean": "#8CCBC5",
         "rose": "#A8576F",
-        "terracotta": "#6B4A2E"
+        "terracotta": "#864527"
       }
     },
     {
