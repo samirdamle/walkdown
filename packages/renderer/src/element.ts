@@ -86,17 +86,16 @@ import type {
 } from '@walkdown/core';
 import { animatePanelIn } from './effects.js';
 import { DeckFacts } from './facts.js';
-import { IDLE_HIDE_MS, InputController } from './input.js';
+import { InputController } from './input.js';
 import { ChromeController } from './chrome.js';
 import { ImageZoom } from './image-zoom.js';
 import { LayoutController } from './layout.js';
 import { MarkdownModeController } from './markdown-mode.js';
-import { PresenterChannel, newPresenterChannelId, presenterPageUrl } from './presenter.js';
-import type { PresenterMessage } from './presenter.js';
 import { screenPanelsHtml } from './render.js';
 import { panelContentRect, prefersReducedMotion, scrollPanelIntoView } from './scroll.js';
 import { animateStackStep, isStackScreen, stackPanelsHtml } from './stack.js';
 import { DEFAULT_CSS, themeVarsCss } from './styles.js';
+import { DeckSession } from './session.js';
 import { VariablesController } from './variables-controller.js';
 import type { AdapterVariablesOptions } from './variables-controller.js';
 
@@ -148,20 +147,9 @@ export class WalkdownDeckElement extends HTMLElement {
   private externalStyleEl!: HTMLStyleElement;
   private inlineStyleEl!: HTMLStyleElement;
 
-  private _deck: Deck | null = null;
-  /** Derived deck facts, rebuilt for each loaded deck (`facts.ts`). */
-  private _facts: DeckFacts | null = null;
-  private _state: WalkState = startState();
-  private _deckUrl: string | undefined;
   private _themeOverride: Theme | null = null;
-  /**
-   * Nav-bar mode from the deck frontmatter (§6.5, issue #169):
-   * `always` keeps today's behaviour (visible, auto-hide after
-   * idle on desktop, never on touch); `auto` (the default)
-   * hides the bar from the first paint. Set in `loadDeck`;
-   * false until a deck loads, so an empty deck starts idle.
-   */
-  private _controlsAlways = false;
+  /** Deck session + mode machine (`session.ts`, issue #407). */
+  private _session!: DeckSession;
   /** Layout + font-fit measurement pass (`layout.ts`). */
   private _layout!: LayoutController;
   /** Deck chrome controller (`chrome.ts`, issue #407). */
@@ -175,31 +163,6 @@ export class WalkdownDeckElement extends HTMLElement {
   /** Deck input controller (`input.ts`, issue #407). */
   private _input!: InputController;
   private _resizeObserver: ResizeObserver | null = null;
-  /**
-   * Auto-advance (§6.8, issue #167): the countdown to the next
-   * step, and the resume timer that re-arms it after user
-   * activity. The latched pause lives on the chrome controller.
-   */
-  private _autoAdvanceTimer: ReturnType<typeof setTimeout> | null = null;
-  private _autoAdvanceResumeTimer: ReturnType<typeof setTimeout> | null = null;
-  /**
-   * Jump by number (§6.11, issue #172): the digits typed so
-   * far, null when no jump is pending. A pending number is a
-   * prefix, not a mode — the next key that is not a digit or
-   * Enter cancels it (Escape cancels without jumping, any
-   * other key cancels and behaves normally).
-   */
-  private _pendingJump: string | null = null;
-  private _stylesLoaded = false;
-  private _srcLoading: string | null = null;
-  /** Presenter view (§6.7, issue #162): the open window and its sync channel, null when no presenter is open. */
-  private _presenterWindow: Window | null = null;
-  private _presenterChannel: PresenterChannel | null = null;
-  private _presenterChannelName: string | null = null;
-  /** Whether this element owns the deck on its presenter channel (it opened the presenter) — only the owner answers `hello` with the deck; a joined presenter window never does. */
-  private _presenterOwnsDeck = false;
-  /** When the presentation started (`Date.now()` at deck load): the presenter's elapsed timer counts from here, not from when the presenter window opened. */
-  private _presentationStartedAt: number | null = null;
 
   constructor() {
     super();
@@ -255,26 +218,44 @@ export class WalkdownDeckElement extends HTMLElement {
     // Theme defaults from construction: the layer is valid before
     // any deck loads, and _applyThemeVars refreshes it on load
     // and on a `theme` attribute change.
+    this._session = new DeckSession({
+      modeFlags: () => ({
+        menu: this._chrome.navMenu.isOpen,
+        overview: this._chrome.overview.isOpen,
+        help: this._chrome.help.isOpen,
+        markdown: this._markdown.isOpen,
+        blank: this._chrome.blank !== null,
+        zoom: this._imageZoom.isOpen,
+      }),
+      autoAdvancePaused: () => this._chrome.autoAdvancePaused,
+      updateJumpIndicator: (pending) => this._chrome.updateJumpIndicator(pending),
+      jumpTo: (i) => this.jumpTo(i, 'forward'),
+      next: () => this.next(),
+      applyRemoteState: (state) => this.applyRemoteState(state),
+      dispatchEvent: (event) => this.dispatchEvent(event),
+      updateAutoAdvanceButton: () => this._chrome.updateAutoAdvanceButton(),
+      screenCount: () => this.screens.length,
+    });
     this._variables = new VariablesController(this.externalStyleEl, this.inlineStyleEl, {
-      hasDeck: () => this._deck !== null,
+      hasDeck: () => this._session.deck !== null,
       applyResolvedDeck: (resolved) => this._applyResolvedDeck(resolved),
       dispatchEvent: (event) => this.dispatchEvent(event),
       markStylesLoaded: () => {
-        this._stylesLoaded = true;
+        this._session.stylesLoaded = true;
       },
       applyLayout: () => this._applyLayout(),
     });
     this._applyThemeVars();
     this._chrome = new ChromeController(this.shadow, this.deckEl, this.screenEl, this, {
       armIdleTimer: () => this._input.armIdleTimer(),
-      clearPendingJump: () => this._clearPendingJump(),
-      clearAutoAdvanceTimers: () => this._clearAutoAdvanceTimers(),
-      armAutoAdvance: () => this._armAutoAdvance(),
+      clearPendingJump: () => this._session.clearPendingJump(),
+      clearAutoAdvanceTimers: () => this._session.clearAutoAdvanceTimers(),
+      armAutoAdvance: () => this._session.armAutoAdvance(),
       setMarkdownMode: (open) => this._markdown.setOpen(open),
-      autoAdvanceConfigured: () => this._autoAdvanceConfigured(),
+      autoAdvanceConfigured: () => this._session.autoAdvanceConfigured(),
       presenterMayRunAutoAdvance: () =>
-        this._presenterChannel === null || this._presenterOwnsDeck,
-      autoAdvanceAtEnd: () => this._facts !== null && this._facts.isAtEnd(this._state),
+        this._session.presenterChannel === null || this._session.presenterOwnsDeck,
+      autoAdvanceAtEnd: () => this._session.facts !== null && this._session.facts.isAtEnd(this._session.state),
     });
     this._layout = new LayoutController(
       this.deckEl,
@@ -289,16 +270,16 @@ export class WalkdownDeckElement extends HTMLElement {
       this.screenEl,
       {
         onOpen: () => {
-          this._clearPendingJump();
-          this._clearAutoAdvanceTimers();
+          this._session.clearPendingJump();
+          this._session.clearAutoAdvanceTimers();
           this._input.armIdleTimer();
         },
         onClose: () => {
           this._input.armIdleTimer();
-          this._armAutoAdvance();
+          this._session.armAutoAdvance();
         },
         canOpen: () =>
-          this._deck !== null &&
+          this._session.deck !== null &&
           this._chrome.blank === null &&
           !this._chrome.overview.isOpen &&
           !this._chrome.help.isOpen &&
@@ -308,7 +289,7 @@ export class WalkdownDeckElement extends HTMLElement {
     );
     this._markdown = new MarkdownModeController(this.shadow, this.deckEl, this.screenEl, {
       armIdleTimer: () => this._input.armIdleTimer(),
-      markdownText: () => this._markdownText,
+      markdownText: () => this._session.markdownText,
       themeScheme: () => THEME_SCHEMES[this.theme],
       // The preview is the static render of the current
       // resolved deck (§6.13 Preview) — null when there
@@ -316,13 +297,13 @@ export class WalkdownDeckElement extends HTMLElement {
       // mode keeps its last good preview instead of
       // blanking.
       getPreviewHtml: () =>
-        this._deck === null || isEmptyDeck(this._deck) ? null : renderStatic(this._deck),
+        this._session.deck === null || isEmptyDeck(this._session.deck) ? null : renderStatic(this._session.deck),
       closeNavMenuIfOpen: () => {
         if (this._chrome.navMenu.isOpen) this._chrome.navMenu.close();
       },
-      clearPendingJump: () => this._clearPendingJump(),
-      clearAutoAdvanceTimers: () => this._clearAutoAdvanceTimers(),
-      armAutoAdvance: () => this._armAutoAdvance(),
+      clearPendingJump: () => this._session.clearPendingJump(),
+      clearAutoAdvanceTimers: () => this._session.clearAutoAdvanceTimers(),
+      armAutoAdvance: () => this._session.armAutoAdvance(),
       applyMarkdownEdit: (text) => this._applyMarkdownEdit(text),
     });
     this._input = new InputController({
@@ -333,25 +314,25 @@ export class WalkdownDeckElement extends HTMLElement {
         return self.screenEl;
       },
       get controlsAlways() {
-        return self._controlsAlways;
+        return self._session.controlsAlways;
       },
       get deck() {
-        return self._deck;
+        return self._session.deck;
       },
       get blank() {
         return self._chrome.blank;
       },
       get state() {
-        return self._state;
+        return self._session.state;
       },
       get markdownText() {
-        return self._markdownText;
+        return self._session.markdownText;
       },
       get pendingJump() {
-        return self._pendingJump;
+        return self._session.pendingJump;
       },
       set pendingJump(value: string | null) {
-        self._pendingJump = value;
+        self._session.pendingJump = value;
       },
       get navMenu() {
         return self._chrome.navMenu;
@@ -369,10 +350,10 @@ export class WalkdownDeckElement extends HTMLElement {
         return self._imageZoom;
       },
       get presenterChannel() {
-        return self._presenterChannel;
+        return self._session.presenterChannel;
       },
       get presenterOwnsDeck() {
-        return self._presenterOwnsDeck;
+        return self._session.presenterOwnsDeck;
       },
       containerWidth: () => this._layout.measureContainer().width,
       next: () => this.next(),
@@ -386,14 +367,14 @@ export class WalkdownDeckElement extends HTMLElement {
       setHelp: (open) => this._chrome.setHelp(open),
       setMarkdownMode: (open) => this._markdown.setOpen(open),
       clearPointerDownSuppression: () => this._chrome.clearPointerDownSuppression(),
-      pauseAutoAdvance: () => this._pauseAutoAdvance(),
-      armAutoAdvance: () => this._armAutoAdvance(),
-      clearAutoAdvanceTimers: () => this._clearAutoAdvanceTimers(),
-      autoAdvanceConfigured: () => this._autoAdvanceConfigured(),
+      pauseAutoAdvance: () => this._session.pauseAutoAdvance(),
+      armAutoAdvance: () => this._session.armAutoAdvance(),
+      clearAutoAdvanceTimers: () => this._session.clearAutoAdvanceTimers(),
+      autoAdvanceConfigured: () => this._session.autoAdvanceConfigured(),
       toggleAutoAdvance: () => this._chrome.toggleAutoAdvance(),
-      updateJumpIndicator: () => this._chrome.updateJumpIndicator(this._pendingJump),
-      clearPendingJump: () => this._clearPendingJump(),
-      jumpToPending: () => this._jumpToPending(),
+      updateJumpIndicator: () => this._chrome.updateJumpIndicator(this._session.pendingJump),
+      clearPendingJump: () => this._session.clearPendingJump(),
+      jumpToPending: () => this._session.jumpToPending(),
       updateScrollCue: () => this._updateScrollCue(),
       currentHash: () => this._currentHash(),
       applyState: (next, opts) => this._applyState(next, opts),
@@ -404,7 +385,7 @@ export class WalkdownDeckElement extends HTMLElement {
 
   /** The parsed deck model. Setting it renders the deck from its first step (or the deep link, §1.4). */
   get deck(): Deck | null {
-    return this._deck;
+    return this._session.deck;
   }
   set deck(deck: Deck | null) {
     this.loadDeck(deck);
@@ -412,10 +393,10 @@ export class WalkdownDeckElement extends HTMLElement {
 
   /** Markdown text: compiled as a deck template against the current host variables (§12.8). */
   get markdown(): string {
-    return this._markdownText;
+    return this._session.markdownText;
   }
   set markdown(text: string) {
-    this._markdownText = text;
+    this._session.markdownText = text;
     this._loadMarkdown(text, undefined);
   }
   private _markdownText = '';
@@ -434,7 +415,7 @@ export class WalkdownDeckElement extends HTMLElement {
 
   /** Effective theme: the element's `theme` attribute wins over the deck's frontmatter `theme:`. */
   get theme(): Theme {
-    return this._themeOverride ?? this._deck?.theme ?? 'light';
+    return this._themeOverride ?? this._session.deck?.theme ?? 'light';
   }
 
   // --- Deck variables (spec §12.8, issue #306) -------------------------
@@ -510,7 +491,7 @@ export class WalkdownDeckElement extends HTMLElement {
 
   /** Current walk state (screenIndex, stepIndex, zoom). */
   get state(): WalkState {
-    return { ...this._state };
+    return { ...this._session.state };
   }
 
   /** Blank state (§6.9, issue #170): 'black' | 'white' while blanked, null otherwise. */
@@ -520,7 +501,7 @@ export class WalkdownDeckElement extends HTMLElement {
 
   /** Pending jump number (§6.11, issue #172): the digits typed so far, null when no jump is pending. */
   get pendingJump(): string | null {
-    return this._pendingJump;
+    return this._session.pendingJump;
   }
 
   /** Whether Markdown mode (§6.13, issue #329) is open — the editable raw-source surface. */
@@ -545,12 +526,12 @@ export class WalkdownDeckElement extends HTMLElement {
 
   /** Total steps in the deck (the progress indicator counts these, §1.3). */
   get stepsTotal(): number {
-    return this._facts === null ? 0 : this._facts.totalSteps;
+    return this._session.facts === null ? 0 : this._session.facts.totalSteps;
   }
 
   /** The deck's screens in flat order (§1.2). */
   get screens() {
-    return this._facts === null ? [] : this._facts.screens;
+    return this._session.facts === null ? [] : this._session.facts.screens;
   }
 
   /** Load a parsed deck, optionally with the URL it came from (for stylesheet resolution). A directly-loaded deck has no template: host variables are kept for the next Markdown load, but cannot re-resolve this deck. */
@@ -579,10 +560,10 @@ export class WalkdownDeckElement extends HTMLElement {
     this._markdown.discardPendingEdit();
     this._markdown.closeForLoad();
     if (this._imageZoom.isOpen) this._imageZoom.close(false);
-    this._deck = deck;
-    this._facts = deck === null ? null : new DeckFacts(deck);
-    this._deckUrl = deckUrl;
-    this._stylesLoaded = false;
+    this._session.deck = deck;
+    this._session.facts = deck === null ? null : new DeckFacts(deck);
+    this._session.deckUrl = deckUrl;
+    this._session.stylesLoaded = false;
     // A new deck is a new presentation: last-good sheets from
     // the previous deck must not leak into it (§12.9). The URL
     // cache survives, so re-applying known sheets is instant.
@@ -590,32 +571,32 @@ export class WalkdownDeckElement extends HTMLElement {
     // Nav-bar mode comes from the deck (§6.5, issue #169):
     // a new deck is a new presentation, so its mode applies
     // at once, including the starting idle state below.
-    this._controlsAlways = deck?.controls === 'always';
+    this._session.controlsAlways = deck?.controls === 'always';
     // A new deck is a new presentation: the elapsed timer
     // (§6.7) counts from here, not from when the presenter
     // window happens to open.
-    this._presentationStartedAt = Date.now();
-    this._state = startState();
+    this._session.presentationStartedAt = Date.now();
+    this._session.state = startState();
     if (deck !== null && !isEmptyDeck(deck)) {
       // Restore a deep link on load (§1.4); an out-of-range link clamps.
-      this._state = stateFromHash(deck, this._currentHash(), this._state.zoom);
+      this._session.state = stateFromHash(deck, this._currentHash(), this._session.state.zoom);
     }
     // A new deck is a new presentation: a latched pause from the
     // previous deck does not carry over (§6.8).
     this._chrome.resetAutoAdvancePaused();
     // A new deck is a new presentation: a pending jump number
     // from the previous deck does not carry over (§6.11).
-    this._clearPendingJump();
+    this._session.clearPendingJump();
     // A new deck is a new presentation: a blank from the
     // previous deck does not carry over (§6.9).
     this._chrome.setBlank(null);
     this._applyThemeVars();
-    this._variables.applyDeckStyles(this._deck, this._deckUrl);
+    this._variables.applyDeckStyles(this._session.deck, this._session.deckUrl);
     this._render({ animate: false });
     this._applyDocumentTitle();
     this._applyLayout();
     this._updateScrollCue();
-    this._armAutoAdvance();
+    this._session.armAutoAdvance();
     this._input.applyInitialIdleState();
   }
 
@@ -631,8 +612,8 @@ export class WalkdownDeckElement extends HTMLElement {
    * numeric position.
    */
   private _applyResolvedDeck(resolved: ResolvedDeck): void {
-    const prevState = this._state;
-    const prevScreen = this._facts?.screen(prevState.screenIndex);
+    const prevState = this._session.state;
+    const prevScreen = this._session.facts?.screen(prevState.screenIndex);
     const prevIdentity = this._variables.identity;
     const active = this.shadow.activeElement;
     const navItems = Array.from(this._chrome.navMenuEl.querySelectorAll('.wd-nav-menu-item')) as HTMLElement[];
@@ -706,24 +687,24 @@ export class WalkdownDeckElement extends HTMLElement {
     }
 
     this._cancelStackAnimation();
-    this._deck = resolved.deck;
-    this._facts = nextFacts;
+    this._session.deck = resolved.deck;
+    this._session.facts = nextFacts;
     this._variables.noteAppliedResolved(resolved);
-    this._controlsAlways = resolved.deck.controls === 'always';
-    this._state = { screenIndex, stepIndex, zoom: prevState.zoom };
+    this._session.controlsAlways = resolved.deck.controls === 'always';
+    this._session.state = { screenIndex, stepIndex, zoom: prevState.zoom };
     const moved =
-      this._state.screenIndex !== prevState.screenIndex || this._state.stepIndex !== prevState.stepIndex;
+      this._session.state.screenIndex !== prevState.screenIndex || this._session.state.stepIndex !== prevState.stepIndex;
     if (moved) {
       try {
-        history.replaceState(null, '', hashFor(this._state));
+        history.replaceState(null, '', hashFor(this._session.state));
       } catch {
         // Non-browser or restricted context: the walk still works.
       }
     }
     this._applyThemeVars();
-    this._variables.applyDeckStyles(this._deck, this._deckUrl);
+    this._variables.applyDeckStyles(this._session.deck, this._session.deckUrl);
     this._render({ animate: false, prev: prevState, sameScreen });
-    if (this._facts.screens.length > 0) this._syncDeckBackground();
+    if (this._session.facts.screens.length > 0) this._syncDeckBackground();
 
     // Focus by identity: panel focus follows its panel (or the
     // nearest previous surviving panel on the same screen),
@@ -759,7 +740,7 @@ export class WalkdownDeckElement extends HTMLElement {
           if (target !== undefined) break;
         }
       }
-      this._chrome.overview.selectScreen(target ?? this._state.screenIndex);
+      this._chrome.overview.selectScreen(target ?? this._session.state.screenIndex);
     } else if (navFocusIndex >= 0 && this._chrome.navMenu.isOpen) {
       const items = Array.from(this._chrome.navMenuEl.querySelectorAll('.wd-nav-menu-item')) as HTMLElement[];
       let target: HTMLElement | undefined;
@@ -791,9 +772,9 @@ export class WalkdownDeckElement extends HTMLElement {
     // countdown. Re-arm only when the position was clamped or
     // the current screen's configured delay itself changed;
     // the latched pause is honoured by _armAutoAdvance.
-    const nextScreen = this._facts.screen(this._state.screenIndex);
-    if (moved || prevScreen?.autoAdvanceMs !== nextScreen?.autoAdvanceMs) this._armAutoAdvance();
-    if (moved) this._broadcastState();
+    const nextScreen = this._session.facts.screen(this._session.state.screenIndex);
+    if (moved || prevScreen?.autoAdvanceMs !== nextScreen?.autoAdvanceMs) this._session.armAutoAdvance();
+    if (moved) this._session.broadcastState();
     // The Markdown-mode preview follows the applied deck
     // (§6.13 Preview): an edit or a variable change while
     // the mode sits in View re-renders it. In Edit, or
@@ -814,11 +795,11 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   next(): void {
-    this._applyState(this._deck === null ? this._state : nextState(this._deck, this._state), { animate: true });
+    this._applyState(this._session.deck === null ? this._session.state : nextState(this._session.deck, this._session.state), { animate: true });
   }
 
   prev(): void {
-    this._applyState(this._deck === null ? this._state : prevState(this._deck, this._state), { animate: true });
+    this._applyState(this._session.deck === null ? this._session.state : prevState(this._session.deck, this._session.state), { animate: true });
   }
 
   goToStart(): void {
@@ -826,144 +807,23 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   goToEnd(): void {
-    if (this._deck !== null) this._applyState(endState(this._deck), { animate: false, jump: true });
+    if (this._session.deck !== null) this._applyState(endState(this._session.deck), { animate: false, jump: true });
   }
 
   jumpTo(screenIndex: number, direction: 'forward' | 'backward' = 'forward'): void {
-    if (this._deck === null) return;
-    this._applyState(jumpToScreen(this._deck, screenIndex, direction, this._state.zoom), {
+    if (this._session.deck === null) return;
+    this._applyState(jumpToScreen(this._session.deck, screenIndex, direction, this._session.state.zoom), {
       animate: false,
       jump: true,
     });
   }
 
   zoomInStep(): void {
-    this._setZoom(zoomIn(this._state.zoom));
+    this._setZoom(zoomIn(this._session.state.zoom));
   }
 
   zoomOutStep(): void {
-    this._setZoom(zoomOut(this._state.zoom));
-  }
-
-  // --- Auto-advance (§6.8, issue #167) ---------------------------------
-
-  /** Whether any screen in this deck configures auto-advance — the pause control exists only then. */
-  private _autoAdvanceConfigured(): boolean {
-    if (this._deck === null) return false;
-    return this._deck.sections.some((s) => s.screens.some((screen) => (screen.autoAdvanceMs ?? 0) > 0));
-  }
-
-  /**
-   * The delay (ms) to the next step from the current screen, or
-   * undefined when auto-advance must not run here: no deck, no
-   * value for this screen (absent or 0 = off), the last step
-   * reached, `prefers-reduced-motion` (absolute off, §6.8 — no
-   * author override), a hidden tab, or this element joined a
-   * presenter channel as the non-owner (the presenter window
-   * is a control surface, not a display). The latched pause is
-   * NOT consulted here — it is `_armAutoAdvance`'s job — so
-   * `_pauseAutoAdvance` can ask whether a resume is meaningful.
-   */
-  private _autoAdvanceDelayMs(): number | undefined {
-    if (this._deck === null || this._facts === null) return undefined;
-    if (this._presenterChannel !== null && !this._presenterOwnsDeck) return undefined;
-    // Blanked (§6.9): the deck must not advance underneath a
-    // blacked-out screen. The resume timer's re-arm goes
-    // through _armAutoAdvance, so this one gate keeps both the
-    // countdown and the resume from firing while blanked.
-    if (this._chrome.blank !== null) return undefined;
-    // Overview open (§6.10): the deck must not advance
-    // underneath a presenter who is quietly picking a screen —
-    // the same gate as the blank, for the same reason. The
-    // interaction-pause's 2.5s resume would otherwise walk
-    // the deck out from under the grid.
-    if (this._chrome.overview.isOpen) return undefined;
-    // Shortcut help open (§6.12): the presenter is reading
-    // the shortcut list, and the deck must not advance
-    // underneath them — the same gate as the overview, for
-    // the same reason.
-    if (this._chrome.help.isOpen) return undefined;
-    // Markdown mode open (§6.13): the presenter is editing
-    // the source, and the deck must not advance underneath
-    // the editor — the same gate again.
-    if (this._markdown.isOpen) return undefined;
-    // Image zoom open (issue #360): the deck must not advance
-    // underneath a presenter inspecting an image.
-    if (this._imageZoom.isOpen) return undefined;
-    if (prefersReducedMotion()) return undefined;
-    try {
-      if (document.hidden) return undefined;
-    } catch {
-      // No document: proceed — the walk still works.
-    }
-    if (this._facts.isAtEnd(this._state)) return undefined;
-    const screen = this._facts.screen(this._state.screenIndex);
-    const ms = screen?.autoAdvanceMs;
-    if (ms === undefined || ms <= 0) return undefined;
-    return ms;
-  }
-
-  /** Clear both auto-advance timers, if any. */
-  private _clearAutoAdvanceTimers(): void {
-    if (this._autoAdvanceTimer !== null) {
-      clearTimeout(this._autoAdvanceTimer);
-      this._autoAdvanceTimer = null;
-    }
-    if (this._autoAdvanceResumeTimer !== null) {
-      clearTimeout(this._autoAdvanceResumeTimer);
-      this._autoAdvanceResumeTimer = null;
-    }
-  }
-
-  /**
-   * (Re-)arm the countdown for the current screen: a fresh
-   * delay from now. Called on deck load, on every navigation
-   * (manual, presenter, or the timer's own firing — each step
-   * restarts the countdown), and when the tab becomes visible
-   * or the resume interval elapses. Does nothing when the
-   * latched pause is on, or when `_autoAdvanceDelayMs` says
-   * off — at the last step the deck simply stops, it never
-   * loops (§6.8).
-   */
-  private _armAutoAdvance(): void {
-    this._clearAutoAdvanceTimers();
-    if (this._chrome.autoAdvancePaused) return;
-    const delay = this._autoAdvanceDelayMs();
-    if (delay === undefined) return;
-    this._autoAdvanceTimer = setTimeout(() => {
-      this._autoAdvanceTimer = null;
-      this.next();
-    }, delay);
-  }
-
-  /**
-   * User activity pauses the countdown (§6.8): the timer is
-   * cleared at once, and a resume timer re-arms it with a
-   * fresh delay after the deck's idle interval (IDLE_HIDE_MS,
-   * §6.5) with no further activity — a tap that only reads
-   * pauses briefly, it does not stop the kiosk. The resume
-   * uses its own timer, not the idle timer's: the idle timer
-   * never runs on coarse pointers (touch never idles), but a
-   * touched kiosk must still resume. A latched pause wins:
-   * when the Pause control is on, activity neither re-arms
-   * nor schedules a resume. A no-op on screens without
-   * auto-advance (nothing to resume).
-   */
-  private _pauseAutoAdvance(): void {
-    if (this._autoAdvanceTimer !== null) {
-      clearTimeout(this._autoAdvanceTimer);
-      this._autoAdvanceTimer = null;
-    }
-    if (this._chrome.autoAdvancePaused) return;
-    if (this._autoAdvanceResumeTimer !== null) {
-      clearTimeout(this._autoAdvanceResumeTimer);
-      this._autoAdvanceResumeTimer = null;
-    }
-    if (this._autoAdvanceDelayMs() === undefined) return;
-    this._autoAdvanceResumeTimer = setTimeout(() => {
-      this._autoAdvanceResumeTimer = null;
-      this._armAutoAdvance();
-    }, IDLE_HIDE_MS);
+    this._setZoom(zoomOut(this._session.state.zoom));
   }
 
   // --- Markdown mode (§6.13, issue #329) --------------------------------
@@ -983,7 +843,7 @@ export class WalkdownDeckElement extends HTMLElement {
    * the editor stays open to repair it.
    */
   private _applyMarkdownEdit(text: string): void {
-    this._markdownText = text;
+    this._session.markdownText = text;
     const resolved = this._variables.compileMarkdownEdit(text);
     this._applyResolvedDeck(resolved);
     this._variables.notifyDeclarationsChange();
@@ -997,173 +857,27 @@ export class WalkdownDeckElement extends HTMLElement {
     );
   }
 
-  // --- Jump by number (§6.11, issue #172) ------------------------------
-
-  /** Clear a pending jump number (§6.11): the indicator hides with it. */
-  private _clearPendingJump(): void {
-    if (this._pendingJump === null) return;
-    this._pendingJump = null;
-    this._chrome.updateJumpIndicator(this._pendingJump);
-  }
-
-  /**
-   * Jump to the pending number's screen (§6.11): the digits
-   * are a 1-based screen number, like the pill; the jump goes
-   * to that screen's FIRST step, like the overview jump
-   * (§6.10). Bounds clamp, PowerPoint-like: past the last
-   * screen lands on the last screen, and "0" lands on the
-   * first — a leading zero is just a zero ("05" is 5). The
-   * pending number clears first, so the jump itself cannot
-   * re-trigger it. The jump reuses `jumpTo`, so auto-advance
-   * re-arms from the new screen like any other navigation.
-   */
-  private _jumpToPending(): void {
-    const digits = this._pendingJump;
-    this._clearPendingJump();
-    if (digits === null || this._deck === null) return;
-    const count = this.screens.length;
-    if (count === 0) return;
-    const target = Math.min(Math.max(parseInt(digits, 10), 1), count) - 1;
-    this.jumpTo(target, 'forward');
-  }
-
   // --- Presenter view (§6.7, issue #162) --------------------------------
+  // Delegates to the deck session (`session.ts`, issue #407).
 
-  /**
-   * The presenter channel this element is on, or null when no
-   * presenter is open or joined — the session id, for tests and
-   * for a host page that wants to listen in.
-   */
   get presenterChannelName(): string | null {
-    return this._presenterChannelName;
+    return this._session.presenterChannelName;
   }
 
-  /**
-   * Open the presenter view in a second window (§6.7): the
-   * current screen, the next screen, the current screen's
-   * notes, and the timers. Returns the window, or null when
-   * the popup was blocked — the deck is unaffected either way.
-   * Reuses the open presenter window (focusing it) instead of
-   * opening a second one. `pageUrl` overrides the presenter
-   * page's URL (default: `presenter.html` beside the host page);
-   * the channel id is appended as `?channel=`.
-   */
   openPresenter(pageUrl?: string): Window | null {
-    if (this._presenterWindow !== null && !this._presenterWindow.closed) {
-      this._presenterWindow.focus();
-      return this._presenterWindow;
-    }
-    const channelId = newPresenterChannelId();
-    let url: string;
-    try {
-      const base = pageUrl ?? new URL('presenter.html', document.baseURI).href;
-      url = presenterPageUrl(channelId, base);
-    } catch {
-      return null;
-    }
-    let win: Window | null = null;
-    try {
-      win = window.open(url, 'walkdown-presenter');
-    } catch {
-      win = null;
-    }
-    if (win === null) return null; // popup blocked
-    this._presenterWindow = win;
-    this._joinPresenterChannel(channelId, true);
-    return win;
+    return this._session.openPresenter(pageUrl);
   }
 
-  /** Close the presenter window (when still open) and leave the channel. */
   closePresenter(): void {
-    this._leavePresenterChannel();
-    if (this._presenterWindow !== null && !this._presenterWindow.closed) {
-      this._presenterWindow.close();
-    }
-    this._presenterWindow = null;
+    this._session.closePresenter();
   }
 
-  /**
-   * Join a presenter session opened elsewhere — the presenter
-   * page's deck element calls this with the channel id from its
-   * `?channel=`. A joined element applies remote state and
-   * broadcasts its own navigation, but never answers `hello`:
-   * only the element that opened the presenter owns the deck.
-   * Joining also asks for the deck (`hello`), so the owner
-   * replies with it at once.
-   */
   joinPresenterChannel(channelId: string): void {
-    this._joinPresenterChannel(channelId, false);
-    this._presenterChannel?.post({ type: 'hello' });
+    this._session.joinPresenterChannelPublic(channelId);
   }
 
-  /**
-   * Apply a state received from the other window (§6.7): a jump
-   * (no reveal animation, §6.2), and never re-broadcast — that
-   * is what stops the two windows ping-ponging the same state.
-   * The presenter page calls this when a `state` message
-   * arrives; the element calls it for its own channel too.
-   */
   applyRemoteState(state: WalkState): void {
     this._applyState(state, { animate: false, jump: true, remote: true });
-  }
-
-  /** Join a presenter channel as owner (opened it) or joiner (was opened by it). */
-  private _joinPresenterChannel(channelId: string, ownsDeck: boolean): void {
-    this._leavePresenterChannel();
-    const name = `walkdown-presenter:${channelId}`;
-    const channel = new PresenterChannel(name);
-    this._presenterOwnsDeck = ownsDeck;
-    channel.onMessage((msg: PresenterMessage) => {
-      if (msg.type === 'hello') {
-        // The presenter window just opened: send it the deck,
-        // the state, and the presentation start time — but only
-        // when this element owns the deck. A joined presenter
-        // window never answers `hello` (it has no deck to give
-        // until the owner sends it).
-        if (this._presenterOwnsDeck && this._deck !== null) {
-          channel.post({
-            type: 'deck',
-            deck: this._deck,
-            deckUrl: this._deckUrl,
-            state: this._state,
-            startedAt: this._presentationStartedAt ?? Date.now(),
-          });
-        }
-      } else if (msg.type === 'state') {
-        this.applyRemoteState(msg.state);
-      } else if (msg.type === 'deck') {
-        // The owner answered this window's `hello`: hand the
-        // deck to the host page (the presenter page loads it
-        // into this element) as an event, so the page never
-        // needs its own channel.
-        this.dispatchEvent(
-          new CustomEvent('presenter-deck', {
-            detail: { deck: msg.deck, deckUrl: msg.deckUrl, state: msg.state, startedAt: msg.startedAt },
-          }),
-        );
-      }
-    });
-    this._presenterChannel = channel;
-    this._presenterChannelName = name;
-    // A joined presenter window is a control surface, not a
-    // display (§6.8): it never runs auto-advance, even when the
-    // deck configures it — the owner window keeps the countdown.
-    if (!ownsDeck) {
-      this._clearAutoAdvanceTimers();
-      this._chrome.updateAutoAdvanceButton();
-    }
-  }
-
-  private _leavePresenterChannel(): void {
-    this._presenterChannel?.close();
-    this._presenterChannel = null;
-    this._presenterChannelName = null;
-    this._presenterOwnsDeck = false;
-  }
-
-  /** Broadcast the current state to the presenter channel, when one is open. */
-  private _broadcastState(): void {
-    this._presenterChannel?.post({ type: 'state', state: this._state });
   }
 
   // --- Lifecycle --------------------------------------------------------
@@ -1182,8 +896,8 @@ export class WalkdownDeckElement extends HTMLElement {
       // repaint, so no animation restarts and no state moves.
       // Before a deck loads there is no screen to repaint; the
       // load path paints it with the override already in place.
-      if (this._deck !== null) {
-        const screen = this.screens[this._state.screenIndex];
+      if (this._session.deck !== null) {
+        const screen = this.screens[this._session.state.screenIndex];
         if (screen !== undefined) {
           this._applyScreenBackground(screen);
           this._syncDeckBackground();
@@ -1226,13 +940,13 @@ export class WalkdownDeckElement extends HTMLElement {
       });
     }
     this._input.applyInitialIdleState();
-    if (this._deck !== null) {
+    if (this._session.deck !== null) {
       this._render({ animate: false });
       this._applyLayout();
       // A deck loaded while disconnected (§6.8): its countdown
       // never started — arm it now that the element is live.
-      this._armAutoAdvance();
-    } else if (this.hasAttribute('src') && this._srcLoading === null) {
+      this._session.armAutoAdvance();
+    } else if (this.hasAttribute('src') && this._session.srcLoading === null) {
       void this._loadFromSrc(this.getAttribute('src') as string);
     }
   }
@@ -1245,24 +959,24 @@ export class WalkdownDeckElement extends HTMLElement {
     this._resizeObserver = null;
     // A disconnected element must not advance anything (§6.8):
     // the timers die with the connection.
-    this._clearAutoAdvanceTimers();
+    this._session.clearAutoAdvanceTimers();
     this._variables.disconnectAdapters();
     // Leaving the page leaves the presenter channel (§6.7):
     // the presenter window keeps its last state but stops
     // syncing — the window itself is the user's to close.
-    this._leavePresenterChannel();
+    this._session.leavePresenterChannel();
   }
 
   // --- Loading ----------------------------------------------------------
 
   private async _loadFromSrc(url: string): Promise<void> {
-    if (this._srcLoading === url) return;
-    this._srcLoading = url;
+    if (this._session.srcLoading === url) return;
+    this._session.srcLoading = url;
     let absolute: string;
     try {
       absolute = new URL(url, document.baseURI).href;
     } catch {
-      this._srcLoading = null;
+      this._session.srcLoading = null;
       this._showEmpty('Could not load this deck.');
       return;
     }
@@ -1270,25 +984,25 @@ export class WalkdownDeckElement extends HTMLElement {
     try {
       res = await fetch(absolute);
     } catch {
-      this._srcLoading = null;
+      this._session.srcLoading = null;
       this._showEmpty('Could not load this deck.');
       return;
     }
     if (!res.ok) {
-      this._srcLoading = null;
+      this._session.srcLoading = null;
       this._showEmpty('Could not load this deck.');
       return;
     }
-    this._markdownText = await res.text();
-    this._srcLoading = null;
-    this._loadMarkdown(this._markdownText, absolute);
+    this._session.markdownText = await res.text();
+    this._session.srcLoading = null;
+    this._loadMarkdown(this._session.markdownText, absolute);
   }
 
   private _showEmpty(message: string): void {
     this._markdown.discardPendingEdit();
     this._markdown.closeForLoad();
-    this._deck = null;
-    this._facts = null;
+    this._session.deck = null;
+    this._session.facts = null;
     const p = this.emptyEl.querySelector('p');
     if (p !== null) p.textContent = message;
     this._render({ animate: false });
@@ -1322,7 +1036,7 @@ export class WalkdownDeckElement extends HTMLElement {
 
   /** Re-run the layout engine for the current screen (spec §7.2). Debounced by ResizeObserver's own cadence. */
   private _applyLayout(): void {
-    if (this._facts === null) return;
+    if (this._session.facts === null) return;
     // The fit's average glyph advance is the theme's (issue
     // #226): a monospace-body theme (terracotta) is fitted at
     // 0.6em, not the 0.5em proportional average — the theme
@@ -1337,10 +1051,10 @@ export class WalkdownDeckElement extends HTMLElement {
     // terracotta screen in an ocean deck fits at mono metrics,
     // and an ocean screen in a terracotta deck is not
     // over-shrunk by them.
-    const screen = this._facts.screen(this._state.screenIndex);
+    const screen = this._session.facts.screen(this._session.state.screenIndex);
     const effectiveTheme =
       (screen === undefined ? undefined : screenThemeFromClasses(screen.classNames)) ?? this.theme;
-    this._layout.applyLayout(this._facts, this._state, themeAvgCharWidthEm(effectiveTheme));
+    this._layout.applyLayout(this._session.facts, this._session.state, themeAvgCharWidthEm(effectiveTheme));
   }
 
   private _updateScrollCue(): void {
@@ -1348,11 +1062,11 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   private _applyState(next: WalkState, opts: { animate: boolean; jump?: boolean; remote?: boolean }): void {
-    if (this._deck === null) return;
-    const prev = this._state;
-    const clamped = clampState(this._deck, next);
+    if (this._session.deck === null) return;
+    const prev = this._session.state;
+    const clamped = clampState(this._session.deck, next);
     const changed = clamped.screenIndex !== prev.screenIndex || clamped.stepIndex !== prev.stepIndex;
-    this._state = clamped;
+    this._session.state = clamped;
     if (changed) {
       try {
         history.replaceState(null, '', hashFor(clamped));
@@ -1372,9 +1086,9 @@ export class WalkdownDeckElement extends HTMLElement {
     // (the next preview, the notes, the per-screen timer),
     // which lives outside the element.
     if (changed) {
-      if (!opts.remote) this._broadcastState();
-      if (this._presenterChannel !== null) {
-        this.dispatchEvent(new CustomEvent('presenter-state', { detail: { state: this._state } }));
+      if (!opts.remote) this._session.broadcastState();
+      if (this._session.presenterChannel !== null) {
+        this.dispatchEvent(new CustomEvent('presenter-state', { detail: { state: this._session.state } }));
       }
     }
     this._render({ animate: opts.animate, jump: opts.jump ?? false, prev });
@@ -1390,7 +1104,7 @@ export class WalkdownDeckElement extends HTMLElement {
     // own firing — restarts the auto-advance countdown for the
     // new screen (§6.8): a navigation is a fresh delay, and at
     // the last step there is nothing to arm.
-    this._armAutoAdvance();
+    this._session.armAutoAdvance();
   }
 
   /**
@@ -1407,11 +1121,11 @@ export class WalkdownDeckElement extends HTMLElement {
    * to manage once it takes ownership back.
    */
   private _applyDocumentTitle(): void {
-    if (!this.hasAttribute('document-title') || this._deck === null || this._facts === null) return;
-    const screen = this._facts.screens[this._state.screenIndex];
+    if (!this.hasAttribute('document-title') || this._session.deck === null || this._session.facts === null) return;
+    const screen = this._session.facts.screens[this._session.state.screenIndex];
     const screenTitle = screen?.title;
     if (screenTitle === undefined) return;
-    const title = this._deck.title === undefined ? screenTitle : `${screenTitle} — ${this._deck.title}`;
+    const title = this._session.deck.title === undefined ? screenTitle : `${screenTitle} — ${this._session.deck.title}`;
     try {
       if (document.title !== title) document.title = title;
     } catch {
@@ -1420,12 +1134,12 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   private _setZoom(zoom: number): void {
-    if (zoom === this._state.zoom) return;
-    this._state = { ...this._state, zoom };
+    if (zoom === this._session.state.zoom) return;
+    this._session.state = { ...this._session.state, zoom };
     // Zoom is part of the walk state (§1.2): the presenter
     // window follows it like any navigation (§6.7).
-    this._broadcastState();
-    this._render({ animate: false, prev: this._state });
+    this._session.broadcastState();
+    this._render({ animate: false, prev: this._session.state });
     this._applyLayout();
   }
 
@@ -1489,7 +1203,7 @@ export class WalkdownDeckElement extends HTMLElement {
   }
 
   private _render(opts: { animate: boolean; jump?: boolean; prev?: WalkState; sameScreen?: boolean }): void {
-    const deck = this._deck;
+    const deck = this._session.deck;
     const empty = deck === null || isEmptyDeck(deck) || this.screens.length === 0;
     this.emptyEl.hidden = !empty;
     this.deckEl.classList.toggle('wd-deck--empty', empty);
@@ -1504,21 +1218,21 @@ export class WalkdownDeckElement extends HTMLElement {
       this._chrome.syncEmpty();
       return;
     }
-    const facts = this._facts;
+    const facts = this._session.facts;
     if (facts === null) return;
     this.screenEl.style.display = '';
     const screens = facts.screens;
-    const screen = facts.screen(this._state.screenIndex);
+    const screen = facts.screen(this._session.state.screenIndex);
     if (screen === undefined) return;
     const prev = opts.prev;
     const screenChanged =
       prev !== undefined &&
-      (opts.sameScreen !== undefined ? !opts.sameScreen : prev.screenIndex !== this._state.screenIndex);
+      (opts.sameScreen !== undefined ? !opts.sameScreen : prev.screenIndex !== this._session.state.screenIndex);
     const prevVisible = prev !== undefined && !screenChanged ? visiblePanelIndexes(screen, prev.stepIndex) : [];
     // The current panel (§5) is the most recently revealed one:
     // the last visible panel in reveal order. It is a pure
     // function of (screen, stepIndex) — no state follows it.
-    const visibleIndexes = visiblePanelIndexes(screen, this._state.stepIndex);
+    const visibleIndexes = visiblePanelIndexes(screen, this._session.state.stepIndex);
     const visible = new Set(visibleIndexes);
     const currentPanel = visibleIndexes[visibleIndexes.length - 1] ?? null;
 
@@ -1526,14 +1240,14 @@ export class WalkdownDeckElement extends HTMLElement {
     // screen starts at the top (§5: re-entering forward restores
     // the screen fully revealed; scroll itself is per-screen).
     const scrollTop = this.screenEl.scrollTop;
-    const section = facts.sectionOfScreen(this._state.screenIndex);
+    const section = facts.sectionOfScreen(this._session.state.screenIndex);
     this.sectionEl.textContent = section?.title ?? '';
     this.sectionEl.style.display = section?.title ? '' : 'none';
     this.titleEl.textContent = screen.title ?? '';
     this.titleEl.style.display = screen.title ? '' : 'none';
     this.screenEl.setAttribute(
       'aria-label',
-      `Screen ${this._state.screenIndex + 1} of ${screens.length}${screen.title ? `: ${screen.title}` : ''}`,
+      `Screen ${this._session.state.screenIndex + 1} of ${screens.length}${screen.title ? `: ${screen.title}` : ''}`,
     );
     // A lone panel inside an authored region is arranged by
     // its columns, not the hero treatment (§2.9).
@@ -1546,7 +1260,7 @@ export class WalkdownDeckElement extends HTMLElement {
     void this.screenEl.offsetWidth;
     if (screenChanged && opts.animate && !opts.jump) {
       this.screenEl.classList.add(
-        this._state.screenIndex > (prev?.screenIndex ?? 0) ? 'wd-screen-enter--forward' : 'wd-screen-enter--backward',
+        this._session.state.screenIndex > (prev?.screenIndex ?? 0) ? 'wd-screen-enter--forward' : 'wd-screen-enter--backward',
       );
     }
     // Stack pile (§4.2): a stack screen renders its panels as a
@@ -1567,12 +1281,12 @@ export class WalkdownDeckElement extends HTMLElement {
     if (screenChanged) this._cancelStackAnimation();
     let stackAnimating = false;
     if (isStack && opts.animate && !opts.jump && !screenChanged && prev !== undefined) {
-      stackAnimating = this._startStackAnimation(screen, prev.stepIndex, this._state.stepIndex);
+      stackAnimating = this._startStackAnimation(screen, prev.stepIndex, this._session.state.stepIndex);
     }
     if (!stackAnimating) {
       this._setPanelsHtml(
         isStack
-          ? stackPanelsHtml(screen, this._state.stepIndex)
+          ? stackPanelsHtml(screen, this._session.state.stepIndex)
           : screenPanelsHtml(screen, visible, currentPanel, this._layout.authoredStacked),
       );
     }
@@ -1611,7 +1325,7 @@ export class WalkdownDeckElement extends HTMLElement {
       // animates with its unit's column effect/duration; the
       // scroll follows the unit's first panel (§7.4).
       const newly = [...visible].filter((i) => !prevVisible.includes(i));
-      const unit = revealUnits(screen)[this._state.stepIndex];
+      const unit = revealUnits(screen)[this._session.state.stepIndex];
       const first = newly[0];
       if (first !== undefined) {
         const el = this.panelsEl.querySelector(`[data-panel="${first}"]`);
@@ -1622,7 +1336,7 @@ export class WalkdownDeckElement extends HTMLElement {
           // minimal-scroll rule of scrollIntoView({
           // block: 'nearest' }) (§7.4).
           const rect = panelContentRect(this.screenEl, el);
-          const forward = this._state.stepIndex > (prev?.stepIndex ?? -1);
+          const forward = this._session.state.stepIndex > (prev?.stepIndex ?? -1);
           for (const i of newly) {
             const panelEl = this.panelsEl.querySelector(`[data-panel="${i}"]`);
             if (panelEl instanceof HTMLElement) {
@@ -1640,8 +1354,8 @@ export class WalkdownDeckElement extends HTMLElement {
       // First reveal unit of a newly entered screen reveals
       // with its own effect (§8) — a whole column when the
       // first unit is one (§2.9).
-      const unit = revealUnits(screen)[this._state.stepIndex];
-      const forward = this._state.screenIndex > (prev?.screenIndex ?? 0);
+      const unit = revealUnits(screen)[this._session.state.stepIndex];
+      const forward = this._session.state.screenIndex > (prev?.screenIndex ?? 0);
       for (const i of unit?.panels ?? []) {
         const el = this.panelsEl.querySelector(`[data-panel="${i}"]`);
         if (el instanceof HTMLElement) {
@@ -1649,7 +1363,7 @@ export class WalkdownDeckElement extends HTMLElement {
         }
       }
     }
-    this._chrome.sync(deck, facts, this._state);
+    this._chrome.sync(deck, facts, this._session.state);
     this._updateScrollCue();
   }
 
@@ -1807,12 +1521,12 @@ export class WalkdownDeckElement extends HTMLElement {
     const result = animateStackStep(this.panelsEl, screen, fromStep, toStep, forward);
     if (result === null) return false;
     this._stackAnimations = result.animations;
-    const screenIndex = this._state.screenIndex;
+    const screenIndex = this._session.state.screenIndex;
     result.finished.then(() => {
       if (this._stackGen !== gen) return; // superseded by a newer step
-      if (this._state.screenIndex !== screenIndex || this._state.stepIndex !== toStep) return;
+      if (this._session.state.screenIndex !== screenIndex || this._session.state.stepIndex !== toStep) return;
       this._stackAnimations = [];
-      const current = this._facts?.screen(screenIndex);
+      const current = this._session.facts?.screen(screenIndex);
       if (current === undefined || !isStackScreen(current)) return;
       this._setPanelsHtml(stackPanelsHtml(current, toStep));
       this._updateScrollCue();
