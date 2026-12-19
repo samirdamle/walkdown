@@ -23,7 +23,7 @@
  * only delivers to same-origin contexts), so no origin check
  * is needed. A window never receives its own post.
  */
-import { renderInline } from '@walkdown/core';
+import { renderInline } from '@walkdown/core/markdown';
 import type { Deck, Screen, WalkState } from '@walkdown/core';
 import { panelsHtml } from './render.js';
 

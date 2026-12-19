@@ -12,14 +12,13 @@
  * genuine step forward/back, choreographed here with the Web
  * Animations API (see `animateStackStep`).
  */
+import { revealUnits, visiblePanelIndexes } from '@walkdown/core';
 import {
   STACK_OFFSET_PX,
   STACK_SCALE_STEP,
   STACK_SHADE_STEP,
   STACK_VISIBLE_BEHIND,
-  revealUnits,
-  visiblePanelIndexes,
-} from '@walkdown/core';
+} from '@walkdown/core/theme';
 import type { RevealDirection, Screen } from '@walkdown/core';
 import { panelHtml } from './render.js';
 

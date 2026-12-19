@@ -1,1 +1,53 @@
-{"description":"Walkdown core: Markdown parser, deck model, walk state machine, and layout engine. Zero runtime dependencies.","devDependencies":{"typescript":"^5.9.2","vitest":"^3.2.4"},"exports":{".":{"types":"./dist/index.d.ts","default":"./dist/index.js"}},"files":["dist","README.md"],"license":"MIT","main":"./dist/index.js","name":"@walkdown/core","scripts":{"build":"tsc","test":"vitest run","test:ci":"vitest run --reporter=basic","typecheck":"tsc --noEmit"},"type":"module","types":"./dist/index.d.ts","version":"0.1.0"}
+{
+  "description": "Walkdown core: Markdown parser, deck model, walk state machine, and layout engine. Zero runtime dependencies.",
+  "devDependencies": {
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./layout": {
+      "types": "./dist/advanced/layout.d.ts",
+      "default": "./dist/advanced/layout.js"
+    },
+    "./variables": {
+      "types": "./dist/advanced/variables.d.ts",
+      "default": "./dist/advanced/variables.js"
+    },
+    "./export": {
+      "types": "./dist/advanced/export.d.ts",
+      "default": "./dist/advanced/export.js"
+    },
+    "./markdown": {
+      "types": "./dist/advanced/markdown.d.ts",
+      "default": "./dist/advanced/markdown.js"
+    },
+    "./theme": {
+      "types": "./dist/advanced/theme.d.ts",
+      "default": "./dist/advanced/theme.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "name": "@walkdown/core",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:ci": "vitest run --reporter=basic",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "version": "0.1.0",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  }
+}

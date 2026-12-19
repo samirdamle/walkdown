@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { COLORS, HEADING_FONT_FACTORS, HERO_FONT_FACTOR, SHADOW_BLUR_MAX_PX, SHADOW_BLUR_MIN_PX, SHADOW_BLUR_PX, SHADOW_BLUR_VW, VIDEO_ASPECT_RATIO, bottomReservePx, computeLayout, controlsHeightFallbackPx, controlSizePx, longestHeadingWordLength, longestWordLength, NAV_MENU_MAX_HEIGHT_CSS, parseDeck, SPACE_MIN_PX, THEMES, THEME_SCHEMES, themeClassName, themeVars } from '@walkdown/core';
+import { parseDeck, THEMES, themeVars } from '@walkdown/core';
+import { HEADING_FONT_FACTORS, HERO_FONT_FACTOR, VIDEO_ASPECT_RATIO, bottomReservePx, computeLayout, controlsHeightFallbackPx, controlSizePx, longestHeadingWordLength, longestWordLength } from '@walkdown/core/layout';
+import { COLORS, NAV_MENU_MAX_HEIGHT_CSS, SHADOW_BLUR_MAX_PX, SHADOW_BLUR_MIN_PX, SHADOW_BLUR_PX, SHADOW_BLUR_VW, SPACE_MIN_PX, THEME_SCHEMES, themeClassName } from '@walkdown/core/theme';
 import type { Theme } from '@walkdown/core';
 import { DEFAULT_CSS, screenThemeCss, themeVarsCss } from '../src/styles.js';
 
