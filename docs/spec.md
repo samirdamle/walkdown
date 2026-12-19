@@ -266,7 +266,7 @@ stylesheets:
   photo of turquoise shallows and white sand (issue #227) —
   and `rose` is a light-scheme palette with 2px panel borders
   (issue #226); `terracotta` is a dark-scheme palette — a dark
-  orange-brown background with a light cream font. Headings
+  terracotta-orange background (hue ~19deg, issue #400: more orange than brown) with a light cream font. Headings
   are Merriweather and body text Inter in every theme (issue
   #397; the library never fetches fonts — hosts load them or
   the Georgia/system-ui fallbacks apply). All three are PROPOSAL: Samir has not settled them. Their
@@ -288,10 +288,10 @@ stylesheets:
   and on background, muted on background — computed from the
   token values, not asserted as strings (the test recomputes
   the WCAG ratios): ocean 8.0 / 5.7 ink / accent on bg,
-  rose 9.4 / 6.5, terracotta 13.3 / 7.8. The gradient stops keep
+  rose 9.4 / 6.5, terracotta 12.7 / 7.4. The gradient stops keep
   AA too: ink / muted / accent at the centre and edge stops are
   ocean 9.9/7.2/7.1 and 6.6/4.8/4.7, rose 10.6/7.4/7.3 and
-  6.8/4.8/4.7, terracotta 8.1/5.0/4.7 and 17.6/11.0/10.3. A `theme:` value that is
+  6.8/4.8/4.7, terracotta 7.8/4.9/4.6 and 17.1/10.7/10.0. A `theme:` value that is
   not a built-in name MUST be ignored (the default `light`
   applies) and MUST NOT be an error (§3.3). A theme composes
   with `class:` overrides (§11.3): a class still wins over the

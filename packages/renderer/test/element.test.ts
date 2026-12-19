@@ -390,22 +390,21 @@ describe('<walkdown-deck> with the sample deck', () => {
       const lo = Math.min(luminance(fg), luminance(bg));
       return (hi + 0.05) / (lo + 0.05);
     };
-    expect(ratio('#FFF3E0', '#3A2413')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio('#FFF3E0', '#4B200C')).toBeGreaterThanOrEqual(4.5);
     expect(ratio('#FFF3E0', '#EEF5F2')).toBeLessThan(4.5);
     // And the theme layer still carries the terracotta
     // fallbacks — the fix is the background, not the theme.
-    expect(themeVarOf(terra, '--wd-color-bg')).toBe('#3A2413');
+    expect(themeVarOf(terra, '--wd-color-bg')).toBe('#4B200C');
     expect(themeVarOf(terra, '--wd-color-ink')).toBe('#FFF3E0');
-    // A live theme change repaints the cover too (the ?theme=
-    // preview sets the attribute before load, but the attribute
-    // is public API): the sample deck's cover drops its image
-    // under terracotta and regains it under ocean.
+    // Issue #400: the sample deck's cover carries no background
+    // override — it wears the deck theme (Ocean gradient by
+    // default) like every other screen, under any theme.
     const sample = createDeck(SAMPLE_DECK);
-    expect(screenEl(sample).style.backgroundImage).toContain('title-bg.svg');
+    expect(screenEl(sample).style.backgroundImage).toBe('');
     sample.setAttribute('theme', 'terracotta');
     expect(screenEl(sample).style.backgroundImage).toBe('');
     sample.setAttribute('theme', 'ocean');
-    expect(screenEl(sample).style.backgroundImage).toContain('title-bg.svg');
+    expect(screenEl(sample).style.backgroundImage).toBe('');
   });
 
   it('the showcase theme reaches the Shadow DOM as the deck stylesheet, sanitised (issue #155)', () => {
@@ -878,7 +877,7 @@ describe('themes and stylesheets', () => {
     expect(themeVarOf(terra, '--wd-font-family-body')).toBe("'Inter', system-ui, sans-serif");
     expect(themeVarOf(terra, '--wd-font-family-title')).toBe("'Merriweather', Georgia, serif");
     expect(themeVarOf(terra, '--wd-font-family-code')).toBe(mono);
-    expect(themeVarOf(terra, '--wd-color-bg')).toBe('#3A2413');
+    expect(themeVarOf(terra, '--wd-color-bg')).toBe('#4B200C');
     expect(themeVarOf(terra, '--wd-panel-border-width')).toBe('1px');
     const theme = terra.shadowRoot?.querySelector('#wd-theme') as HTMLStyleElement;
     expect(theme.textContent).toContain('color-scheme: dark;');
@@ -984,7 +983,7 @@ describe('themes and stylesheets', () => {
     const palettes = {
       ocean: { bg: '#A9DCD8', panel: '#FBF8F0', ink: '#003B52', accent: '#005270' },
       rose: { bg: '#FCEEF1', panel: '#FFFFFF', ink: '#6E2440', accent: '#9E294B' },
-      terracotta: { bg: '#3A2413', panel: '#4A2C16', ink: '#FFF3E0', accent: '#ECB185' },
+      terracotta: { bg: '#4B200C', panel: '#5B2B15', ink: '#FFF3E0', accent: '#ECB185' },
     } as const;
     for (const [theme, { bg, panel, ink, accent }] of Object.entries(palettes)) {
       const el = createDeck(`---\ntheme: ${theme}\n---\n\n# T\n\n* One panel.\n`);
@@ -1003,7 +1002,7 @@ describe('themes and stylesheets', () => {
     expect(theme.textContent).toContain('--_wd-color-bg: var(--wd-color-bg, #FCEEF1);');
     expect(theme.textContent).toContain('--_wd-color-accent: var(--wd-color-accent, #9E294B);');
     el.setAttribute('theme', 'terracotta');
-    expect(theme.textContent).toContain('--_wd-color-bg: var(--wd-color-bg, #3A2413);');
+    expect(theme.textContent).toContain('--_wd-color-bg: var(--wd-color-bg, #4B200C);');
     expect(theme.textContent).toContain('--_wd-color-accent: var(--wd-color-accent, #ECB185);');
     // Unknown → light, never a half-themed layer: the old
     // validation fell back to light too, and the new themes do

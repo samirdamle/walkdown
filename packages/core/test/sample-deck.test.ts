@@ -110,9 +110,8 @@ describe('examples/walkdown-itself.md', () => {
     expect(screens.slice(1).map((s) => s.notes)).toEqual(Array(28).fill(undefined));
   });
 
-  it('the title screen carries a background image; no other screen does (issue #166)', () => {
-    expect(screens[0]?.background).toEqual({ kind: 'image', value: './images/title-bg.svg' });
-    expect(screens.slice(1).map((s) => s.background)).toEqual(Array(28).fill(undefined));
+  it('no screen carries a background override — the cover wears the Ocean theme like every other screen (issue #400)', () => {
+    expect(screens.map((s) => s.background)).toEqual(Array(29).fill(undefined));
   });
 
   it('has the right panel counts per screen', () => {
@@ -462,9 +461,8 @@ describe('examples/walkdown-itself.md', () => {
     const intro = screens[23];
     // The preview links deep-link back to this intro screen
     // (issue #218): a bare `?theme=` reloads the deck at the
-    // cover, whose fixed `title-bg.svg` background is
-    // theme-independent, so the repaint was invisible until the
-    // reader advanced past it. The target is derived from the
+    // cover, so the repaint was invisible until the reader
+    // advanced past it. The target is derived from the
     // parsed deck, not hardcoded — if the section moves, the
     // links must move with it and this test says so.
     const introIndex = screens.findIndex((s) => s.title === 'Three palettes, settled');
@@ -488,12 +486,9 @@ describe('examples/walkdown-itself.md', () => {
     expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=ocean${deepLink}">ocean</a>`);
     expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=rose${deepLink}">rose</a>`);
     expect(intro?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=terracotta${deepLink}">terracotta</a>`);
-    // Reworded in #243 (issue #243): since #238 a hero image
-    // background is not painted under a dark-scheme theme, so the
-    // cover keeps its own background only under light themes and
-    // goes dark with the deck under a dark theme.
-    expect(intro?.panels[2]?.text).toContain('keeps its own background under light themes');
-    expect(intro?.panels[2]?.text).toContain('goes dark with the deck');
+    // Issue #400: the cover has no background override of its
+    // own — it wears the deck theme like every other screen.
+    expect(intro?.panels[2]?.text).toContain('the cover wears the deck theme like every other screen');
     // Each theme screen carries its palette values and its
     // recomputed contrast ratios, plus its own preview link.
     // (Panel `.text` strips the `#` from hex codes; the HTML
@@ -514,10 +509,10 @@ describe('examples/walkdown-itself.md', () => {
     expect(rose?.panels[1]?.text).toContain('2px');
     expect(rose?.panels[2]?.text).toContain('ink 9.4:1, accent 6.5:1, muted 6.6:1');
     expect(rose?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=rose${deepLink}">Preview rose</a>`);
-    expect(terracotta?.panels[0]?.blocks[0]?.html).toContain('<code>#3A2413</code>');
+    expect(terracotta?.panels[0]?.blocks[0]?.html).toContain('<code>#4B200C</code>');
     expect(terracotta?.panels[0]?.text).toContain('Merriweather');
     expect(terracotta?.panels[1]?.blocks[0]?.html).toContain('<code>#ECB185</code>');
-    expect(terracotta?.panels[2]?.text).toContain('ink 13.3:1, accent 7.8:1, muted 8.3:1');
+    expect(terracotta?.panels[2]?.text).toContain('ink 12.7:1, accent 7.4:1, muted 7.9:1');
     expect(terracotta?.panels[2]?.blocks[0]?.html).toContain(`<a href="?theme=terracotta${deepLink}">Preview terracotta</a>`);
     // Issue #316: each palette screen is pinned to its own
     // theme with a built-in theme class, reveal behaviour
