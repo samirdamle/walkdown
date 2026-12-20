@@ -452,6 +452,92 @@ test.describe('Markdown mode (desktop, keyboard, issues #329, #344)', () => {
     await markdownSchemeBtn(page).click();
     await expect(markdownSchemeBtn(page)).toHaveText('Light');
   });
+
+  test('table grid editor: caret entry opens, Save writes back, Cancel discards, 390px scrolls (issue #417)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await gotoDeck(page);
+    const source = [
+      '# T',
+      '',
+      '| Key | Action | When |',
+      '| --- | :---: | ---: |',
+      '| O | All screens | Always |',
+      '',
+      'tail',
+    ].join('\n');
+    await page.evaluate((text) => {
+      const el = document.querySelector('walkdown-deck') as unknown as { markdown: string };
+      el.markdown = text;
+    }, source);
+    await screen(page).click({ position: { x: 100, y: 200 } });
+    await page.keyboard.press('m');
+    await markdownModeBtn(page).click();
+    await expect(markdownEditor(page)).toBeVisible();
+    // Caret to the top, then keyboard down into the table:
+    // entry opens the grid on the header cell.
+    await markdownEditor(page).evaluate((el) => (el as HTMLTextAreaElement).setSelectionRange(0, 0));
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    const overlay = deck(page).locator('.wd-table-editor');
+    await expect(overlay).toBeVisible();
+    const cell = (row: number, col: number) =>
+      overlay.locator(`input[data-row="${row}"][data-col="${col}"]`);
+    await expect(cell(-1, 0)).toHaveValue('Key');
+    await expect(cell(0, 1)).toHaveValue('All screens');
+    // The overlay fits the phone; the grid region scrolls.
+    const metrics = await overlay.evaluate((el) => {
+      const scroll = el.querySelector('.wd-table-editor-scroll') as HTMLElement;
+      return {
+        overlayWidth: (el as HTMLElement).clientWidth,
+        scrollWidth: scroll.scrollWidth,
+        clientWidth: scroll.clientWidth,
+      };
+    });
+    expect(metrics.overlayWidth).toBeLessThanOrEqual(390);
+    expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth);
+
+    // Edit a cell, add a row, Save: only the table lines change.
+    await cell(0, 1).fill('Every screen');
+    await overlay.getByRole('button', { name: 'Add row' }).click();
+    await cell(1, 0).fill('M');
+    await cell(1, 1).fill('Markdown mode');
+    await cell(1, 2).fill('Always');
+    await overlay.getByRole('button', { name: 'Save' }).click();
+    await expect(overlay).toBeHidden();
+    const saved = await markdownEditor(page).inputValue();
+    expect(saved).toContain('| O | Every screen | Always |');
+    expect(saved).toContain('| M | Markdown mode | Always |');
+    expect(saved).toContain('| --- | :---: | ---: |');
+    expect(saved.startsWith('# T\n')).toBe(true);
+    expect(saved.endsWith('\ntail')).toBe(true);
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const el = document.querySelector('walkdown-deck') as unknown as { markdown: string };
+          return el.markdown;
+        }),
+      )
+      .toContain('Every screen');
+
+    // Re-enter after leaving: Cancel discards the edit.
+    await markdownEditor(page).evaluate((el) => {
+      const editor = el as HTMLTextAreaElement;
+      const at = editor.value.indexOf('tail');
+      editor.focus();
+      editor.setSelectionRange(at, at);
+      editor.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      const row = editor.value.indexOf('| M');
+      editor.setSelectionRange(row, row);
+      editor.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await expect(overlay).toBeVisible();
+    await cell(0, 1).fill('Discarded');
+    await overlay.getByRole('button', { name: 'Cancel' }).click();
+    await expect(overlay).toBeHidden();
+    expect(await markdownEditor(page).inputValue()).toBe(saved);
+  });
 });
 
 test.describe('overview grid (desktop, mouse)', () => {

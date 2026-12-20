@@ -51,6 +51,8 @@
 // or a host loading a new deck.
 
 import { computeFoldRanges, viewLines } from './markdown-fold.js';
+import { TableGridEditor, findTable } from './table-editor.js';
+import type { TableModel } from './table-editor.js';
 
 export interface MarkdownModeCallbacks {
   /** Re-arm the idle timer when the mode opens or closes (§6.5). */
@@ -246,6 +248,19 @@ export class MarkdownMode {
   private _previewHtml = '';
 
   /**
+   * The table grid editor (§6.13, issue #417): opens when
+   * the caret enters a table in Edit, writes back only on
+   * explicit Save. `_caretTableKey` is the table range the
+   * caret currently sits in; `_suppressedTableKey` is the
+   * range just saved/cancelled, which must not reopen until
+   * the caret leaves it.
+   */
+  private readonly _tableEditor: TableGridEditor;
+  private _caretTableKey: string | null = null;
+  private _suppressedTableKey: string | null = null;
+  private _tableCaret: SourceCaret | null = null;
+
+  /**
    * @param el the `.wd-markdown` region element.
    * @param viewEl the `.wd-markdown-view` read-only projection.
    * @param editorEl the `.wd-markdown-editor` textarea.
@@ -280,6 +295,12 @@ export class MarkdownMode {
     // for its debounced apply.
     this.editorEl.addEventListener('input', this._onEditorInput);
     this.editorEl.addEventListener('keydown', this._onEditorKeyDown);
+    this.editorEl.addEventListener('click', this._onEditorTap);
+    this.editorEl.addEventListener('keyup', this._onEditorCaretMove);
+    this._tableEditor = new TableGridEditor(this.el, {
+      onSave: this._onTableSave,
+      onCancel: this._onTableCancel,
+    });
   }
 
   /** Remove the listeners added in the constructor. */
@@ -290,6 +311,14 @@ export class MarkdownMode {
     this._codeNarrowQuery?.removeEventListener('change', this._onCodeNarrowChange);
     this.editorEl.removeEventListener('input', this._onEditorInput);
     this.editorEl.removeEventListener('keydown', this._onEditorKeyDown);
+    this.editorEl.removeEventListener('click', this._onEditorTap);
+    this.editorEl.removeEventListener('keyup', this._onEditorCaretMove);
+    this._tableEditor.destroy();
+  }
+
+  /** Whether the table grid editor is open (§6.13, issue #417). */
+  get tableEditorOpen(): boolean {
+    return this._tableEditor.isOpen;
   }
 
   get isOpen(): boolean {
@@ -331,6 +360,8 @@ export class MarkdownMode {
     this._scheme = readStoredScheme() ?? deckScheme;
     this._source = source;
     this._projected = null;
+    this._caretTableKey = null;
+    this._suppressedTableKey = null;
     this.editorEl.value = source;
     this._renderPreview();
     this._sync();
@@ -347,6 +378,7 @@ export class MarkdownMode {
    */
   close(returnFocus = true): void {
     if (!this._isOpen) return;
+    this._tableEditor.close();
     this._isOpen = false;
     this._sync();
     if (returnFocus) this.screenEl.focus();
@@ -363,6 +395,7 @@ export class MarkdownMode {
    */
   setMode(mode: MarkdownEditMode): void {
     if (!this._isOpen || mode === this._mode) return;
+    this._tableEditor.close();
     if (mode === 'view') this.callbacks.onEnterView?.();
     this._mode = mode;
     if (mode === 'edit') {
@@ -441,9 +474,108 @@ export class MarkdownMode {
     if (this._codeVisible || this._projected === null) {
       this._source = this.editorEl.value;
       this._projected = null;
+    } else {
+      this._reconcileFoldedEdit();
+    }
+    // Typing never opens the grid (authoring a table pipe
+    // by pipe stays plain text); it only tracks where the
+    // caret sits, so a later entry is a real transition.
+    this._trackCaretTable();
+  };
+
+  /** A tap/click into a table opens the grid (§6.13, issue #417). */
+  private _onEditorTap = (): void => {
+    this._maybeOpenTable(true);
+  };
+
+  /** Keyboard caret movement into a table opens the grid. */
+  private _onEditorCaretMove = (event: KeyboardEvent): void => {
+    if (
+      event.key.startsWith('Arrow') ||
+      event.key === 'Home' ||
+      event.key === 'End' ||
+      event.key === 'PageUp' ||
+      event.key === 'PageDown'
+    ) {
+      this._maybeOpenTable(false);
+    }
+  };
+
+  /** The table at the caret, or null — never inside a fence or folded plumbing. */
+  private _tableAtCaret(): { model: TableModel; caret: SourceCaret } | null {
+    const caret = this._captureCaretSource();
+    if (caret === null) return null;
+    const lines = this._source.split('\n');
+    const model = findTable(lines, caret.sourceLine);
+    if (model === null) return null;
+    const headerLine = viewLines(this._source, true).find(
+      (e) => e.kind === 'line' && e.sourceLine === model.start,
+    );
+    if (headerLine?.kind === 'line' && headerLine.inCode) return null;
+    if (computeFoldRanges(this._source).some((r) => model.start >= r.start && model.start <= r.end)) {
+      return null;
+    }
+    return { model, caret };
+  }
+
+  private _trackCaretTable(): void {
+    const found = this._isOpen && this._mode === 'edit' ? this._tableAtCaret() : null;
+    const key = found === null ? null : `${found.model.start}:${found.model.end}`;
+    this._caretTableKey = key;
+    if (key !== this._suppressedTableKey) this._suppressedTableKey = null;
+  }
+
+  private _maybeOpenTable(fromTap: boolean): void {
+    if (!this._isOpen || this._mode !== 'edit' || this._tableEditor.isOpen) return;
+    const found = this._tableAtCaret();
+    if (found === null) {
+      this._caretTableKey = null;
+      this._suppressedTableKey = null;
       return;
     }
-    this._reconcileFoldedEdit();
+    const { model, caret } = found;
+    const key = `${model.start}:${model.end}`;
+    const wasInside = this._caretTableKey === key;
+    this._caretTableKey = key;
+    if (this._suppressedTableKey === key) return;
+    if (!fromTap && wasInside) return;
+    this._tableCaret = caret;
+    const row = caret.sourceLine <= model.start + 1 ? -1 : caret.sourceLine - model.start - 2;
+    const lineText = this._source.split('\n')[caret.sourceLine] ?? '';
+    const pipes = lineText.slice(0, caret.col).split('|').length - 1;
+    this._tableEditor.open(model, { row, col: Math.max(0, pipes - 1) });
+  }
+
+  /**
+   * Explicit Save (§6.13, issue #417): splice only the
+   * table's lines into the buffer, re-render the edit
+   * surface, and fire the editor's input path so the edit
+   * applies through the normal debounced route. The caret
+   * returns to the table without reopening the grid.
+   */
+  private _onTableSave = (model: TableModel, tableLines: string[]): void => {
+    const lines = this._source.split('\n');
+    lines.splice(model.start, model.end - model.start + 1, ...tableLines);
+    this._source = lines.join('\n');
+    const key = `${model.start}:${model.start + tableLines.length - 1}`;
+    this._caretTableKey = key;
+    this._suppressedTableKey = key;
+    this._showEditor();
+    this.editorEl.focus();
+    this._restoreCaretSource(this._tableCaret ?? { sourceLine: model.start, col: 0 });
+    this.editorEl.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  /** Cancel: source untouched, caret back where it entered the table. */
+  private _onTableCancel = (): void => {
+    const found = this._tableAtCaret();
+    if (found !== null) {
+      const key = `${found.model.start}:${found.model.end}`;
+      this._caretTableKey = key;
+      this._suppressedTableKey = key;
+    }
+    this.editorEl.focus();
+    if (this._tableCaret !== null) this._restoreCaretSource(this._tableCaret);
   };
 
   /**

@@ -2233,6 +2233,29 @@ line-by-line into the buffer (see Editing while folded).
   untouched. The edited source — folds included — is
   what the element's `markdown` property reads and what
   `markdown-change` carries.
+- **Table grid editor (issue #417):** in Edit (Code On or
+  Off; tables are content, never folded), the caret
+  entering a valid pipe table (§3.2) — by tap/click, or by
+  keyboard caret movement from outside it — opens an
+  editable grid overlay: one text input per cell holding
+  the cell's inline Markdown, with Add/Delete/Move row and
+  Add/Delete column controls (the header row cannot be
+  deleted or moved; the last column cannot be deleted).
+  Typing never opens it, an incomplete table never opens
+  it, and table-like lines inside a fence or folded
+  plumbing stay literal. Tab/Shift+Tab move cell to cell,
+  Enter moves down (adding a row from the last row),
+  Escape cancels; wide tables scroll horizontally inside
+  the overlay with a minimum cell width. **Explicit Save**
+  confirms and Cancel discards — no silent auto-write. A
+  save rewrites only the table's lines (everything else
+  byte-identical, header indent kept), preserves alignment
+  markers per column, round-trips escaped pipes, and
+  applies through the normal debounced edit path. After
+  Save or Cancel the caret returns inside the table
+  without reopening; the grid opens again only after the
+  caret leaves and re-enters. View is unchanged. Full
+  design: `docs/prd/table-editor.md`.
 - **State model:** View is always read-only and shows the
   rendered preview; the Walkdown Code button is hidden in
   View. Edit is editable with Code On or Off. Flipping Code

@@ -1678,6 +1678,114 @@ export const DEFAULT_CSS = `
 .wd-markdown-view .wd-table th,
 .wd-markdown-view .wd-table td { border-color: var(--_wd-md-border); }
 .wd-markdown-view .wd-table { scrollbar-color: var(--_wd-md-border) transparent; }
+/* Table grid editor (§6.13, issue #417): a modal overlay
+   over Markdown mode on the mode neutral palette. The grid
+   scrolls horizontally inside its region; cells keep a
+   minimum width so a wide table never shrinks below
+   legibility, and the header row stays visible while the
+   grid scrolls vertically. */
+.wd-table-editor {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--wd-space) * 0.75);
+  padding: clamp(16px, 3vw, 24px);
+  box-sizing: border-box;
+  background: var(--_wd-md-bg);
+  color: var(--_wd-md-ink);
+  font-family: var(--_wd-font-family-body);
+}
+.wd-table-editor[hidden] { display: none; }
+.wd-table-editor-title {
+  font-family: var(--_wd-font-family-title);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.wd-table-editor-toolbar,
+.wd-table-editor-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.wd-table-editor-footer { justify-content: flex-end; }
+.wd-table-editor-btn {
+  font-family: var(--_wd-font-family-body);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  min-height: 2.75rem;
+  color: var(--_wd-md-ink);
+  background: var(--_wd-md-panel);
+  border: 1px solid var(--_wd-md-border);
+  border-radius: 999px;
+  padding: 8px 14px;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.wd-table-editor-btn:hover:not(:disabled) { border-color: var(--_wd-md-accent); }
+.wd-table-editor-btn:disabled { opacity: 0.45; cursor: default; }
+.wd-table-editor-btn:focus-visible {
+  outline: 2px solid var(--_wd-md-accent);
+  outline-offset: 2px;
+}
+.wd-table-editor-save {
+  background: var(--_wd-md-accent);
+  border-color: var(--_wd-md-accent);
+  color: var(--_wd-md-bg);
+  font-weight: 700;
+}
+.wd-table-editor-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--_wd-md-border);
+  border-radius: var(--wd-radius-panel);
+  background: var(--_wd-md-panel);
+  scrollbar-color: var(--_wd-md-border) transparent;
+}
+.wd-table-editor-scroll:focus-visible {
+  outline: 2px solid var(--_wd-md-accent);
+  outline-offset: -2px;
+}
+.wd-table-editor-grid {
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 100%;
+  width: max-content;
+}
+.wd-table-editor-grid th,
+.wd-table-editor-grid td {
+  border-bottom: 1px solid var(--_wd-md-border);
+  border-right: 1px solid var(--_wd-md-border);
+  padding: 0;
+}
+.wd-table-editor-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--_wd-md-panel);
+}
+.wd-table-editor-grid input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 8rem;
+  min-height: 2.75rem;
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+  color: var(--_wd-md-ink);
+  font-family: var(--_wd-font-family-body);
+  font-size: 1rem;
+}
+.wd-table-editor-grid thead input { font-weight: 700; }
+.wd-table-editor-grid input:focus-visible {
+  outline: 2px solid var(--_wd-md-accent);
+  outline-offset: -2px;
+}
 .wd-markdown-view .wd-static-panel--video .wd-video {
   width: 100%;
   aspect-ratio: 16 / 9;
