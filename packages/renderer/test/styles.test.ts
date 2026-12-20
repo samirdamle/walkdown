@@ -843,12 +843,13 @@ describe('double-tap zoom on the chrome buttons (issue #144)', () => {
       const block = DEFAULT_CSS.slice(start, DEFAULT_CSS.indexOf('}', start));
       expect(block).toContain('touch-action: manipulation;');
     }
-    // Exactly seven declarations — one per button rule, the
+    // Exactly eight declarations — one per button rule, the
     // Markdown exit button (§6.13) included, plus panel
-    // images and the zoom controls (issue #360) — and the
+    // images, the zoom controls (issue #360), and the table
+    // grid editor buttons (issue #417) — and the
     // screen's pan-y is still the only other touch-action
     // besides the lightbox's none.
-    expect(DEFAULT_CSS.split('touch-action: manipulation;').length - 1).toBe(7);
+    expect(DEFAULT_CSS.split('touch-action: manipulation;').length - 1).toBe(8);
     expect(DEFAULT_CSS.split('touch-action: pan-y;').length - 1).toBe(1);
   });
 });
