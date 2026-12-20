@@ -540,6 +540,10 @@ as a sub-list, with the renderer's standard nested-list styling.
   (§3.2), not via raw HTML. Custom CSS classes ARE supported — via `class:` /
   `panel-class:` (§2.4, §4.2) and the inline CSS block (§2.8).
   Per-panel classes on a single card use the `class:` comment (§4.2).
+  A locked redesign — style scope by position, one `class:` comment
+  form at every level, `panel-class:` removed — is specified in
+  `docs/prd/style-scope.md` and is **pending implementation**; this
+  section describes shipped behaviour until it lands.
 - Tables are supported (§3.2): a GFM pipe table renders as content
   *inside* a panel, in a horizontally scrolling wrapper (§7.4).
   Footnotes and math: if the Markdown parser supports them, they
