@@ -721,7 +721,13 @@ function parsePanelRun(
   lines: string[],
   origins: string[],
   tableCaption?: string,
-): { panels: Panel[]; identities: string[]; panelClassRemoved?: boolean } {
+): {
+  panels: Panel[];
+  identities: string[];
+  panelClassRemoved?: boolean;
+  /** Style scopes that covered zero panels (#416 Q9), one class list per scope. */
+  zeroScopeClassNames: string[][];
+} {
   let panelClassRemoved = false;
   const blocks = scanBlocks(lines);
   const blockStarts: number[] = [];
@@ -759,6 +765,11 @@ function parsePanelRun(
    */
   let runClassNames: string[] = [];
   let pendingClassNames: string[] = [];
+  // Run/pending classes no panel has carried yet (#416 Q9):
+  // whatever is still unapplied at the end of the walk scoped
+  // to zero panels and is diagnosed by the caller.
+  let unappliedRunClasses: string[] = [];
+  let unappliedPendingClasses: string[] = [];
   const addRunClasses = (classes: string[]) => {
     if (classes.length === 0) return;
     runClassNames = dedupeClasses(runClassNames, classes);
@@ -766,6 +777,9 @@ function parsePanelRun(
     const units = segments.flat();
     if (units.length > 0 && units.every((u) => u.blocks.every((blk) => blk.type === 'heading'))) {
       for (const u of units) u.classNames = dedupeClasses(u.classNames, classes);
+      unappliedRunClasses = [];
+    } else {
+      unappliedRunClasses = dedupeClasses(unappliedRunClasses, classes);
     }
   };
   let pendingId: string | undefined;
@@ -801,6 +815,8 @@ function parsePanelRun(
     pendingEffect = undefined;
     pendingDurationMs = undefined;
     pendingClassNames = [];
+    unappliedRunClasses = [];
+    unappliedPendingClasses = [];
     pendingId = undefined;
   };
 
@@ -955,6 +971,7 @@ function parsePanelRun(
         const currentSegment = segments[segments.length - 1] ?? [];
         if (sawSeparator && currentSegment.length > 0 && !aboveSeparator) {
           pendingClassNames = [...pendingClassNames, ...marker.classNames];
+          unappliedPendingClasses = dedupeClasses(unappliedPendingClasses, marker.classNames);
         } else {
           addRunClasses(marker.classNames);
         }
@@ -1291,7 +1308,14 @@ function parsePanelRun(
       materialise(units);
     }
   });
-  return { panels, identities, ...(panelClassRemoved ? { panelClassRemoved } : {}) };
+  return {
+    panels,
+    identities,
+    ...(panelClassRemoved ? { panelClassRemoved } : {}),
+    zeroScopeClassNames: [unappliedRunClasses, unappliedPendingClasses].filter(
+      (classes) => classes.length > 0,
+    ),
+  };
 }
 
 /**
@@ -1333,8 +1357,15 @@ function parsePanels(
   lines: string[],
   origins: string[],
   tableCaption?: string,
-): { panels: Panel[]; identities: string[]; layout?: LayoutRegion[]; panelClassRemoved?: boolean } {
+): {
+  panels: Panel[];
+  identities: string[];
+  layout?: LayoutRegion[];
+  panelClassRemoved?: boolean;
+  zeroScopeClassNames: string[][];
+} {
   let panelClassRemoved = false;
+  const zeroScopeClassNames: string[][] = [];
   interface Chunk {
     lines: string[];
     origins: string[];
@@ -1397,6 +1428,7 @@ function parsePanels(
     if (piece.kind === 'run') {
       const parsed = parsePanelRun(piece.chunk.lines, piece.chunk.origins, tableCaption);
       if (parsed.panelClassRemoved) panelClassRemoved = true;
+      zeroScopeClassNames.push(...parsed.zeroScopeClassNames);
       panels.push(...parsed.panels);
       identities.push(...parsed.identities);
       continue;
@@ -1437,7 +1469,14 @@ function parsePanels(
       }
       const parsed = parsePanelRun(columnLines, columnOrigins, tableCaption);
       if (parsed.panelClassRemoved) panelClassRemoved = true;
-      if (parsed.panels.length === 0) return; // empty column drops, share with it (§3.3)
+      zeroScopeClassNames.push(...parsed.zeroScopeClassNames);
+      if (parsed.panels.length === 0) {
+        // Empty column drops, share with it (§3.3); a scope
+        // aimed at it covered zero containers (#416 Q9).
+        const aimed = dedupeClasses(piece.columnClassNames[columnIndex] ?? [], insideColumnClasses);
+        if (aimed.length > 0) zeroScopeClassNames.push(aimed);
+        return;
+      }
       panels.push(...parsed.panels);
       identities.push(...parsed.identities);
       keptShares.push(shares[columnIndex] ?? 1);
@@ -1452,8 +1491,15 @@ function parsePanels(
       });
     });
     if (columns.length > 0) layout.push({ shares: keptShares, columns, classNames: piece.classNames });
+    else if (piece.classNames.length > 0) zeroScopeClassNames.push(piece.classNames);
   }
-  return { panels, identities, ...(layout.length > 0 ? { layout } : {}), ...(panelClassRemoved ? { panelClassRemoved } : {}) };
+  return {
+    panels,
+    identities,
+    ...(layout.length > 0 ? { layout } : {}),
+    ...(panelClassRemoved ? { panelClassRemoved } : {}),
+    zeroScopeClassNames,
+  };
 }
 
 function resolveReveal(
@@ -1546,6 +1592,15 @@ export function parseDeckWithIdentity(
     }
   });
   const diagnostics: DeckDiagnostic[] = [];
+  /** A style scope covering zero containers (#416 Q9): warn, apply nowhere, never an error. */
+  const noteZeroScope = (classes: string[]) => {
+    if (classes.length === 0) return;
+    const message = `Style scope (${classes.join(' ')}) covers no container; the classes apply nowhere. Move the class comment above a section, screen, or panel that exists.`;
+    // One comment can be seen by two walks (screen top and
+    // panel run); the warning names the classes once.
+    if (diagnostics.some((d) => d.code === 'style-scope-empty' && d.message === message)) return;
+    diagnostics.push({ code: 'style-scope-empty', severity: 'warning', message });
+  };
   const notePanelClassRemoved = () => {
     if (!diagnostics.some((d) => d.code === 'panel-class-removed')) {
       diagnostics.push({
@@ -1662,12 +1717,22 @@ export function parseDeckWithIdentity(
       panelOrigins.splice(titleAt, 1);
     }
 
-    const { panels, identities: panelIdentities, layout, panelClassRemoved } = parsePanels(panelLines, panelOrigins, title);
+    const { panels, identities: panelIdentities, layout, panelClassRemoved, zeroScopeClassNames } =
+      parsePanels(panelLines, panelOrigins, title);
     if (panelClassRemoved || revealMarker?.panelClassRemoved) notePanelClassRemoved();
+    for (const classes of zeroScopeClassNames) noteZeroScope(classes);
     if (panels.length === 0) {
+      // Scopes aimed at this dropped screen covered zero
+      // containers (#416 Q9); a section scope carries with
+      // its opener below instead.
+      noteZeroScope(scopeForGroup[groupIndex]?.screen ?? []);
+      noteZeroScope(topClassBuffer);
+      noteZeroScope(revealMarker?.classNames ?? []);
+      if (!sectionMarker) noteZeroScope(scopeForGroup[groupIndex]?.section ?? []);
       // An empty screen is dropped, not rendered blank (§1.1);
       // its Section opener, if any, carries to the next screen.
       if (sectionMarker) {
+        if (pendingSection) noteZeroScope(pendingSection.scopeClasses);
         pendingSection = {
           marker: sectionMarker,
           origin: sectionMarkerOrigin,
@@ -1681,6 +1746,10 @@ export function parseDeckWithIdentity(
       sectionMarker = pendingSection.marker;
       sectionMarkerOrigin = pendingSection.origin;
       carriedSectionScope = pendingSection.scopeClasses;
+    } else if (pendingSection !== undefined) {
+      // A new section opener superseded the carried one
+      // before any screen landed in it: its scope is empty.
+      noteZeroScope(pendingSection.scopeClasses);
     }
     pendingSection = undefined;
     const sectionScopeClasses = dedupeClasses(
@@ -1688,6 +1757,7 @@ export function parseDeckWithIdentity(
       scopeForGroup[groupIndex]?.section ?? [],
       sectionTopClasses,
     );
+    if (!sectionMarker) noteZeroScope(sectionScopeClasses);
 
     if (sectionMarker) {
       const sectionId =
@@ -1767,6 +1837,8 @@ export function parseDeckWithIdentity(
     sections.push(current);
     identitySections.push(currentIdentity);
   }
+  if (pendingSection) noteZeroScope(pendingSection.scopeClasses);
+  if (sections.every((s) => s.screens.length === 0)) noteZeroScope(documentClassNames);
 
   const deck: Deck = {
     ...(frontmatter.title ?? firstHeading !== undefined

@@ -68,6 +68,59 @@ describe('style scope by position (#416)', () => {
     expect(screens('<!-- reveal: step; class: hero -->\n# A\n* One\n')[0]?.classNames).toEqual(['hero']);
     expect(screens('# A\n* One\n<!-- reveal: effect: zoom-in; class: hot -->\n* Two\n* Three\n')[0]?.panels.map(p=>p.classNames)).toEqual([[],['hot'],['hot']]);
   });
+  it('zero-container scope warns, classes apply nowhere (#416 Q9)', () => {
+    const cases: Array<[string, string]> = [
+      ['# A\n* One\n<!-- class: ghost -->\n***\n', 'ghost'],
+      ['# A\n* One\n<!-- class: ghost -->\n**** Empty\n', 'ghost'],
+      [
+        '# A\n* One\n<!-- class: ghost -->\n**** Empty\n<!-- class: real -->\n**** Real\n# B\n* Two\n',
+        'ghost',
+      ],
+      ['# A\n* One\n<!-- class: ghost -->\n', 'ghost'],
+      ['<!-- class: ghost -->\n', 'ghost'],
+      ['# A\n<!-- class: ghost -->\n::::\n::::\n* One\n', 'ghost'],
+      ['# A\n::::\n* One\n<!-- class: ghost -->\n:::\n::::\n', 'ghost'],
+      ['# A\n* One\n***\n<!-- class: ghost -->\n***\n# B\n* Two\n', 'real-screen-scope'],
+    ];
+    for (const [md, marker] of cases.slice(0, 7)) {
+      const deck = parseDeck(md);
+      const diag = deck.diagnostics?.filter((d) => d.code === 'style-scope-empty') ?? [];
+      expect(diag, md).toHaveLength(1);
+      expect(diag[0]?.severity).toBe('warning');
+      expect(diag[0]?.message).toContain(marker);
+      const all = [
+        ...deck.classNames,
+        ...deck.sections.flatMap((s) => [
+          ...s.classNames,
+          ...s.screens.flatMap((x) => [...x.classNames, ...x.panels.flatMap((p) => p.classNames)]),
+        ]),
+      ];
+      expect(all).not.toContain('ghost');
+    }
+    // Above a screen delimiter is a real scope, never zero-container.
+    const ok = parseDeck(cases[7]![0]);
+    expect(ok.diagnostics).toBeUndefined();
+    expect(ok.sections.flatMap((s) => s.screens)[1]?.classNames).toEqual(['ghost']);
+    // A scope that lands somewhere never warns.
+    expect(parseDeck('# A\n<!-- class: dimmed -->\n* One\n').diagnostics).toBeUndefined();
+  });
+
+  it('scope chips only when requested, origins labelled outer to inner (#416 Q9)', () => {
+    const md =
+      '<!-- class: brand -->\n**** Opening\n# A\n* One\n<!-- class: showcase -->\n**** Results\n<!-- class: hero -->\n# B\n<!-- class: dimmed -->\n* Two <!-- class: highlight -->\n';
+    const deck = parseDeck(md);
+    expect(renderStatic(deck)).not.toContain('wd-scope-chip');
+    const html = renderStatic(deck, { scopeChips: true });
+    expect(html).toContain(
+      '<p class="wd-scope-chip" data-scope="screen">scope — document: brand · section: showcase · screen: hero</p>',
+    );
+    expect(html).toContain(
+      '<p class="wd-scope-chip" data-scope="panel">scope — panel: dimmed highlight</p>',
+    );
+    // A screen/panel with no classes gets no chip.
+    expect(html.match(/wd-scope-chip/g)).toHaveLength(3);
+  });
+
   it('fenced class comment literal', () => {
     const deck = parseDeck('# A\n```\n<!-- class: nope -->\n```\n* One\n');
     expect(deck.classNames).toEqual([]);

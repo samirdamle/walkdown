@@ -335,7 +335,7 @@ Embed a local video file with:
 
 * Every panel on this screen is dimmed: a `class: dimmed` comment above the first panel scopes to it and every following panel.
 * This one carries its own class — `class: highlight` on the bullet itself — and wins: it is bright, with an accent edge, while its neighbours stay dim. <!-- class: highlight -->
-* A per-panel class never leaks: the panels around it are unchanged — the class lives on this card only.
+* A per-panel class never leaks: the panels around it are unchanged — the class lives on this card only. Open the Markdown view (M) and scope chips show exactly where each class landed.
 
 ***
 

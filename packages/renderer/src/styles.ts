@@ -1616,6 +1616,16 @@ export const DEFAULT_CSS = `
   color: var(--_wd-md-muted);
   margin: 0 0 0.5em;
 }
+/* Style-scope chips (#416 Q9): preview-only, subtle gutter
+   label naming the active scope and where it opened. */
+.wd-markdown-view .wd-scope-chip {
+  font-family: var(--_wd-font-family-code);
+  font-size: 0.75em;
+  color: var(--_wd-md-muted);
+  border-left: 3px solid var(--_wd-md-accent);
+  padding-left: 0.6em;
+  margin: 0.8em 0 0.4em;
+}
 .wd-markdown-view p { margin: 0 0 0.6em; }
 .wd-markdown-view hr {
   border: none;

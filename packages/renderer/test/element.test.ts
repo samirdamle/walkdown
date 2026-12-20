@@ -6213,6 +6213,22 @@ describe('Markdown mode (§6.13, issue #329)', () => {
     expect(text).not.toContain(':::');
   });
 
+  it('preview shows style-scope chips where scope lands (#416 Q9)', () => {
+    const source =
+      '<!-- class: brand -->\n**** Opening\n# A\n* One\n<!-- class: showcase -->\n**** Results\n# B\n<!-- class: dimmed -->\n* Two\n';
+    const el = createDeck(source);
+    key(el, 'm');
+    expect(el.markdownEditMode).toBe('view');
+    const chips = [...markdownView(el).querySelectorAll('.wd-scope-chip')].map(
+      (c) => c.textContent,
+    );
+    expect(chips).toContain('scope — document: brand');
+    expect(chips).toContain('scope — document: brand · section: showcase');
+    expect(chips).toContain('scope — panel: dimmed');
+    // Chips are preview-only: the presentation carries none.
+    expect(el.shadowRoot?.querySelector('.wd-screen .wd-scope-chip')).toBeNull();
+  });
+
   // A deck with every fold kind: doc-start frontmatter,
   // a whole-line reveal marker, a multi-line comment
   // block, and a trailing CSS fence.

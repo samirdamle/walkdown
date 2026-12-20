@@ -81,6 +81,21 @@ A stylesheet that cannot be fetched (404, offline, blocked) is skipped with a co
 
 Position determines scope: above the first delimiter = whole deck; above `****` = that section; above `***` = exactly that screen; inside a container = that container only; above a panel = it and following panels; inline = that panel only.
 
+```
+<!-- class: brand -->          above first delimiter → whole deck
+**** Opening
+# First screen
+<!-- class: showcase -->       above **** → that section only
+**** Results
+<!-- class: hero -->           inside → this screen only
+# Quarterly results
+<!-- class: dimmed -->         above a panel → it + following panels
+* Revenue up
+* The number that matters <!-- class: highlight -->   inline → this panel only
+```
+
+Above = from here; inside = only here. Scope ends at the next container of the same or a higher level, so a section scope never leaks into the next section. You do not have to hold this in your head while editing: the Markdown preview (M) shows a scope chip on each screen and panel naming the active classes and where each scope opened — `scope — document: brand · section: showcase · screen: hero`. A class comment whose scope covers no container at all (above a delimiter at the end of the deck, say) is diagnosed on `Deck.diagnostics` (`style-scope-empty`) and applies nowhere.
+
 ```markdown
 <!-- class: showcase -->
 **** Results
