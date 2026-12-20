@@ -890,6 +890,11 @@ rung that violates the list above.
 
 ## 7. CSS classes assigned to elements
 
+Author class scoping is being redesigned to position-determines-scope
+(one `class:` comment form, `panel-class:` removed) — locked spec in
+`docs/prd/style-scope.md`, **pending implementation**. The prefix rule
+below is unchanged by it.
+
 ### 7.1 The prefix rule
 
 **Every Walkdown-owned class starts with `.wd-`.** User classes
