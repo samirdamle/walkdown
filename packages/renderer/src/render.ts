@@ -93,13 +93,13 @@ export function screenPanelsHtml(
       const columns = region.columns
         .map(
           (column, c) =>
-            `<div class="wd-layout-column" data-column="${c}">${column.panels
+            `<div class="wd-layout-column${column.classNames.length ? ` ${column.classNames.join(' ')}` : ''}" data-column="${c}">${column.panels
               .map((panel) => one(indexOf.get(panel)!))
               .join('')}</div>`,
         )
         .join('');
       parts.push(
-        `<div class="wd-layout-region${stacked[r] ? ' wd-layout-region--stacked' : ''}" data-region="${r}" style="--wd-region-cols: ${tracks}">${columns}</div>`,
+        `<div class="wd-layout-region${stacked[r] ? ' wd-layout-region--stacked' : ''}${region.classNames.length ? ` ${region.classNames.join(' ')}` : ''}" data-region="${r}" style="--wd-region-cols: ${tracks}">${columns}</div>`,
       );
     }
   }

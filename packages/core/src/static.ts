@@ -68,17 +68,17 @@ function renderStaticScreen(screen: Screen, index: number): string {
       const columns = region.columns
         .map(
           (column, c) =>
-            `<div class="wd-static-layout-column" data-column="${c}">\n${column.panels
+            `<div class="wd-static-layout-column${column.classNames.length ? ` ${column.classNames.join(' ')}` : ''}" data-column="${c}">\n${column.panels
               .map((panel) => renderStaticPanel(panel, indexOf.get(panel)!))
               .join('\n')}\n</div>`,
         )
         .join('\n');
       parts.push(
-        `<div class="wd-static-layout-region" data-region="${r}" style="--wd-static-region-cols: ${tracks}">\n${columns}\n</div>`,
+        `<div class="wd-static-layout-region${region.classNames.length ? ` ${region.classNames.join(' ')}` : ''}" data-region="${r}" style="--wd-static-region-cols: ${tracks}">\n${columns}\n</div>`,
       );
     }
   }
-  return `<section class="wd-static-screen" data-screen="${index}">\n${title}\n${parts.join('\n')}\n</section>`;
+  return `<section class="wd-static-screen${screen.classNames.length ? ` ${screen.classNames.join(' ')}` : ''}" data-screen="${index}">\n${title}\n${parts.join('\n')}\n</section>`;
 }
 
 function renderStaticSection(section: Section, sectionIndex: number, firstScreen: number): string {
@@ -87,7 +87,7 @@ function renderStaticSection(section: Section, sectionIndex: number, firstScreen
   const screens = section.screens
     .map((screen, i) => renderStaticScreen(screen, firstScreen + i))
     .join('\n');
-  return `<section class="wd-static-section" data-section="${sectionIndex}">\n${label}\n${screens}\n</section>`;
+  return `<section class="wd-static-section${section.classNames.length ? ` ${section.classNames.join(' ')}` : ''}" data-section="${sectionIndex}">\n${label}\n${screens}\n</section>`;
 }
 
 /**
@@ -107,5 +107,5 @@ export function renderStatic(deck: Deck): string {
     firstScreen += section.screens.length;
     return html;
   });
-  return `<div class="wd-static-deck">\n${title}\n${sections.join('\n')}\n</div>`;
+  return `<div class="wd-static-deck${deck.classNames.length ? ` ${deck.classNames.join(' ')}` : ''}">\n${title}\n${sections.join('\n')}\n</div>`;
 }

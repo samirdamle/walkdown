@@ -26,6 +26,7 @@ import type {
   Block,
   ControlsMode,
   Deck,
+  DeckDiagnostic,
   DeckIdentity,
   LayoutColumn,
   LayoutRegion,
@@ -298,9 +299,9 @@ function extractInlineCss(
 function splitScreens(
   lines: string[],
   origins: string[],
-): Array<{ lines: string[]; origins: string[] }> {
-  const screens: Array<{ lines: string[]; origins: string[] }> = [];
-  let current: { lines: string[]; origins: string[] } = { lines: [], origins: [] };
+): Array<{ lines: string[]; origins: string[]; delimiterBefore: 'start' | 'screen' | 'section' }> {
+  const screens: Array<{ lines: string[]; origins: string[]; delimiterBefore: 'start' | 'screen' | 'section' }> = [];
+  let current: { lines: string[]; origins: string[]; delimiterBefore: 'start' | 'screen' | 'section' } = { lines: [], origins: [], delimiterBefore: 'start' };
   let lineIndex = 0;
   for (const block of scanBlocks(lines)) {
     const isSectionRule =
@@ -309,7 +310,7 @@ function splitScreens(
       block.type === 'screen-separator' && (block.indent ?? 0) === 0 && !block.inLooseFence;
     if (isScreenSeparator || isSectionRule) {
       screens.push(current);
-      current = { lines: [], origins: [] };
+      current = { lines: [], origins: [], delimiterBefore: isSectionRule ? 'section' : 'screen' };
       if (isSectionRule) {
         current.lines.push(...block.lines);
         current.origins.push(...origins.slice(lineIndex, lineIndex + block.lines.length));
@@ -328,6 +329,72 @@ function validClassNames(value: string | undefined): string[] {
   if (!value) return [];
   // Space-separated; a token that is not a valid CSS class name is ignored (§4.2).
   return value.split(/\s+/).filter((t) => /^-?[_a-zA-Z][_a-zA-Z0-9-]*$/.test(t));
+}
+
+/** Dedupe keeping outermost (first) position (#416 Q5). */
+function dedupeClasses(...lists: string[][]): string[] {
+  return [...new Set(lists.flat())];
+}
+
+/**
+ * Resolve scoped classes outer to inner (#416, audit fix 4):
+ * dedupe outer-first, and theme pins innermost-scope-wins —
+ * only the winning `wd-theme--*` survives, so generated theme
+ * rule order can never defeat a more specific pin. Within one
+ * scope, latest in THEMES order wins (the paint order).
+ */
+function resolveScopedClasses(scopes: string[][]): string[] {
+  let winner: string | undefined;
+  for (const scope of scopes) {
+    let scopeWinner: string | undefined;
+    for (const theme of THEMES) {
+      if (scope.includes(`wd-theme--${theme}`)) scopeWinner = `wd-theme--${theme}`;
+    }
+    if (scopeWinner !== undefined) winner = scopeWinner;
+  }
+  return dedupeClasses(...scopes).filter(
+    (c) => !c.startsWith('wd-theme--') || c === winner,
+  );
+}
+
+/** Classes from a standalone `<!-- class: ... -->` comment block, if it is one. */
+function standaloneClassNames(block: ScannedBlock): string[] | undefined {
+  if (block.type !== 'comment' || block.inLooseFence) return undefined;
+  const inside = (block.inside ?? '').trim();
+  if (!/^class\s*:/i.test(inside)) return undefined;
+  return parsePanelClassMarker(inside);
+}
+
+/**
+ * Extract a trailing run of standalone style comments (blank
+ * lines allowed between/after) from lines — the "above the
+ * next delimiter" position (#416). Returns classes in authored
+ * order and the lines with the run removed.
+ */
+function extractTrailingClassRun(
+  lines: string[],
+  origins: string[],
+): { classNames: string[]; lines: string[]; origins: string[] } {
+  const blocks = scanBlocks(lines);
+  const remove = new Set<number>();
+  const collected: string[][] = [];
+  for (let i = blocks.length - 1; i >= 0; i--) {
+    const block = blocks[i]!;
+    if (block.type === 'blank') { remove.add(i); continue; }
+    const classes = standaloneClassNames(block);
+    if (classes === undefined) break;
+    collected.unshift(classes);
+    remove.add(i);
+  }
+  if (collected.length === 0) return { classNames: [], lines, origins };
+  const keptLines: string[] = [];
+  const keptOrigins: string[] = [];
+  blocks.forEach((block, i) => {
+    if (remove.has(i)) return;
+    keptLines.push(...block.lines);
+    keptOrigins.push(...origins.slice(block.start, block.start + block.lines.length));
+  });
+  return { classNames: dedupeClasses(...collected), lines: keptLines, origins: keptOrigins };
 }
 
 /**
@@ -426,7 +493,8 @@ interface ScreenMarker {
   durationMs?: number;
   direction?: RevealDirection;
   classNames: string[];
-  panelClassNames: string[];
+  /** Removed `panel-class:` present (#416) — diagnostic, ignored. */
+  panelClassRemoved?: boolean;
   /** Author column maximum for this screen (issue #154), 1–4. */
   columns?: number;
   /** Screen background (issue #166, §4.2): a colour or an image. */
@@ -439,7 +507,7 @@ function parseRevealMarker(inside: string): ScreenMarker | undefined {
   // inside starts with `reveal:` (checked by the caller).
   const after = inside.slice('reveal'.length).replace(/^:\s*/, '');
   const params = parseMarkerParams(after);
-  const marker: ScreenMarker = { hasRevealParams: false, classNames: [], panelClassNames: [] };
+  const marker: ScreenMarker = { hasRevealParams: false, classNames: [] };
   if (params.bare !== undefined) {
     const mode = parseMode(params.bare);
     if (mode === undefined) return undefined; // malformed marker: ignored (§3.3)
@@ -471,7 +539,7 @@ function parseRevealMarker(inside: string): ScreenMarker | undefined {
     } else if (key === 'class') {
       marker.classNames = validClassNames(value);
     } else if (key === 'panel-class') {
-      marker.panelClassNames = validClassNames(value);
+      marker.panelClassRemoved = true;
     } else if (key === 'background') {
       // A styling setting, not a reveal parameter (§4.2): like
       // `class:`, it never changes the mode. A value that cannot
@@ -653,7 +721,8 @@ function parsePanelRun(
   lines: string[],
   origins: string[],
   tableCaption?: string,
-): { panels: Panel[]; identities: string[] } {
+): { panels: Panel[]; identities: string[]; panelClassRemoved?: boolean } {
+  let panelClassRemoved = false;
   const blocks = scanBlocks(lines);
   const blockStarts: number[] = [];
   {
@@ -679,14 +748,26 @@ function parsePanelRun(
   let pendingEffect: RevealEffect | undefined;
   let pendingDurationMs: number | undefined;
   /**
-   * Per-panel classes (§4.2, issue #165): a `class:` comment —
-   * on its own line immediately before a panel, or inline on
-   * the panel's own lines (a bullet's lines) — sets that
-   * panel's own classes. Consumed by the next panel pushed,
-   * then cleared; the screen-level `panel-class:` is merged in
-   * front of them afterwards, in parseDeck.
+   * Style scope by position (#416): an own-line `class:`
+   * comment above a panel opens a panel run — it and following
+   * panels on this screen/column carry the classes until the
+   * screen/column ends. Inline classes (on a panel's own
+   * lines) and a comment mid-grouped-panel are that panel
+   * only (`pendingClassNames`, consumed by the next push).
+   * Heading/screen preamble before the first panel does not
+   * break panel-run position (audit fix 3).
    */
+  let runClassNames: string[] = [];
   let pendingClassNames: string[] = [];
+  const addRunClasses = (classes: string[]) => {
+    if (classes.length === 0) return;
+    runClassNames = dedupeClasses(runClassNames, classes);
+    // Preamble heading units already pushed are part of the run.
+    const units = segments.flat();
+    if (units.length > 0 && units.every((u) => u.blocks.every((blk) => blk.type === 'heading'))) {
+      for (const u of units) u.classNames = dedupeClasses(u.classNames, classes);
+    }
+  };
   let pendingId: string | undefined;
   const push = (
     blocks: Block[],
@@ -708,7 +789,7 @@ function parsePanelRun(
         : flags?.listMarkdown !== undefined
           ? { listMarkdown: flags.listMarkdown }
           : {}),
-      classNames: [...new Set(pendingClassNames)],
+      classNames: dedupeClasses(runClassNames, pendingClassNames),
       ...(pendingEffect !== undefined ? { effect: pendingEffect } : {}),
       ...(pendingDurationMs !== undefined ? { durationMs: pendingDurationMs } : {}),
       ...(pendingId !== undefined ? { id: pendingId } : {}),
@@ -864,12 +945,19 @@ function parsePanelRun(
         continue;
       }
       if (/^(class|id)\s*:/i.test(inside)) {
-        // Classes are additive: two class comments before one
-        // panel combine (deduped in `push`); a later comment
-        // does not erase an earlier one. An `id:` here is the
-        // panel's explicit structural identity (§12.8).
         const marker = parsePanelMarker(inside);
-        pendingClassNames = [...pendingClassNames, ...marker.classNames];
+        // Mid-grouped-panel (content before and after in the
+        // same `**` segment) = that panel only; otherwise the
+        // comment sits above the next panel = panel run (#416).
+        let look = b + 1;
+        while (blocks[look]?.type === 'blank') look++;
+        const aboveSeparator = blocks[look]?.type === 'panel-separator';
+        const currentSegment = segments[segments.length - 1] ?? [];
+        if (sawSeparator && currentSegment.length > 0 && !aboveSeparator) {
+          pendingClassNames = [...pendingClassNames, ...marker.classNames];
+        } else {
+          addRunClasses(marker.classNames);
+        }
         if (marker.id !== undefined) pendingId = marker.id;
       }
       if (/^reveal\s*:/i.test(inside)) {
@@ -881,6 +969,9 @@ function parsePanelRun(
           // effect. Its duration, if present, still applies.
           pendingEffect = marker.effect === 'stack' ? undefined : marker.effect;
           pendingDurationMs = marker.durationMs;
+          // Reveal `class:` obeys position scope (#416 Q6).
+          addRunClasses(marker.classNames);
+          if (marker.panelClassRemoved) panelClassRemoved = true;
           if (marker.id !== undefined) pendingId = marker.id;
         }
       }
@@ -1200,7 +1291,7 @@ function parsePanelRun(
       materialise(units);
     }
   });
-  return { panels, identities };
+  return { panels, identities, ...(panelClassRemoved ? { panelClassRemoved } : {}) };
 }
 
 /**
@@ -1242,17 +1333,18 @@ function parsePanels(
   lines: string[],
   origins: string[],
   tableCaption?: string,
-): { panels: Panel[]; identities: string[]; layout?: LayoutRegion[] } {
+): { panels: Panel[]; identities: string[]; layout?: LayoutRegion[]; panelClassRemoved?: boolean } {
+  let panelClassRemoved = false;
   interface Chunk {
     lines: string[];
     origins: string[];
   }
   type Piece =
     | { kind: 'run'; chunk: Chunk }
-    | { kind: 'region'; ratio?: string; columns: Chunk[] };
+    | { kind: 'region'; ratio?: string; columns: Chunk[]; classNames: string[]; columnClassNames: string[][] };
   const pieces: Piece[] = [];
   let run: Chunk = { lines: [], origins: [] };
-  let region: { ratio?: string; columns: Chunk[] } | undefined;
+  let region: { ratio?: string; columns: Chunk[]; classNames: string[]; columnClassNames: string[][] } | undefined;
   const structural = (block: ScannedBlock): boolean =>
     (block.indent ?? 0) === 0 && !block.inLooseFence;
   let lineIndex = 0;
@@ -1264,11 +1356,15 @@ function parsePanels(
     lineIndex += block.lines.length;
     if (block.type === 'layout-fence' && structural(block)) {
       if (region === undefined) {
-        pieces.push({ kind: 'run', chunk: run });
+        // Style comment above `::::` scopes the region (#416).
+        const extracted = extractTrailingClassRun(run.lines, run.origins);
+        pieces.push({ kind: 'run', chunk: { lines: extracted.lines, origins: extracted.origins } });
         run = { lines: [], origins: [] };
         region = {
           ...(block.ratio !== undefined ? { ratio: block.ratio } : {}),
           columns: [{ lines: [], origins: [] }],
+          classNames: extracted.classNames,
+          columnClassNames: [[]],
         };
       } else {
         pieces.push({ kind: 'region', ...region });
@@ -1277,7 +1373,13 @@ function parsePanels(
       continue;
     }
     if (block.type === 'column-separator' && structural(block) && region !== undefined) {
+      // Style comment above `:::` scopes the following column (#416).
+      const prev = region.columns[region.columns.length - 1]!;
+      const extracted = extractTrailingClassRun(prev.lines, prev.origins);
+      prev.lines = extracted.lines;
+      prev.origins = extracted.origins;
       region.columns.push({ lines: [], origins: [] });
+      region.columnClassNames.push(extracted.classNames);
       continue;
     }
     const target =
@@ -1294,6 +1396,7 @@ function parsePanels(
   for (const piece of pieces) {
     if (piece.kind === 'run') {
       const parsed = parsePanelRun(piece.chunk.lines, piece.chunk.origins, tableCaption);
+      if (parsed.panelClassRemoved) panelClassRemoved = true;
       panels.push(...parsed.panels);
       identities.push(...parsed.identities);
       continue;
@@ -1310,32 +1413,37 @@ function parsePanels(
       let columnLines = columnChunk.lines;
       let columnOrigins = columnChunk.origins;
       let marker: ScreenMarker | undefined;
-      const firstAt = columnLines.findIndex((l) => l.trim() !== '');
-      const firstBlock =
-        firstAt === -1 ? undefined : scanBlocks(columnLines.slice(firstAt))[0];
-      if (firstBlock?.type === 'comment') {
+      // Inside-column position (#416): leading style comments
+      // (and a column-top reveal marker's class) scope to this
+      // column only, before any panel content.
+      const insideColumnClasses: string[] = [];
+      for (;;) {
+        const firstAt = columnLines.findIndex((l) => l.trim() !== '');
+        const firstBlock =
+          firstAt === -1 ? undefined : scanBlocks(columnLines.slice(firstAt))[0];
+        if (firstBlock?.type !== 'comment' || firstBlock.inLooseFence) break;
         const inside = (firstBlock.inside ?? '').trim();
-        if (/^reveal\s*:/i.test(inside)) {
+        const standalone = standaloneClassNames(firstBlock);
+        if (standalone !== undefined) {
+          insideColumnClasses.push(...standalone);
+        } else if (/^reveal\s*:/i.test(inside) && marker === undefined) {
           marker = parseRevealMarker(inside);
-          if (marker !== undefined) {
-            columnLines = [
-              ...columnLines.slice(0, firstAt),
-              ...columnLines.slice(firstAt + 1),
-            ];
-            columnOrigins = [
-              ...columnOrigins.slice(0, firstAt),
-              ...columnOrigins.slice(firstAt + 1),
-            ];
-          }
-        }
+          if (marker === undefined) break;
+          insideColumnClasses.push(...marker.classNames);
+          if (marker.panelClassRemoved) panelClassRemoved = true;
+        } else break;
+        columnLines = [...columnLines.slice(0, firstAt), ...columnLines.slice(firstAt + 1)];
+        columnOrigins = [...columnOrigins.slice(0, firstAt), ...columnOrigins.slice(firstAt + 1)];
       }
       const parsed = parsePanelRun(columnLines, columnOrigins, tableCaption);
+      if (parsed.panelClassRemoved) panelClassRemoved = true;
       if (parsed.panels.length === 0) return; // empty column drops, share with it (§3.3)
       panels.push(...parsed.panels);
       identities.push(...parsed.identities);
       keptShares.push(shares[columnIndex] ?? 1);
       columns.push({
         panels: parsed.panels,
+        classNames: dedupeClasses(piece.columnClassNames[columnIndex] ?? [], insideColumnClasses),
         ...(marker?.mode === 'all' ? { revealAll: true } : {}),
         ...(marker?.effect !== undefined && marker.effect !== 'stack'
           ? { effect: marker.effect }
@@ -1343,9 +1451,9 @@ function parsePanels(
         ...(marker?.durationMs !== undefined ? { durationMs: marker.durationMs } : {}),
       });
     });
-    if (columns.length > 0) layout.push({ shares: keptShares, columns });
+    if (columns.length > 0) layout.push({ shares: keptShares, columns, classNames: piece.classNames });
   }
-  return { panels, identities, ...(layout.length > 0 ? { layout } : {}) };
+  return { panels, identities, ...(layout.length > 0 ? { layout } : {}), ...(panelClassRemoved ? { panelClassRemoved } : {}) };
 }
 
 function resolveReveal(
@@ -1411,6 +1519,43 @@ export function parseDeckWithIdentity(
   const restOrigins = allOrigins.slice(allLines.length - rest.length);
   const { styles, lines, origins } = extractInlineCss(rest, restOrigins);
   const screenLineGroups = splitScreens(lines, origins);
+  // Style scope above delimiters (#416): a trailing style-comment
+  // run in a group sits above the next group's delimiter. Above
+  // the first delimiter document wins (audit fix 2); above
+  // `****` it scopes that section; above `***` exactly that
+  // screen (audit fix 1 — termination at the next same-or-higher
+  // delimiter, no following-screens run).
+  let documentClassNames: string[] = [];
+  const scopeForGroup: Array<{ section: string[]; screen: string[] }> =
+    screenLineGroups.map(() => ({ section: [], screen: [] }));
+  screenLineGroups.forEach((group, i) => {
+    if (i >= screenLineGroups.length - 1) return;
+    const extracted = extractTrailingClassRun(group.lines, group.origins);
+    if (extracted.classNames.length === 0) return;
+    group.lines = extracted.lines;
+    group.origins = extracted.origins;
+    const onlyComments = scanBlocks(extracted.lines).every(
+      (blk) => blk.type === 'blank' || blk.type === 'comment',
+    );
+    if (i === 0 && onlyComments) {
+      documentClassNames = dedupeClasses(documentClassNames, extracted.classNames);
+    } else if (screenLineGroups[i + 1]?.delimiterBefore === 'section') {
+      scopeForGroup[i + 1]!.section = dedupeClasses(scopeForGroup[i + 1]!.section, extracted.classNames);
+    } else {
+      scopeForGroup[i + 1]!.screen = dedupeClasses(scopeForGroup[i + 1]!.screen, extracted.classNames);
+    }
+  });
+  const diagnostics: DeckDiagnostic[] = [];
+  const notePanelClassRemoved = () => {
+    if (!diagnostics.some((d) => d.code === 'panel-class-removed')) {
+      diagnostics.push({
+        code: 'panel-class-removed',
+        severity: 'warning',
+        message:
+          '`panel-class:` was removed (#416); put `<!-- class: ... -->` above the first panel instead. The key is ignored.',
+      });
+    }
+  };
 
   const sections: Section[] = [];
   const identitySections: SectionIdentity[] = [];
@@ -1422,9 +1567,9 @@ export function parseDeckWithIdentity(
   // rule followed by a redundant `---`, say — carries to the
   // next screen with content: writing `---` after a Section
   // rule is harmless (§2.4). A later opener wins over it.
-  let pendingSection: { marker: SectionMarker; origin?: string } | undefined;
+  let pendingSection: { marker: SectionMarker; origin?: string; scopeClasses: string[] } | undefined;
 
-  for (const group of screenLineGroups) {
+  for (const [groupIndex, group] of screenLineGroups.entries()) {
     // Top-of-screen markers: section + reveal, before any content (§2.4, §4.1).
     const markerBlocks = scanBlocks(group.lines);
     let b = 0;
@@ -1437,6 +1582,11 @@ export function parseDeckWithIdentity(
     // `notes:` is the note, verbatim — it is not a reveal
     // parameter, so semicolons inside it are just text.
     let notes: string | undefined;
+    // Inside-container style comments before content (#416):
+    // buffered until we know whether a section marker follows
+    // (then they scope the section) or content does (screen).
+    let topClassBuffer: string[] = [];
+    let sectionTopClasses: string[] = [];
     while (b < markerBlocks.length) {
       const block = markerBlocks[b];
       if (block === undefined) break;
@@ -1445,6 +1595,10 @@ export function parseDeckWithIdentity(
         continue;
       }
       if (block.type === 'section-rule' && (block.indent ?? 0) === 0) {
+        if (sectionMarker === undefined && topClassBuffer.length > 0) {
+          sectionTopClasses = dedupeClasses(sectionTopClasses, topClassBuffer);
+          topClassBuffer = [];
+        }
         // The Section rule (§2.4) split this screen group, so it
         // sits at its top; a later opener in the same group
         // (legacy marker or rule) wins (§2.4).
@@ -1458,6 +1612,10 @@ export function parseDeckWithIdentity(
       if (/^section\s*:/i.test(inside)) {
         const parsed = parseSectionMarker(inside);
         if (parsed) {
+          if (sectionMarker === undefined && topClassBuffer.length > 0) {
+            sectionTopClasses = dedupeClasses(sectionTopClasses, topClassBuffer);
+            topClassBuffer = [];
+          }
           sectionMarker = parsed; // a second marker wins (§2.4)
           sectionMarkerOrigin = group.origins[block.start];
         }
@@ -1472,6 +1630,8 @@ export function parseDeckWithIdentity(
           const text = inside.replace(/^notes\s*:/i, '').trim();
           if (text !== '') notes = text;
         }
+      } else if (standaloneClassNames(block) !== undefined) {
+        topClassBuffer = dedupeClasses(topClassBuffer, standaloneClassNames(block)!);
       } else if (/^video\s*:/i.test(inside)) {
         // A `video:` marker is content, not a screen marker
         // (§2.5, issue #163): it ends the marker scan, so a
@@ -1502,18 +1662,32 @@ export function parseDeckWithIdentity(
       panelOrigins.splice(titleAt, 1);
     }
 
-    const { panels, identities: panelIdentities, layout } = parsePanels(panelLines, panelOrigins, title);
+    const { panels, identities: panelIdentities, layout, panelClassRemoved } = parsePanels(panelLines, panelOrigins, title);
+    if (panelClassRemoved || revealMarker?.panelClassRemoved) notePanelClassRemoved();
     if (panels.length === 0) {
       // An empty screen is dropped, not rendered blank (§1.1);
       // its Section opener, if any, carries to the next screen.
-      if (sectionMarker) pendingSection = { marker: sectionMarker, origin: sectionMarkerOrigin };
+      if (sectionMarker) {
+        pendingSection = {
+          marker: sectionMarker,
+          origin: sectionMarkerOrigin,
+          scopeClasses: dedupeClasses(scopeForGroup[groupIndex]?.section ?? [], sectionTopClasses),
+        };
+      }
       continue;
     }
+    let carriedSectionScope: string[] = [];
     if (sectionMarker === undefined && pendingSection !== undefined) {
       sectionMarker = pendingSection.marker;
       sectionMarkerOrigin = pendingSection.origin;
+      carriedSectionScope = pendingSection.scopeClasses;
     }
     pendingSection = undefined;
+    const sectionScopeClasses = dedupeClasses(
+      carriedSectionScope,
+      scopeForGroup[groupIndex]?.section ?? [],
+      sectionTopClasses,
+    );
 
     if (sectionMarker) {
       const sectionId =
@@ -1524,7 +1698,7 @@ export function parseDeckWithIdentity(
         // Later marker wins; the earlier empty Section is dropped (§2.4).
         if (sectionMarker.title !== undefined) current.title = sectionMarker.title;
         else delete current.title; // a bare `****` opens an unnamed Section
-        current.classNames = sectionMarker.params.classNames;
+        current.classNames = dedupeClasses(sectionScopeClasses, sectionMarker.params.classNames);
         currentParams = sectionMarker.params;
         currentIdentity.id = sectionId;
       } else {
@@ -1532,7 +1706,7 @@ export function parseDeckWithIdentity(
         identitySections.push(currentIdentity);
         current = {
           ...(sectionMarker.title !== undefined ? { title: sectionMarker.title } : {}),
-          classNames: sectionMarker.params.classNames,
+          classNames: dedupeClasses(sectionScopeClasses, sectionMarker.params.classNames),
           screens: [],
         };
         currentIdentity = { id: sectionId, screens: [] };
@@ -1557,21 +1731,6 @@ export function parseDeckWithIdentity(
     // autoAdvanceMs` carries the resolved value, and the
     // renderer MUST NOT re-resolve it.
     const autoAdvanceMs = revealMarker?.autoAdvanceMs ?? frontmatter.autoAdvanceMs;
-    const panelClassNames = revealMarker?.panelClassNames ?? [];
-    // A panel's own classes (§4.2, issue #165) compose with
-    // the screen's `panel-class:` — the screen's first, the
-    // panel's own after, both on the element. On a property
-    // both classes set, the panel's own class wins by the
-    // authoring rule in §4.2 (per-panel rules are defined after
-    // screen panel-class rules, at equal specificity).
-    for (const panel of panels) {
-      // `panel-class:` styles cards; a plain list (and a rule)
-      // is not a card, so it does not land there (§4.7 design
-      // policy) — a `class:` marker before it still does.
-      if (!panel.plainList && panel.kind !== 'hr') {
-        panel.classNames = [...panelClassNames, ...panel.classNames];
-      }
-    }
     const screen: Screen = {
       ...(title !== undefined ? { title } : {}),
       panels,
@@ -1581,11 +1740,16 @@ export function parseDeckWithIdentity(
       ...(maxColumns !== undefined ? { maxColumns } : {}),
       ...(revealMarker?.background !== undefined ? { background: revealMarker.background } : {}),
       ...(autoAdvanceMs !== undefined ? { autoAdvanceMs } : {}),
-      // Section `class:` cascades to its screens (§11.3): the
-      // Section's classes first, then the screen's own. There is
-      // no section element in the renderer, so the screens are
-      // where a section class lands.
-      classNames: [...current.classNames, ...(revealMarker?.classNames ?? [])],
+      // Stacking outer to inner (#416): document, section,
+      // screen scope (above `***`), inside-screen comments,
+      // reveal-marker class. Theme pins innermost-wins.
+      classNames: resolveScopedClasses([
+        documentClassNames,
+        current.classNames,
+        scopeForGroup[groupIndex]?.screen ?? [],
+        topClassBuffer,
+        revealMarker?.classNames ?? [],
+      ]),
     };
     current.screens.push(screen);
     const firstContentAt = contentLines.findIndex((l) => l.trim() !== '');
@@ -1613,6 +1777,8 @@ export function parseDeckWithIdentity(
     controls: frontmatter.controls,
     stylesheets: frontmatter.stylesheets,
     styles,
+    classNames: documentClassNames,
+    ...(diagnostics.length > 0 ? { diagnostics } : {}),
     sections,
   };
   return { deck, identity: { sections: identitySections } };

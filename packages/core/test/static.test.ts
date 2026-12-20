@@ -20,7 +20,7 @@ describe('renderStatic', () => {
     // Compiled: the Variables section resolves from its
     // frontmatter defaults (issue #411), as in the demo.
     const html = renderStatic(compileDeck(SAMPLE_DECK).deck);
-    expect(count(html, 'class="wd-static-screen"')).toBe(31);
+    expect(count(html, 'data-screen=')).toBe(31);
     expect(count(html, '<article class="wd-static-panel')).toBe(105);
     expect(html).toContain('Hello, reader');
     expect(html).not.toContain('{{{highlight}}}');
@@ -120,7 +120,7 @@ describe('renderStatic', () => {
 
   it('keeps a panel kind class and the author classes on each card', () => {
     const html = renderStatic(
-      parseDeck('<!-- reveal: all; panel-class: wide -->\n\n# A\n\n* One\n'),
+      parseDeck('<!-- reveal: all -->\n\n# A\n\n<!-- class: wide -->\n\n* One\n'),
     );
     expect(html).toContain('<article class="wd-static-panel wd-static-panel--text wide"');
   });

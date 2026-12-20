@@ -69,16 +69,11 @@ export interface Panel {
   kind: PanelKind;
   blocks: Block[];
   /**
-   * Resolved class names for the panel element (§4.2): the
-   * screen marker's `panel-class:` first — every panel on the
-   * screen carries those — then the panel's own `class:`
-   * (issue #165), from a `<!-- class: ... -->` comment on the
-   * panel's own lines or on its own line immediately before it.
-   * Both apply; on a property both classes set, the panel's own
-   * class wins by the authoring rule in §4.2 (per-panel rules
-   * are defined after screen panel-class rules, at equal
-   * specificity). A panel with no own class carries only the
-   * screen's.
+   * Resolved class names for the panel element (style scope
+   * by position, #416): panel-run scope classes first (a
+   * `<!-- class: ... -->` above a panel scopes to it and
+   * following panels on the screen/column), then the panel's
+   * own inline `class:` (that panel only).
    */
   classNames: string[];
   /**
@@ -117,6 +112,8 @@ export interface Panel {
  */
 export interface LayoutColumn {
   panels: Panel[];
+  /** Column-scope classes (#416): above `:::` or inside the column before content. */
+  classNames: string[];
   /**
    * `<!-- reveal: all -->` at the top of the column (§4.1,
    * decision D6): the whole column is a single reveal unit,
@@ -148,6 +145,8 @@ export interface LayoutRegion {
    */
   shares: number[];
   columns: LayoutColumn[];
+  /** Region-scope classes (#416): a style comment above `::::`. */
+  classNames: string[];
 }
 
 export interface Screen {
@@ -163,7 +162,7 @@ export interface Screen {
   layout?: LayoutRegion[];
   /** Fully resolved reveal settings (§4.3). */
   reveal: Reveal;
-  /** Class names from the reveal marker's `class:` (§4.2). */
+  /** Resolved classes outer to inner (#416): document, section, screen scope, inside/reveal. Theme pins resolved innermost-wins. */
   classNames: string[];
   /**
    * Screen background (issue #166, §4.2): the `background:` value
@@ -208,8 +207,18 @@ export interface Section {
   screens: Screen[];
 }
 
+export interface DeckDiagnostic {
+  code: string;
+  severity: 'warning' | 'error';
+  message: string;
+}
+
 export interface Deck {
   title?: string;
+  /** Document-scope classes (#416): style comment above the first delimiter. Cascaded to every screen. */
+  classNames: string[];
+  /** Parser diagnostics (e.g. removed `panel-class:`); absent when none. */
+  diagnostics?: DeckDiagnostic[];
   author?: string;
   theme: Theme;
   /** Nav-bar behaviour from frontmatter `controls:` (issue #169, §6.5): `auto` (the default) hides the bar from the first paint; `always` keeps today's behaviour. Resolved at parse time; the renderer MUST NOT re-resolve it. */

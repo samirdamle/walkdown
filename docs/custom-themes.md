@@ -15,7 +15,7 @@ A deck's look comes from three layers, applied in order, most deck-specific last
 Two ideas make the system work:
 
 - **Variables first.** A theme is a set of CSS variables (`--wd-color-*`, `--wd-font-family-*`, `--wd-panel-border-width`). Set them on `.wd-deck` and the whole deck follows — no `!important`, no specificity fights. This is the stable surface; a custom theme is mostly twelve variable values.
-- **Classes second.** The renderer assigns namespaced classes (`wd-panel`, `wd-screen`, …) to everything it draws. Your CSS can target them for anything variables don't cover. You can also put your own classes on sections, screens, and panels with `class:` / `panel-class:` markers.
+- **Classes second.** The renderer assigns namespaced classes (`wd-panel`, `wd-screen`, …) to everything it draws. Your CSS can target them for anything variables don't cover. You can also put your own classes on the deck, sections, screens, panels, and columns — position determines scope (#416).
 
 All deck CSS lives inside the deck's Shadow DOM. It cannot leak onto the host page, and host-page CSS cannot leak into the deck — except theme variables, which a page may deliberately set on an ancestor of the `<walkdown-deck>` element. Deck CSS is presentation only: it must not hide panels or change the step count, and the renderer guards that (see §7).
 
@@ -79,18 +79,18 @@ A stylesheet that cannot be fetched (404, offline, blocked) is skipped with a co
 
 ### 2.4 Style one screen, or one panel
 
-Markers carry classes. A screen marker's `class:` lands on that screen; `panel-class:` lands on every panel of the screen; a panel's own `class:` lands on exactly that panel; a Section's `class:` is carried by each of its screens. (A Section can also be opened with the `**** Results; class: showcase` separator — spec §2.4; the comment form below remains supported.)
+Position determines scope: above the first delimiter = whole deck; above `****` = that section; above `***` = exactly that screen; inside a container = that container only; above a panel = it and following panels; inline = that panel only.
 
 ```markdown
-<!-- section: Results; class: showcase -->
+<!-- class: showcase -->
+**** Results
 
 # Quarterly results
 
-<!-- reveal: step; panel-class: dimmed -->
+<!-- class: dimmed -->
 
 * Revenue up
-<!-- class: highlight -->
-* The number that matters
+* The number that matters <!-- class: highlight -->
 ```
 
 ```css
@@ -99,7 +99,7 @@ Markers carry classes. A screen marker's `class:` lands on that screen; `panel-c
 .wd-panel.highlight { opacity: 1; border-color: var(--wd-color-accent); }
 ```
 
-The screen's `panel-class:` comes first in the class list, the panel's own `class:` after — so on equal specificity the panel's own rule wins if it comes later in your stylesheet (the specialization-override pattern, exactly as the demo deck does it). A class no stylesheet defines is never an error; the element just renders with the defaults.
+Classes stack outer to inner. `panel-class:` was removed (#416) and is diagnosed; put `<!-- class: ... -->` above the first panel instead.
 
 ## 3. Theme variables
 
@@ -172,7 +172,7 @@ Every class the renderer assigns, grouped. All are `wd-` prefixed; that prefix i
 
 | Class | On | Meaning |
 | --- | --- | --- |
-| `.wd-panel` | Each panel | Your `panel-class:` and the panel's `class:` land here too |
+| `.wd-panel` | Each panel | Panel-run and inline `class:` land here too |
 | `.wd-panel--text` / `--image` / `--code` / `--quote` / `--video` / `--table` | Panel | Panel kind. Hooks — mostly unstyled by default |
 | `.wd-panel--current` | Panel (state) | The most recently revealed panel; exactly one at a time. **Hook — no default styling** |
 | `.wd-panel--stack` | Panel | Panel in a stack layout |
@@ -232,7 +232,7 @@ With JavaScript off, the deck renders as a linear document with `wd-static-` cla
 
 ## 5. Your own classes, backgrounds, heroes
 
-- **`class:`** on a Section marker is carried by every screen in the Section; on a screen marker, by that screen; on a panel, by that panel only. **`panel-class:`** on a screen marker lands on every panel of the screen. Order: Section classes, then screen class; `panel-class:` first, then the panel's own class.
+- **`class:`** position determines scope (#416): document/section/screen/panel-run/inline, stacking outer to inner.
 - **Backgrounds:** a screen marker's `background:` paints a colour or an image behind the panels (`background: #0B2545`, `background: ./images/cover.svg`). Under a dark-scheme theme, a hero screen's *image* background is not painted (it would fight the light ink); colour backgrounds always paint, and image backgrounds on non-hero screens always paint.
 - **Hero screens** are single-panel screens: they carry `.wd-screen--hero` automatically and centre the title/panel box. You do not opt in with a class — a one-panel screen *is* a hero. (The demo deck's `.hero` is an author class for its cover alignment, unrelated to the renderer's hero state.)
 - **Per-screen themes, built-in:** put a theme class on the screen — `<!-- reveal: step; class: wd-theme--ocean -->` — and that screen keeps the ocean theme (colours, fonts, panel border width, `color-scheme`) whatever the deck's central theme is. All five exist: `wd-theme--light`, `wd-theme--dark`, `wd-theme--ocean`, `wd-theme--rose`, `wd-theme--terracotta`. Chrome outside the screen stays on the central theme. Your own CSS can still override a pinned screen with an equal-specificity rule (`.wd-screen.wd-theme--ocean { --wd-color-panel: …; }`) — deck CSS loads after the renderer defaults. If a screen carries several theme classes, the one latest in theme order (light, dark, ocean, rose, terracotta) wins. Font fitting follows the pinned theme too. The demo deck's Ocean/Rose/Terracotta screens are pinned this way.

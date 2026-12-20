@@ -35,6 +35,7 @@ export type {
   BlockType,
   ControlsMode,
   Deck,
+  DeckDiagnostic,
   DeckIdentity,
   LayoutColumn,
   LayoutInput,

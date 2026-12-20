@@ -405,13 +405,13 @@ describe('plain lists (§2.5, Q9–Q11)', () => {
     expect(panels[0]?.plainList).toBe(true);
   });
 
-  it('panel-class does not land on a plain list; a class marker before it does', () => {
+  it('a panel run reaches a plain list; a later class stacks on it (#416)', () => {
     const deck = parseDeck(
-      '<!-- reveal: step; panel-class: dimmed -->\n\n# T\n\n* card\n\n<!-- class: mine -->\n\n- plain\n',
+      '<!-- reveal: step -->\n\n# T\n\n<!-- class: dimmed -->\n\n* card\n\n<!-- class: mine -->\n\n- plain\n',
     );
     const panels = flatScreens(deck)[0]?.panels ?? [];
     expect(panels[0]?.classNames).toEqual(['dimmed']);
-    expect(panels[1]?.classNames).toEqual(['mine']);
+    expect(panels[1]?.classNames).toEqual(['dimmed', 'mine']);
   });
 
   it('a plain list grouped by ** is content of that card, not plain', () => {
