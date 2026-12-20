@@ -143,6 +143,10 @@ export function splitTableRow(line: string): string[] {
   let current = '';
   let i = 0;
   let codeLen = 0;
+  // Only a final pipe that acted as a delimiter contributes an
+  // empty edge cell; a trailing escaped/code-span pipe is cell
+  // content and must not drop the last cell (#422).
+  let endedOnDelimiter = false;
   while (i < trimmed.length) {
     const ch = trimmed[i] ?? '';
     if (ch === '`') {
@@ -151,21 +155,25 @@ export function splitTableRow(line: string): string[] {
       const run = j - i;
       if (codeLen === 0) codeLen = run;
       else if (run === codeLen) codeLen = 0;
+      endedOnDelimiter = false;
       current += trimmed.slice(i, j);
       i = j;
       continue;
     }
     if (ch === '\\' && codeLen === 0 && trimmed[i + 1] === '|') {
+      endedOnDelimiter = false;
       current += '|';
       i += 2;
       continue;
     }
     if (ch === '|' && codeLen === 0) {
+      endedOnDelimiter = true;
       cells.push(current);
       current = '';
       i++;
       continue;
     }
+    endedOnDelimiter = false;
     current += ch;
     i++;
   }
@@ -173,7 +181,7 @@ export function splitTableRow(line: string): string[] {
   // A leading / trailing pipe contributes an empty edge cell —
   // drop it, so `| a | b |` is two cells, not four.
   if (trimmed.startsWith('|')) cells.shift();
-  if (trimmed.endsWith('|')) cells.pop();
+  if (endedOnDelimiter) cells.pop();
   return cells.map((c) => c.trim());
 }
 

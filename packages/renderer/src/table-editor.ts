@@ -38,6 +38,10 @@ export function splitTableRow(line: string): string[] {
   let current = '';
   let i = 0;
   let codeLen = 0;
+  // Only a final pipe that acted as a delimiter contributes an
+  // empty edge cell; a trailing escaped/code-span pipe is cell
+  // content and must not drop the last cell (#422).
+  let endedOnDelimiter = false;
   while (i < trimmed.length) {
     const ch = trimmed[i] ?? '';
     if (ch === '`') {
@@ -46,27 +50,31 @@ export function splitTableRow(line: string): string[] {
       const run = j - i;
       if (codeLen === 0) codeLen = run;
       else if (run === codeLen) codeLen = 0;
+      endedOnDelimiter = false;
       current += trimmed.slice(i, j);
       i = j;
       continue;
     }
     if (ch === '\\' && codeLen === 0 && trimmed[i + 1] === '|') {
+      endedOnDelimiter = false;
       current += '|';
       i += 2;
       continue;
     }
     if (ch === '|' && codeLen === 0) {
+      endedOnDelimiter = true;
       cells.push(current);
       current = '';
       i++;
       continue;
     }
+    endedOnDelimiter = false;
     current += ch;
     i++;
   }
   cells.push(current);
   if (trimmed.startsWith('|')) cells.shift();
-  if (trimmed.endsWith('|') && trimmed.length > 1) cells.pop();
+  if (endedOnDelimiter && trimmed.length > 1) cells.pop();
   return cells.map((c) => c.trim());
 }
 
@@ -365,6 +373,9 @@ export class TableGridEditor {
     // The overlay owns its keys: deck shortcuts and the
     // Markdown-mode Escape never fire from inside the grid.
     event.stopPropagation();
+    // IME composition owns Enter/Escape/Tab (confirm/cancel the
+    // composition) — never act on the grid mid-composition (#422).
+    if (event.isComposing) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       this._cancel();
@@ -455,6 +466,10 @@ export class TableGridEditor {
         head ? `Header column ${col + 1}` : `Row ${row + 1} column ${col + 1}`,
       );
       input.autocomplete = 'off';
+      // Markdown typed on iPhone must not be capitalised or
+      // autocorrected into different cell content (#422).
+      input.setAttribute('autocapitalize', 'off');
+      input.setAttribute('autocorrect', 'off');
       input.spellcheck = false;
       wrap.append(input);
       return wrap;

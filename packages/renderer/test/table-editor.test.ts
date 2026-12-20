@@ -76,6 +76,17 @@ describe('findTable / serializeTable', () => {
     expect(model?.rows).toEqual([['1']]);
   });
 
+  it('keeps a trailing escaped-pipe cell in header and body (#422)', () => {
+    const model = findTable(['| A | B \\|', '| --- | --- |', '| 1 | 2 \\|'], 2);
+    expect(model?.header).toEqual(['A', 'B |']);
+    expect(model?.rows).toEqual([['1', '2 |']]);
+    expect(serializeTable(model!)).toEqual([
+      '| A | B \\| |',
+      '| --- | --- |',
+      '| 1 | 2 \\| |',
+    ]);
+  });
+
   it('escapeTableCell collapses newlines and never double-escapes', () => {
     expect(escapeTableCell(' a\n b ')).toBe('a b');
     expect(escapeTableCell('a | b')).toBe('a \\| b');
@@ -270,6 +281,42 @@ describe('Markdown mode table grid', () => {
     expect(document.activeElement).toBe(f.cell(2, 1));
     f.button('Cancel').click();
     expect(f.mode.text).toBe(SOURCE);
+  });
+
+  it('IME composition: Enter/Escape/Tab do not act on the grid (#422)', () => {
+    const f = fixture();
+    f.clickAt('| Name');
+    const composing = (k: string): void => {
+      (document.activeElement as HTMLElement).dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: k,
+          bubbles: true,
+          cancelable: true,
+          // jsdom honours isComposing in the init dict.
+          isComposing: true,
+        } as KeyboardEventInit),
+      );
+    };
+    composing('Enter');
+    expect(document.activeElement).toBe(f.cell(-1, 0));
+    composing('Tab');
+    expect(document.activeElement).toBe(f.cell(-1, 0));
+    composing('Escape');
+    expect(f.mode.tableEditorOpen).toBe(true);
+    f.button('Cancel').click();
+    expect(f.mode.text).toBe(SOURCE);
+  });
+
+  it('cell inputs disable autocapitalize/autocorrect/spellcheck (#422)', () => {
+    const f = fixture();
+    f.clickAt('| Name');
+    for (const input of [f.cell(-1, 0), f.cell(0, 1)]) {
+      expect(input.getAttribute('autocapitalize')).toBe('off');
+      expect(input.getAttribute('autocorrect')).toBe('off');
+      expect(input.spellcheck).toBe(false);
+      expect(input.autocomplete).toBe('off');
+    }
+    f.button('Cancel').click();
   });
 
   it('works with Code On, and table-like lines in a fence never open it', () => {
