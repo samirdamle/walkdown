@@ -35,7 +35,7 @@ test.describe('theme gradient backgrounds (issue #394)', () => {
       await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
       for (const [theme, stops] of Object.entries(EXPECTED)) {
         await page.goto(`./?theme=${theme}`);
-        await expect(pill(page)).toHaveText('1 / 29');
+        await expect(pill(page)).toHaveText('1 / 31');
         const deck = await bgOf(page, '.wd-deck');
         expect(deck.color, `${theme} base colour`).toBe(stops.base);
         expect(deck.image, `${theme} gradient`).toContain('radial-gradient(circle');
@@ -47,7 +47,7 @@ test.describe('theme gradient backgrounds (issue #394)', () => {
       }
       for (const theme of ['light', 'dark']) {
         await page.goto(`./?theme=${theme}`);
-        await expect(pill(page)).toHaveText('1 / 29');
+        await expect(pill(page)).toHaveText('1 / 31');
         const deck = await bgOf(page, '.wd-deck');
         expect(deck.image, `${theme} stays flat`).toBe('none');
       }
@@ -57,7 +57,7 @@ test.describe('theme gradient backgrounds (issue #394)', () => {
   test('pinned wd-theme--* screens carry their gradient under a flat central theme', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('./?theme=light');
-    await expect(pill(page)).toHaveText('1 / 29');
+    await expect(pill(page)).toHaveText('1 / 31');
     // Demo screens 25/26/27 are pinned ocean/rose/terracotta.
     const pinned: Array<[number, string]> = [
       [25, 'ocean'],
@@ -83,7 +83,7 @@ test.describe('theme gradient backgrounds (issue #394)', () => {
   test('every ocean screen paints the gradient, centre lighter than corner (issue #397)', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('./');
-    await expect(pill(page)).toHaveText('1 / 29');
+    await expect(pill(page)).toHaveText('1 / 31');
     const corners = new Map<number, number[]>();
     for (const n of [1, 2, 5, 10, 25, 28]) {
       await page.evaluate((screenNo) => { window.location.hash = `#/${screenNo}/1`; }, n);
