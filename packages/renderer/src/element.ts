@@ -292,12 +292,15 @@ export class WalkdownDeckElement extends HTMLElement {
       markdownText: () => this._session.markdownText,
       themeScheme: () => THEME_SCHEMES[this.theme],
       // The preview is the static render of the current
-      // resolved deck (§6.13 Preview) — null when there
-      // is no deck, or the deck has no screens, so the
-      // mode keeps its last good preview instead of
-      // blanking.
+      // resolved deck (§6.13 Preview), with style-scope
+      // chips (#416 Q9) so active scope is discoverable
+      // where it lands — null when there is no deck, or
+      // the deck has no screens, so the mode keeps its
+      // last good preview instead of blanking.
       getPreviewHtml: () =>
-        this._session.deck === null || isEmptyDeck(this._session.deck) ? null : renderStatic(this._session.deck),
+        this._session.deck === null || isEmptyDeck(this._session.deck)
+          ? null
+          : renderStatic(this._session.deck, { scopeChips: true }),
       closeNavMenuIfOpen: () => {
         if (this._chrome.navMenu.isOpen) this._chrome.navMenu.close();
       },

@@ -322,13 +322,15 @@ columns: "{{columns}}"
 });
 
 describe('marker contexts', () => {
-  it('dynamic classes, panel classes, background, and reveal parameters resolve', () => {
+  it('dynamic classes, panel-run classes, background, and reveal parameters resolve', () => {
     const result = compileDeck(
       `<!-- section: Brand; class: {{sectionClass}} -->
 
-<!-- reveal: {{mode}}; effect: {{effect}}; duration: {{duration}}; columns: {{columns}}; sequence: {{sequence}}; class: {{screenClass}}; panel-class: {{panelClass}}; background: {{background}}; auto-advance: {{advance}} -->
+<!-- reveal: {{mode}}; effect: {{effect}}; duration: {{duration}}; columns: {{columns}}; sequence: {{sequence}}; class: {{screenClass}}; background: {{background}}; auto-advance: {{advance}} -->
 
 # T
+
+<!-- class: {{panelClass}} -->
 
 * One <!-- class: {{ownClass}} -->
 * Two

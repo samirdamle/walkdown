@@ -145,11 +145,10 @@ describe('layout regions — model (§1.1, §2.9)', () => {
     expect(screen.layout?.[0]?.columns.map((c) => c.panels.length)).toEqual([1, 2]);
   });
 
-  it('panel-class: lands on column cards, not on plain lists in columns', () => {
-    const md = '<!-- reveal: step; panel-class: card -->\n\n::::\n* A\n:::\n- plain\n::::\n';
+  it('a panel run inside a column lands on its cards and ends at the separator (#416)', () => {
+    const md = '<!-- reveal: step -->\n\n::::\n* A0\n<!-- class: card -->\n* A\n:::\n- plain\n::::\n';
     const screen = screenOf(md);
-    expect(screen.panels[0]?.classNames).toEqual(['card']);
-    expect(screen.panels[1]?.classNames).toEqual([]);
+    expect(screen.panels.map((panel) => panel.classNames)).toEqual([[], ['card'], []]);
   });
 });
 

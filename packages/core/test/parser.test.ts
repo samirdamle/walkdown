@@ -392,7 +392,7 @@ describe('reveal markers', () => {
     expect(flatScreens(bad)[0]?.reveal.durationMs).toBe(300);
   });
 
-  it('a marker with only class/panel-class does not change the reveal mode', () => {
+  it('a marker with only class does not change the reveal mode; panel-class is removed (#416)', () => {
     const deck = parseDeck(`<!-- reveal: class: hero; panel-class: big -->
 
 # Styled
@@ -403,8 +403,9 @@ describe('reveal markers', () => {
     const screen = flatScreens(deck)[0];
     expect(screen?.reveal.mode).toBe('all');
     expect(screen?.classNames).toEqual(['hero']);
-    expect(screen?.panels[0]?.classNames).toEqual(['big']);
-    expect(screen?.panels[1]?.classNames).toEqual(['big']);
+    expect(screen?.panels[0]?.classNames).toEqual([]);
+    expect(screen?.panels[1]?.classNames).toEqual([]);
+    expect(deck.diagnostics?.map((d) => d.code)).toContain('panel-class-removed');
   });
 
   it('a panel marker with no effect or duration changes nothing', () => {
@@ -1176,8 +1177,8 @@ describe('video markers (issue #163)', () => {
     expect(screen?.panels[0]?.blocks[0]?.html).not.toContain('<iframe');
   });
 
-  it('a video panel carries the screen’s panel-class like any panel', () => {
-    const deck = parseDeck('<!-- reveal: step; panel-class: big -->\n\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\n\n# T\n');
+  it('a video panel carries a panel-run class like any panel (#416)', () => {
+    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n<!-- class: big -->\n\n<!-- video: https://youtu.be/jNQXAC9IVRw -->\n');
     const panel = flatScreens(deck)[0]?.panels[0];
     expect(panel?.kind).toBe('video');
     expect(panel?.classNames).toEqual(['big']);
@@ -1296,11 +1297,11 @@ describe('per-panel classes (issue #165, §4.2)', () => {
     expect(screen?.panels[1]?.text).toBe('Two');
   });
 
-  it('a `class:` comment on its own line before a panel sets that panel only', () => {
+  it('a `class:` comment on its own line before a panel opens a run (#416)', () => {
     const deck = parseDeck('# T\n\n* One\n\n<!-- class: highlight -->\n\n* Two\n\n* Three\n');
     const screen = flatScreens(deck)[0];
     expect(screen?.panels).toHaveLength(3);
-    expect(screen?.panels.map((p) => p.classNames)).toEqual([[], ['highlight'], []]);
+    expect(screen?.panels.map((p) => p.classNames)).toEqual([[], ['highlight'], ['highlight']]);
   });
 
   it('the standalone form works before a paragraph panel, not just a bullet', () => {
@@ -1310,8 +1311,8 @@ describe('per-panel classes (issue #165, §4.2)', () => {
     expect(screen?.panels.map((p) => p.classNames)).toEqual([[], ['lead']]);
   });
 
-  it('a panel class composes with the screen `panel-class:` — screen first, panel own after', () => {
-    const deck = parseDeck('<!-- reveal: step; panel-class: dimmed -->\n\n# T\n\n* One\n* Two <!-- class: highlight -->\n* Three\n');
+  it('an inline panel class composes with the panel run — run first, own after (#416)', () => {
+    const deck = parseDeck('<!-- reveal: step -->\n\n# T\n\n<!-- class: dimmed -->\n\n* One\n* Two <!-- class: highlight -->\n* Three\n');
     const screen = flatScreens(deck)[0];
     expect(screen?.panels.map((p) => p.classNames)).toEqual([['dimmed'], ['dimmed', 'highlight'], ['dimmed']]);
   });
@@ -1346,19 +1347,17 @@ describe('per-panel classes (issue #165, §4.2)', () => {
     expect(panel?.classNames).toEqual(['framed']);
   });
 
-  it('a `class:` comment before the screen title is swallowed by the marker scan, like a panel reveal marker (§4.1)', () => {
-    // A class comment for the first panel goes after the screen
-    // title — at the top of the screen it sits in the marker
-    // scan, which ignores unknown comments.
+  it('a `class:` comment before the screen title scopes inside the screen (#416)', () => {
     const deck = parseDeck('<!-- class: highlight -->\n\n# T\n\n* One\n');
+    expect(flatScreens(deck)[0]?.classNames).toEqual(['highlight']);
     expect(flatScreens(deck)[0]?.panels[0]?.classNames).toEqual([]);
   });
 
-  it('a `class:` key inside a panel `reveal:` marker is still ignored (§4.1)', () => {
-    const deck = parseDeck('# T\n\n<!-- reveal: effect: fade-in; class: highlight -->\n\n* One\n');
-    const panel = flatScreens(deck)[0]?.panels[0];
-    expect(panel?.effect).toBe('fade-in');
-    expect(panel?.classNames).toEqual([]);
+  it('a `class:` key inside a panel `reveal:` marker obeys position scope (#416 Q6)', () => {
+    const deck = parseDeck('# T\n\n<!-- reveal: effect: fade-in; class: highlight -->\n\n* One\n* Two\n');
+    const panels = flatScreens(deck)[0]?.panels ?? [];
+    expect(panels[0]?.effect).toBe('fade-in');
+    expect(panels.map((p) => p.classNames)).toEqual([['highlight'], ['highlight']]);
   });
 });
 

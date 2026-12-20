@@ -24,7 +24,24 @@
 import { escapeHtml } from './markdown.js';
 import type { Deck, Panel, Screen, Section } from './types.js';
 
-function renderStaticPanel(panel: Panel, index: number): string {
+/**
+ * A scope chip (#416 Q9, discoverability): the active style
+ * scope on one screen/panel, origins labelled outer to inner
+ * (document / section / screen, region / column / panel), so
+ * an invisible class comment carrying scope across screens is
+ * visible where it lands. Preview-only — `renderStatic` emits
+ * chips only when asked, so the noscript document and the
+ * export stay clean. No chip when nothing is in scope.
+ */
+function scopeChip(scope: 'screen' | 'panel', origins: Array<[string, string[]]>): string {
+  const parts = origins
+    .filter(([, classes]) => classes.length > 0)
+    .map(([level, classes]) => `${level}: ${classes.map(escapeHtml).join(' ')}`);
+  if (parts.length === 0) return '';
+  return `<p class="wd-scope-chip" data-scope="${scope}">scope — ${parts.join(' · ')}</p>\n`;
+}
+
+function renderStaticPanel(panel: Panel, index: number, chip = ''): string {
   const classes = [
     'wd-static-panel',
     `wd-static-panel--${panel.kind}`,
@@ -33,10 +50,16 @@ function renderStaticPanel(panel: Panel, index: number): string {
     ...panel.classNames,
   ].join(' ');
   const inner = panel.blocks.map((b) => b.html).join('');
-  return `<article class="${classes}" data-panel="${index}">${inner}</article>`;
+  return `<article class="${classes}" data-panel="${index}">${chip}${inner}</article>`;
 }
 
-function renderStaticScreen(screen: Screen, index: number): string {
+function renderStaticScreen(
+  screen: Screen,
+  index: number,
+  deckClasses: string[],
+  sectionClasses: string[],
+  chips: boolean,
+): string {
   const title =
     screen.title !== undefined ? `<h2 class="wd-static-screen-title">${escapeHtml(screen.title)}</h2>` : '';
   // Authored layout regions (§2.9, §7.5): the same grouping
@@ -50,17 +73,28 @@ function renderStaticScreen(screen: Screen, index: number): string {
   // as before: flat panels, no wrappers.
   const indexOf = new Map(screen.panels.map((panel, i) => [panel, i]));
   const regionOf = new Map<number, number>();
+  const chipOriginsOf = new Map<number, Array<[string, string[]]>>();
   (screen.layout ?? []).forEach((region, r) => {
     for (const column of region.columns) {
-      for (const panel of column.panels) regionOf.set(indexOf.get(panel)!, r);
+      for (const panel of column.panels) {
+        regionOf.set(indexOf.get(panel)!, r);
+        chipOriginsOf.set(indexOf.get(panel)!, [
+          ['region', region.classNames],
+          ['column', column.classNames],
+        ]);
+      }
     }
   });
+  const panelChip = (panel: Panel, i: number): string =>
+    chips
+      ? scopeChip('panel', [...(chipOriginsOf.get(i) ?? []), ['panel', panel.classNames]])
+      : '';
   const parts: string[] = [];
   const emitted = new Set<number>();
   for (let i = 0; i < screen.panels.length; i++) {
     const r = regionOf.get(i);
     if (r === undefined) {
-      parts.push(renderStaticPanel(screen.panels[i]!, i));
+      parts.push(renderStaticPanel(screen.panels[i]!, i, panelChip(screen.panels[i]!, i)));
     } else if (!emitted.has(r)) {
       emitted.add(r);
       const region = screen.layout![r]!;
@@ -68,26 +102,53 @@ function renderStaticScreen(screen: Screen, index: number): string {
       const columns = region.columns
         .map(
           (column, c) =>
-            `<div class="wd-static-layout-column" data-column="${c}">\n${column.panels
-              .map((panel) => renderStaticPanel(panel, indexOf.get(panel)!))
+            `<div class="wd-static-layout-column${column.classNames.length ? ` ${column.classNames.join(' ')}` : ''}" data-column="${c}">\n${column.panels
+              .map((panel) =>
+                renderStaticPanel(panel, indexOf.get(panel)!, panelChip(panel, indexOf.get(panel)!)),
+              )
               .join('\n')}\n</div>`,
         )
         .join('\n');
       parts.push(
-        `<div class="wd-static-layout-region" data-region="${r}" style="--wd-static-region-cols: ${tracks}">\n${columns}\n</div>`,
+        `<div class="wd-static-layout-region${region.classNames.length ? ` ${region.classNames.join(' ')}` : ''}" data-region="${r}" style="--wd-static-region-cols: ${tracks}">\n${columns}\n</div>`,
       );
     }
   }
-  return `<section class="wd-static-screen" data-screen="${index}">\n${title}\n${parts.join('\n')}\n</section>`;
+  // Screen chip origins: screen classes are already resolved
+  // outer to inner, so a class the deck carries opened at
+  // document level, one only the section carries at section
+  // level, and the rest on this screen (#416 Q9).
+  const chip = chips
+    ? scopeChip('screen', [
+        ['document', screen.classNames.filter((c) => deckClasses.includes(c))],
+        [
+          'section',
+          screen.classNames.filter((c) => !deckClasses.includes(c) && sectionClasses.includes(c)),
+        ],
+        [
+          'screen',
+          screen.classNames.filter((c) => !deckClasses.includes(c) && !sectionClasses.includes(c)),
+        ],
+      ])
+    : '';
+  return `<section class="wd-static-screen${screen.classNames.length ? ` ${screen.classNames.join(' ')}` : ''}" data-screen="${index}">\n${chip}${title}\n${parts.join('\n')}\n</section>`;
 }
 
-function renderStaticSection(section: Section, sectionIndex: number, firstScreen: number): string {
+function renderStaticSection(
+  section: Section,
+  sectionIndex: number,
+  firstScreen: number,
+  deckClasses: string[],
+  chips: boolean,
+): string {
   const label =
     section.title !== undefined ? `<p class="wd-static-section-title">${escapeHtml(section.title)}</p>` : '';
   const screens = section.screens
-    .map((screen, i) => renderStaticScreen(screen, firstScreen + i))
+    .map((screen, i) =>
+      renderStaticScreen(screen, firstScreen + i, deckClasses, section.classNames, chips),
+    )
     .join('\n');
-  return `<section class="wd-static-section" data-section="${sectionIndex}">\n${label}\n${screens}\n</section>`;
+  return `<section class="wd-static-section${section.classNames.length ? ` ${section.classNames.join(' ')}` : ''}" data-section="${sectionIndex}">\n${label}\n${screens}\n</section>`;
 }
 
 /**
@@ -98,14 +159,20 @@ function renderStaticSection(section: Section, sectionIndex: number, firstScreen
  * panel as an `<article>`. Screens are numbered flat across
  * the deck (`data-screen`), in document order.
  */
-export function renderStatic(deck: Deck): string {
+export function renderStatic(deck: Deck, options?: { scopeChips?: boolean }): string {
   const title =
     deck.title !== undefined ? `<h1 class="wd-static-deck-title">${escapeHtml(deck.title)}</h1>` : '';
   let firstScreen = 0;
   const sections = deck.sections.map((section, i) => {
-    const html = renderStaticSection(section, i, firstScreen);
+    const html = renderStaticSection(
+      section,
+      i,
+      firstScreen,
+      deck.classNames,
+      options?.scopeChips === true,
+    );
     firstScreen += section.screens.length;
     return html;
   });
-  return `<div class="wd-static-deck">\n${title}\n${sections.join('\n')}\n</div>`;
+  return `<div class="wd-static-deck${deck.classNames.length ? ` ${deck.classNames.join(' ')}` : ''}">\n${title}\n${sections.join('\n')}\n</div>`;
 }

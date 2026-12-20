@@ -4,6 +4,7 @@
     "BlockType",
     "ControlsMode",
     "Deck",
+    "DeckDiagnostic",
     "DeckIdentity",
     "DeckTemplate",
     "DeckVariableValue",

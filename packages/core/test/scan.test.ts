@@ -239,6 +239,11 @@ describe('scanBlocks — tables (issue #338)', () => {
     const { splitTableRow, parseTableSeparator } = await import('../src/scan.js');
     expect(splitTableRow('| a \\| b | `x | y` | c |')).toEqual(['a | b', '`x | y`', 'c']);
     expect(splitTableRow('| a | b')).toEqual(['a', 'b']);
+    // A trailing escaped pipe is cell content, not a closing
+    // delimiter — the last cell must survive (#422).
+    expect(splitTableRow('| a \\|')).toEqual(['a |']);
+    expect(splitTableRow('| A | B \\|')).toEqual(['A', 'B |']);
+    expect(splitTableRow('| a | b |')).toEqual(['a', 'b']);
     expect(parseTableSeparator('| :--- | :---: | ---: | --- |')).toEqual(['left', 'center', 'right', 'left']);
     expect(parseTableSeparator('| --- | word |')).toBeNull();
     expect(parseTableSeparator('|  |')).toBeNull();

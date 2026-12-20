@@ -104,7 +104,7 @@ Deck
          │   ├─ kind: 'text' | 'image' | 'code' | 'quote'
          │   ├─ content: <parsed Markdown AST>
          │   ├─ reveal: 'on-arrival' | 'step'
-         │   └─ classNames: string[]   // `panel-class:` on the screen marker, then the panel's own `class:` (§4.2)
+         │   └─ classNames: string[]   // panel-run scope, then inline `class:` (#416)
          ├─ layout?: LayoutRegion[]    // authored layout (§2.9); absent = engine grid
          │   ├─ shares: number[]       // one per column, authored order (§2.9)
          │   └─ columns: LayoutColumn[] // columns of panels (rows); the same
@@ -537,9 +537,10 @@ as a sub-list, with the renderer's standard nested-list styling.
   spec. A renderer MAY pass through raw HTML at its own risk; the
   spec does not bless it and a second renderer is not required to
   match it. Video embeds ARE supported — via the `video:` marker
-  (§3.2), not via raw HTML. Custom CSS classes ARE supported — via `class:` /
-  `panel-class:` (§2.4, §4.2) and the inline CSS block (§2.8).
-  Per-panel classes on a single card use the `class:` comment (§4.2).
+  (§3.2), not via raw HTML. Custom CSS classes ARE supported — via style scope by position
+  (#416): one `<!-- class: ... -->` form at document/section/
+  screen/panel/column level (`docs/prd/style-scope.md`), plus the
+  inline CSS block (§2.8). `panel-class:` is removed and diagnosed.
 - Tables are supported (§3.2): a GFM pipe table renders as content
   *inside* a panel, in a horizontally scrolling wrapper (§7.4).
   Footnotes and math: if the Markdown parser supports them, they
@@ -864,7 +865,7 @@ marker    := "<!--" WS "reveal" ":" param-list WS "-->"
 param-list:= param (";" param)*
 param     := key ":" value | bare-value
 bare-value:= "step" | "all"
-key       := "sequence" | "effect" | "duration" | "direction" | "columns" | "class" | "panel-class" | "background" | "id"
+key       := "sequence" | "effect" | "duration" | "direction" | "columns" | "class" | "background" | "id"
 value     := <text up to the next ";" or "-->">
 ```
 
@@ -892,7 +893,7 @@ Rules:
   the title, or between panels — is a **panel marker**: it
   applies to the next panel only, and only its `effect`,
   `duration`, and `id` (§12.8) take effect. `mode`, `sequence`, `direction`,
-  `columns`, `class`, `panel-class`, and `background` in a panel marker are ignored:
+  `columns` and `background` in a panel marker are ignored; `class` obeys position scope (#416):
   they are screen-level settings. `stack` as a panel marker's
   effect is likewise ignored — `stack` is screen-level only
   (§4.2): the panel falls back to the screen's effect, while a
@@ -931,7 +932,7 @@ Rules:
 | `direction` | `left` \| `right` \| `up` \| `down` | `left` |
 | `columns` | integer 1–4 | `3` (the token default cap) |
 | `class` | space-separated class names, e.g. `hero dark` | none |
-| `panel-class` | space-separated class names, applied to every panel on this screen | none |
+| `panel-class` | removed (#416): diagnostic, ignored; use `<!-- class: ... -->` above the first panel | none |
 | `background` | a CSS colour or an image URL, e.g. `#0B2545` or `./images/title.jpg` | none |
 | `auto-advance` | seconds (number, optional `s` suffix) or `off` | none |
 | `id` | identity token (`[A-Za-z0-9][A-Za-z0-9._-]*`), structural identity (§12.8) | source position |
@@ -1007,18 +1008,20 @@ Rules:
   `stack` screen's step runs at half this duration (§8, issue
   #147): the dismiss, the promote, and the level shift share
   the halved duration.
-- `class` puts class names on the screen element; `panel-class`
-  puts class names on every panel of this screen (§11.3). `class`
-  cascades from Section to screen: a screen carries its Section's
-  `class:` (§2.4) followed by its own `class:`, in that order.
-  `panel-class` does not cascade — it is set on the screen marker
-  only — and a screen's `class` does not inherit to its panels
-  (use `panel-class:` for that). They are styling, not reveal
-  settings: they never change reveal, and no reveal setting
-  changes them. Class names are space-separated; a token that is
-  not a valid CSS class name MUST be ignored. `sequence` takes
-  commas inside its value; `class` and `panel-class` take spaces,
-  never commas.
+- `class` is style scope by position (#416, `docs/prd/style-scope.md`):
+  above the first delimiter = document (document wins, whatever
+  the delimiter); above `****` = that section; above `***` =
+  exactly that screen; inside a container = that container only;
+  above a panel = that panel and following panels on the
+  screen/column (panel-run asymmetry); inline = that panel only;
+  above `::::`/`:::` = region/following column. Classes stack
+  outer to inner, deduped; theme pins innermost-scope-wins.
+  `panel-class:` is removed: diagnostic, ignored. Class names are
+  space-separated; invalid tokens MUST be ignored. Discoverability
+  (Q9): the Markdown preview shows a scope chip per screen/panel
+  naming active classes by origin level; a scope covering zero
+  containers MUST warn (`style-scope-empty` on `Deck.diagnostics`)
+  and apply nowhere.
 - `background` paints a full-bleed image or colour behind a
   screen (§2.5, issue #166), for title screens and section
   dividers — a first-class author control instead of hand-written
@@ -1085,17 +1088,10 @@ Rules:
   stand on its own line, a `class:` marker annotates the panel
   it rides on — that is why the inline form exists for classes
   and not for videos. A class comment before the screen title
-  is swallowed by the marker scan, like a panel reveal marker
-  (§4.1): a class for the first panel goes after the title.
-  The panel element carries the screen's `panel-class:` first,
-  then the panel's own classes, both applied. On a property
-  both classes set, the panel's own class wins: deck
-  stylesheets MUST define per-panel class rules after screen
-  `panel-class:` rules, at equal specificity, so the later
-  rule wins — the specialization-override pattern (a general
-  rule, then a more specific one). A class on one panel MUST
-  NOT change its neighbours: the class lands on exactly that
-  panel's element and nowhere else.
+  scopes inside the screen (#416); a panel-run class goes after
+  the title, above the first panel. The panel element carries
+  panel-run classes first, then its own inline classes. An
+  inline class MUST NOT change its neighbours.
 - Unknown keys MUST be ignored, never an error — this is how
   the grammar extends without breaking old decks.
 
@@ -1147,14 +1143,9 @@ Rules:
   carries the resolved value in milliseconds (0 = this screen
   is off, absent = no auto-advance anywhere), and the
   renderer MUST NOT re-resolve it.
-- `panel-class` does not participate in this cascade (§4.2).
-  `class` DOES cascade, but separately from reveal: a screen
-  carries its Section's `class:` followed by its own (§4.2,
-  §11.3). A panel's own `class:` composes with the screen's
-  `panel-class:` — both land on the panel element, the screen's
-  first, the panel's own after (§4.2). The class cascade never
-  changes mode, sequence, effect, or duration — it only decides
-  which classes the screen and panel elements carry.
+- Style scope (#416) is separate from reveal: document, section,
+  screen, panel-run, and inline classes stack outer to inner.
+  It never changes mode, sequence, effect, or duration.
 - The parser MUST resolve the cascade at parse time (§3.1):
   `Screen.reveal` in the model (§1.1) is fully computed, and
   the renderer MUST NOT re-resolve defaults. A fixture deck
@@ -2242,6 +2233,29 @@ line-by-line into the buffer (see Editing while folded).
   untouched. The edited source — folds included — is
   what the element's `markdown` property reads and what
   `markdown-change` carries.
+- **Table grid editor (issue #417):** in Edit (Code On or
+  Off; tables are content, never folded), the caret
+  entering a valid pipe table (§3.2) — by tap/click, or by
+  keyboard caret movement from outside it — opens an
+  editable grid overlay: one text input per cell holding
+  the cell's inline Markdown, with Add/Delete/Move row and
+  Add/Delete column controls (the header row cannot be
+  deleted or moved; the last column cannot be deleted).
+  Typing never opens it, an incomplete table never opens
+  it, and table-like lines inside a fence or folded
+  plumbing stay literal. Tab/Shift+Tab move cell to cell,
+  Enter moves down (adding a row from the last row),
+  Escape cancels; wide tables scroll horizontally inside
+  the overlay with a minimum cell width. **Explicit Save**
+  confirms and Cancel discards — no silent auto-write. A
+  save rewrites only the table's lines (everything else
+  byte-identical, header indent kept), preserves alignment
+  markers per column, round-trips escaped pipes, and
+  applies through the normal debounced edit path. After
+  Save or Cancel the caret returns inside the table
+  without reopening; the grid opens again only after the
+  caret leaves and re-enters. View is unchanged. Full
+  design: `docs/prd/table-editor.md`.
 - **State model:** View is always read-only and shows the
   rendered preview; the Walkdown Code button is hidden in
   View. Edit is editable with Code On or Off. Flipping Code
@@ -2928,8 +2942,7 @@ are asserted by `packages/core/test/fixture-decks.test.ts`):
   deck (frontmatter defaults overridden by a Section and by a
   screen, with the resolved settings asserted per §4.3), and
   `examples/fixtures/styled.md` — a styled deck (external
-  stylesheet + trailing ```css block + `class:` /
-  `panel-class:`).
+  stylesheet + trailing ```css block + position-scoped `class:`).
 - `examples/fixtures/delimiter-standard.md` — delimiter
   standard fixture (§2.4–§2.5, §2.9, epic #371), migrated to
   Approach F notation with its implementation issue, with an
@@ -2994,9 +3007,8 @@ source. No open questions remain. The 10 questions in brief
 5. **Per-panel classes:** settled 2026-12-02 (issue #165) —
    a class on a single card uses the `<!-- class: ... -->`
    comment, inline on the bullet's lines or on its own line
-   immediately before the panel (§4.2). `panel-class:`
-   still applies to every panel on a screen; the panel's own
-   class composes after it and wins on a conflict.
+   immediately before the panel opens a panel run (#416);
+   inline composes after the run. `panel-class:` removed.
 6. **Deck variables:** settled 2026-12-08 (issues #301, #303) —
    the feature is **deck variables** (§12): `{{variableName}}`
    for escaped/formatted values, `{{{markdownBlock}}}` for
@@ -3071,7 +3083,7 @@ In load / application order, most deck-specific last:
   override the attribute and leave a hidden deck visible,
   focusable and in the accessibility tree (issue #87).
 
-Classes are hooks, not a layer: a `class:` or `panel-class:`
+Classes are hooks, not a layer: a position-scoped `class:`
 (§11.3) names classes that the stylesheets above define.
 An element carrying a class no stylesheet defines renders
 with the renderer defaults — a missing class is never an
@@ -3082,11 +3094,9 @@ error.
 - There is no section element in the v0.1 renderer: sections
   are a grouping in the model (§1.1), rendered as flat screens.
   A section's `class:` (§2.4) is therefore carried by each of
-  its screens — a screen element carries its Section's classes
-  followed by its own `class:` (§4.2) — and every panel on a
-  screen carries that screen's `panel-class:` (§4.2), followed
-  by the panel's own `class:` where it has one (§4.2, issue
-  #165).
+  its screens — a screen carries document, section, and screen
+  classes outer to inner (#416) — and panels carry panel-run
+  then inline classes.
 - Deck CSS MUST be scoped to the deck container. The
   reference renderer MUST use Shadow DOM for the deck
   (it is Web Components — settled, brief §15.1); a renderer
@@ -3109,10 +3119,8 @@ error.
   themselves pass through — they cannot hide a panel without
   the binding — and deck CSS MAY still animate anything that
   is not a screen or a panel.
-- A panel's own class (§4.2, issue #165) lands on exactly
-  that panel's element — the screen's `panel-class:` first,
-  the panel's own after — and on no other panel. A class on
-  one panel MUST NOT change its neighbours.
+- An inline panel class lands on exactly that panel, after
+  panel-run classes; it MUST NOT change neighbours.
 - Built-in per-screen theme classes (issue #316): a screen
   carrying `wd-theme--light`, `wd-theme--dark`,
   `wd-theme--ocean`, `wd-theme--rose`, or

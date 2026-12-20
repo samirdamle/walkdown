@@ -327,13 +327,15 @@ Embed a local video file with:
 
 ***
 
-<!-- reveal: step; panel-class: dimmed -->
+<!-- reveal: step -->
 
 # One panel, standing out
 
-* Every panel on this screen is dimmed: the screen marker says `panel-class: dimmed`, and the class lands on all three cards.
+<!-- class: dimmed -->
+
+* Every panel on this screen is dimmed: a `class: dimmed` comment above the first panel scopes to it and every following panel.
 * This one carries its own class — `class: highlight` on the bullet itself — and wins: it is bright, with an accent edge, while its neighbours stay dim. <!-- class: highlight -->
-* A per-panel class never leaks: the panels around it are unchanged — the class lives on this card only.
+* A per-panel class never leaks: the panels around it are unchanged — the class lives on this card only. Open the Markdown view (M) and scope chips show exactly where each class landed.
 
 ***
 
@@ -484,7 +486,7 @@ This paragraph and the one above it are one card, because no separator stands be
 }
 
 /* Per-panel classes (§4.2, issue #165): the screen dims every
-   panel with `panel-class: dimmed`, and one panel's own
+   panel run with `class: dimmed`, and one panel's own
    `class: highlight` brings it back. The highlight rule comes
    after the dim rule, so on a property they both set — opacity
    here — the panel's own class wins (equal specificity, later

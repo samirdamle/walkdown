@@ -4,9 +4,11 @@ stylesheets:
   - ./fixture-theme.css
 ---
 
-<!-- reveal: step; class: dark; panel-class: card -->
+<!-- reveal: step; class: dark -->
 
 # Styled
+
+<!-- class: card -->
 
 * First card, plain.
 * Second card, standing out. <!-- class: highlight -->

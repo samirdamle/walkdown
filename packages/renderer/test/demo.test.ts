@@ -110,7 +110,7 @@ describe('no-JS fallback (spec §7.5 rung 5, issue #246)', () => {
     const html = demoPage();
     expect(html.split('<noscript>').length - 1).toBe(1);
     const payload = html.slice(html.indexOf('<noscript>'), html.indexOf('</noscript>'));
-    expect(payload.split('class="wd-static-screen"').length - 1).toBe(31);
+    expect(payload.split('data-screen=').length - 1).toBe(31);
     expect(payload.split('<article class="wd-static-panel').length - 1).toBe(105);
     expect(payload).toContain('Hello, reader');
     expect(payload).not.toContain('wd-progress');
