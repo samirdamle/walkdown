@@ -1017,7 +1017,11 @@ Rules:
   above `::::`/`:::` = region/following column. Classes stack
   outer to inner, deduped; theme pins innermost-scope-wins.
   `panel-class:` is removed: diagnostic, ignored. Class names are
-  space-separated; invalid tokens MUST be ignored.
+  space-separated; invalid tokens MUST be ignored. Discoverability
+  (Q9): the Markdown preview shows a scope chip per screen/panel
+  naming active classes by origin level; a scope covering zero
+  containers MUST warn (`style-scope-empty` on `Deck.diagnostics`)
+  and apply nowhere.
 - `background` paints a full-bleed image or colour behind a
   screen (§2.5, issue #166), for title screens and section
   dividers — a first-class author control instead of hand-written

@@ -1,6 +1,6 @@
 # Style scope by position
 
-Status: **step 1 (core scoping) implemented** (Samir, 2026-12-19, Q1–Q9 defaults; issue #416). Renderer/static parity is in step 1 minimally; discoverability (step 3) remains. `panel-class:` is removed with a diagnostic.
+Status: **implemented, including discoverability** (Samir, 2026-12-19, Q1–Q9 defaults; issue #416). Core scoping and renderer/static parity landed in step 1; step 3 adds Markdown-preview scope chips and the zero-container diagnostic. `panel-class:` is removed with a diagnostic.
 
 ## 1. Principle
 
@@ -184,6 +184,6 @@ Split so each step is independently reviewable; spec first (this PR), then:
 
 1. **Core scoping — done** — parser/model position-scope, class lists on deck/section/screen/panel/region/column, `panel-class:` removal + diagnostic, demo/fixtures migrated.
 2. **Renderer + static parity** — apply scoped classes in live render and `renderStatic`, theme-pin interaction, budgets/API snapshot.
-3. **Discoverability** — Markdown preview scope chip/gutter, zero-container diagnostic, custom-themes guide + demo showcase screen.
+3. **Discoverability — done** — Markdown preview scope chips (screen + panel, origins labelled outer to inner, preview-only via `renderStatic(deck, { scopeChips: true })`; noscript/export stay clean), zero-container diagnostic (`style-scope-empty` on `Deck.diagnostics`), custom-themes diagram, demo panel pointing at the chips (totals unchanged).
 
 Each step: issue, branch, rigorous tests with differential check, PR to develop.
