@@ -36,7 +36,7 @@
  */
 
 export interface SanitizeOptions {
-  /** Class names the deck puts on screens/panels (from `class:` / `panel-class:`). */
+  /** Class names the deck puts on screens/panels (style scope by position, #416). */
   deckClasses?: string[];
   /** Called once per dropped rule/declaration (content-free: counts only). */
   onDrop?: () => void;
@@ -318,12 +318,16 @@ export function sanitizeCss(css: string, options: SanitizeOptions = {}): string 
 }
 
 /** All class names a deck puts on its screens and panels (for the hiding guard). */
-export function deckClassesOf(deck: { sections: Array<{ classNames: string[]; screens: Array<{ classNames: string[]; panels: Array<{ classNames: string[] }> }> }> }): string[] {
-  const classes = new Set<string>();
+export function deckClassesOf(deck: { classNames?: string[]; sections: Array<{ classNames: string[]; screens: Array<{ classNames: string[]; layout?: Array<{ classNames: string[]; columns: Array<{ classNames: string[] }> }>; panels: Array<{ classNames: string[] }> }> }> }): string[] {
+  const classes = new Set<string>(deck.classNames ?? []);
   for (const section of deck.sections) {
     for (const c of section.classNames) classes.add(c);
     for (const screen of section.screens) {
       for (const c of screen.classNames) classes.add(c);
+      for (const region of screen.layout ?? []) {
+        for (const c of region.classNames) classes.add(c);
+        for (const column of region.columns) for (const c of column.classNames) classes.add(c);
+      }
       for (const panel of screen.panels) {
         for (const c of panel.classNames) classes.add(c);
       }

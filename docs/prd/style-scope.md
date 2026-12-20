@@ -1,6 +1,6 @@
 # Style scope by position
 
-Status: **locked design, pending implementation** (Samir, 2026-12-19, Q1–Q9 defaults; issue #416). This document is the spec for the implementation queue in §10. Until it lands, the current mechanism (spec §2.4/§4.2: frontmatter defaults, Section/screen `class:`, `panel-class:`, per-panel `class:` comment) remains the shipped behaviour.
+Status: **step 1 (core scoping) implemented** (Samir, 2026-12-19, Q1–Q9 defaults; issue #416). Renderer/static parity is in step 1 minimally; discoverability (step 3) remains. `panel-class:` is removed with a diagnostic.
 
 ## 1. Principle
 
@@ -50,12 +50,14 @@ A style comment's scope is decided by the next structural delimiter after it:
 |---|---|
 | Above the first delimiter of the deck | Whole deck (document) |
 | Above a `****` section delimiter | Every screen in that section |
-| Above a `***` screen delimiter | That screen and every following screen until scope ends (§5) |
+| Above a `***` screen delimiter | Exactly that screen (§5; audit fix 1) |
 | Above a `**` panel separator or `*` bullet panel | Every panel in that screen from there until scope ends |
 | Inside a section/screen/panel, before content | That container only |
 | Mid-panel / inline in a bullet | That panel only |
 | Above `::::` | The column region |
 | Above `:::` | The following column |
+
+**First-delimiter precedence (audit fix 2):** document wins above the first delimiter, whatever it is (`****` or `***`); first-screen-only goes inside the screen.
 
 "Above" means: the comment is the last non-blank line before the delimiter, or part of a run of style comments immediately preceding it (blank lines between style comments in the run are allowed, §9). A style comment followed by content before any delimiter belongs to the container it sits inside.
 
@@ -85,7 +87,7 @@ Section scope — screens in Results wear `showcase`, the next section does not:
 # Detail
 ```
 
-Screen scope — from this screen until the next `***` at the same level ends it (here: one screen, because the next delimiter is a screen):
+Screen scope — exactly this screen; there is no from-this-screen-onward run (that is section scope, or repeat the comment). Panel scope is asymmetric — it runs past panel boundaries, because it replaces `panel-class:` (audit fix 1):
 
 ```markdown
 <!-- class: wd-theme--ocean -->
@@ -141,7 +143,7 @@ Same rule, no new syntax (Q8): a style comment above `:::: ratio` lands on the r
 - Classes accumulate outer → inner: document, then section, then screen, then panel — appended in that order to the element's class list. On equal CSS specificity the author's later rule wins; the recommended pattern is inner-scope rules later in the stylesheet (the specialization-override pattern the demo already uses).
 - No removal/negation syntax in v1 (Q5). To exempt one container, give it its own class and override.
 - Reveal markers: `<!-- reveal: step; class: x -->` remains valid; the `class:` part is treated as a style comment at that exact position (Q6). A class never changes reveal; a reveal setting never changes class scope. New decks should prefer the standalone comment.
-- Built-in theme pins (`wd-theme--ocean` etc.) work at any scope: a section-scope pin themes every screen in the section; document-scope pin is equivalent to the deck theme. If several theme classes land on one screen, latest in theme order wins, as today.
+- Built-in theme pins (`wd-theme--ocean` etc.) work at any scope: a section-scope pin themes every screen in the section; document-scope pin is equivalent to the deck theme. If several theme classes land on one screen, the innermost scope wins; theme order only breaks ties within the same scope (audit fix 4). Only the winning pin is kept on the screen model.
 - Static render and Markdown preview apply identical scoping; the preview additionally surfaces it (§9 discoverability).
 
 ## 8. Migration
@@ -150,9 +152,9 @@ Hard switch pre-1.0 (Q7), no aliases:
 
 | Today | After |
 |---|---|
-| `panel-class: dimmed` on screen marker | `<!-- class: dimmed -->` above the first panel (or above the screen's `***` if it should also reach following screens — it should not; keep inside) |
+| `panel-class: dimmed` on screen marker | `<!-- class: dimmed -->` above the first panel |
 | Section `class:` on `**** Title; class: x` / section comment | `<!-- class: x -->` above the `****` |
-| Screen `class:` in reveal comment | Standalone comment above `***` (following screens too) or inside the screen (this screen only) — **meaning changes**: today it is this-screen-only, so migration places it inside |
+| Screen `class:` in reveal comment | Standalone comment above `***` or inside the screen — both exactly this screen; reveal-marker form also still works in place |
 | Per-panel `<!-- class: x -->` | Unchanged |
 | Frontmatter class defaults (if any) | Document-level comment above the first delimiter |
 
@@ -169,7 +171,7 @@ Discoverability (Q9) is a requirement, not polish — an invisible comment carry
 Edge cases, pinned:
 
 - **Blank lines** between a style comment and its delimiter, or between style comments in a run, do not break "above".
-- **After content:** a style comment after content in a container belongs to that container (inside rule), even if a delimiter follows later.
+- **After content:** a style comment after panel content belongs to that panel / opens a run for following panels by position; headings/screen preamble before the first panel do not break panel-run position — content *inside a panel* does (audit fix 3).
 - **Zero-container scope:** diagnostic warning, classes apply nowhere, never an error.
 - **Invalid tokens:** ignored individually; valid tokens in the same comment still apply.
 - **Fences/quotes/tables/list items:** a class comment inside a fenced code block, blockquote, table, or list item content is literal text, never scope — same literalness rule as structural delimiters. The loose-fence guard applies.
@@ -180,8 +182,8 @@ Edge cases, pinned:
 
 Split so each step is independently reviewable; spec first (this PR), then:
 
-1. **Core scoping** — parser/model: position-scope resolution, class lists on section/screen/panel/region/column, `panel-class:` removal + diagnostic, migration of demo/fixtures, spec §2.4/§4.2 rewrite.
+1. **Core scoping — done** — parser/model position-scope, class lists on deck/section/screen/panel/region/column, `panel-class:` removal + diagnostic, demo/fixtures migrated.
 2. **Renderer + static parity** — apply scoped classes in live render and `renderStatic`, theme-pin interaction, budgets/API snapshot.
 3. **Discoverability** — Markdown preview scope chip/gutter, zero-container diagnostic, custom-themes guide + demo showcase screen.
 
-Each step: issue, branch, rigorous tests with differential check, PR to develop. No code until Samir's Go on step 1.
+Each step: issue, branch, rigorous tests with differential check, PR to develop.

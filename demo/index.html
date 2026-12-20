@@ -148,7 +148,7 @@
 <h1 class="wd-static-deck-title">Walkdown</h1>
 <section class="wd-static-section" data-section="0">
 <p class="wd-static-section-title">Intro</p>
-<section class="wd-static-screen" data-screen="0">
+<section class="wd-static-screen hero" data-screen="0">
 <h2 class="wd-static-screen-title">Walkdown</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><h2>Walkdown</h2><p>Simple, magical presentation from Markdown</p></article>
 </section>
@@ -223,35 +223,35 @@
 <div class="wd-table"><table><thead><tr><th scope="col">Shortcut</th><th scope="col">Presentation</th><th scope="col">Overview</th><th scope="col">Markdown</th><th scope="col">Navigation</th><th scope="col">Blanked</th><th scope="col">Remember</th></tr></thead><tbody><tr><td>Right</td><td>Advance</td><td>Next tile</td><td>Preview</td><td>Forward</td><td>Still works</td><td>One job</td></tr><tr><td>O / M</td><td>Overview / Markdown</td><td>All screens</td><td>Source</td><td>Jump anywhere</td><td>Ignored</td><td>Menu too</td></tr></tbody></table></div></article>
 </section>
 </section>
-<section class="wd-static-section" data-section="3">
+<section class="wd-static-section dark" data-section="3">
 <p class="wd-static-section-title">Customize</p>
-<section class="wd-static-screen" data-screen="10">
+<section class="wd-static-screen dark" data-screen="10">
 <h2 class="wd-static-screen-title">Defaults, then overrides</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Deck defaults live in frontmatter, under <code>defaults</code>.<br><br>They set the reveal, the effect, and the duration for the whole deck.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>A Section can override them for its own screens.<br><br>This section slides in, faster than the rest of the deck, because its marker says so.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>A screen can override them again.<br><br>The screen marker is the last word.</p></article>
 </section>
-<section class="wd-static-screen" data-screen="11">
+<section class="wd-static-screen dark" data-screen="11">
 <h2 class="wd-static-screen-title">Make it look like yours</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>A deck can link to an external stylesheet in frontmatter, under <code>stylesheets</code>.<br><br>This deck links to one.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>A CSS block at the end of the file styles this deck only.<br><br>It is the last block in the file, and the renderer takes it out of the content.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Classes tie the two together: the first screen carries <code>hero</code>, this section carries <code>dark</code>, and the stylesheet says what each one looks like.</p></article>
 </section>
-<section class="wd-static-screen" data-screen="12">
+<section class="wd-static-screen dark" data-screen="12">
 <h2 class="wd-static-screen-title">Make it move</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Fade in is the default: a panel fades and rises a short distance, gentle enough to disappear into the reading.<br><br>Set it with <code>effect: fade-in</code> — or set nothing at all.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Slide in glides a panel in from the side — from the right going forward, from the left going back.<br><br>Set it with <code>effect: slide-in</code>.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Zoom in grows a panel from slightly smaller, with a fade.<br><br>Set it with <code>effect: zoom-in</code> — for a moment you want to land.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="3"><p>Pick one with the <code>effect:</code> key in a reveal marker: on the deck in frontmatter, on a Section, on a screen — or on a single panel, the way this screen does.</p></article>
 </section>
-<section class="wd-static-screen" data-screen="13">
+<section class="wd-static-screen dark" data-screen="13">
 <h2 class="wd-static-screen-title">Make it yours</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Style and motion are both yours to change.<br><br>The look comes from CSS, the movement from a comment.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Inline code gets a highlighted background, so a phrase like <code>custom styling using CSS</code> stands out.<br><br>Your own stylesheet can highlight anything else — and a comment can move a panel, like this:</p></article>
 <article class="wd-static-panel wd-static-panel--code" data-panel="2"><pre><code class="language-html">&lt;!-- reveal: effect: zoom-in; duration: 1s --&gt;</code></pre></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="3"><p>This panel zooms in slowly, over a full second — because the comment above it says so.</p></article>
 </section>
-<section class="wd-static-screen" data-screen="14">
+<section class="wd-static-screen dark" data-screen="14">
 <h2 class="wd-static-screen-title">The smallest deck</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Here is the whole of Walkdown in twenty-two lines.<br><br>Copy it into a file, walk it, then change one thing.</p></article>
 <article class="wd-static-panel wd-static-panel--code" data-panel="1"><pre><code class="language-markdown">---
@@ -278,7 +278,7 @@ effect: fade-in
 * Headings do not.</code></pre></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>That is the smallest deck that still shows how it works.<br><br>Order, nesting, and per-panel effects are variations on it — this deck walks through them a few screens back.</p></article>
 </section>
-<section class="wd-static-screen" data-screen="15">
+<section class="wd-static-screen dark" data-screen="15">
 <h2 class="wd-static-screen-title">Your first deck</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Write a Markdown file.<br><br>Split it with three asterisks.<br><br>Put a bullet on each idea.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Walk it.<br><br>Then change one thing, and walk it again.</p></article>
@@ -304,7 +304,7 @@ effect: fade-in
 <article class="wd-static-panel wd-static-panel--video" data-panel="0"><div class="wd-video"><iframe src="https://www.youtube-nocookie.com/embed/jNQXAC9IVRw" title="YouTube video" loading="lazy" allowfullscreen allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"></iframe></div><p>Embed an online video (YouTube or Vimeo) with:</p><pre><code class="language-html">&lt;!-- video: https://www.youtube.com/watch?v=jNQXAC9IVRw --&gt;</code></pre></article>
 <article class="wd-static-panel wd-static-panel--video" data-panel="1"><div class="wd-video"><video controls preload="metadata" loading="lazy" playsinline width="1280" height="720" poster="./videos/walkdown-sample-poster.jpg" src="./videos/walkdown-sample.mp4" title="Video"></video></div><p>Embed a local video file with:</p><pre><code class="language-html">&lt;!-- video: ./videos/walkdown-sample.mp4 --&gt;</code></pre></article>
 </section>
-<section class="wd-static-screen" data-screen="19">
+<section class="wd-static-screen showcase" data-screen="19">
 <h2 class="wd-static-screen-title">A screen of its own</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>This screen wears its own theme: a dark blue background, light sea green headings, Georgia type — set by one class and a few lines of CSS.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>The class sits on the screen marker; the CSS sets the theme variables on that screen only.<br><br>Everything inside it follows; nothing outside it changes.</p></article>
@@ -323,7 +323,7 @@ effect: fade-in
 </section>
 <section class="wd-static-screen" data-screen="22">
 <h2 class="wd-static-screen-title">One panel, standing out</h2>
-<article class="wd-static-panel wd-static-panel--text dimmed" data-panel="0"><p>Every panel on this screen is dimmed: the screen marker says <code>panel-class: dimmed</code>, and the class lands on all three cards.</p></article>
+<article class="wd-static-panel wd-static-panel--text dimmed" data-panel="0"><p>Every panel on this screen is dimmed: a <code>class: dimmed</code> comment above the first panel scopes to it and every following panel.</p></article>
 <article class="wd-static-panel wd-static-panel--text dimmed highlight" data-panel="1"><p>This one carries its own class — <code>class: highlight</code> on the bullet itself — and wins: it is bright, with an accent edge, while its neighbours stay dim.</p></article>
 <article class="wd-static-panel wd-static-panel--text dimmed" data-panel="2"><p>A per-panel class never leaks: the panels around it are unchanged — the class lives on this card only.</p></article>
 </section>
@@ -336,19 +336,19 @@ effect: fade-in
 <article class="wd-static-panel wd-static-panel--text" data-panel="1"><p><code>ocean</code>, <code>rose</code> and <code>terracotta</code> are settled as of 2026-12-05: a light ocean (from Samir's photo), a light rose, a dark terracotta — and future updates may change them.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Preview them live: <a href="?theme=ocean#/24/1">ocean</a>, <a href="?theme=rose#/24/1">rose</a>, <a href="?theme=terracotta#/24/1">terracotta</a> — one tap each changes the deck's central theme, and each preview lands back here on this section.<br><br>The next three screens are pinned to their own palettes with <code>wd-theme--ocean</code>, <code>wd-theme--rose</code>, and <code>wd-theme--terracotta</code> classes, so they keep their themes whatever the central theme is (the cover wears the deck theme like every other screen).</p></article>
 </section>
-<section class="wd-static-screen" data-screen="24">
+<section class="wd-static-screen wd-theme--ocean" data-screen="24">
 <h2 class="wd-static-screen-title">Ocean</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Background <code>#A9DCD8</code>, panels <code>#FBF8F0</code>, ink <code>#003B52</code> — this deck's theme, the palette the demo opens in: pale aqua shallows and white sand, with a deep ocean-navy font — the colours of Samir's photo.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Muted <code>#2C5057</code>, border <code>#8CCBC5</code>, accent <code>#005270</code> deep ocean blue (the photo's vivid <code>#027AB3</code> was too light to read here at 3.1:1, so the accent is that blue darkened).</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Contrast on the background: ink 8.0:1, accent 5.7:1, muted 5.8:1 — all AA.<br><br><a href="?theme=ocean#/24/1">Preview ocean</a>.</p></article>
 </section>
-<section class="wd-static-screen" data-screen="25">
+<section class="wd-static-screen wd-theme--rose" data-screen="25">
 <h2 class="wd-static-screen-title">Rose</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Background <code>#FCEEF1</code>, panels <code>#FFFFFF</code>, ink <code>#6E2440</code> — a light pink background with a dark rose font.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Muted <code>#714A58</code>, border <code>#A8576F</code> dark rose, accent <code>#9E294B</code> rose.<br><br>Panel borders are 2px here, not 1px — the only theme with thicker borders; every other hairline in the deck stays 1px.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="2"><p>Contrast on the background: ink 9.4:1, accent 6.5:1, muted 6.6:1 — all AA.<br><br><a href="?theme=rose#/24/1">Preview rose</a>.</p></article>
 </section>
-<section class="wd-static-screen" data-screen="26">
+<section class="wd-static-screen wd-theme--terracotta" data-screen="26">
 <h2 class="wd-static-screen-title">Terracotta</h2>
 <article class="wd-static-panel wd-static-panel--text" data-panel="0"><p>Background <code>#4B200C</code>, panels <code>#5B2B15</code>, ink <code>#FFF3E0</code> — a dark terracotta-orange background with a light cream font.<br><br>Headings are Merriweather and body text Inter here, as in every theme.</p></article>
 <article class="wd-static-panel wd-static-panel--text" data-panel="1"><p>Muted <code>#D8BFA6</code>, border <code>#864527</code>, accent <code>#ECB185</code> light terracotta.</p></article>
